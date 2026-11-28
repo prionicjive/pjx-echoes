@@ -8,6 +8,7 @@ import { SkinsConfig } from './SkinsConfig';
 import { TransitionConfig } from './TransitionConfig';
 import { AudioConfig } from './AudioConfig';
 import { IntroConfig } from './IntroConfig';
+import { HudConfig } from './HudConfig';
 
 export const Config = {
     PixelsPerMeter: 16, // How many pixels represent one physics meter
@@ -22,6 +23,7 @@ export const Config = {
     Transition: TransitionConfig,
     Audio: AudioConfig,
     Intro: IntroConfig,
+    Hud: HudConfig,
 
     // Entity type identifiers and visual/physics constants
     Player: {

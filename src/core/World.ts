@@ -97,6 +97,9 @@ export class World {
 
     // Optional `?seed=` URL override, consumed by the FIRST level only (used for reproducible
     // screenshots such as the OpenGraph image). Later levels are random as usual.
+    // Notified whenever `transitioning` changes (HUD visibility)
+    private inputLockListener: ((locked: boolean) => void) | null = null;
+
     private pendingSeedOverride: string | null = new URLSearchParams(window.location.search).get('seed') || null;
 
     // Stable bound reference for world.on() / world.off() — delegates to collisionDispatcher at call time
@@ -292,7 +295,8 @@ export class World {
             }
         });
 
-        this.debugText.position.set(10, 10); // Position in top-left with some padding
+        // Top-left with padding, pushed below the HUD's depth label / button row
+        this.debugText.position.set(10, Config.Hud.debugTextOffsetY);
     }   
 
     private init() {
@@ -314,6 +318,34 @@ export class World {
         this.endTransition();
     }
 
+    /**
+     * Intro re-opened mid-cave (HUD Title button): locks input, holds physics and drops buffered
+     * input state. The cave is left intact; startPlay() resumes it. Refused (returns false) while
+     * a transition or exit is already in progress.
+     */
+    pauseForMenu(): boolean {
+        if (this.transitioning || this.pendingReset || this.coverReady) return false;
+        this.transitioning = true;
+        this.physicsHeld = true;
+        this.inputManager.clearState();
+        this.notifyInputLock();
+        return true;
+    }
+
+    /** True while input is discarded (intro, level transition, or menu). */
+    isInputLocked(): boolean {
+        return this.transitioning || this.pendingReset;
+    }
+
+    /** Subscribe to input lock/unlock (drives HUD visibility). Fires on every change. */
+    onInputLockChanged(cb: (locked: boolean) => void) {
+        this.inputLockListener = cb;
+    }
+
+    private notifyInputLock() {
+        this.inputLockListener?.(this.transitioning);
+    }
+
     /** Depth of the cave being entered (levels completed so far + 1). */
     private currentDepth(): number {
         return SkinManager.instance.getLevelsCompleted() + 1;
@@ -322,6 +354,7 @@ export class World {
     /** Level exit: lock input, fade in; the swap itself happens in update() once covered. */
     private async beginTransition() {
         this.transitioning = true;
+        this.notifyInputLock();
         AudioManager.instance.duckMusic();
         await this.overlay.show(this.currentDepth());
         this.coverReady = true;
@@ -339,6 +372,7 @@ export class World {
     private endTransition() {
         this.inputManager.clearState();
         this.transitioning = false;
+        this.notifyInputLock();
     }
 
     private wait(seconds: number): Promise<void> {

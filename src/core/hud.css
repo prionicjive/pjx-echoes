@@ -1,0 +1,83 @@
+/*
+ * Minimal in-game HUD (see HudOverlay.ts). Plain CSS, no dependencies.
+ * z-index 900: above the canvas, below TransitionOverlay (1000) and IntroOverlay (1100).
+ * The container never intercepts input; only the two corner buttons do.
+ */
+
+.echoes-hud {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+        0 max(0.75rem, env(safe-area-inset-left));
+    pointer-events: none; /* Never blocks steering, swipes or pinch-zoom */
+    visibility: hidden;   /* Revealed by HudOverlay once gameplay unlocks */
+    opacity: 0;
+    color: #fff;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.echoes-hud__depth {
+    margin: 0;
+    /* Same line box height as the buttons so the label centers on the button row */
+    line-height: 3rem;
+    font-size: 1.6rem;
+    letter-spacing: 0.15em;
+    text-shadow: 0 0 10px rgba(50, 221, 255, 0.5), 0 0 3px #000;
+    opacity: 0.55;
+}
+
+.echoes-hud__actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.echoes-hud__btn {
+    box-sizing: border-box;
+    width: 3rem;
+    height: 3rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    cursor: pointer;
+    background: rgba(8, 10, 18, 0.6);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-radius: 50%;
+    opacity: 0.7;
+    pointer-events: auto; /* The only interactive parts of the HUD */
+    touch-action: manipulation;
+    transition: border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.echoes-hud__btn svg {
+    width: 1.5rem;
+    height: 1.5rem;
+}
+
+.echoes-hud__btn[aria-pressed='true'] {
+    color: rgba(255, 255, 255, 0.55);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+@media (hover: hover) {
+    .echoes-hud__btn:hover { border-color: rgba(255, 255, 255, 0.6); opacity: 1; }
+}
+
+.echoes-hud__btn:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .echoes-hud__btn { transition: none; }
+}

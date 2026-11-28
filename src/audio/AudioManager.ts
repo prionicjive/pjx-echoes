@@ -155,13 +155,38 @@ export class AudioManager {
      */
     enableMusic(fadeInSeconds = 0): void {
         this.musicAllowed = true;
-        if (fadeInSeconds > 0 && !this.music?.playing()) {
+        // Fade in from silence when starting cold or resuming after suspendMusic() (level 0)
+        if (fadeInSeconds > 0 && (!this.music?.playing() || this.duck.level < 1)) {
             this.duckTween?.kill();
             this.duck.level = 0;
             this.applyMusicVolume();
             this.tweenDuck(1, fadeInSeconds);
         }
         this.startMusic();
+    }
+
+    /**
+     * Fades the music out and pauses it (intro re-opened mid-session). Music stays gated off
+     * (`musicAllowed = false`) so the visibility handler and gesture retries can't restart it
+     * behind the menu; the next enableMusic() (Play) resumes it.
+     */
+    suspendMusic(fadeSeconds = 0.4): void {
+        this.musicAllowed = false;
+        this.duckTween?.kill();
+        this.duckTween = gsap.to(this.duck, {
+            level: 0,
+            duration: fadeSeconds,
+            ease: 'power1.inOut',
+            onUpdate: () => this.applyMusicVolume(),
+            onComplete: () => {
+                if (this.musicAllowed) return; // Resumed before the fade finished
+                try {
+                    if (this.music?.playing()) this.music.pause();
+                } catch {
+                    // Never let audio take the game down.
+                }
+            },
+        });
     }
 
     /** Starts (or resumes) the background music. Needs enableMusic() and a prior user gesture; otherwise a no-op. */

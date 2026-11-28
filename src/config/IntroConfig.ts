@@ -9,6 +9,8 @@ export const IntroConfig = {
     playLabel: 'Play',
     /** Shown instead of playLabel once the player has completed at least one level ("Continue — Depth N"). */
     continueLabel: 'Continue — Depth',
+    /** Play label when the intro is re-opened mid-cave from the HUD (the cave is NOT reset). */
+    resumeLabel: 'Resume — Depth',
     keyboardHint: 'Press Enter or Space',
 
     muteLabel: 'Mute sound',

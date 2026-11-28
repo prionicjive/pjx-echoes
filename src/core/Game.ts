@@ -10,6 +10,7 @@ import { Config } from '../config/Config.ts';
 import { World } from './World.ts';
 import { TransitionOverlay } from './TransitionOverlay.ts';
 import { IntroOverlay } from './IntroOverlay.ts';
+import { HudOverlay } from './HudOverlay.ts';
 import { SkinManager } from './SkinManager.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
 
@@ -18,6 +19,7 @@ export class Game {
     private world: World | null = null;
     private overlay: TransitionOverlay | null = null;
     private intro: IntroOverlay | null = null;
+    private hud: HudOverlay | null = null;
 
     constructor() {}
 
@@ -69,6 +71,29 @@ export class Game {
             () => this.handlePlay()
         );
         void this.overlay.hide(Config.Intro.underlayFadeDuration);
+        void this.intro.reveal();
+
+        // In-game HUD: starts hidden; shown only while input is unlocked (so never over the
+        // intro or a level transition). The depth is refreshed while it is hidden.
+        this.hud = new HudOverlay(SkinManager.instance.getLevelsCompleted() + 1, () => this.openTitle());
+        this.world.onInputLockChanged(locked => {
+            if (!locked) this.hud?.setDepth(SkinManager.instance.getLevelsCompleted() + 1);
+            this.hud?.setVisible(!locked);
+        });
+    }
+
+    /**
+     * HUD Title/Skins button: re-opens the intro over the current (frozen) cave. Input is locked and
+     * physics held by the world, the music fades out, and Play resumes the SAME cave via handlePlay().
+     */
+    private openTitle() {
+        if (this.intro || !this.world?.pauseForMenu()) return;
+        AudioManager.instance.suspendMusic();
+        this.intro = new IntroOverlay(
+            SkinManager.instance.getLevelsCompleted() + 1,
+            () => this.handlePlay(),
+            true
+        );
         void this.intro.reveal();
     }
 

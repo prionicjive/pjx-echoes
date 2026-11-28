@@ -8,10 +8,10 @@ import { AudioManager } from '../audio/AudioManager';
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
 // Static, trusted markup (no user data); 24x24 viewBox, drawn with currentColor.
-const ICON_SOUND_ON =
+export const ICON_SOUND_ON =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/>' +
     '<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const ICON_SOUND_OFF =
+export const ICON_SOUND_OFF =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/>' +
     '<path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 
@@ -52,7 +52,11 @@ export class IntroOverlay {
     private tween: gsap.core.Timeline | null = null;
     private unsubscribeMute: (() => void) | null = null;
 
-    constructor(depth: number, private readonly onPlay: () => void) {
+    /**
+     * @param resume True when re-opened mid-cave from the HUD: Play then reads "Resume — Depth N"
+     *               (the current cave continues; it is not regenerated).
+     */
+    constructor(depth: number, private readonly onPlay: () => void, resume = false) {
         const C = Config.Intro;
 
         this.root = el('div', 'echoes-intro');
@@ -80,8 +84,9 @@ export class IntroOverlay {
         }
         skinsWrap.append(skinsLabel, skins);
 
-        this.playBtn = el('button', 'echoes-intro__play echoes-intro__item',
-            SkinManager.instance.getLevelsCompleted() > 0 ? `${C.continueLabel} ${depth}` : C.playLabel);
+        const playText = resume ? `${C.resumeLabel} ${depth}`
+            : SkinManager.instance.getLevelsCompleted() > 0 ? `${C.continueLabel} ${depth}` : C.playLabel;
+        this.playBtn = el('button', 'echoes-intro__play echoes-intro__item', playText);
         this.playBtn.type = 'button';
         this.playBtn.addEventListener('click', () => this.play());
 

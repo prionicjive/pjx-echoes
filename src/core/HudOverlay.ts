@@ -23,6 +23,9 @@ const ICON_TITLE =
 export class HudOverlay {
     private readonly root: HTMLDivElement;
     private readonly depthEl: HTMLParagraphElement;
+    private readonly pipsEl: HTMLDivElement;
+    private pips: HTMLSpanElement[] = [];
+    private pipsFilled = 0;
     private readonly muteBtn: HTMLButtonElement;
     private readonly titleBtn: HTMLButtonElement;
     private readonly unsubscribeMute: () => void;
@@ -42,6 +45,16 @@ export class HudOverlay {
         this.depthEl.setAttribute('aria-live', 'off');
         this.setDepth(depth);
 
+        this.pipsEl = document.createElement('div');
+        this.pipsEl.className = 'echoes-hud__pips';
+        this.pipsEl.setAttribute('aria-hidden', 'true');
+        this.pipsEl.style.display = 'none';
+        this.pipsEl.style.setProperty('--pip-color', C.pipColor);
+
+        const left = document.createElement('div');
+        left.className = 'echoes-hud__left';
+        left.append(this.depthEl, this.pipsEl);
+
         const actions = document.createElement('div');
         actions.className = 'echoes-hud__actions';
 
@@ -54,7 +67,7 @@ export class HudOverlay {
         this.titleBtn.addEventListener('click', () => this.onTitle());
 
         actions.append(this.muteBtn, this.titleBtn);
-        this.root.append(this.depthEl, actions);
+        this.root.append(left, actions);
         document.body.appendChild(this.root);
 
         this.renderMute(AudioManager.instance.isMuted());
@@ -64,6 +77,53 @@ export class HudOverlay {
 
     setDepth(depth: number) {
         this.depthEl.textContent = `${Config.Hud.depthLabel} ${depth}`;
+    }
+
+    /**
+     * Sentry progress pips under the depth label. `target <= 0` hides the row. A change of target
+     * (new cave) rebuilds the row; otherwise newly collected pips fill with a GSAP tween and the
+     * row pulses once when the last pip completes.
+     */
+    setSentryProgress(collected: number, target: number) {
+        const C = Config.Hud;
+        if (target <= 0) {
+            this.clearPips();
+            this.pipsEl.style.display = 'none';
+            return;
+        }
+        if (this.pips.length !== target || collected < this.pipsFilled) {
+            this.clearPips();
+            for (let i = 0; i < target; i++) {
+                const pip = document.createElement('span');
+                pip.className = 'echoes-hud__pip';
+                this.pips.push(pip);
+                this.pipsEl.appendChild(pip);
+            }
+        }
+        this.pipsEl.style.display = 'flex';
+
+        for (let i = this.pipsFilled; i < Math.min(collected, target); i++) {
+            gsap.to(this.pips[i], {
+                '--fill': 1, scale: 1.35, duration: C.pipFillDuration, ease: 'back.out(2)',
+                onComplete: () => { gsap.to(this.pips[i], { scale: 1, duration: 0.25 }); },
+            });
+        }
+        this.pipsFilled = Math.min(collected, target);
+
+        if (this.pipsFilled >= target) {
+            gsap.fromTo(this.pipsEl,
+                { filter: 'drop-shadow(0 0 2px var(--pip-color))' },
+                { filter: 'drop-shadow(0 0 14px var(--pip-color))', duration: C.pipCompleteDuration / 2,
+                  yoyo: true, repeat: 1, ease: 'sine.inOut', clearProps: 'filter' });
+        }
+    }
+
+    private clearPips() {
+        gsap.killTweensOf(this.pipsEl);
+        for (const pip of this.pips) gsap.killTweensOf(pip);
+        this.pips = [];
+        this.pipsFilled = 0;
+        this.pipsEl.replaceChildren();
     }
 
     /** Fades the HUD in/out. Hidden means visibility: hidden, so the buttons can't be tapped either. */
@@ -88,6 +148,7 @@ export class HudOverlay {
 
     destroy() {
         this.unsubscribeMute();
+        this.clearPips();
         this.tween?.kill();
         this.root.remove();
     }

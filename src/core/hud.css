@@ -23,6 +23,32 @@
     -webkit-tap-highlight-color: transparent;
 }
 
+.echoes-hud__left {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+/* Sentry progress pips: dim purple rings that fill as Sentries are collected */
+.echoes-hud__pips {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: -0.4rem;
+    padding-left: 0.1rem;
+}
+
+.echoes-hud__pip {
+    --fill: 0;
+    box-sizing: border-box;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    border: 2px solid var(--pip-color);
+    opacity: calc(0.45 + var(--fill) * 0.55);
+    background: color-mix(in srgb, var(--pip-color) calc(var(--fill) * 100%), transparent);
+    box-shadow: 0 0 calc(var(--fill) * 10px) var(--pip-color);
+}
+
 .echoes-hud__depth {
     margin: 0;
     /* Same line box height as the buttons so the label centers on the button row */

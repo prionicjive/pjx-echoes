@@ -12,7 +12,12 @@ export const HudConfig = {
     fadeOutDuration: 0.25,
 
     /** Debug text is pushed below the HUD row (px) so the two never overlap. */
-    debugTextOffsetY: 56,
+    debugTextOffsetY: 84,
+
+    /** Sentry progress pips (under the depth label) */
+    pipColor: '#BB32FF',
+    pipFillDuration: 0.35,
+    pipCompleteDuration: 0.9,
 
     fontFamily: TransitionConfig.fontFamily,
 } as const;

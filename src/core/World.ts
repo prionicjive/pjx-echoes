@@ -12,6 +12,7 @@ import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
 import { LevelUtils } from '../utils/LevelUtils.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager.ts';
+import { MapRevealLayer } from '../lidar/MapRevealLayer.ts';
 import { DebugOverlay } from './DebugOverlay.ts';
 import { MaskingSystem } from './MaskingSystem.ts';
 import { CameraManager } from './CameraManager.ts';
@@ -46,6 +47,7 @@ export class World {
     private preEntitiesContainer!: PIXI.Container;
     private entitiesContainer!: PIXI.Container;
     private postEntitiesContainer!: PIXI.Container;
+    private mapRevealContainer!: PIXI.Container; // Glowy cave borders after the Sentry reward
     private lidarContainer!: PIXI.Container;
     private fgContainer!: PIXI.Container; // Final world container / layer
     private uiContainer!: PIXI.Container; // Added lastly to the stage directly
@@ -75,6 +77,12 @@ export class World {
 
     // LIDAR
     private lidarManager: LidarManager = new LidarManager();
+
+    // Sentry-collection reward (HUD pips + glowy-borders-only map reveal). Per cave, never persisted.
+    private mapRevealLayer!: MapRevealLayer;
+    private sentriesCollected = 0;
+    private sentryTarget = 0;
+    private sentryListener: ((collected: number, target: number) => void) | null = null;
 
     // Debug text
     private debugText!: PIXI.Text;
@@ -126,7 +134,8 @@ export class World {
                     SkinManager.instance.recordLevelCompleted();
                     AudioManager.instance.playSfx('exit');
                 }
-            }
+            },
+            () => this.onSentryCollected()
         );
 
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
@@ -212,7 +221,9 @@ export class World {
         this.preEntitiesContainer = new PIXI.Container();
         this.entitiesContainer = new PIXI.Container();
         this.postEntitiesContainer = new PIXI.Container();
+        this.mapRevealContainer = new PIXI.Container();
         this.lidarContainer = new PIXI.Container();
+        this.mapRevealLayer = new MapRevealLayer(this.mapRevealContainer);
         this.fgContainer = new PIXI.Container(); // Final world container / layer
         this.entityContainerGroup = new PIXI.Container(); // Groups pre/main/post entity containers for unified masking
         this.playerViewMask = new PIXI.Graphics();
@@ -346,6 +357,34 @@ export class World {
         this.inputLockListener?.(this.transitioning);
     }
 
+    /** Subscribe to Sentry progress (HUD pips). Fires on every pickup and on every new cave. */
+    onSentryProgress(cb: (collected: number, target: number) => void) {
+        this.sentryListener = cb;
+    }
+
+    getSentryProgress(): { collected: number; target: number } {
+        return { collected: this.sentriesCollected, target: this.sentryTarget };
+    }
+
+    private onSentryCollected() {
+        // Same guards as exit contacts: nothing counts while a transition is pending/running
+        if (this.transitioning || this.pendingReset) return;
+        if (this.sentryTarget <= 0 || this.sentriesCollected >= this.sentryTarget) return;
+
+        this.sentriesCollected++;
+        this.sentryListener?.(this.sentriesCollected, this.sentryTarget);
+
+        if (this.sentriesCollected >= this.sentryTarget) this.triggerMapReveal();
+    }
+
+    private triggerMapReveal() {
+        if (!this.level || !this.player?.body) return;
+        const pos = this.player.body.getPosition();
+        const ppm = Config.PixelsPerMeter;
+        this.mapRevealLayer.reveal(this.level.getEdgesList(), { x: pos.x * ppm, y: pos.y * ppm });
+        AudioManager.instance.playSfx('mapReveal');
+    }
+
     /** Depth of the cave being entered (levels completed so far + 1). */
     private currentDepth(): number {
         return SkinManager.instance.getLevelsCompleted() + 1;
@@ -415,6 +454,11 @@ export class World {
 
         // Remove all lights
         LightManager.instance.removeAllLights();
+
+        // Drop the map reveal (kills its tweens) and the Sentry progress for the next cave
+        this.mapRevealLayer.clear();
+        this.sentriesCollected = 0;
+        this.sentryTarget = 0;
 
         // Reset LIDAR state (clears active pulses/glows without destroying the Graphics object)
         this.lidarManager.reset();
@@ -486,6 +530,11 @@ export class World {
 
         // Instantly center camera on player to avoid an initial soft follow
         this.cameraManager.instantlyCenterCamera();
+
+        // Sentry target for this cave: configured value, clamped to the Sentries that spawned
+        this.sentriesCollected = 0;
+        this.sentryTarget = Math.min(Config.MapReveal.sentryTarget, this.level.getInitialSentryCount());
+        this.sentryListener?.(0, this.sentryTarget);
     }
 
     private tearDownEntities() {
@@ -531,6 +580,7 @@ export class World {
         // We may want lights off to start with
         this.lightsContainer.visible = Config.Debug.showLights;
         this.worldContainer.addChild(this.lightsContainer); 
+        this.worldContainer.addChild(this.mapRevealContainer); // Under LIDAR so pulses draw on top
         this.worldContainer.addChild(this.lidarContainer);
 
         // Group the three entity layers so a single mask can be applied to all of them

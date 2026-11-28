@@ -99,18 +99,58 @@ export class AudioManager {
     // ---- SFX -----------------------------------------------------------------------------
 
     playSfx(name: SfxName): void {
-        if (!this.gestureSeen || this.failed.has(`sfx:${name}`)) return;
+        if (!this.gestureSeen) return;
+        const failed = this.failed.has(`sfx:${name}`);
+        // The map-reveal chime is the one SFX with a synthesized fallback (no asset needed)
+        if (failed && name !== 'mapReveal') return;
 
         const def = Config.Audio.sfx[name];
         const now = performance.now();
         const last = this.lastPlayedAt.get(name);
         if (last !== undefined && now - last < def.minIntervalMs) return;
 
-        const howl = this.getSfx(name);
+        const howl = failed ? null : this.getSfx(name);
+        if (name === 'mapReveal' && (!howl || howl.state() !== 'loaded')) {
+            this.lastPlayedAt.set(name, now);
+            this.playSynthChime();
+            return;
+        }
         if (!howl) return;
         this.lastPlayedAt.set(name, now);
         try {
             howl.play();
+        } catch {
+            // Never let audio take the game down.
+        }
+    }
+
+    /**
+     * Fallback for the map-reveal reward: a short rising three-note sine arpeggio. Routed through
+     * Howler's master gain so mute and master volume apply. Any failure is silent.
+     */
+    private playSynthChime(): void {
+        try {
+            const ctx = Howler.ctx;
+            const out = Howler.masterGain;
+            if (!ctx || !out) return;
+            if (ctx.state === 'suspended') void ctx.resume();
+
+            const C = Config.MapReveal.chime;
+            const t0 = ctx.currentTime + 0.02;
+            C.notesHz.forEach((hz, i) => {
+                const start = t0 + i * C.noteSpacingSeconds;
+                const end = start + C.noteDurationSeconds;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = hz;
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.exponentialRampToValueAtTime(C.volume, start + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, end);
+                osc.connect(gain).connect(out);
+                osc.start(start);
+                osc.stop(end + 0.05);
+            });
         } catch {
             // Never let audio take the game down.
         }

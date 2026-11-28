@@ -71,6 +71,7 @@ export class Level implements LevelContext {
     private physicsManager: PhysicsManager;
     private containers: LevelContainers;
     private seed: string;
+    private initialSentryCount = 0;
 
     constructor(
         options: LevelOptions
@@ -134,6 +135,7 @@ export class Level implements LevelContext {
             [...options.entitiesOptions.sentryPositions], 
             this.containers
         );
+        this.initialSentryCount = this.sentries.length;
 
         // Lastly, create the player
         this.player = this.createPlayer(
@@ -497,6 +499,16 @@ export class Level implements LevelContext {
 
     getPlayer(): Player {
         return this.player!;
+    }
+
+    /** Number of Sentries this cave spawned with (drives the HUD pips / map-reveal target). */
+    getInitialSentryCount(): number {
+        return this.initialSentryCount;
+    }
+
+    /** True while the sentry is still live in this level (false once collected/destroyed). */
+    hasSentry(entity: BaseEntity): boolean {
+        return this.sentries.includes(entity as Sentry);
     }
 
     getSeed(): string {

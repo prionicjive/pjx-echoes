@@ -11,6 +11,8 @@ NOT in Safari/iOS. Missing files are fine: the game logs one warning and stays s
   sentry.mp3   Sentry pickup
   switch.mp3   Switch pressed (opens the exit gate)
   exit.mp3     Reached the exit
+  mapReveal.mp3  Sentry target reached, cave borders revealed (optional: a synthesized
+                 chime plays until this file exists)
 
 Volumes and throttle times: src/config/AudioConfig.ts
 Press ` in game to see audio status (which SFX failed to load).

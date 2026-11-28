@@ -5,7 +5,7 @@
 // browser supports (it does not fall back on a 404), so keep .mp3 first: it plays everywhere,
 // so dropping in only .mp3 files always works.
 
-export type SfxName = 'lidar' | 'bump' | 'torch' | 'anti' | 'sentry' | 'switch' | 'exit';
+export type SfxName = 'lidar' | 'bump' | 'torch' | 'anti' | 'sentry' | 'switch' | 'exit' | 'mapReveal';
 
 export interface SfxDef {
     src: readonly string[];
@@ -33,6 +33,8 @@ export const AudioConfig = {
         sentry: sfx('sentry', 0.4 , 100),
         switch: sfx('switch', 0.5, 250),
         exit: sfx('exit', 1.0, 1000),
+        // Optional: until mapReveal.mp3 loads, AudioManager plays a synthesized chime instead
+        mapReveal: sfx('mapReveal', 0.7, 1500),
     } satisfies Record<SfxName, SfxDef>,
 
     /** Wall bumps: ignored below this speed into the wall (m/s). Player max speed is ~7. */

@@ -15,15 +15,18 @@ export class CollisionDispatcher {
     private readonly preEntitiesContainer: PIXI.Container;
     private readonly onResetRequested: () => void;
     private readonly onLevelCompleted: () => void;
+    private readonly onSentryCollected: () => void;
 
     constructor(
         preEntitiesContainer: PIXI.Container,
         onResetRequested: () => void,
-        onLevelCompleted: () => void
+        onLevelCompleted: () => void,
+        onSentryCollected: () => void = () => {}
     ) {
         this.preEntitiesContainer = preEntitiesContainer;
         this.onResetRequested = onResetRequested;
         this.onLevelCompleted = onLevelCompleted;
+        this.onSentryCollected = onSentryCollected;
     }
 
     setPlayer(player: Player | null): void {
@@ -69,9 +72,12 @@ export class CollisionDispatcher {
         ) {
             const sentryData: EntityUserData = aData?.type === EntityType.Sentry ? aData : bData;
             if (sentryData.entity) {
+                // Dedupe: a repeat contact before removal must not count the same sentry twice
+                const firstPickup = this.level!.hasSentry(sentryData.entity);
                 AudioManager.instance.playSfx('sentry');
                 this.player!.onPickup(sentryData.type);
                 this.level!.gentlyDestroyEntity(sentryData.entity);
+                if (firstPickup) this.onSentryCollected();
             }
             // Disable contact to prevent sentry from physically reacting with the player
             contact.setEnabled(false);

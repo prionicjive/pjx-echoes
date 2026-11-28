@@ -9,6 +9,7 @@ import { TransitionConfig } from './TransitionConfig';
 import { AudioConfig } from './AudioConfig';
 import { IntroConfig } from './IntroConfig';
 import { HudConfig } from './HudConfig';
+import { MapRevealConfig } from './MapRevealConfig';
 
 export const Config = {
     PixelsPerMeter: 16, // How many pixels represent one physics meter
@@ -24,6 +25,7 @@ export const Config = {
     Audio: AudioConfig,
     Intro: IntroConfig,
     Hud: HudConfig,
+    MapReveal: MapRevealConfig,
 
     // Entity type identifiers and visual/physics constants
     Player: {

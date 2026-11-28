@@ -80,6 +80,10 @@ export class Game {
             if (!locked) this.hud?.setDepth(SkinManager.instance.getLevelsCompleted() + 1);
             this.hud?.setVisible(!locked);
         });
+        // Sentry pips: reset on every new cave, fill on pickups (initial state pulled once here)
+        const sentries = this.world.getSentryProgress();
+        this.hud.setSentryProgress(sentries.collected, sentries.target);
+        this.world.onSentryProgress((collected, target) => this.hud?.setSentryProgress(collected, target));
     }
 
     /**

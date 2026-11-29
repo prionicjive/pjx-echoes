@@ -68,6 +68,7 @@ export class Level implements LevelContext {
     private sentries: Sentry[];
     private edgesList: Segment[];
     private edgesBody: planck.Body | null = null;
+    private tilemapSprite: PIXI.Sprite | null = null;
     private dimensions: { width: number; height: number };
     private physicsWorld: planck.World;
     private physicsManager: PhysicsManager;
@@ -111,7 +112,7 @@ export class Level implements LevelContext {
 
         // Create each wall (If we determine that to be the case)
         if (Config.Debug.createVisibleWalls) {
-            this.createTilemap(
+            this.tilemapSprite = this.createTilemap(
                 [...options.entitiesOptions.wallPositions],
                 this.containers.levelGeometryContainer
             );
@@ -185,8 +186,8 @@ export class Level implements LevelContext {
         return { id, body, graphics: edgeGraphics }
     }
 
-    private createTilemap(positions: Point[], container: PIXI.Container): void {
-        if (positions.length === 0) return;
+    private createTilemap(positions: Point[], container: PIXI.Container): PIXI.Sprite | null {
+        if (positions.length === 0) return null;
     
         // 1. Calculate the bounds of all positions
         const bounds = positions.reduce((acc, pos) => ({
@@ -247,6 +248,12 @@ export class Level implements LevelContext {
         
         // 10. Add to container
         container.addChild(mapSprite);
+
+        // The per-tile sprites were only needed to bake the render texture.
+        // (children only: the shared wall Texture must stay alive)
+        tempContainer.destroy({ children: true });
+
+        return mapSprite;
     }
 
     private createPlayer(
@@ -473,6 +480,12 @@ export class Level implements LevelContext {
         if (this.edgesBody && this.edgesBody.getWorld()) {
             this.physicsManager.destroyBody(this.edgesBody);
             this.edgesBody = null;
+        }
+
+        // Destroy the baked wall tilemap and its RenderTexture (GPU memory)
+        if (this.tilemapSprite) {
+            this.tilemapSprite.destroy({ texture: true, textureSource: true });
+            this.tilemapSprite = null;
         }
 
         // Destroy all entities

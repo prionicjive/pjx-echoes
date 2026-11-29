@@ -8,13 +8,19 @@ Guidance for Claude Code (claude.ai/code) in this repo.
 
 ```
 npm run dev          # Vite dev server (http://localhost:5173)
-npm run check        # tsc --noEmit && npm run build (run before pushing; CI runs it too)
+npm run check        # tsc --noEmit && npm test && npm run build (run before pushing; CI runs it too)
+npm test             # Vitest, single run (pure Node, ~3s)
+npm run test:watch   # Vitest watch mode
 npm run build        # tsc && vite build
 npm run preview      # Preview production build
 npm run generate:og  # Regenerate public/og-image.png (see docs/build-and-deploy.md)
 ```
 
-No test runner yet. URL param `?seed=<string>` forces the first level's seed.
+URL param `?seed=<string>` forces the first level's seed.
+
+## Tests
+
+Vitest, Node environment, `src/**/*.test.ts` colocated with the code (type-checked by `tsc`, never bundled). Pure logic only: no PIXI renderer, Planck stepping, DOM or audio. `src/testing/` holds test helpers (cave builder). Golden pins are inline snapshots: if generation changes on purpose, review the diff and run `npx vitest run -u`. The Depth 1 guardrail test fails when Depth 1 tuning changes: re-verify `OG_SEED` in `scripts/generate-og.mjs`. Extract pure parsing out of PIXI-heavy modules (see `level/AsciiRoom.ts`) rather than mocking PIXI.
 
 ## Layout
 

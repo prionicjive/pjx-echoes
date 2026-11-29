@@ -28,7 +28,9 @@ import { Switch } from '../entities/Switch';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { ExitGroup } from './ExitGroup';
 import { LidarManager } from '../lidar/LidarManager';
-import { buildCaveContours } from '../utils/CaveContourUtils';
+import type { ContourGeometry } from '../utils/CaveContourUtils';
+import { toPlanckSegments } from '../utils/ContourAdapters';
+import { LightCollisionData, createLightCollisionData } from '../utils/SpatialGrid';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { ColorUtils } from '../utils/ColorUtils';
 
@@ -37,7 +39,10 @@ export interface LevelOptions {
     physicsWorld: planck.World;
     physicsManager: PhysicsManager;
     containers: LevelContainers;
-    edgesList: Segment[];
+    /** Smooth contour tessellation: drives physics, lights, LIDAR and map reveal. */
+    contours: ContourGeometry;
+    /** Original blocky merged edges (debug wireframe only). */
+    blockyEdges: Segment[];
     entitiesOptions: LevelSkeleton;
     seed: string;
     lidarManager: LidarManager;
@@ -68,11 +73,13 @@ export class Level implements LevelContext {
     private antiEntities: Anti[];
     private sentries: Sentry[];
     private edgesList: Segment[];
+    private blockyEdgesList: Segment[];
+    private contours: ContourGeometry;
+    private lightCollision: LightCollisionData;
     private edgesBody: planck.Body | null = null;
     private tilemapSprite: PIXI.Sprite | null = null;
     private blockyEdgeGraphics: PIXI.Graphics | null = null;
     private contourGraphics: PIXI.Graphics | null = null;
-    private wallPositions: Point[] = [];
     private dimensions: { width: number; height: number };
     private physicsWorld: planck.World;
     private physicsManager: PhysicsManager;
@@ -84,7 +91,10 @@ export class Level implements LevelContext {
         options: LevelOptions
     ) {
         // Store LevelContext related things
-        this.edgesList = options.edgesList;
+        this.contours = options.contours;
+        this.edgesList = toPlanckSegments(options.contours.edges);
+        this.blockyEdgesList = options.blockyEdges;
+        this.lightCollision = createLightCollisionData(this.edgesList);
         this.physicsWorld = options.physicsWorld;
         this.physicsManager = options.physicsManager;
         this.lidarManager = options.lidarManager;
@@ -111,7 +121,6 @@ export class Level implements LevelContext {
         this.sentries = [];
 
         // Create the edges collision data and (optionally) render it
-        this.wallPositions = options.entitiesOptions.wallPositions;
         const { body: edgesBody, graphics: edgeGraphics } = this.createLevelEdges(options.physicsWorld, this.containers.levelGeometryContainer);
         this.edgesBody = edgesBody;
         this.blockyEdgeGraphics = edgeGraphics;
@@ -163,7 +172,7 @@ export class Level implements LevelContext {
             // Also, while iterating, draw the edges of the walls
             edgeGraphics = new PIXI.Graphics();
             
-            for (const edge of this.edgesList){
+            for (const edge of this.blockyEdgesList){
                 edgeGraphics.moveTo(edge.a.x * Config.PixelsPerMeter, edge.a.y * Config.PixelsPerMeter);
                 edgeGraphics.lineTo(edge.b.x * Config.PixelsPerMeter, edge.b.y * Config.PixelsPerMeter);
                 edgeGraphics.stroke({width:Config.Edges.thickness, color: Config.Edges.color});
@@ -176,8 +185,9 @@ export class Level implements LevelContext {
         // Create single body and multiple fixtures for all the edges of the level
         const id = EntityUtils.generateRandomId(BodyType.Edges);
 
-        const body = PhysicsUtils.createChainsBodyFromEdges(world, { 
-            edges: this.edgesList, 
+        // One closed chain per smooth contour loop (ghost-vertex smoothing at every joint)
+        const body = PhysicsUtils.createChainsBodyFromLoops(world, { 
+            loops: this.contours.loops, 
             edgeFixture: {
                 restitution: Config.Physics.Edge.restitution,
                 friction: 0,
@@ -213,9 +223,7 @@ export class Level implements LevelContext {
     }
 
     private createContourWireframe(): PIXI.Graphics {
-        const grid = Array.from({ length: this.dimensions.height }, () => Array<number>(this.dimensions.width).fill(0));
-        for (const p of this.wallPositions) grid[p.y][p.x] = 1;
-        const { edges, loops } = buildCaveContours(grid, { tileSize: 1, ...Config.Contour });
+        const { edges, loops } = this.contours;
         const ppm = Config.PixelsPerMeter;
 
         const g = new PIXI.Graphics();
@@ -310,7 +318,7 @@ export class Level implements LevelContext {
                 containerForParticleEffects: containers.preEntitiesContainer
             },
             levelContext: this,
-            onFireLidar: (origin) => this.lidarManager.fire(origin, this.getEdgesList()),
+            onFireLidar: (origin) => this.lidarManager.fire(origin, this.getLightCollision()),
         });
 
         return entity;
@@ -612,6 +620,10 @@ export class Level implements LevelContext {
 
     getEdgesList(): Segment[] {
         return this.edgesList;
+    }
+
+    getLightCollision(): LightCollisionData {
+        return this.lightCollision;
     }
     
     getPhysicsWorld(): planck.World {

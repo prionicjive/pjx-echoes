@@ -26,7 +26,7 @@ export class Sentry extends BaseEntity {
         // Create the light
         const light = EntitiesConfig.Sentry.light ? new DynamicLight(
             {...body.getPosition()},
-            options.levelContext.getEdgesList(),
+            options.levelContext.getLightCollision(),
             { ...EntitiesConfig.Sentry.light! },
         ) : undefined;
 

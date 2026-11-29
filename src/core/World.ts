@@ -211,6 +211,7 @@ export class World {
                     maskUpdateTime: this.maskingSystem.getMaskUpdateTime(),
                     lightRenderTime: this.lightRenderPipeline.getLightRenderTime(),
                     activeLightCount: ls.activeLightCount,
+                    culledLightCount: ls.culledLightCount,
                     avgSegmentsPerLight: ls.avgSegmentsPerLight,
                     maxSegmentsPerLight: ls.maxSegmentsPerLight,
                     totalRaySegmentTests: ls.totalRaySegmentTests,

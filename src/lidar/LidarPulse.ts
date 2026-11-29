@@ -2,7 +2,9 @@ import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
 import { LidarConfig } from '../config/LidarConfig';
 import { CollisionUtils } from '../utils/CollisionUtils';
+import { LightUtils } from '../utils/LightUtils';
 import { Point, Segment } from '../utils/types';
+import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
 import { EdgeGlowSegment } from './EdgeGlowSegment';
 
 interface RayHit {
@@ -34,13 +36,13 @@ export class LidarPulse {
     // Arc rendering
     private arcGraphics: PIXI.Graphics;
 
-    constructor(origin: Point, edges: Segment[]) {
+    constructor(origin: Point, collision: LightCollisionData) {
         this.origin = { ...origin };
         this.arcGraphics = new PIXI.Graphics();
         this.arcGraphics.blendMode = 'add';
 
         // One-time raycasting at construction
-        this.rayData = this.castAllRays(edges);
+        this.rayData = this.castAllRays(collision);
 
         // Group consecutive same-segment hits into EdgeGlowSegments
         this.pendingGlows = this.buildEdgeGlowSegments();
@@ -49,43 +51,42 @@ export class LidarPulse {
 
     // ─── One-time raycasting ────────────────────────────────────────────
 
-    private castAllRays(edges: Segment[]): RayHit[] {
+    private castAllRays(collision: LightCollisionData): RayHit[] {
         const maxR = LidarConfig.maxRadius;
         const numRays = LidarConfig.numRays;
         const ox = this.origin.x;
         const oy = this.origin.y;
 
-        const bounds = {
-            minX: ox - maxR, maxX: ox + maxR,
-            minY: oy - maxR, maxY: oy + maxR,
-        };
-        const nearbyEdges = edges.filter(seg => CollisionUtils.isSegmentInBounds(seg, bounds));
+        const nearbyEdges: Segment[] = [];
+        const nearbyCount = gatherNearbySegments(
+            collision,
+            { minX: ox - maxR, maxX: ox + maxR, minY: oy - maxR, maxY: oy + maxR },
+            nearbyEdges
+        );
 
+        const dirs = LightUtils.getRayDirections(numRays);
         const results: RayHit[] = [];
 
         for (let i = 0; i < numRays; i++) {
-            const angle = (i / numRays) * Math.PI * 2;
-            const dx = Math.cos(angle);
-            const dy = Math.sin(angle);
-            const ray = { start: { x: ox, y: oy }, direction: { x: dx, y: dy } };
+            const dx = dirs[i * 2];
+            const dy = dirs[i * 2 + 1];
 
             let closestDist = maxR;
-            let closestPoint: Point = { x: ox + dx * maxR, y: oy + dy * maxR };
             let closestSeg: Segment | null = null;
 
-            for (const seg of nearbyEdges) {
-                const hit = CollisionUtils.getRaySegmentIntersection(ray, seg, maxR);
-                if (hit && hit.distance < closestDist) {
-                    closestDist = hit.distance;
-                    closestPoint = hit.point;
+            for (let s = 0; s < nearbyCount; s++) {
+                const seg = nearbyEdges[s];
+                const t = CollisionUtils.raySegmentT(ox, oy, dx, dy, seg.a.x, seg.a.y, seg.b.x, seg.b.y, closestDist);
+                if (t >= 0 && t < closestDist) {
+                    closestDist = t;
                     closestSeg = seg;
                 }
             }
 
             results.push({
-                angle,
+                angle: (i / numRays) * Math.PI * 2,
                 hitDistance: closestDist,
-                hitPoint: closestPoint,
+                hitPoint: { x: ox + dx * closestDist, y: oy + dy * closestDist },
                 hitSegment: closestSeg,
             });
         }

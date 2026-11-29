@@ -23,7 +23,7 @@ export class Torch extends BaseEntity {
         // Construct a static light
         const light = new StaticLight(
             center,
-            options.levelContext.getEdgesList(),
+            options.levelContext.getLightCollision(),
             { ...EntitiesConfig.Torch.light! }
         );
 

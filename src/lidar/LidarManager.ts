@@ -1,7 +1,8 @@
 import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
 import { LidarConfig } from '../config/LidarConfig';
-import { Point, Segment } from '../utils/types';
+import { Point } from '../utils/types';
+import type { LightCollisionData } from '../utils/SpatialGrid';
 import { EdgeGlowSegment } from './EdgeGlowSegment';
 import { LidarPulse } from './LidarPulse';
 
@@ -26,7 +27,7 @@ export class LidarManager {
      * Attempt to fire a new LIDAR pulse from the given origin.
      * No-ops if a pulse is already active or cooldown hasn't elapsed.
      */
-    fire(origin: Point, edges: Segment[]): void {
+    fire(origin: Point, collision: LightCollisionData): void {
         if (this.activePulse && !this.activePulse.isDead()) return;
         if (this.cooldownTimer > 0) return;
 
@@ -36,7 +37,7 @@ export class LidarManager {
             this.activePulse = null;
         }
 
-        this.activePulse = new LidarPulse(origin, edges);
+        this.activePulse = new LidarPulse(origin, collision);
         this.cooldownTimer = LidarConfig.cooldown;
         this.onFired?.();
     }

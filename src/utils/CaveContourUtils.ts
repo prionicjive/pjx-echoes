@@ -14,6 +14,8 @@ export type ContourPiece =
 
 export interface ContourLoop {
     pieces: ContourPiece[];
+    /** Tessellated ring vertices in travel order (closed implicitly: last edge returns to vertices[0]). Feeds Planck chains. */
+    vertices: Pt[];
     /** Shoelace area of the tessellated loop. Sign depends on loop nesting (outer vs. hole), see tests. */
     signedArea: number;
 }
@@ -160,7 +162,7 @@ function buildLoop(corners: Array<[number, number]>, opts: ContourOptions): { lo
             last = next;
         }
     }
-    return { loop: { pieces, signedArea: signedArea(flat) }, segs };
+    return { loop: { pieces, vertices: flat, signedArea: signedArea(flat) }, segs };
 }
 
 /** Grid (1 = wall, 0 = open) -> smooth closed wall contours. Deterministic and side-effect free. */

@@ -82,3 +82,28 @@ describe('isSegmentInBounds', () => {
         expect(CollisionUtils.isSegmentInBounds(seg(2, 12, 8, 15), bounds)).toBe(false);
     });
 });
+
+describe('raySegmentT', () => {
+    it('returns the distance for a hit and -1 for every kind of miss', () => {
+        expect(CollisionUtils.raySegmentT(0, 0, 1, 0, 5, -2, 5, 2, Infinity)).toBeCloseTo(5);
+        expect(CollisionUtils.raySegmentT(0, 0, 1, 0, 5, -2, 5, 2, 4.9)).toBe(-1);   // beyond maxT
+        expect(CollisionUtils.raySegmentT(0, 0, 1, 0, -5, -2, -5, 2, Infinity)).toBe(-1); // behind
+        expect(CollisionUtils.raySegmentT(0, 0, 1, 0, 5, 1, 5, 3, Infinity)).toBe(-1);    // off the segment
+        expect(CollisionUtils.raySegmentT(0, 0, 1, 0, 2, 1, 8, 1, Infinity)).toBe(-1);    // parallel
+        expect(CollisionUtils.raySegmentT(0, 0, 1, 0, 5, 0, 5, 0, Infinity)).toBe(-1);    // degenerate segment
+        expect(CollisionUtils.raySegmentT(0, 0, 0, 0, 5, -1, 5, 1, Infinity)).toBe(-1);   // zero direction
+    });
+
+    it('agrees with the object wrapper on random rays and segments', () => {
+        let seed = 7;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < 500; i++) {
+            const ang = rnd() * Math.PI * 2;
+            const r = ray(rnd() * 10, rnd() * 10, Math.cos(ang), Math.sin(ang));
+            const s = seg(rnd() * 10, rnd() * 10, rnd() * 10, rnd() * 10);
+            const t = CollisionUtils.raySegmentT(r.start.x, r.start.y, r.direction.x, r.direction.y, s.a.x, s.a.y, s.b.x, s.b.y, 20);
+            const hit = CollisionUtils.getRaySegmentIntersection(r, s, 20);
+            expect(hit ? hit.distance : -1).toBe(t);
+        }
+    });
+});

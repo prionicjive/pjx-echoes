@@ -1,5 +1,6 @@
 import * as planck from 'planck';
 import { Segment } from './types';
+import type { ContourLoop } from './CaveContourUtils';
 
 export interface CreateBodyOptions {
     type?: planck.BodyType; // 'static', 'dynamic', etc.
@@ -85,74 +86,45 @@ export class PhysicsUtils {
         return body;
     }
 
-    static createChainsBodyFromEdges(
+    /**
+     * One closed Planck chain per contour loop. Loops are already ordered, closed and consistently wound
+     * (wall on the right), so no segment re-grouping is needed (an O(n^2) segment search does not scale
+     * to the 5x denser rounded contours). Vertices are the loop's piece start points; Planck
+     * closes the ring and adds ghost-vertex smoothing at each joint.
+     */
+    static createChainsBodyFromLoops(
         world: planck.World,
-        options: CreateLevelEdgesBodyOptions
+        options: { loops: ContourLoop[]; edgeFixture: planck.FixtureOpt }
     ): planck.Body {
         const body = world.createBody();
-    
-        // Group edges into continuous chains
-        const chains = this.groupEdgesIntoChains(options.edges);
-    
-        for (const chain of chains) {
-            // Detect if closed (first and last points are equal)
-            const isClosed = this.pointsEqual(chain[0], chain[chain.length - 1]);
-            // Remove duplicate endpoint for closed loop (Planck expects N unique points)
-            const vertices = isClosed ? chain.slice(0, -1) : chain;
-            body.createFixture(planck.Chain(vertices, isClosed), options.edgeFixture);
+        for (const vertices of PhysicsUtils.loopsToVertexRings(options.loops)) {
+            body.createFixture(planck.Chain(vertices, true), options.edgeFixture);
         }
-    
         return body;
     }
 
-    
-    static pointsEqual(a: planck.Vec2, b: planck.Vec2): boolean {
-        const EPSILON = 1e-6;
-        return Math.abs(a.x - b.x) < EPSILON && Math.abs(a.y - b.y) < EPSILON;
-    }
-
-    static groupEdgesIntoChains(
-        edges: Segment[]
-    ): planck.Vec2[][] {
-        const unused = edges.slice();
-        const chains: planck.Vec2[][] = [];
-
-        while (unused.length > 0) {
-            // Start a new chain with any edge
-            const edge = unused.pop()!;
-            let chain = [edge.a, edge.b];
-
-            let extended = true;
-            while (extended) {
-                extended = false;
-                for (let i = 0; i < unused.length; i++) {
-                    const next = unused[i];
-                    if (this.pointsEqual(chain[chain.length - 1], next.a)) {
-                        chain.push(next.b);
-                        unused.splice(i, 1);
-                        extended = true;
-                        break;
-                    } else if (this.pointsEqual(chain[chain.length - 1], next.b)) {
-                        chain.push(next.a);
-                        unused.splice(i, 1);
-                        extended = true;
-                        break;
-                    } else if (this.pointsEqual(chain[0], next.a)) {
-                        chain.unshift(next.b);
-                        unused.splice(i, 1);
-                        extended = true;
-                        break;
-                    } else if (this.pointsEqual(chain[0], next.b)) {
-                        chain.unshift(next.a);
-                        unused.splice(i, 1);
-                        extended = true;
-                        break;
-                    }
-                }
+    /**
+     * Ring vertices per loop, dropping any vertex closer than Planck's linearSlop to its predecessor (or, for the
+     * last one, to the first): Planck asserts on shorter chain edges. Contours at default tuning never hit this.
+     */
+    static loopsToVertexRings(loops: ContourLoop[]): planck.Vec2[][] {
+        const minDistSq = planck.Settings.linearSlop * planck.Settings.linearSlop;
+        const rings: planck.Vec2[][] = [];
+        for (const loop of loops) {
+            const ring: planck.Vec2[] = [];
+            for (const p of loop.vertices) {
+                const last = ring[ring.length - 1];
+                if (last && (p.x - last.x) ** 2 + (p.y - last.y) ** 2 < minDistSq) continue;
+                ring.push(new planck.Vec2(p.x, p.y));
             }
-            chains.push(chain);
+            while (ring.length > 1) {
+                const first = ring[0], last = ring[ring.length - 1];
+                if ((first.x - last.x) ** 2 + (first.y - last.y) ** 2 >= minDistSq) break;
+                ring.pop();
+            }
+            if (ring.length >= 3) rings.push(ring);
         }
-        return chains;
+        return rings;
     }
 
     static calculateForceVector(startPos: planck.Vec2, endPos: planck.Vec2, forceFactor: number = 1): planck.Vec2 {

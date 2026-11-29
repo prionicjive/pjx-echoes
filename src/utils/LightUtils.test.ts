@@ -1,51 +1,99 @@
 import { describe, expect, it } from 'vitest';
 import { LightUtils } from './LightUtils';
+import { CollisionUtils } from './CollisionUtils';
 import type { Segment } from './types';
 
 const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } }) as Segment;
 const box = (x0: number, y0: number, x1: number, y1: number) => [
     seg(x0, y0, x1, y0), seg(x1, y0, x1, y1), seg(x1, y1, x0, y1), seg(x0, y1, x0, y0),
 ];
-const dist = (p: { x: number; y: number }, o: { x: number; y: number }) => Math.hypot(p.x - o.x, p.y - o.y);
+
+type P = { x: number; y: number };
+/** Runs the buffer-based builder and returns the fan as [{x, y}] for readable assertions. */
+function fan(origin: P, segs: Segment[], numRays: number, radius: number): P[] {
+    const out = new Float32Array(numRays * 2);
+    const n = LightUtils.buildLightPolygon(origin.x, origin.y, segs, segs.length, numRays, radius, out);
+    return Array.from({ length: n }, (_, i) => ({ x: out[i * 2], y: out[i * 2 + 1] }));
+}
+const dist = (p: P, o: P) => Math.hypot(p.x - o.x, p.y - o.y);
 
 describe('buildLightPolygon', () => {
     const origin = { x: 5, y: 5 };
 
-    it('returns one point per ray in ascending angle order', () => {
-        const poly = LightUtils.buildLightPolygon(origin, box(0, 0, 10, 10), 8, 100);
+    it('writes one vertex per ray in ascending angle order (radial fan)', () => {
+        const poly = fan(origin, box(0, 0, 10, 10), 8, 100);
         expect(poly).toHaveLength(8);
-        expect(poly.map(p => p.angle)).toEqual(poly.map((_, i) => (i / 8) * Math.PI * 2));
+        poly.forEach((p, i) => {
+            const expected = (i / 8) * Math.PI * 2;
+            const angle = (Math.atan2(p.y - origin.y, p.x - origin.x) + Math.PI * 2) % (Math.PI * 2);
+            expect(angle).toBeCloseTo(expected, 4);
+        });
     });
 
     it('empty centred box: axis rays hit the walls 5m away, diagonals at 5*sqrt2', () => {
-        const poly = LightUtils.buildLightPolygon(origin, box(0, 0, 10, 10), 8, 100);
+        const poly = fan(origin, box(0, 0, 10, 10), 8, 100);
         poly.forEach((p, i) => {
-            const expected = i % 2 === 0 ? 5 : 5 * Math.SQRT2;
-            expect(dist(p.point, origin)).toBeCloseTo(expected, 6);
+            expect(dist(p, origin)).toBeCloseTo(i % 2 === 0 ? 5 : 5 * Math.SQRT2, 4);
         });
-        expect(poly[0].point.x).toBeCloseTo(10);
-        expect(poly[2].point.y).toBeCloseTo(10);
-        expect(poly[4].point.x).toBeCloseTo(0);
-        expect(poly[6].point.y).toBeCloseTo(0);
+        expect(poly[0].x).toBeCloseTo(10, 4);
+        expect(poly[2].y).toBeCloseTo(10, 4);
+        expect(poly[4].x).toBeCloseTo(0, 4);
+        expect(poly[6].y).toBeCloseTo(0, 4);
     });
 
     it('caps at lightRadius when walls are farther away', () => {
-        const poly = LightUtils.buildLightPolygon(origin, box(-100, -100, 100, 100), 16, 3);
-        for (const p of poly) expect(dist(p.point, origin)).toBeCloseTo(3, 6);
+        for (const p of fan(origin, box(-100, -100, 100, 100), 16, 3)) expect(dist(p, origin)).toBeCloseTo(3, 4);
     });
 
     it('with no segments every point sits on the radius circle', () => {
-        const poly = LightUtils.buildLightPolygon(origin, [], 4, 2);
-        expect(poly[0].point).toEqual({ x: 7, y: 5 });
-        expect(poly[1].point.y).toBeCloseTo(7);
+        const poly = fan(origin, [], 4, 2);
+        expect(poly[0].x).toBeCloseTo(7, 4);
+        expect(poly[0].y).toBeCloseTo(5, 4);
+        expect(poly[1].y).toBeCloseTo(7, 4);
     });
 
     it('an interior occluder shortens only the shadowed ray', () => {
-        // Wall at x=7 spanning y 4..6 sits between the origin and the east wall (x=10).
-        const poly = LightUtils.buildLightPolygon(origin, [...box(0, 0, 10, 10), seg(7, 4, 7, 6)], 4, 100);
-        expect(dist(poly[0].point, origin)).toBeCloseTo(2, 6); // east: blocked at x=7
-        expect(dist(poly[1].point, origin)).toBeCloseTo(5, 6); // south: unaffected
-        expect(dist(poly[2].point, origin)).toBeCloseTo(5, 6); // west
-        expect(dist(poly[3].point, origin)).toBeCloseTo(5, 6); // north
+        const poly = fan(origin, [...box(0, 0, 10, 10), seg(7, 4, 7, 6)], 4, 100);
+        expect(dist(poly[0], origin)).toBeCloseTo(2, 4); // east: blocked at x=7
+        expect(dist(poly[1], origin)).toBeCloseTo(5, 4);
+        expect(dist(poly[2], origin)).toBeCloseTo(5, 4);
+        expect(dist(poly[3], origin)).toBeCloseTo(5, 4);
+    });
+
+    it('only tests the first segCount segments of the scratch array', () => {
+        const segs = [seg(7, 4, 7, 6), seg(2, 4, 2, 6)];
+        const out = new Float32Array(8);
+        LightUtils.buildLightPolygon(5, 5, segs, 1, 4, 10, out);
+        expect(out[0]).toBeCloseTo(7, 4);   // east blocked by segs[0]
+        expect(out[4]).toBeCloseTo(-5, 4);  // west ignores segs[1]
+    });
+
+    it('overwrites the caller buffer in place and writes nothing past numRays * 2', () => {
+        const out = new Float32Array(10).fill(-999);
+        const n = LightUtils.buildLightPolygon(5, 5, [], 0, 4, 2, out);
+        expect(n).toBe(4);
+        expect(out[8]).toBe(-999);
+        expect(out[9]).toBe(-999);
+        const first = Array.from(out.slice(0, 8));
+        LightUtils.buildLightPolygon(5, 5, [], 0, 4, 2, out);
+        expect(Array.from(out.slice(0, 8))).toEqual(first);
+    });
+
+    it('shares one direction table per numRays', () => {
+        expect(LightUtils.getRayDirections(12)).toBe(LightUtils.getRayDirections(12));
+    });
+
+    it('matches per-ray CollisionUtils.findClosestIntersection on a cluttered scene', () => {
+        const segs = [...box(0, 0, 20, 20), seg(5, 5, 9, 7), seg(12, 3, 12, 15), seg(3, 12, 14, 18), seg(8, 8, 8, 8)];
+        const o = { x: 10, y: 10 };
+        const numRays = 90;
+        const poly = fan(o, segs, numRays, 8);
+        const dirs = LightUtils.getRayDirections(numRays);
+        for (let i = 0; i < numRays; i++) {
+            const ray = { start: o, direction: { x: dirs[i * 2], y: dirs[i * 2 + 1] } };
+            const hit = CollisionUtils.findClosestIntersection(ray, segs, 8).point;
+            expect(poly[i].x).toBeCloseTo(hit.x, 4);
+            expect(poly[i].y).toBeCloseTo(hit.y, 4);
+        }
     });
 });

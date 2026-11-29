@@ -13,6 +13,7 @@ interface DebugStats {
     maskUpdateTime: number;
     lightRenderTime: number;
     activeLightCount: number;
+    culledLightCount: number;
     avgSegmentsPerLight: number;
     maxSegmentsPerLight: number;
     totalRaySegmentTests: number;
@@ -111,7 +112,7 @@ export class DebugOverlay {
             `Raycast Time: ${stats.raycastTime.toFixed(2)}ms\n` +
             `Mask Update Time: ${stats.maskUpdateTime.toFixed(2)}ms\n` +
             `Light Render Time: ${stats.lightRenderTime.toFixed(2)}ms\n` +
-            `Lights: ${stats.activeLightCount} | Avg segs/light: ${stats.avgSegmentsPerLight.toFixed(1)} | Max: ${stats.maxSegmentsPerLight}\n` +
+            `Lights: ${stats.activeLightCount} (culled ${stats.culledLightCount}) | Avg segs/light: ${stats.avgSegmentsPerLight.toFixed(1)} | Max: ${stats.maxSegmentsPerLight}\n` +
             `Ray×Seg tests/frame: ${stats.totalRaySegmentTests.toLocaleString()}`;
     }
 }

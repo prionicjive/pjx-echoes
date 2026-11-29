@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { PracticeConfig } from '../config/PracticeConfig';
+import { parseAsciiRoom } from './AsciiRoom';
+import { reachableFrom } from '../testing/caves';
+import { MapUtils } from '../utils/MapUtils';
+
+describe('parseAsciiRoom', () => {
+    it('parses a tiny room', () => {
+        const { map, skeleton } = parseAsciiRoom(['#####', '#PsG#', '#T.E#', '#####'], 0xff0000);
+        expect(skeleton.dimensions).toEqual({ width: 5, height: 4 });
+        expect(skeleton.playerSpawnPosition).toEqual({ x: 1, y: 1 });
+        expect(skeleton.torchPositions).toEqual([{ x: 1, y: 2 }]);
+        expect(skeleton.exitGroups).toEqual([{
+            id: 0, exitPosition: { x: 3, y: 2 }, gatesPositions: [{ x: 3, y: 1 }], switchPosition: { x: 2, y: 1 }, color: 0xff0000,
+        }]);
+        expect(map[0]).toEqual([1, 1, 1, 1, 1]);
+        expect(map[1]).toEqual([1, 0, 0, 0, 1]);
+    });
+    it('rejects ragged rows, unknown tiles, missing spawn, and gates without a switch', () => {
+        expect(() => parseAsciiRoom(['###', '#P#', '##'], 0)).toThrow(/row 2/);
+        expect(() => parseAsciiRoom(['###', '#?#', '###'], 0)).toThrow(/Unknown/);
+        expect(() => parseAsciiRoom(['###', '#.#', '###'], 0)).toThrow(/spawn/);
+        expect(() => parseAsciiRoom(['#####', '#PGE#', '#####'], 0)).toThrow(/switch/);
+    });
+    it('allows an ungated exit with no switch', () => {
+        const { skeleton } = parseAsciiRoom(['####', '#PE#', '####'], 0);
+        expect(skeleton.exitGroups[0].switchPosition).toBeUndefined();
+    });
+});
+
+describe('practice rooms', () => {
+    it('there are 3 rooms', () => { expect(PracticeConfig.rooms).toHaveLength(3); });
+
+    PracticeConfig.rooms.forEach((room, i) => {
+        describe(`room ${i + 1}`, () => {
+            const { map, skeleton } = parseAsciiRoom(room.rows, 0x448aff);
+            const group = skeleton.exitGroups[0];
+
+            it('is rectangular and fully enclosed by walls', () => {
+                const { width, height } = skeleton.dimensions;
+                expect(room.rows.every(r => r.length === width)).toBe(true);
+                for (let x = 0; x < width; x++) { expect(map[0][x]).toBe(1); expect(map[height - 1][x]).toBe(1); }
+                for (let y = 0; y < height; y++) { expect(map[y][0]).toBe(1); expect(map[y][width - 1]).toBe(1); }
+            });
+            it('has one spawn on an open tile, and exactly one exit group', () => {
+                expect(room.rows.join('').split('P')).toHaveLength(2);
+                expect(skeleton.exitGroups).toHaveLength(1);
+            });
+            it('gates always come with a switch', () => {
+                if (group.gatesPositions.length > 0) expect(group.switchPosition).toBeDefined();
+            });
+            it('sentryTarget never exceeds the sentries present', () => {
+                expect(room.sentryTarget).toBeLessThanOrEqual(skeleton.sentryPositions.length);
+            });
+            it('spawn reaches the exit, switch and all pickups', () => {
+                const reach = reachableFrom(map, skeleton.playerSpawnPosition);
+                const targets = [group.exitPosition, group.switchPosition, ...group.gatesPositions,
+                    ...skeleton.torchPositions, ...skeleton.antiPositions, ...skeleton.sentryPositions];
+                for (const p of targets) if (p) expect(reach.has(`${p.x},${p.y}`), `${p.x},${p.y}`).toBe(true);
+            });
+            it('merged edges are closed (even vertex degree)', () => {
+                const degree = new Map<string, number>();
+                for (const { a, b } of MapUtils.createMergedEdgesFromTilemap(map))
+                    for (const p of [a, b]) degree.set(`${p.x},${p.y}`, (degree.get(`${p.x},${p.y}`) ?? 0) + 1);
+                for (const d of degree.values()) expect(d % 2).toBe(0);
+            });
+        });
+    });
+});

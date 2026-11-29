@@ -38,6 +38,8 @@ Vitest, Node environment, `src/**/*.test.ts` colocated with the code (type-check
 
 **LIDAR:** The `fireLidar` action (Space, double-tap, gamepad A/RB) makes `Player` call its `onFireLidar(origin)` callback (wired in `Level.createPlayer` to `LidarManager.fire`), so Player doesn't import LidarManager. Rays are cast once at construction; an expanding arc activates `EdgeGlowSegments` as the wavefront reaches them. Glows persist independently of the pulse.
 
+**Cave contour seam (Audit 1.5, not yet wired into gameplay):** `utils/CaveContourUtils.buildCaveContours(grid, {tileSize, cornerRadius, chordsPerQuarter})` is pure (no PIXI/Planck/DOM) and returns `{ loops, edges, stats }`: closed `loops` of `line`/`arc` pieces (quarter-circle metadata for rendering) plus tessellated plain `{a,b}` `edges` (convert with `ContourAdapters.toPlanckSegments`). Wall is always on the right of travel (y-down); out-of-bounds counts as wall so borders close; saddles turn left (diagonal walls stay connected); collinear runs merge. Tuned via `Config.Contour` (`cornerRadius` 0.4 of a tile, max 0.5; `chordsPerQuarter` 4). Edge count is about 5x the blocky edges at the defaults. Physics, lighting, LIDAR and wall rendering still use `MapUtils.createMergedEdgesFromTilemap`. Debug: key `5` toggles the contour wireframe (cyan, yellow dots at piece joints), independent of key `2`; `Level.applyDebugGeometryVisibility()` owns the visibility.
+
 ## Subsystem docs
 
 Read the relevant one before changing that area:

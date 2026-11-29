@@ -200,7 +200,6 @@ export class World {
             this.debugText,
             this.inputManager,
             this.lightsContainer,
-            this.levelGeometryContainer,
             () => ({ x: this.worldContainer.x, y: this.worldContainer.y }),
             () => {
                 const ls = this.lightRenderPipeline.getLightUpdateStats();

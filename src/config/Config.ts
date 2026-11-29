@@ -12,6 +12,7 @@ import { HudConfig } from './HudConfig';
 import { MapRevealConfig } from './MapRevealConfig';
 import { PracticeConfig } from './PracticeConfig';
 import { GameFeelConfig } from './GameFeelConfig';
+import { ContourConfig } from './ContourConfig';
 
 export const Config = {
     PixelsPerMeter: 16, // How many pixels represent one physics meter
@@ -30,6 +31,7 @@ export const Config = {
     MapReveal: MapRevealConfig,
     Practice: PracticeConfig,
     GameFeel: GameFeelConfig,
+    Contour: ContourConfig,
 
     // Entity type identifiers and visual/physics constants
     Player: {

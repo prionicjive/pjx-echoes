@@ -4,6 +4,7 @@ export const DebugConfig = {
     createVisibleWalls: true,
     showLevelGeometry: false,
     showCollisionMarkers: false,
+    showContourWireframe: false,
     showLights: true,
     onlyDisplayInPlayerView: false,
 };

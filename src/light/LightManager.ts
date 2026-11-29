@@ -1,8 +1,11 @@
 import gsap from 'gsap';
 import { Light, DynamicLight } from './Light';
+import type { ViewBounds } from './LightCulling';
 
 export interface LightUpdateStats {
     activeLightCount: number;
+    /** DynamicLights whose raycast was skipped this frame (outside the camera view). */
+    culledLightCount: number;
     /** Mean segments seen per DynamicLight after AABB filter. */
     avgSegmentsPerLight: number;
     /** Max segments seen by any single DynamicLight after AABB filter. */
@@ -22,6 +25,7 @@ export class LightManager {
     private lights: Map<LightId, Light> = new Map();
     private lastUpdateStats: LightUpdateStats = {
         activeLightCount: 0,
+        culledLightCount: 0,
         avgSegmentsPerLight: 0,
         maxSegmentsPerLight: 0,
         totalRaySegmentTests: 0,
@@ -117,27 +121,33 @@ export class LightManager {
         this.pendingRemove.clear();
     }
 
-    update() {
+    /** `view`: visible world rectangle in meters; DynamicLights outside it skip raycasting. Omit to raycast all. */
+    update(view: ViewBounds | null = null) {
         let dynamicCount = 0;
+        let culledCount = 0;
         let totalSegments = 0;
         let maxSegments = 0;
         let totalTests = 0;
 
         for (const light of this.lights.values()) {
             if (!light.isFadingOut) {
-                light.update(null);
                 if (light instanceof DynamicLight) {
+                    light.update(null, view);
+                    if (light.culled) { culledCount++; continue; }
                     dynamicCount++;
                     const segs = light.lastNearbySegmentCount;
                     totalSegments += segs;
                     if (segs > maxSegments) maxSegments = segs;
                     totalTests += light.options.numRays * segs;
+                } else {
+                    light.update(null);
                 }
             }
         }
 
         this.lastUpdateStats = {
             activeLightCount: this.lights.size,
+            culledLightCount: culledCount,
             avgSegmentsPerLight: dynamicCount > 0 ? totalSegments / dynamicCount : 0,
             maxSegmentsPerLight: maxSegments,
             totalRaySegmentTests: totalTests,

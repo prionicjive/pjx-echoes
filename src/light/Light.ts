@@ -4,8 +4,9 @@ import { SpriteUtils } from '../utils/SpriteUtils';
 import { Config } from '../config/Config';
 import { GraphicsUtils } from '../utils/GraphicsUtils';
 import { LightUtils } from '../utils/LightUtils';
-import { CollisionUtils } from '../utils/CollisionUtils';
 import { Point, Segment } from '../utils/types';
+import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
+import { ViewBounds, isLightInView } from './LightCulling';
 import { EntityUtils } from '../utils/EntityUtils';
 
 export interface LightOptions {
@@ -40,8 +41,14 @@ export class Light {
     public mask: PIXI.Graphics;
     protected pos: Point;
     public id: string = "";
-    protected collisionData: Segment[];
-    protected lightPoints: { point: Point; angle: number }[];
+    protected collisionData: LightCollisionData;
+    /** Radial vertex fan [x0, y0, x1, y1, ...] in world meters; one reusable buffer per light. */
+    protected polygon: Float32Array;
+    protected polygonCount: number = 0;
+    /** Reusable scratch for spatial queries (only the first `lastNearbySegmentCount` entries are valid). */
+    protected nearby: Segment[] = [];
+    /** Never skip raycasting for this light (the player light feeds masking). */
+    public cullExempt: boolean = false;
 
     // Hold config options to reference back to
     public options: LightOptions;
@@ -59,10 +66,10 @@ export class Light {
     // flicker, so they never fight the base radius tween or the endless alpha flicker loop.
     protected tweenables: { radius: number; tint: number; alpha: number; radiusMul: number; alphaMul: number };
 
-    // Set to true whenever lightPoints changes; render() skips the polygon redraw when false
+    // Set to true whenever the polygon buffer changes; render() skips the polygon redraw when false
     protected isDirty: boolean = true;
 
-    constructor(pos: Point, collisionData: Segment[], options: LightOptions) {
+    constructor(pos: Point, collisionData: LightCollisionData, options: LightOptions) {
         if (new.target === Light) {
             throw new Error("Light cannot be instantiated directly");
         }
@@ -72,8 +79,8 @@ export class Light {
             throw new Error("Invalid position: pos must be a Point with x and y number properties");
         }
         
-        if (!Array.isArray(collisionData)) {
-            throw new Error("Invalid collisionData: must be an array of Segments");
+        if (!collisionData || !Array.isArray(collisionData.segments)) {
+            throw new Error("Invalid collisionData: must provide a segments array");
         }
         
         if (!options || typeof options !== 'object') {
@@ -94,8 +101,8 @@ export class Light {
 
         this.pos = pos;
         this.collisionData = collisionData;
-        this.lightPoints = [];
         this.options = options;
+        this.polygon = new Float32Array(options.numRays * 2);
 
         this.radius = (this.options.baseRadius - this.options.radiusVariance) + (Math.random() * this.options.radiusVariance * 2); // Determine a radius based on config
         this.alpha = (this.options.baseAlpha - this.options.alphaVariance) + (Math.random() * this.options.alphaVariance * 2); // Determine a alpha based on config
@@ -139,7 +146,8 @@ export class Light {
         this.options.baseRadius = minRadius !== undefined ? Math.max(newRadius, minRadius) : newRadius;
     }
     
-    public update(pos: Point | null): void {
+    // `view` (world meters) is only used by DynamicLight to skip off-screen raycasts
+    public update(pos: Point | null, _view?: ViewBounds | null): void {
         // Use the sprite's current position if no updated position is given
         if (pos && (this.pos.x !== pos.x || this.pos.y != pos.y)) {
             this.pos = {...pos};
@@ -170,19 +178,33 @@ export class Light {
         // Draw mask
         this.mask.clear();
 
-        if (this.lightPoints.length === 0) return;
+        const n = this.polygonCount;
+        if (n === 0) return;
 
+        const ppm = Config.PixelsPerMeter;
+        const buf = this.polygon;
         this.mask.moveTo(0, 0);
-        for (const pt of this.lightPoints) {
-            this.mask.lineTo((pt.point.x * Config.PixelsPerMeter) - centerX, (pt.point.y * Config.PixelsPerMeter) - centerY);
+        for (let i = 0; i < n; i++) {
+            this.mask.lineTo(buf[i * 2] * ppm - centerX, buf[i * 2 + 1] * ppm - centerY);
         }
-
-        this.mask.lineTo(
-            (this.lightPoints[0].point.x * Config.PixelsPerMeter) - centerX, 
-            (this.lightPoints[0].point.y * Config.PixelsPerMeter) - centerY
-        );
+        this.mask.lineTo(buf[0] * ppm - centerX, buf[1] * ppm - centerY);
         this.mask.fill();
     };
+
+    /** Recomputes the visibility polygon into the reusable buffer. Returns the nearby segment count. */
+    protected rebuildPolygon(pos: Point): number {
+        const r = this.radius;
+        const count = gatherNearbySegments(
+            this.collisionData,
+            { minX: pos.x - r, maxX: pos.x + r, minY: pos.y - r, maxY: pos.y + r },
+            this.nearby
+        );
+        this.polygonCount = LightUtils.buildLightPolygon(
+            pos.x, pos.y, this.nearby, count, this.options.numRays, r, this.polygon
+        );
+        this.isDirty = true;
+        return count;
+    }
 
     protected flickerAlpha(): void {
         if (this.alphaTween) {
@@ -222,8 +244,8 @@ export class Light {
         this.oscillateColor(startColor, endColor);
     }
 
-    public setCollisionData(edges: Segment[]) {
-        this.collisionData = edges;
+    public setCollisionData(data: LightCollisionData) {
+        this.collisionData = data;
     }
 
     public destroy() {
@@ -242,8 +264,9 @@ export class Light {
         return {...this.pos};
     }
 
-    public getLightPoints(): { point: Point; angle: number }[] {
-        return this.lightPoints;
+    /** The live polygon buffer ([x, y] pairs, world meters) and its vertex count. Do not hold across frames. */
+    public getPolygon(): { buffer: Float32Array; count: number } {
+        return { buffer: this.polygon, count: this.polygonCount };
     }
 }
 
@@ -259,7 +282,7 @@ export class DynamicLight extends Light {
 
     constructor(
         pos: Point,
-        collisionData: Segment[],
+        collisionData: LightCollisionData,
         options: LightOptions
     ) {
         super(pos, collisionData, options);
@@ -272,23 +295,25 @@ export class DynamicLight extends Light {
         this.oscillateColor(this.options.startColor, this.options.endColor);      
     }
 
-    public update(pos: Point | null = null) {
+    /** True when the last update skipped raycasting because the light was outside the view. */
+    public culled: boolean = false;
+
+    public update(pos: Point | null = null, view: ViewBounds | null = null) {
         super.update(pos);
 
-        const lightBounds = {
-            minX: this.pos.x - this.radius,
-            maxX: this.pos.x + this.radius,
-            minY: this.pos.y - this.radius,
-            maxY: this.pos.y + this.radius,
-        };
-
-        // Build out the light points in world space (Meters)
-        // TODO For a static light (Radius doesn't change), figure out where best to one time precompute this and make update a no-opt for a "static" light
-        const nearbyEdges = this.collisionData.filter(seg => CollisionUtils.isSegmentInBounds(seg, lightBounds));
-        this.lastNearbySegmentCount = nearbyEdges.length;
-        this.lightPoints = LightUtils.buildLightPolygon(this.pos, nearbyEdges, this.options.numRays, this.radius);
-        this.isDirty = true;
+        // Skip the raycast entirely when the light's bounding circle misses the camera view (radius is current).
+        if (view && !this.cullExempt && !isLightInView(this.pos.x, this.pos.y, this.radius, view, DynamicLight.CULL_MARGIN)) {
+            this.culled = true;
+            this.lastNearbySegmentCount = 0;
+            this.polygonCount = 0; // never expose a stale polygon through getPolygon()
+            return;
+        }
+        this.culled = false;
+        this.lastNearbySegmentCount = this.rebuildPolygon(this.pos);
     }
+
+    /** Meters of slack around the view so radius growth / camera motion never pops a light in late. */
+    private static readonly CULL_MARGIN = 1;
 
     public increaseBaseRadius(newRadius: number, maxRadius?: number, duration: number = 0.5) {
         super.increaseBaseRadius(newRadius, maxRadius, duration);
@@ -379,53 +404,19 @@ export class StaticLight extends Light {
     // which would be used to invalidate and regenerate the light points
     private lastPos: Point;
    
-    constructor(pos: Point, collisionData: Segment[], options: LightOptions) {
+    constructor(pos: Point, collisionData: LightCollisionData, options: LightOptions) {
         super(pos, collisionData, options);
 
         // Set up values we assume will RARELY change
         this.lastPos = pos;
 
         // Compute the light points that should rarely change
-        this.computeLightPoints(pos);
+        this.computePolygon(pos);
     }
 
     // Compute the light polygon only once, or if forced
-    private computeLightPoints(pos: Point) {
-        const lightBounds = {
-            minX: pos.x - this.radius,
-            maxX: pos.x + this.radius,
-            minY: pos.y - this.radius,
-            maxY: pos.y + this.radius,
-          };
-
-        // Build out the light points in world space (Meters)
-        const nearbyEdges = this.collisionData.filter(seg => CollisionUtils.isSegmentInBounds(seg, lightBounds));
-        this.lightPoints = LightUtils.buildLightPolygon(pos, nearbyEdges, this.options.numRays, this.radius);
-        
-        // Ensure we always have at least some light points (fallback to circle)
-        if (this.lightPoints.length === 0) {
-            this.lightPoints = this.generateFallbackLightPoints(pos);
-        }
-        this.isDirty = true;
-    }
-
-    // Generate fallback light points as a circle when no intersections are found
-    private generateFallbackLightPoints(pos: Point): { point: Point; angle: number }[] {
-        const points: { point: Point; angle: number }[] = [];
-        const numPoints = Math.min(this.options.numRays, 36); // Use fewer points for fallback
-        
-        for (let i = 0; i < numPoints; i++) {
-            const angle = (i / numPoints) * Math.PI * 2;
-            points.push({
-                point: {
-                    x: pos.x + Math.cos(angle) * this.radius,
-                    y: pos.y + Math.sin(angle) * this.radius
-                },
-                angle: angle
-            });
-        }
-        
-        return points;
+    private computePolygon(pos: Point) {
+        this.rebuildPolygon(pos);
     }
 
     public update(pos: Point | null = null) {
@@ -433,7 +424,7 @@ export class StaticLight extends Light {
     }
 
     // Optionally, allow manual recomputation if needed
-    public recomputeLightPoints(pos?: Point, collisionData?: Segment[], radius?: number) {
+    public recomputePolygon(pos?: Point, collisionData?: LightCollisionData, radius?: number) {
         // Update sprite position if new position is provided
         if (pos) {
             this.pos = {...pos };
@@ -455,7 +446,7 @@ export class StaticLight extends Light {
         }
         
         // Compute the light points once again
-        this.computeLightPoints(this.lastPos);
+        this.computePolygon(this.lastPos);
     }
 
     public setupTweens() {

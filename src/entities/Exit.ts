@@ -22,7 +22,7 @@ export class Exit extends BaseEntity {
         // Construct a static light
         const light = new StaticLight(
             center,
-            options.levelContext.getEdgesList(),
+            options.levelContext.getLightCollision(),
             { ...EntitiesConfig.Exit.light! }
         );
 

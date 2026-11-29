@@ -1,3 +1,4 @@
+import { buildCaveContours, type ContourGeometry } from './CaveContourUtils';
 import * as planck from 'planck';
 import { Level, LevelContainers } from "../level/Level";
 import { LevelSkeleton } from "../level/LevelSkeleton";
@@ -58,10 +59,11 @@ export class LevelUtils {
             break;
         }
 
-        const edgesList = MapUtils.createMergedEdgesFromTilemap(map);
+        const blockyEdges = MapUtils.createMergedEdgesFromTilemap(map);
+        const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
         const entitiesOptions = LevelUtils.createLevelSkeletonFromProcGenMap(map, openSpaces, levelOptions, rng);
 
-        return LevelUtils.buildLevel(renderer, world, physicsManager, containers, edgesList, entitiesOptions, rng.seed, lidarManager);
+        return LevelUtils.buildLevel(renderer, world, physicsManager, containers, contours, blockyEdges, entitiesOptions, rng.seed, lidarManager);
     }
 
     /**
@@ -80,8 +82,9 @@ export class LevelUtils {
     ) {
         const { map, skeleton } = parseAsciiRoom(rows, ColorUtils.getDistinctColors()[Config.Practice.gateColorIndex]);
 
-        const edgesList = MapUtils.createMergedEdgesFromTilemap(map);
-        return LevelUtils.buildLevel(renderer, world, physicsManager, containers, edgesList, skeleton, seed, lidarManager);
+        const blockyEdges = MapUtils.createMergedEdgesFromTilemap(map);
+        const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
+        return LevelUtils.buildLevel(renderer, world, physicsManager, containers, contours, blockyEdges, skeleton, seed, lidarManager);
     }
 
     private static buildLevel(
@@ -89,7 +92,8 @@ export class LevelUtils {
         world: planck.World,
         physicsManager: PhysicsManager,
         containers: LevelContainers,
-        edgesList: Segment[],
+        contours: ContourGeometry,
+        blockyEdges: Segment[],
         entitiesOptions: LevelSkeleton,
         seed: string,
         lidarManager: LidarManager
@@ -105,7 +109,8 @@ export class LevelUtils {
                 entitiesContainer: containers.entitiesContainer,
                 postEntitiesContainer: containers.postEntitiesContainer
             },
-            edgesList,
+            contours,
+            blockyEdges,
             entitiesOptions,
             seed,
             lidarManager,

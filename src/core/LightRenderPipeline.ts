@@ -1,8 +1,9 @@
 import * as PIXI from 'pixi.js';
+import { viewBoundsFromPixels } from '../light/LightCulling.ts';
 import { Config } from '../config/Config.ts';
 import { Player } from '../entities/Player.ts';
 import { LightManager, LightUpdateStats } from '../light/LightManager.ts';
-import { Light } from '../light/Light.ts';
+import { Light, DynamicLight } from '../light/Light.ts';
 import { LightUtils } from '../utils/LightUtils.ts';
 
 export class LightRenderPipeline {
@@ -11,6 +12,7 @@ export class LightRenderPipeline {
     private raycastTime: number = 0;
     private lightUpdateStats: LightUpdateStats = {
         activeLightCount: 0,
+        culledLightCount: 0,
         avgSegmentsPerLight: 0,
         maxSegmentsPerLight: 0,
         totalRaySegmentTests: 0,
@@ -66,7 +68,13 @@ export class LightRenderPipeline {
         scale: number = 1
     ): void {
         const raycastStart = performance.now();
-        LightManager.instance.update();
+        // Visible world rectangle in meters (viewport / zoom), so culling holds across 0.6x-2.0x zoom
+        const viewBounds = viewBoundsFromPixels(
+            cameraOffset.x, cameraOffset.y,
+            cameraOffset.x + viewportWidth / scale, cameraOffset.y + viewportHeight / scale,
+            Config.PixelsPerMeter
+        );
+        LightManager.instance.update(viewBounds);
         this.raycastTime = performance.now() - raycastStart;
         this.lightUpdateStats = LightManager.instance.getUpdateStats();
 
@@ -123,17 +131,18 @@ export class LightRenderPipeline {
         // === PASS 2: Render overlapping non-player lights, masked to player's visible polygon ===
         const playerPos = playerLight.getPosition();
         const playerRadius = playerLight.radius;
-        const polygon = playerLight.getLightPoints().map(p => p.point);
+        const polygon = playerLight.getPolygon();
         const overlappingLights = LightManager.instance.getAllLights().filter(light => {
             if (light.id === playerLight.id) return false;
+            if (light instanceof DynamicLight && light.culled) return false; // stale polygon, off-screen
             const lp = light.getPosition();
             const dx = lp.x - playerPos.x;
             const dy = lp.y - playerPos.y;
             return (dx * dx + dy * dy) < (playerRadius + light.radius) * (playerRadius + light.radius);
         });
 
-        if (overlappingLights.length > 0 && polygon.length >= 3) {
-            this.drawScreenSpaceMask(polygon, cameraOffset);
+        if (overlappingLights.length > 0 && polygon.count >= 3) {
+            this.drawScreenSpaceMask(polygon.buffer, polygon.count, cameraOffset);
             this.renderMaskedLights(overlappingLights, cameraOffset, screenBounds);
         }
     }
@@ -160,20 +169,21 @@ export class LightRenderPipeline {
     }
 
     private drawScreenSpaceMask(
-        polygon: { x: number; y: number }[],
+        buffer: Float32Array,
+        count: number,
         cameraOffset: { x: number; y: number }
     ): void {
         const ppm = Config.PixelsPerMeter;
 
         this.playerLightPolygonMask.clear();
         this.playerLightPolygonMask.moveTo(
-            polygon[0].x * ppm - cameraOffset.x,
-            polygon[0].y * ppm - cameraOffset.y
+            buffer[0] * ppm - cameraOffset.x,
+            buffer[1] * ppm - cameraOffset.y
         );
-        for (let i = 1; i < polygon.length; i++) {
+        for (let i = 1; i < count; i++) {
             this.playerLightPolygonMask.lineTo(
-                polygon[i].x * ppm - cameraOffset.x,
-                polygon[i].y * ppm - cameraOffset.y
+                buffer[i * 2] * ppm - cameraOffset.x,
+                buffer[i * 2 + 1] * ppm - cameraOffset.y
             );
         }
         this.playerLightPolygonMask.closePath();

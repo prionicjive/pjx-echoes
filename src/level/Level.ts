@@ -28,6 +28,7 @@ import { Switch } from '../entities/Switch';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { ExitGroup } from './ExitGroup';
 import { LidarManager } from '../lidar/LidarManager';
+import { buildCaveContours } from '../utils/CaveContourUtils';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { ColorUtils } from '../utils/ColorUtils';
 
@@ -69,6 +70,9 @@ export class Level implements LevelContext {
     private edgesList: Segment[];
     private edgesBody: planck.Body | null = null;
     private tilemapSprite: PIXI.Sprite | null = null;
+    private blockyEdgeGraphics: PIXI.Graphics | null = null;
+    private contourGraphics: PIXI.Graphics | null = null;
+    private wallPositions: Point[] = [];
     private dimensions: { width: number; height: number };
     private physicsWorld: planck.World;
     private physicsManager: PhysicsManager;
@@ -107,8 +111,10 @@ export class Level implements LevelContext {
         this.sentries = [];
 
         // Create the edges collision data and (optionally) render it
-        const { body: edgesBody } = this.createLevelEdges(options.physicsWorld, this.containers.levelGeometryContainer);
+        this.wallPositions = options.entitiesOptions.wallPositions;
+        const { body: edgesBody, graphics: edgeGraphics } = this.createLevelEdges(options.physicsWorld, this.containers.levelGeometryContainer);
         this.edgesBody = edgesBody;
+        this.blockyEdgeGraphics = edgeGraphics;
 
         // Create each wall (If we determine that to be the case)
         if (Config.Debug.createVisibleWalls) {
@@ -116,7 +122,9 @@ export class Level implements LevelContext {
                 [...options.entitiesOptions.wallPositions],
                 this.containers.levelGeometryContainer
             );
-        }       
+        }
+
+        this.applyDebugGeometryVisibility();
 
         // Create the exit groups
         this.createExitGroups(
@@ -184,6 +192,41 @@ export class Level implements LevelContext {
         } as EntityUserData);
 
         return { id, body, graphics: edgeGraphics }
+    }
+
+    /**
+     * Syncs debug geometry with Config.Debug: the baked tilemap + blocky edges follow `showLevelGeometry`
+     * (key 2); the smooth contour wireframe follows `showContourWireframe` (key 5, built lazily).
+     */
+    applyDebugGeometryVisibility() {
+        const showBlocky = Config.Debug.showLevelGeometry;
+        if (this.tilemapSprite) this.tilemapSprite.visible = showBlocky;
+        if (this.blockyEdgeGraphics) this.blockyEdgeGraphics.visible = showBlocky;
+
+        if (Config.Debug.showContourWireframe && !this.contourGraphics) {
+            this.contourGraphics = this.createContourWireframe();
+            this.containers.levelGeometryContainer.addChild(this.contourGraphics);
+        }
+        if (this.contourGraphics) this.contourGraphics.visible = Config.Debug.showContourWireframe;
+
+        this.containers.levelGeometryContainer.visible = showBlocky || Config.Debug.showContourWireframe;
+    }
+
+    private createContourWireframe(): PIXI.Graphics {
+        const grid = Array.from({ length: this.dimensions.height }, () => Array<number>(this.dimensions.width).fill(0));
+        for (const p of this.wallPositions) grid[p.y][p.x] = 1;
+        const { edges, loops } = buildCaveContours(grid, { tileSize: 1, ...Config.Contour });
+        const ppm = Config.PixelsPerMeter;
+
+        const g = new PIXI.Graphics();
+        for (const e of edges) {
+            g.moveTo(e.a.x * ppm, e.a.y * ppm).lineTo(e.b.x * ppm, e.b.y * ppm);
+        }
+        g.stroke({ width: 1, color: 0x00ffff });
+        // Dots at piece joints (arc/line boundaries)
+        for (const loop of loops) for (const piece of loop.pieces) g.circle(piece.a.x * ppm, piece.a.y * ppm, 1.5);
+        g.fill({ color: 0xffff00 });
+        return g;
     }
 
     private createTilemap(positions: Point[], container: PIXI.Container): PIXI.Sprite | null {
@@ -486,6 +529,18 @@ export class Level implements LevelContext {
         if (this.tilemapSprite) {
             this.tilemapSprite.destroy({ texture: true, textureSource: true });
             this.tilemapSprite = null;
+        }
+
+        // Destroy the blocky debug edge lines (GPU geometry)
+        if (this.blockyEdgeGraphics) {
+            this.blockyEdgeGraphics.destroy();
+            this.blockyEdgeGraphics = null;
+        }
+
+        // Destroy the debug contour wireframe
+        if (this.contourGraphics) {
+            this.contourGraphics.destroy();
+            this.contourGraphics = null;
         }
 
         // Destroy all entities

@@ -1,0 +1,185 @@
+// Pure geometry (no PIXI / Planck / DOM): converts a 0/1 tile grid into smooth, closed wall contours.
+//
+// Pipeline: directed boundary edges (wall on the RIGHT of travel, y-down coords) -> traced closed loops
+// -> collinear vertices dropped -> every remaining turn replaced by a quarter-circle arc -> tessellated.
+// Out-of-bounds counts as wall, so every contour closes (including the bottom/right map borders).
+// Saddles (two diagonal walls) turn LEFT, which keeps the walls connected and every loop simple.
+
+export type Pt = { x: number; y: number };
+export type PlainSegment = { a: Pt; b: Pt };
+
+export type ContourPiece =
+    | { kind: 'line'; a: Pt; b: Pt }
+    | { kind: 'arc'; a: Pt; b: Pt; center: Pt; radius: number; startAngle: number; endAngle: number };
+
+export interface ContourLoop {
+    pieces: ContourPiece[];
+    /** Shoelace area of the tessellated loop. Sign depends on loop nesting (outer vs. hole), see tests. */
+    signedArea: number;
+}
+
+export interface ContourOptions {
+    /** Tile edge length in output units (meters when 1). */
+    tileSize: number;
+    /** Corner radius as a fraction of tileSize, clamped to [0, 0.5]. 0 reproduces the blocky outline. */
+    cornerRadius: number;
+    /** Chords per quarter circle (>= 1). */
+    chordsPerQuarter: number;
+}
+
+export interface ContourGeometry {
+    loops: ContourLoop[];
+    /** Tessellated edges of every loop, in loop order (feeds physics / lighting / LIDAR in later tickets). */
+    edges: PlainSegment[];
+    stats: { loopCount: number; lineCount: number; arcCount: number; edgeCount: number };
+}
+
+type Dir = readonly [number, number];
+const EPS = 1e-9;
+
+const key = (x: number, y: number) => `${x},${y}`;
+
+/** Directed unit edge between lattice vertices, wall on its right. */
+interface LatticeEdge { x0: number; y0: number; x1: number; y1: number; used: boolean }
+
+function collectEdges(grid: number[][]): LatticeEdge[] {
+    const h = grid.length;
+    const w = h > 0 ? grid[0].length : 0;
+    const isWall = (x: number, y: number) => x < 0 || y < 0 || x >= w || y >= h || grid[y][x] === 1;
+    const edges: LatticeEdge[] = [];
+    const add = (x0: number, y0: number, x1: number, y1: number) => edges.push({ x0, y0, x1, y1, used: false });
+
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            if (grid[y][x] === 1) continue;
+            if (isWall(x, y - 1)) add(x + 1, y, x, y);         // wall above  -> heading W
+            if (isWall(x, y + 1)) add(x, y + 1, x + 1, y + 1); // wall below  -> heading E
+            if (isWall(x - 1, y)) add(x, y, x, y + 1);         // wall left   -> heading S
+            if (isWall(x + 1, y)) add(x + 1, y + 1, x + 1, y); // wall right  -> heading N
+        }
+    }
+    return edges;
+}
+
+/** Traces edges into closed vertex rings (lattice coordinates). */
+function traceLoops(edges: LatticeEdge[]): Array<Array<[number, number]>> {
+    const out = new Map<string, LatticeEdge[]>();
+    for (const e of edges) {
+        const k = key(e.x0, e.y0);
+        const list = out.get(k);
+        if (list) list.push(e); else out.set(k, [e]);
+    }
+
+    const loops: Array<Array<[number, number]>> = [];
+    for (const start of edges) {
+        if (start.used) continue;
+        const ring: Array<[number, number]> = [];
+        let cur = start;
+        while (!cur.used) {
+            cur.used = true;
+            ring.push([cur.x0, cur.y0]);
+            const candidates = (out.get(key(cur.x1, cur.y1)) ?? []).filter(e => !e.used);
+            if (candidates.length === 0) break;
+            if (candidates.length === 1) { cur = candidates[0]; continue; }
+            // Saddle: prefer the left turn (keeps diagonal walls connected).
+            const dx = cur.x1 - cur.x0, dy = cur.y1 - cur.y0;
+            const left: Dir = [dy, -dx];
+            cur = candidates.find(e => e.x1 - e.x0 === left[0] && e.y1 - e.y0 === left[1]) ?? candidates[0];
+        }
+        loops.push(ring);
+    }
+    return loops;
+}
+
+/** Removes vertices where the heading doesn't change, leaving only turns. */
+function cornersOnly(ring: Array<[number, number]>): Array<[number, number]> {
+    const n = ring.length;
+    const result: Array<[number, number]> = [];
+    for (let i = 0; i < n; i++) {
+        const p = ring[(i + n - 1) % n], c = ring[i], q = ring[(i + 1) % n];
+        const cross = (c[0] - p[0]) * (q[1] - c[1]) - (c[1] - p[1]) * (q[0] - c[0]);
+        if (cross !== 0) result.push(c);
+    }
+    return result;
+}
+
+const dist = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
+
+function signedArea(points: Pt[]): number {
+    let s = 0;
+    for (let i = 0; i < points.length; i++) {
+        const p = points[i], q = points[(i + 1) % points.length];
+        s += p.x * q.y - q.x * p.y;
+    }
+    return s / 2;
+}
+
+function buildLoop(corners: Array<[number, number]>, opts: ContourOptions): { loop: ContourLoop; segs: PlainSegment[] } {
+    const { tileSize } = opts;
+    const r = Math.min(0.5, Math.max(0, opts.cornerRadius)) * tileSize;
+    const chords = Math.max(1, Math.floor(opts.chordsPerQuarter));
+    const n = corners.length;
+
+    // Per corner: arc entry / exit points (equal to the vertex when r == 0).
+    const info = corners.map((c, i) => {
+        const p = corners[(i + n - 1) % n], q = corners[(i + 1) % n];
+        const d1: Dir = [Math.sign(c[0] - p[0]), Math.sign(c[1] - p[1])];
+        const d2: Dir = [Math.sign(q[0] - c[0]), Math.sign(q[1] - c[1])];
+        const v = { x: c[0] * tileSize, y: c[1] * tileSize };
+        const entry = { x: v.x - d1[0] * r, y: v.y - d1[1] * r };
+        const exit = { x: v.x + d2[0] * r, y: v.y + d2[1] * r };
+        return { v, d1, d2, entry, exit };
+    });
+
+    const pieces: ContourPiece[] = [];
+    const segs: PlainSegment[] = [];
+    const flat: Pt[] = [];
+    const pushSeg = (a: Pt, b: Pt) => { if (dist(a, b) > EPS) { segs.push({ a, b }); flat.push(a); } };
+
+    for (let i = 0; i < n; i++) {
+        const cur = info[i], prev = info[(i + n - 1) % n];
+        if (dist(prev.exit, cur.entry) > EPS) {
+            pieces.push({ kind: 'line', a: prev.exit, b: cur.entry });
+            pushSeg(prev.exit, cur.entry);
+        }
+        if (r <= EPS) continue;
+        const cross = cur.d1[0] * cur.d2[1] - cur.d1[1] * cur.d2[0];
+        const center = { x: cur.entry.x + cur.d2[0] * r, y: cur.entry.y + cur.d2[1] * r };
+        const startAngle = Math.atan2(-cur.d2[1], -cur.d2[0]);
+        const endAngle = startAngle + Math.sign(cross) * Math.PI / 2;
+        pieces.push({ kind: 'arc', a: cur.entry, b: cur.exit, center, radius: r, startAngle, endAngle });
+        let last = cur.entry;
+        for (let k = 1; k <= chords; k++) {
+            const next = k === chords
+                ? cur.exit
+                : (() => {
+                    const ang = startAngle + (endAngle - startAngle) * (k / chords);
+                    return { x: center.x + Math.cos(ang) * r, y: center.y + Math.sin(ang) * r };
+                })();
+            pushSeg(last, next);
+            last = next;
+        }
+    }
+    return { loop: { pieces, signedArea: signedArea(flat) }, segs };
+}
+
+/** Grid (1 = wall, 0 = open) -> smooth closed wall contours. Deterministic and side-effect free. */
+export function buildCaveContours(grid: number[][], opts: ContourOptions): ContourGeometry {
+    const loops: ContourLoop[] = [];
+    const edges: PlainSegment[] = [];
+    let lineCount = 0, arcCount = 0;
+
+    if (grid.length > 0 && grid[0].length > 0) {
+        for (const ring of traceLoops(collectEdges(grid))) {
+            const corners = cornersOnly(ring);
+            if (corners.length < 4) continue;
+            const { loop, segs } = buildLoop(corners, opts);
+            loops.push(loop);
+            edges.push(...segs);
+            for (const p of loop.pieces) {
+                if (p.kind === 'line') lineCount++; else arcCount++;
+            }
+        }
+    }
+    return { loops, edges, stats: { loopCount: loops.length, lineCount, arcCount, edgeCount: edges.length } };
+}

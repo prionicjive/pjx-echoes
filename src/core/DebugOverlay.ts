@@ -25,7 +25,6 @@ export class DebugOverlay {
     private readonly debugText: PIXI.Text;
     private readonly inputManager: InputManager;
     private readonly lightsContainer: PIXI.Container;
-    private readonly levelGeometryContainer: PIXI.Container;
     private readonly getWorldOffset: () => { x: number; y: number };
     private readonly getStats: () => DebugStats;
     private readonly onPlayerViewToggled: (enabled: boolean) => void;
@@ -34,7 +33,6 @@ export class DebugOverlay {
         debugText: PIXI.Text,
         inputManager: InputManager,
         lightsContainer: PIXI.Container,
-        levelGeometryContainer: PIXI.Container,
         getWorldOffset: () => { x: number; y: number },
         getStats: () => DebugStats,
         onPlayerViewToggled: (enabled: boolean) => void,
@@ -42,7 +40,6 @@ export class DebugOverlay {
         this.debugText = debugText;
         this.inputManager = inputManager;
         this.lightsContainer = lightsContainer;
-        this.levelGeometryContainer = levelGeometryContainer;
         this.getWorldOffset = getWorldOffset;
         this.getStats = getStats;
         this.onPlayerViewToggled = onPlayerViewToggled;
@@ -74,7 +71,13 @@ export class DebugOverlay {
         // Toggle level geometry
         if (keys.get("2")?.justPressed) {
             Config.Debug.showLevelGeometry = !Config.Debug.showLevelGeometry;
-            this.levelGeometryContainer.visible = Config.Debug.showLevelGeometry;
+            this.level?.applyDebugGeometryVisibility();
+        }
+
+        // Toggle smooth contour wireframe (independent of key 2)
+        if (keys.get("5")?.justPressed) {
+            Config.Debug.showContourWireframe = !Config.Debug.showContourWireframe;
+            this.level?.applyDebugGeometryVisibility();
         }
 
         // Toggle collision markers

@@ -200,7 +200,6 @@ export class World {
             this.debugText,
             this.inputManager,
             this.lightsContainer,
-            this.levelGeometryContainer,
             () => ({ x: this.worldContainer.x, y: this.worldContainer.y }),
             () => {
                 const ls = this.lightRenderPipeline.getLightUpdateStats();
@@ -661,7 +660,7 @@ export class World {
         this.worldContainer.addChild(this.bgContainer); // Here and below are added to the world container
 
         // We may not want to show the level geometry to start with
-        this.levelGeometryContainer.visible = Config.Debug.showLevelGeometry;
+        this.levelGeometryContainer.visible = Config.Debug.showLevelGeometry || Config.Debug.showContourWireframe;
         this.worldContainer.addChild(this.levelGeometryContainer);
 
         // We may want lights off to start with

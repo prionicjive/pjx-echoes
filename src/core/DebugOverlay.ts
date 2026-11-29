@@ -5,7 +5,8 @@ import { Level } from '../level/Level.ts';
 import { InputManager } from '../input/InputManager.ts';
 
 interface DebugStats {
-    numLevelsCompleted: number;
+    /** One-line description of the active cave: depth, size, entity counts */
+    caveLine: string;
     skinName: string;
     audioLine: string;
     raycastTime: number;
@@ -100,7 +101,7 @@ export class DebugOverlay {
             `Player (World): [${Math.floor(this.player.sprite.x)}, ${Math.floor(this.player.sprite.y)}]\n` +
             `Player (Current Tile): [${Math.floor(this.player.sprite.x / Config.PixelsPerMeter)}, ${Math.floor(this.player.sprite.y / Config.PixelsPerMeter)}]\n` +
             `Camera Offset: [${Math.floor(offset.x)}, ${Math.floor(offset.y)}]\n` +
-            `Levels Completed: ${stats.numLevelsCompleted}\n` +
+            `${stats.caveLine}\n` +
             `Skin: ${stats.skinName} (K to cycle)\n` +
             `${stats.audioLine}\n` +
             `Seed: ${this.level.getSeed()}\n` +

@@ -10,6 +10,7 @@ import { Level } from '../level/Level.ts';
 import { LightManager } from '../light/LightManager.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
 import { LevelUtils } from '../utils/LevelUtils.ts';
+import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager.ts';
 import { MapRevealLayer } from '../lidar/MapRevealLayer.ts';
@@ -82,6 +83,9 @@ export class World {
     private mapRevealLayer!: MapRevealLayer;
     private sentriesCollected = 0;
     private sentryTarget = 0;
+    private depthSentryTarget = 0; // Depth-scaled target for the current procedural cave
+    // Resolved depth-scaling summary of the current procedural cave (null in practice rooms), for the debug overlay
+    private caveSummary: DepthSummary | null = null;
     private sentryListener: ((collected: number, target: number) => void) | null = null;
 
     // Debug text
@@ -201,7 +205,7 @@ export class World {
             () => {
                 const ls = this.lightRenderPipeline.getLightUpdateStats();
                 return {
-                    numLevelsCompleted: SkinManager.instance.getLevelsCompleted(),
+                    caveLine: this.caveDebugLine(),
                     skinName: SkinManager.instance.getActiveSkin().name,
                     audioLine: AudioManager.instance.getDebugLine(),
                     raycastTime: this.lightRenderPipeline.getRaycastTime(),
@@ -426,6 +430,17 @@ export class World {
         return SkinManager.instance.getLevelsCompleted() + 1;
     }
 
+    /** Debug overlay line: the active cave's depth, resolved size and entity counts. */
+    private caveDebugLine(): string {
+        const c = this.caveSummary;
+        if (!c) {
+            const p = this.getPracticeProgress();
+            return p ? `Practice ${p.index + 1}/${p.total} (next depth ${this.currentDepth()})` : 'Cave: n/a';
+        }
+        return `Depth ${c.depth} | Cave ${c.width}x${c.height} | open ${c.percentOpen} | exits ${c.numExits} | ` +
+            `T${c.torches} A${c.antis} S${c.sentries} | reveal ${c.sentryTarget} | lights ${c.totalLights}`;
+    }
+
     /** Transition card for the level about to be entered (practice room, hand-off, or next depth). */
     private nextCard(): { title: string; subtitle?: string } {
         const depthCard = { title: `${Config.Transition.depthLabel} ${this.currentDepth()}` };
@@ -551,6 +566,7 @@ export class World {
             postEntitiesContainer: this.postEntitiesContainer
         };
         const practiceRoom = this.practiceIndex === null ? null : Config.Practice.rooms[this.practiceIndex];
+        this.caveSummary = null;
         if (practiceRoom) {
             // Hand-crafted room: same Level pipeline, but never recorded as the last seed
             this.level = LevelUtils.createLevelFromAscii(
@@ -563,7 +579,10 @@ export class World {
                 `practice-${this.practiceIndex! + 1}`
             );
         } else {
-            // Create a proceduarally generated level
+            // Create a procedurally generated level, scaled to the current depth
+            const resolved = resolveProcGenForDepth(this.currentDepth());
+            this.caveSummary = resolved.summary;
+            this.depthSentryTarget = resolved.sentryTarget;
             const seedOverride = this.pendingSeedOverride ?? undefined;
             this.pendingSeedOverride = null;
             this.level = LevelUtils.createProcGenLevel(
@@ -571,7 +590,7 @@ export class World {
                 this.world,
                 this.physicsManager,
                 containers,
-                "Standard",
+                resolved.options,
                 this.lidarManager,
                 seedOverride
             );
@@ -599,7 +618,7 @@ export class World {
         // Sentry target for this cave: configured value, clamped to the Sentries that spawned
         this.sentriesCollected = 0;
         this.sentryTarget = Math.min(
-            practiceRoom ? practiceRoom.sentryTarget : Config.MapReveal.sentryTarget,
+            practiceRoom ? practiceRoom.sentryTarget : this.depthSentryTarget,
             this.level.getInitialSentryCount()
         );
         this.sentryListener?.(0, this.sentryTarget);

@@ -21,7 +21,9 @@ import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
 
 // Seed of the cave shown behind the intro (applied via ?seed=, first level only).
-const OG_SEED = 'echoes-3'; // Picked by eye: exit + gate, torches, anti pickups and sentries all in view
+// Always shows the Depth 1 cave (fresh browser, levelsCompleted 0), so this seed is tied to the Depth 1 tuning in
+// DepthScalingConfig: re-pick it (sweep --seed with --out) whenever Depth 1's size or counts change.
+const OG_SEED = 'echoes-5'; // Picked by eye: gated exit, torches, anti pickups and sentries all in view
 
 const WIDTH = 1200;
 const HEIGHT = 630;

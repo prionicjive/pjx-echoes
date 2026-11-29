@@ -1,5 +1,4 @@
 import * as planck from 'planck';
-import { ProcGenLevelType } from "../level/types";
 import { Level, LevelContainers } from "../level/Level";
 import { LevelSkeleton } from "../level/LevelSkeleton";
 import { PhysicsManager } from "../physics/PhysicsManager";
@@ -9,24 +8,27 @@ import * as PIXI from 'pixi.js';
 import { ExitGroup } from '../level/ExitGroup';
 import { ColorUtils } from './ColorUtils';
 import { LidarManager } from '../lidar/LidarManager';
-import { CellularAutomataOptions, DrunkardsWalkWithSmoothingOptions, ProcGenLevelOptions, ProcGenLevelsConfig } from '../config/ProcGenLevelsConfig';
+import { CellularAutomataOptions, DrunkardsWalkWithSmoothingOptions, ProcGenLevelOptions } from '../config/ProcGenLevelsConfig';
 import { RandomGenerator } from './RandomGenerator';
 import { Config } from '../config/Config';
 
 export class LevelUtils {
+    /**
+     * Builds a procedural cave from already-resolved options (see DepthScaling.resolveProcGenForDepth
+     * for depth-driven caves).
+     */
     static createProcGenLevel(
         renderer: PIXI.Renderer,
         world: planck.World,
         physicsManager: PhysicsManager,
         containers: LevelContainers,
-        procGenLevelType: ProcGenLevelType,
+        levelOptions: ProcGenLevelOptions,
         lidarManager: LidarManager,
         seedOverride?: string
     ) {
         let map: number[][] = [];
         let openSpaces: string[] = [];
 
-        const levelOptions = ProcGenLevelsConfig[procGenLevelType];
         const rng = new RandomGenerator(seedOverride ?? levelOptions.seed);
         console.log("Generating level with seed: " + rng.seed);
 
@@ -181,9 +183,9 @@ export class LevelUtils {
         // Placement order matters: exits (+ gates) consume openSpaces first, then switches,
         // then collectibles. Each step constrains the next.
         const exitGroups = LevelUtils.createExitGroups(openSpaces, playerSpawnPosition, levelOptions, rng);
-        const torchPositions = LevelUtils.createEntityPositions(openSpaces, levelOptions.torchChance, rng);
-        const antiPositions = LevelUtils.createEntityPositions(openSpaces, levelOptions.antiChance, rng);
-        const sentryPositions = LevelUtils.createEntityPositions(openSpaces, levelOptions.sentryChance, rng);
+        const torchPositions = LevelUtils.createEntityPositions(openSpaces, levelOptions.torchChance, rng, levelOptions.torchCount);
+        const antiPositions = LevelUtils.createEntityPositions(openSpaces, levelOptions.antiChance, rng, levelOptions.antiCount);
+        const sentryPositions = LevelUtils.createEntityPositions(openSpaces, levelOptions.sentryChance, rng, levelOptions.sentryCount);
 
         return {
             dimensions,
@@ -210,10 +212,13 @@ export class LevelUtils {
         return wallPositions;
     }
 
-    /** Places `Math.ceil(openSpaces.length * chance)` entities, splicing each chosen tile. */
-    private static createEntityPositions(openSpaces: string[], chance: number, rng: RandomGenerator): Point[] {
+    /**
+     * Places `exactCount` entities when given, otherwise `Math.ceil(openSpaces.length * chance)`,
+     * splicing each chosen tile. Stops early if the cave runs out of open tiles.
+     */
+    private static createEntityPositions(openSpaces: string[], chance: number, rng: RandomGenerator, exactCount?: number): Point[] {
         const positions: Point[] = [];
-        const count = Math.ceil(openSpaces.length * chance);
+        const count = exactCount ?? Math.ceil(openSpaces.length * chance);
         for (let i = 0; i < count; i++) {
             const pos = LevelUtils.spliceRandomValidPoint(openSpaces, rng);
             if (!pos) break;

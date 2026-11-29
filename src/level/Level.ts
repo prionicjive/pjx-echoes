@@ -58,7 +58,7 @@ export class Level implements LevelContext {
     private lidarManager: LidarManager;
     private player: Player | null;
     private exits: Exit[];
-    private exitGroups: Map<number, { exit: Exit; gates: Gate[]; switchEntity: Switch }> = new Map();
+    private exitGroups: Map<number, { exit: Exit; gates: Gate[]; switchEntity: Switch | null }> = new Map();
     private gates: Gate[];
     private switches: Switch[];
     private torches: Torch[];
@@ -289,7 +289,7 @@ export class Level implements LevelContext {
             });
             
             // Create switch
-            const switchEntity = new Switch({
+            const switchEntity = !group.switchPosition ? null : new Switch({
                 spawnPoint: {...group.switchPosition},
                 containers: { 
                     containerForEntity: containers.entitiesContainer,
@@ -310,7 +310,7 @@ export class Level implements LevelContext {
             // Add the entities to the corresponding lists
             this.exits.push(exit);
             this.gates.push(...gates);
-            this.switches.push(switchEntity);
+            if (switchEntity) this.switches.push(switchEntity);
         });
     }
 
@@ -409,7 +409,7 @@ export class Level implements LevelContext {
         this.exitGroups.delete(groupId);
 
         // Gently destroy the switch
-        this.gentlyDestroyEntity(exitGroup.switchEntity);
+        if (exitGroup.switchEntity) this.gentlyDestroyEntity(exitGroup.switchEntity);
 
         // Instantly remove gates
         for (const gate of exitGroup.gates) {

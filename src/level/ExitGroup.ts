@@ -4,6 +4,7 @@ export interface ExitGroup {
     id: number;
     exitPosition: Point;
     gatesPositions: Point[];
-    switchPosition: Point;
+    /** Omitted for an ungated exit (e.g. practice Room 1): no switch entity is created. */
+    switchPosition?: Point;
     color: number; // Hex color value
 }

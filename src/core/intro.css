@@ -217,6 +217,45 @@
     transform: scale(0.97);
 }
 
+/* Play + secondary pill: side by side when there is room, stacked on narrow screens */
+.echoes-intro__actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem 1rem;
+}
+
+.echoes-intro__secondary {
+    min-width: min(100%, 11rem);
+    min-height: 3rem; /* 48px touch target */
+    padding: 0.4rem 1.5rem;
+    font: inherit;
+    font-size: clamp(1.1rem, 3vmin, 1.4rem);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.85);
+    cursor: pointer;
+    background: rgba(8, 10, 18, 0.45);
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    touch-action: manipulation;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.15s ease, color 0.2s ease;
+}
+
+@media (hover: hover) {
+    .echoes-intro__secondary:hover {
+        color: #fff;
+        border-color: rgba(255, 255, 255, 0.6);
+        background: rgba(8, 10, 18, 0.65);
+    }
+}
+
+.echoes-intro__secondary:active {
+    transform: scale(0.97);
+}
+
 .echoes-intro__hint {
     margin: -0.5rem 0 0;
     font-size: 0.95rem;
@@ -284,6 +323,7 @@
 @media (prefers-reduced-motion: reduce) {
     .echoes-skin,
     .echoes-intro__play,
+    .echoes-intro__secondary,
     .echoes-intro__mute,
     .echoes-intro__title { transition: none; }
 }

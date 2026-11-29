@@ -11,6 +11,12 @@ export const IntroConfig = {
     continueLabel: 'Continue — Depth',
     /** Play label when the intro is re-opened mid-cave from the HUD (the cave is NOT reset). */
     resumeLabel: 'Resume — Depth',
+    /** Secondary button: shown on boot. */
+    practiceLabel: 'Practice',
+    /** Secondary button when the intro is re-opened mid-practice (hands off to normal play). */
+    skipPracticeLabel: 'Skip practice',
+    /** Play label when re-opened mid-practice; the room number is appended ("Resume — Practice 2 / 3"). */
+    resumePracticeLabel: 'Resume — Practice',
     keyboardHint: 'Press Enter or Space',
 
     muteLabel: 'Mute sound',

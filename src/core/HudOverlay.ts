@@ -15,7 +15,7 @@ const ICON_TITLE =
  * Plain DOM/CSS (hud.css) + GSAP, sitting above the canvas but below the transition and intro overlays.
  *
  * It owns no game state: Game calls setVisible() from World's input-lock hook (hidden while the
- * intro or a level transition is up) and setDepth() when the depth changes. The container ignores
+ * intro or a level transition is up) and setLabel() when it changes. The container ignores
  * pointer events; only the buttons accept them, and they swallow pointer/touch/key events so
  * nothing reaches the canvas listeners (steering, swipes, double-tap LIDAR) or the window key
  * handler (Space = LIDAR).
@@ -32,7 +32,7 @@ export class HudOverlay {
     private tween: gsap.core.Tween | null = null;
     private shown = false;
 
-    constructor(depth: number, private readonly onTitle: () => void) {
+    constructor(label: string, private readonly onTitle: () => void) {
         const C = Config.Hud;
 
         this.root = document.createElement('div');
@@ -43,7 +43,7 @@ export class HudOverlay {
         this.depthEl = document.createElement('p');
         this.depthEl.className = 'echoes-hud__depth';
         this.depthEl.setAttribute('aria-live', 'off');
-        this.setDepth(depth);
+        this.setLabel(label);
 
         this.pipsEl = document.createElement('div');
         this.pipsEl.className = 'echoes-hud__pips';
@@ -75,8 +75,9 @@ export class HudOverlay {
         this.unsubscribeMute = AudioManager.instance.onMuteChanged(muted => this.renderMute(muted));
     }
 
-    setDepth(depth: number) {
-        this.depthEl.textContent = `${Config.Hud.depthLabel} ${depth}`;
+    /** Top-left label: "DEPTH N" in normal play, "PRACTICE n / 3" in practice. */
+    setLabel(label: string) {
+        this.depthEl.textContent = label;
     }
 
     /**

@@ -26,6 +26,15 @@ function el<K extends keyof HTMLElementTagNameMap>(
     return node;
 }
 
+export interface IntroOptions {
+    /** True when re-opened mid-cave from the HUD: Play then reads "Resume — Depth N". */
+    resume?: boolean;
+    /** Overrides the Play label (e.g. "Resume — Practice 2 / 3"). */
+    playLabel?: string;
+    /** Optional secondary pill beside Play (Practice on boot, Skip practice mid-practice). */
+    secondary?: { label: string; onSelect: () => void };
+}
+
 /**
  * Title + cosmetics screen shown on boot. Plain DOM/CSS (see intro.css) animated with GSAP;
  * it sits above TransitionOverlay and the canvas, over a dim scrim so the live cave and the
@@ -44,6 +53,7 @@ export class IntroOverlay {
     private readonly items: HTMLElement[];
     private readonly muteBtn: HTMLButtonElement;
     private readonly playBtn: HTMLButtonElement;
+    private readonly secondaryBtn: HTMLButtonElement | null = null;
     private readonly titleEl: HTMLElement;
     private readonly cards = new Map<string, HTMLButtonElement>();
     private readonly presets: readonly SkinPreset[] = Config.Skins.presets;
@@ -53,10 +63,11 @@ export class IntroOverlay {
     private unsubscribeMute: (() => void) | null = null;
 
     /**
-     * @param resume True when re-opened mid-cave from the HUD: Play then reads "Resume — Depth N"
+     * @param options.resume True when re-opened mid-cave from the HUD: Play then reads "Resume — Depth N"
      *               (the current cave continues; it is not regenerated).
      */
-    constructor(depth: number, private readonly onPlay: () => void, resume = false) {
+    constructor(depth: number, private readonly onPlay: () => void, options: IntroOptions = {}) {
+        const { resume = false } = options;
         const C = Config.Intro;
 
         this.root = el('div', 'echoes-intro');
@@ -84,11 +95,21 @@ export class IntroOverlay {
         }
         skinsWrap.append(skinsLabel, skins);
 
-        const playText = resume ? `${C.resumeLabel} ${depth}`
-            : SkinManager.instance.getLevelsCompleted() > 0 ? `${C.continueLabel} ${depth}` : C.playLabel;
-        this.playBtn = el('button', 'echoes-intro__play echoes-intro__item', playText);
+        const playText = options.playLabel ?? (resume ? `${C.resumeLabel} ${depth}`
+            : SkinManager.instance.getLevelsCompleted() > 0 ? `${C.continueLabel} ${depth}` : C.playLabel);
+        this.playBtn = el('button', 'echoes-intro__play', playText);
         this.playBtn.type = 'button';
         this.playBtn.addEventListener('click', () => this.play());
+
+        const actions = el('div', 'echoes-intro__actions echoes-intro__item');
+        actions.append(this.playBtn);
+        if (options.secondary) {
+            const { label, onSelect } = options.secondary;
+            this.secondaryBtn = el('button', 'echoes-intro__secondary', label);
+            this.secondaryBtn.type = 'button';
+            this.secondaryBtn.addEventListener('click', () => this.chooseSecondary(onSelect));
+            actions.append(this.secondaryBtn);
+        }
 
         const hint = el('p', 'echoes-intro__hint echoes-intro__item', C.keyboardHint);
 
@@ -98,11 +119,11 @@ export class IntroOverlay {
             if (!this.started) AudioManager.instance.toggleMute();
         });
 
-        panel.append(this.titleEl, tagline, skinsWrap, this.playBtn, hint);
+        panel.append(this.titleEl, tagline, skinsWrap, actions, hint);
         this.root.append(panel, this.muteBtn);
         document.body.appendChild(this.root);
 
-        this.items = [this.titleEl, tagline, skinsWrap, this.playBtn, hint, this.muteBtn];
+        this.items = [this.titleEl, tagline, skinsWrap, actions, hint, this.muteBtn];
 
         this.syncSelection();
         this.renderMute(AudioManager.instance.isMuted());
@@ -199,19 +220,29 @@ export class IntroOverlay {
     // ---- Play / keyboard -------------------------------------------------------------------
 
     private play() {
-        if (this.started) return;
+        if (this.lockActions()) this.onPlay(); // Synchronous, inside the user gesture
+    }
+
+    private chooseSecondary(onSelect: () => void) {
+        if (this.lockActions()) onSelect(); // Synchronous, inside the user gesture
+    }
+
+    /** First press wins: returns false if an action was already taken. */
+    private lockActions(): boolean {
+        if (this.started) return false;
         this.started = true;
         this.playBtn.setAttribute('aria-disabled', 'true');
-        this.onPlay(); // Synchronous, inside the user gesture
+        this.secondaryBtn?.setAttribute('aria-disabled', 'true');
+        return true;
     }
 
     private readonly onKeyDown = (e: KeyboardEvent) => {
         const target = e.target as HTMLElement | null;
 
         if (e.key === 'Enter' || e.key === ' ') {
-            // Mute keeps its native Enter/Space activation; everywhere else starts the game
+            // Mute and the secondary button keep native Enter/Space activation; everywhere else starts the game
             // (including when a skin card has focus after clicking it).
-            if (target === this.muteBtn) return;
+            if (target === this.muteBtn || (this.secondaryBtn && target === this.secondaryBtn)) return;
             e.preventDefault(); // Also stops a focused button's own click from firing
             if (!e.repeat) this.play();
             return;

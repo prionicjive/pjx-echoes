@@ -3,6 +3,7 @@ import { TransitionConfig } from './TransitionConfig';
 // Copy and timings (seconds) for the minimal in-game HUD (see HudOverlay.ts).
 export const HudConfig = {
     depthLabel: TransitionConfig.depthLabel,
+    practiceLabel: 'PRACTICE',
 
     muteLabel: 'Mute sound',
     unmuteLabel: 'Unmute sound',

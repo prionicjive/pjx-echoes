@@ -12,6 +12,7 @@ import { TransitionOverlay } from './TransitionOverlay.ts';
 import { IntroOverlay } from './IntroOverlay.ts';
 import { HudOverlay } from './HudOverlay.ts';
 import { SkinManager } from './SkinManager.ts';
+import { PracticeHint } from './PracticeHint.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
 
 export class Game {
@@ -20,6 +21,7 @@ export class Game {
     private overlay: TransitionOverlay | null = null;
     private intro: IntroOverlay | null = null;
     private hud: HudOverlay | null = null;
+    private hint: PracticeHint | null = null;
 
     constructor() {}
 
@@ -68,22 +70,45 @@ export class Game {
         // Intro / skin picker over a dim scrim. The opaque black cover fades out beneath it.
         this.intro = new IntroOverlay(
             SkinManager.instance.getLevelsCompleted() + 1,
-            () => this.handlePlay()
+            () => this.handlePlay(),
+            { secondary: { label: Config.Intro.practiceLabel, onSelect: () => this.handlePractice() } }
         );
         void this.overlay.hide(Config.Intro.underlayFadeDuration);
         void this.intro.reveal();
 
         // In-game HUD: starts hidden; shown only while input is unlocked (so never over the
         // intro or a level transition). The depth is refreshed while it is hidden.
-        this.hud = new HudOverlay(SkinManager.instance.getLevelsCompleted() + 1, () => this.openTitle());
+        this.hud = new HudOverlay(this.hudLabel(), () => this.openTitle());
+        this.hint = new PracticeHint();
         this.world.onInputLockChanged(locked => {
-            if (!locked) this.hud?.setDepth(SkinManager.instance.getLevelsCompleted() + 1);
+            if (!locked) {
+                this.hud?.setLabel(this.hudLabel());
+                this.updateHint();
+            } else {
+                this.hint?.hide();
+            }
             this.hud?.setVisible(!locked);
         });
+        // The first real LIDAR pulse retires the Room 1 hint for good
+        this.world.onLidarFired(() => this.hint?.retire());
         // Sentry pips: reset on every new cave, fill on pickups (initial state pulled once here)
         const sentries = this.world.getSentryProgress();
         this.hud.setSentryProgress(sentries.collected, sentries.target);
         this.world.onSentryProgress((collected, target) => this.hud?.setSentryProgress(collected, target));
+    }
+
+    /** "PRACTICE n / 3" while in practice, otherwise "DEPTH N". */
+    private hudLabel(): string {
+        const practice = this.world?.getPracticeProgress();
+        return practice
+            ? `${Config.Hud.practiceLabel} ${practice.index + 1} / ${practice.total}`
+            : `${Config.Hud.depthLabel} ${SkinManager.instance.getLevelsCompleted() + 1}`;
+    }
+
+    /** Room 1 shows the LIDAR hint; leaving Room 1 (or normal play) retires it without a pulse. */
+    private updateHint() {
+        if (this.world?.getPracticeProgress()?.index === 0) this.hint?.show();
+        else this.hint?.retire();
     }
 
     /**
@@ -93,10 +118,17 @@ export class Game {
     private openTitle() {
         if (this.intro || !this.world?.pauseForMenu()) return;
         AudioManager.instance.suspendMusic();
+        const practice = this.world.getPracticeProgress();
         this.intro = new IntroOverlay(
             SkinManager.instance.getLevelsCompleted() + 1,
             () => this.handlePlay(),
-            true
+            practice
+                ? {
+                    resume: true,
+                    playLabel: `${Config.Intro.resumePracticeLabel} ${practice.index + 1} / ${practice.total}`,
+                    secondary: { label: Config.Intro.skipPracticeLabel, onSelect: () => this.handleSkipPractice() },
+                }
+                : { resume: true }
         );
         void this.intro.reveal();
     }
@@ -107,6 +139,23 @@ export class Game {
      * The intro then fades onto the already-built cave and gameplay input unlocks.
      */
     private handlePlay() {
+        this.finishIntro();
+    }
+
+    /** Practice pressed (boot): swaps the cave behind the scrim for Room 1, then starts like Play. */
+    private handlePractice() {
+        this.world?.startPractice();
+        this.finishIntro();
+    }
+
+    /** "Skip practice" (re-opened mid-practice): swaps to a procedural cave at the current depth. */
+    private handleSkipPractice() {
+        this.world?.leavePractice();
+        this.finishIntro();
+    }
+
+    /** Shared tail of Play / Practice / Skip: music on (inside the gesture), fade onto the cave, unlock. */
+    private finishIntro() {
         AudioManager.instance.enableMusic(Config.Audio.music.introFadeInSeconds);
         void this.intro?.dismiss().then(() => {
             this.intro = null;

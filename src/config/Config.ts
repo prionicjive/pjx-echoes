@@ -10,6 +10,7 @@ import { AudioConfig } from './AudioConfig';
 import { IntroConfig } from './IntroConfig';
 import { HudConfig } from './HudConfig';
 import { MapRevealConfig } from './MapRevealConfig';
+import { PracticeConfig } from './PracticeConfig';
 
 export const Config = {
     PixelsPerMeter: 16, // How many pixels represent one physics meter
@@ -26,6 +27,7 @@ export const Config = {
     Intro: IntroConfig,
     Hud: HudConfig,
     MapReveal: MapRevealConfig,
+    Practice: PracticeConfig,
 
     // Entity type identifiers and visual/physics constants
     Player: {

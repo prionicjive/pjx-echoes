@@ -3,7 +3,7 @@ import { ProcGenLevelType } from "../level/types";
 import { Level, LevelContainers } from "../level/Level";
 import { LevelSkeleton } from "../level/LevelSkeleton";
 import { PhysicsManager } from "../physics/PhysicsManager";
-import { Point } from "../utils/types";
+import { Point, Segment } from "../utils/types";
 import { MapUtils } from "./MapUtils";
 import * as PIXI from 'pixi.js';
 import { ExitGroup } from '../level/ExitGroup';
@@ -11,6 +11,7 @@ import { ColorUtils } from './ColorUtils';
 import { LidarManager } from '../lidar/LidarManager';
 import { CellularAutomataOptions, DrunkardsWalkWithSmoothingOptions, ProcGenLevelOptions, ProcGenLevelsConfig } from '../config/ProcGenLevelsConfig';
 import { RandomGenerator } from './RandomGenerator';
+import { Config } from '../config/Config';
 
 export class LevelUtils {
     static createProcGenLevel(
@@ -57,6 +58,90 @@ export class LevelUtils {
         const edgesList = MapUtils.createMergedEdgesFromTilemap(map);
         const entitiesOptions = LevelUtils.createLevelSkeletonFromProcGenMap(map, openSpaces, levelOptions, rng);
 
+        return LevelUtils.buildLevel(renderer, world, physicsManager, containers, edgesList, entitiesOptions, rng.seed, lidarManager);
+    }
+
+    /**
+     * Builds a hand-crafted level from ASCII rows (see PracticeConfig for the legend). Goes through
+     * the same edge merge + LevelSkeleton + Level pipeline as procgen, so physics, lighting, LIDAR
+     * and the rest behave identically.
+     */
+    static createLevelFromAscii(
+        renderer: PIXI.Renderer,
+        world: planck.World,
+        physicsManager: PhysicsManager,
+        containers: LevelContainers,
+        rows: readonly string[],
+        lidarManager: LidarManager,
+        seed: string
+    ) {
+        const width = rows[0]?.length ?? 0;
+        const map: number[][] = [];
+        const skeleton: LevelSkeleton = {
+            dimensions: { width, height: rows.length },
+            playerSpawnPosition: { x: 0, y: 0 },
+            wallPositions: [],
+            exitGroups: [],
+            torchPositions: [],
+            antiPositions: [],
+            sentryPositions: [],
+        };
+        let spawn: Point | null = null;
+        let exit: Point | null = null;
+        let switchPos: Point | null = null;
+        const gates: Point[] = [];
+
+        for (let y = 0; y < rows.length; y++) {
+            const row = rows[y];
+            if (row.length !== width) throw new Error(`Practice room row ${y} is ${row.length} wide, expected ${width}`);
+            map.push([]);
+            for (let x = 0; x < width; x++) {
+                const point = { x, y };
+                const ch = row[x];
+                map[y].push(ch === '#' ? 1 : 0);
+                switch (ch) {
+                    case '#': skeleton.wallPositions.push(point); break;
+                    case 'P': spawn = point; break;
+                    case 'T': skeleton.torchPositions.push(point); break;
+                    case 'A': skeleton.antiPositions.push(point); break;
+                    case 'S': skeleton.sentryPositions.push(point); break;
+                    case 'E': exit = point; break;
+                    case 's': switchPos = point; break;
+                    case 'G': gates.push(point); break;
+                    case '.': break;
+                    default: throw new Error(`Unknown practice tile '${ch}' at ${x},${y}`);
+                }
+            }
+        }
+
+        if (!spawn) throw new Error('Practice room has no player spawn (P)');
+        skeleton.playerSpawnPosition = spawn;
+        if (exit) {
+            // A room with gates must have a switch to open them; an ungated exit needs neither
+            if (gates.length > 0 && !switchPos) throw new Error('Practice room gates (G) need a switch (s)');
+            skeleton.exitGroups.push({
+                id: 0,
+                exitPosition: exit,
+                gatesPositions: gates,
+                switchPosition: switchPos ?? undefined,
+                color: ColorUtils.getDistinctColors()[Config.Practice.gateColorIndex],
+            });
+        }
+
+        const edgesList = MapUtils.createMergedEdgesFromTilemap(map);
+        return LevelUtils.buildLevel(renderer, world, physicsManager, containers, edgesList, skeleton, seed, lidarManager);
+    }
+
+    private static buildLevel(
+        renderer: PIXI.Renderer,
+        world: planck.World,
+        physicsManager: PhysicsManager,
+        containers: LevelContainers,
+        edgesList: Segment[],
+        entitiesOptions: LevelSkeleton,
+        seed: string,
+        lidarManager: LidarManager
+    ) {
         return new Level({
             renderer,
             physicsWorld: world,
@@ -70,7 +155,7 @@ export class LevelUtils {
             },
             edgesList,
             entitiesOptions,
-            seed: rng.seed,
+            seed,
             lidarManager,
         });
     }

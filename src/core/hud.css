@@ -107,3 +107,25 @@
 @media (prefers-reduced-motion: reduce) {
     .echoes-hud__btn { transition: none; }
 }
+
+/* Room 1 LIDAR cue (see PracticeHint.ts): faint, bottom-center, never interactive */
+.echoes-practice-hint {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: max(1.5rem, env(safe-area-inset-bottom));
+    z-index: 900;
+    margin: 0;
+    padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+    box-sizing: border-box;
+    text-align: center;
+    font-size: clamp(1rem, 2.6vmin, 1.4rem);
+    letter-spacing: 0.12em;
+    color: #fff;
+    text-shadow: 0 0 10px rgba(50, 221, 255, 0.5), 0 0 3px #000;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}

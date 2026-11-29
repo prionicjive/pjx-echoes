@@ -99,6 +99,11 @@ export class World {
     private transitioning: boolean = false;
     private coverReady: boolean = false; // Overlay fully opaque: safe to swap the level
 
+    // Practice mode: index (0-based) of the hand-crafted room being played, or null in normal
+    // procedural play. Practice rooms never touch saved progress (levelsCompleted / lastSeed).
+    private practiceIndex: number | null = null;
+    private lidarListener: (() => void) | null = null;
+
     // True while the intro screen is open: the cave is rendered (lights flicker, preview skins)
     // but physics is not stepped, so sentries can't drift into the idle player behind the menu.
     private physicsHeld: boolean = false;
@@ -131,7 +136,7 @@ export class World {
             () => {
                 // Ignore repeat exit contacts while a transition is pending/running
                 if (!this.transitioning && !this.pendingReset) {
-                    SkinManager.instance.recordLevelCompleted();
+                    if (this.practiceIndex === null) SkinManager.instance.recordLevelCompleted();
                     AudioManager.instance.playSfx('exit');
                 }
             },
@@ -139,7 +144,10 @@ export class World {
         );
 
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
-        this.lidarManager.onFired = () => AudioManager.instance.playSfx('lidar');
+        this.lidarManager.onFired = () => {
+            AudioManager.instance.playSfx('lidar');
+            this.lidarListener?.();
+        };
 
         // Initialize masking system (depends on Graphics/Container objects from initializeContainers)
         this.maskingSystem = new MaskingSystem(
@@ -343,6 +351,31 @@ export class World {
         return true;
     }
 
+    /** Subscribe to LIDAR pulses actually starting (used to retire the Room 1 hint). */
+    onLidarFired(cb: () => void) {
+        this.lidarListener = cb;
+    }
+
+    /** Current practice room as { index (0-based), total }, or null in normal play. */
+    getPracticeProgress(): { index: number; total: number } | null {
+        return this.practiceIndex === null
+            ? null
+            : { index: this.practiceIndex, total: Config.Practice.rooms.length };
+    }
+
+    /** Swaps the (frozen, behind-the-intro) cave for practice Room 1. Saved progress is untouched. */
+    startPractice() {
+        this.practiceIndex = 0;
+        this.reset();
+    }
+
+    /** Leaves practice for a fresh procedural cave at the current depth. Saved progress is untouched. */
+    leavePractice() {
+        if (this.practiceIndex === null) return;
+        this.practiceIndex = null;
+        this.reset();
+    }
+
     /** True while input is discarded (intro, level transition, or menu). */
     isInputLocked(): boolean {
         return this.transitioning || this.pendingReset;
@@ -390,12 +423,23 @@ export class World {
         return SkinManager.instance.getLevelsCompleted() + 1;
     }
 
+    /** Transition card for the level about to be entered (practice room, hand-off, or next depth). */
+    private nextCard(): { title: string; subtitle?: string } {
+        const depthCard = { title: `${Config.Transition.depthLabel} ${this.currentDepth()}` };
+        if (this.practiceIndex === null) return depthCard;
+
+        const rooms = Config.Practice.rooms;
+        const next = this.practiceIndex + 1;
+        if (next >= rooms.length) return { ...depthCard, subtitle: Config.Practice.handoffSubtitle };
+        return { title: `${Config.Practice.label} ${next + 1} / ${rooms.length}`, subtitle: rooms[next].subtitle };
+    }
+
     /** Level exit: lock input, fade in; the swap itself happens in update() once covered. */
     private async beginTransition() {
         this.transitioning = true;
         this.notifyInputLock();
         AudioManager.instance.duckMusic();
-        await this.overlay.show(this.currentDepth());
+        await this.overlay.show(this.nextCard());
         this.coverReady = true;
     }
 
@@ -493,27 +537,42 @@ export class World {
         this.world.on('begin-contact', this.onBeginContactBound);
         this.physicsManager = new PhysicsManager(this.world);
 
-        // Create a proceduarally generated level
-        const seedOverride = this.pendingSeedOverride ?? undefined;
-        this.pendingSeedOverride = null;
-        this.level = LevelUtils.createProcGenLevel(
-            this.app.renderer,
-            this.world,
-            this.physicsManager,
-            {
-                bgContainer: this.bgContainer,
-                levelGeometryContainer: this.levelGeometryContainer,
-                preEntitiesContainer: this.preEntitiesContainer,
-                entitiesContainer: this.entitiesContainer,
-                postEntitiesContainer: this.postEntitiesContainer
-            },
-            "Standard",
-            this.lidarManager,
-            seedOverride
-        );
-        
-        // Remember the seed of the level being played
-        SkinManager.instance.setLastSeed(this.level.getSeed());
+        const containers = {
+            bgContainer: this.bgContainer,
+            levelGeometryContainer: this.levelGeometryContainer,
+            preEntitiesContainer: this.preEntitiesContainer,
+            entitiesContainer: this.entitiesContainer,
+            postEntitiesContainer: this.postEntitiesContainer
+        };
+        const practiceRoom = this.practiceIndex === null ? null : Config.Practice.rooms[this.practiceIndex];
+        if (practiceRoom) {
+            // Hand-crafted room: same Level pipeline, but never recorded as the last seed
+            this.level = LevelUtils.createLevelFromAscii(
+                this.app.renderer,
+                this.world,
+                this.physicsManager,
+                containers,
+                practiceRoom.rows,
+                this.lidarManager,
+                `practice-${this.practiceIndex! + 1}`
+            );
+        } else {
+            // Create a proceduarally generated level
+            const seedOverride = this.pendingSeedOverride ?? undefined;
+            this.pendingSeedOverride = null;
+            this.level = LevelUtils.createProcGenLevel(
+                this.app.renderer,
+                this.world,
+                this.physicsManager,
+                containers,
+                "Standard",
+                this.lidarManager,
+                seedOverride
+            );
+
+            // Remember the seed of the level being played
+            SkinManager.instance.setLastSeed(this.level.getSeed());
+        }
 
         // Get the player - our "first class" entity (built with the active skin)
         this.player = this.level.getPlayer();
@@ -533,7 +592,10 @@ export class World {
 
         // Sentry target for this cave: configured value, clamped to the Sentries that spawned
         this.sentriesCollected = 0;
-        this.sentryTarget = Math.min(Config.MapReveal.sentryTarget, this.level.getInitialSentryCount());
+        this.sentryTarget = Math.min(
+            practiceRoom ? practiceRoom.sentryTarget : Config.MapReveal.sentryTarget,
+            this.level.getInitialSentryCount()
+        );
         this.sentryListener?.(0, this.sentryTarget);
     }
 
@@ -624,6 +686,10 @@ export class World {
         // Overlay is fully opaque: swap the level out of sight
         if (this.coverReady) {
             this.coverReady = false;
+            if (this.practiceIndex !== null) {
+                // Next practice room, or hand off to normal procedural play after the last one
+                this.practiceIndex = this.practiceIndex + 1 < Config.Practice.rooms.length ? this.practiceIndex + 1 : null;
+            }
             this.reset();
             void this.finishTransition();
             return;

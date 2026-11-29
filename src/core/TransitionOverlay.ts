@@ -11,6 +11,11 @@ import { TransitionConfig } from '../config/TransitionConfig';
  *
  * It is created opaque and visible so the canvas never flashes before the intro appears.
  */
+export interface TransitionCard {
+    title: string;
+    subtitle?: string;
+}
+
 export class TransitionOverlay {
     private readonly root: HTMLDivElement;
     private readonly content: HTMLDivElement;
@@ -84,15 +89,15 @@ export class TransitionOverlay {
         return this.active;
     }
 
-    /** Sets the depth label and picks the next rotating subtitle. */
-    setContent(depth: number) {
-        this.depthEl.textContent = `${TransitionConfig.depthLabel} ${depth}`;
-        this.subtitleEl.textContent = this.nextFlavor();
+    /** Sets the title and subtitle (a rotating flavor line when no subtitle is given). */
+    setContent(card: TransitionCard) {
+        this.depthEl.textContent = card.title;
+        this.subtitleEl.textContent = card.subtitle ?? this.nextFlavor();
     }
 
     /** Fades the overlay in over the game and animates the text in. */
-    show(depth: number, duration: number = TransitionConfig.fadeInDuration): Promise<void> {
-        this.setContent(depth);
+    show(card: TransitionCard, duration: number = TransitionConfig.fadeInDuration): Promise<void> {
+        this.setContent(card);
         this.active = true;
         Object.assign(this.root.style, { visibility: 'visible', pointerEvents: 'all' });
         return this.run(tl => {

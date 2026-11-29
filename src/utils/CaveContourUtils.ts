@@ -176,7 +176,9 @@ export function buildCaveContours(grid: number[][], opts: ContourOptions): Conto
             const { loop, segs } = buildLoop(corners, opts);
             loops.push(loop);
             edges.push(...segs);
-            for (const p of loop.pieces) p.kind === 'line' ? lineCount++ : arcCount++;
+            for (const p of loop.pieces) {
+                if (p.kind === 'line') lineCount++; else arcCount++;
+            }
         }
     }
     return { loops, edges, stats: { loopCount: loops.length, lineCount, arcCount, edgeCount: edges.length } };

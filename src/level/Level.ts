@@ -531,6 +531,12 @@ export class Level implements LevelContext {
             this.tilemapSprite = null;
         }
 
+        // Destroy the blocky debug edge lines (GPU geometry)
+        if (this.blockyEdgeGraphics) {
+            this.blockyEdgeGraphics.destroy();
+            this.blockyEdgeGraphics = null;
+        }
+
         // Destroy the debug contour wireframe
         if (this.contourGraphics) {
             this.contourGraphics.destroy();

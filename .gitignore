@@ -29,4 +29,5 @@ og-debug.png
 .windsurf/
 
 # Claude
-.claude
+.claude/*
+!.claude/settings.json

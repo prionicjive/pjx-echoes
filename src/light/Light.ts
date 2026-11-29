@@ -305,6 +305,7 @@ export class DynamicLight extends Light {
         if (view && !this.cullExempt && !isLightInView(this.pos.x, this.pos.y, this.radius, view, DynamicLight.CULL_MARGIN)) {
             this.culled = true;
             this.lastNearbySegmentCount = 0;
+            this.polygonCount = 0; // never expose a stale polygon through getPolygon()
             return;
         }
         this.culled = false;

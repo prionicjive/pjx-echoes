@@ -68,7 +68,9 @@ export class SpatialGrid {
      * `out` is a caller-owned scratch array; only the first `count` entries are meaningful.
      */
     query(bounds: QueryBounds, out: Segment[]): number {
-        const id = ++this.queryId;
+        // Int32 stamps: wrap the counter (and reset stamps) before it can overflow and break dedup
+        if (++this.queryId >= 0x7fffffff) { this.stamps.fill(0); this.queryId = 1; }
+        const id = this.queryId;
         const c0 = this.col(bounds.minX), c1 = this.col(bounds.maxX);
         const r0 = this.row(bounds.minY), r1 = this.row(bounds.maxY);
         let n = 0;

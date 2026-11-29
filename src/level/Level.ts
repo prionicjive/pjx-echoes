@@ -28,6 +28,8 @@ import { Switch } from '../entities/Switch';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { ExitGroup } from './ExitGroup';
 import { LidarManager } from '../lidar/LidarManager';
+import { ParticleEffectManager } from '../particles/ParticleEffectManager';
+import { ColorUtils } from '../utils/ColorUtils';
 
 export interface LevelOptions {
     renderer: PIXI.Renderer;
@@ -411,10 +413,23 @@ export class Level implements LevelContext {
         // Gently destroy the switch
         if (exitGroup.switchEntity) this.gentlyDestroyEntity(exitGroup.switchEntity);
 
-        // Instantly remove gates
+        // Instantly remove gates, dissolving each tile into particles of the pair's color (no screenshake)
         for (const gate of exitGroup.gates) {
+            this.spawnGateDissolve(gate);
             this.destroyEntity(gate);
         }
+    }
+
+    private spawnGateDissolve(gate: Gate) {
+        const center = gate.body?.getPosition();
+        if (!center) return;
+
+        ParticleEffectManager.instance.playBurst(
+            this.containers.postEntitiesContainer,
+            'GateDissolve',
+            { x: center.x * Config.PixelsPerMeter, y: center.y * Config.PixelsPerMeter },
+            ColorUtils.lighten(gate.color, Config.GameFeel.GateDissolve.tintLighten)
+        );
     }
 
     gentlyDestroyEntity(entity: BaseEntity) {

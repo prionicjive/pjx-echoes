@@ -13,6 +13,9 @@ export interface GateOptions {
 }
 
 export class Gate extends BaseEntity {
+    /** The switch/gate pair's color (tints the dissolve burst). */
+    public readonly color: number;
+
     constructor(options: GateOptions) {
         const preset = EntitiesConfig.Gate;
         const center = Gate.centerOf(options.spawnPoint, preset);
@@ -25,6 +28,8 @@ export class Gate extends BaseEntity {
             body,
             containers: options.containers
         });
+
+        this.color = options.color;
 
         // Set user data for the body in a self-referential way
         body.setUserData({ 

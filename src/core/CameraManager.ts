@@ -11,6 +11,13 @@ export class CameraManager {
     private targetZoom: number = Config.Camera.Zoom.defaultZoom;
     private currentZoom: number = Config.Camera.Zoom.defaultZoom;
 
+    // Transient shake (Anti sting). Lives only as an offset on top of worldContainer: it is stripped at the
+    // start of updateCamera, so zoom, soft-follow and clamping always operate on the unshaken position.
+    private shakeElapsed = 0;
+    private shakeActive = false;
+    private shakeAngle = 0;
+    private appliedShake = { x: 0, y: 0 };
+
     private readonly worldContainer: PIXI.Container;
     private readonly lightsContainer: PIXI.Container;
     private readonly getViewport: () => { width: number; height: number };
@@ -31,6 +38,50 @@ export class CameraManager {
 
     setLevel(level: Level | null): void {
         this.level = level;
+    }
+
+    /**
+     * Starts (or restarts, never stacking) a short, crisp micro-shake in screen pixels along a random axis.
+     * No-op when disabled in config or when the OS requests reduced motion.
+     */
+    shake(): void {
+        const cfg = Config.GameFeel.AntiSting.shake;
+        if (!cfg.enabled || CameraManager.prefersReducedMotion()) return;
+        this.shakeElapsed = 0;
+        this.shakeActive = true;
+        this.shakeAngle = Math.random() * Math.PI * 2;
+    }
+
+    /** Stops any shake and removes its offset (called on level teardown so nothing lingers into the next cave). */
+    clearShake(): void {
+        this.worldContainer.x -= this.appliedShake.x;
+        this.worldContainer.y -= this.appliedShake.y;
+        this.appliedShake = { x: 0, y: 0 };
+        this.shakeActive = false;
+        this.shakeElapsed = 0;
+    }
+
+    private static prefersReducedMotion(): boolean {
+        try {
+            return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        } catch {
+            return false;
+        }
+    }
+
+    /** Advances the shake and returns this frame's screen-pixel offset (zero once it has decayed). */
+    private computeShakeOffset(deltaTime: number): { x: number; y: number } {
+        if (!this.shakeActive) return { x: 0, y: 0 };
+        const cfg = Config.GameFeel.AntiSting.shake;
+        this.shakeElapsed += deltaTime;
+        if (this.shakeElapsed >= cfg.durationSeconds) {
+            this.shakeActive = false;
+            return { x: 0, y: 0 };
+        }
+        const envelope = Math.pow(1 - this.shakeElapsed / cfg.durationSeconds, cfg.decayPower);
+        const wave = Math.cos(2 * Math.PI * cfg.frequencyHz * this.shakeElapsed);
+        const magnitude = cfg.amplitudePx * envelope * wave;
+        return { x: Math.cos(this.shakeAngle) * magnitude, y: Math.sin(this.shakeAngle) * magnitude };
     }
 
     /** Current user zoom multiplier (eased). */
@@ -95,6 +146,11 @@ export class CameraManager {
     updateCamera(deltaTime: number): void {
         if (!this.player || !this.player.sprite || !this.level) return;
 
+        // Strip last frame's shake so zoom / follow / clamp work on the true camera position
+        this.worldContainer.x -= this.appliedShake.x;
+        this.worldContainer.y -= this.appliedShake.y;
+        this.appliedShake = { x: 0, y: 0 };
+
         this.updateZoom(deltaTime);
 
         const s = this.getScale();
@@ -138,12 +194,21 @@ export class CameraManager {
             this.worldContainer.y = Math.min(0, Math.max(this.worldContainer.y, screenHeight - levelHeightInPixels));
         }
 
+        // Layer this frame's shake on top (after clamping), then pin the lightmap to the shaken world
+        this.appliedShake = this.computeShakeOffset(deltaTime);
+        this.worldContainer.x += this.appliedShake.x;
+        this.worldContainer.y += this.appliedShake.y;
+
         // Reposition containers that must stay pinned to the viewport
         this.counteractWorldTransform();
     }
 
     instantlyCenterCamera(): void {
         if (!this.player || !this.player.sprite || !this.level) return;
+
+        // Positions below are absolute, so just forget any shake offset
+        this.appliedShake = { x: 0, y: 0 };
+        this.shakeActive = false;
 
         const s = this.getScale();
         this.worldContainer.scale.set(s);

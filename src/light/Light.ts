@@ -55,7 +55,9 @@ export class Light {
     protected colorTween?: gsap.core.Tween;
     protected radiusTween?: gsap.core.Tween;
     protected alphaTween?: gsap.core.Tween;
-    protected tweenables: { radius: number; tint: number; alpha: number };
+    // radiusMul / alphaMul are transient multiplier channels (default 1) for one-off effects like the Anti
+    // flicker, so they never fight the base radius tween or the endless alpha flicker loop.
+    protected tweenables: { radius: number; tint: number; alpha: number; radiusMul: number; alphaMul: number };
 
     // Set to true whenever lightPoints changes; render() skips the polygon redraw when false
     protected isDirty: boolean = true;
@@ -116,7 +118,7 @@ export class Light {
         this.sprite.mask = this.mask;
     
         // Plain object used as tween target — avoids GSAP PixiPlugin detecting Light as a DisplayObject
-        this.tweenables = { radius: this.radius, alpha: this.alpha, tint: this.tint };
+        this.tweenables = { radius: this.radius, alpha: this.alpha, tint: this.tint, radiusMul: 1, alphaMul: 1 };
         this.setupTweens();
 
         // Generated unique Id
@@ -144,8 +146,8 @@ export class Light {
         }
 
         // Copy tweened values back to properties (tweenables is a plain object — avoids PixiPlugin interference)
-        this.radius = this.tweenables.radius;
-        this.alpha = this.tweenables.alpha;
+        this.radius = this.tweenables.radius * this.tweenables.radiusMul;
+        this.alpha = this.tweenables.alpha * this.tweenables.alphaMul;
         this.tint = this.tweenables.tint;
 
         // Update light sprite to be under where the position is
@@ -247,7 +249,10 @@ export class Light {
 
 export class DynamicLight extends Light {
     // Tween for changing to a new base radius
-    private changeRadiusTween?: gsap.core.Tween;
+    private changeRadiusTween?: gsap.core.Tween | gsap.core.Timeline;
+
+    // Transient stutter (radiusMul / alphaMul) from flickerSting()
+    private stingTween?: gsap.core.Timeline;
 
     /** Segment count after AABB filter on the most recent update — used for profiling. */
     public lastNearbySegmentCount: number = 0;
@@ -313,8 +318,42 @@ export class DynamicLight extends Light {
         });
     }
 
+    /**
+     * Grows the base radius like increaseBaseRadius, but overshoots the new target by `overshoot` (fraction)
+     * and eases back. One timeline on tweenables.radius, in the same slot as the plain radius change, so a
+     * second pickup kills it and re-tweens from the current value toward the (explicit) target — no drift.
+     */
+    public pulseBaseRadius(newRadius: number, maxRadius: number | undefined, overshoot: number, riseDuration: number, settleDuration: number) {
+        super.increaseBaseRadius(newRadius, maxRadius);
+        this.changeRadiusTween?.kill();
+
+        const target = this.options.baseRadius;
+        this.changeRadiusTween = gsap.timeline()
+            .to(this.tweenables, { radius: target * (1 + overshoot), duration: riseDuration, ease: 'power2.out' })
+            .to(this.tweenables, { radius: target, duration: settleDuration, ease: 'power2.inOut' });
+    }
+
+    /**
+     * Brief radius/alpha stutter (dip, recover, smaller dip, settle) via the radiusMul / alphaMul multipliers.
+     * Retriggering restarts it from neutral instead of stacking.
+     */
+    public flickerSting(radiusDip: number, alphaDip: number, duration: number) {
+        this.stingTween?.kill();
+        const t = this.tweenables;
+        t.radiusMul = 1;
+        t.alphaMul = 1;
+
+        const partial = (dip: number, k: number) => 1 - (1 - dip) * k;
+        this.stingTween = gsap.timeline({ onComplete: () => { t.radiusMul = 1; t.alphaMul = 1; } })
+            .to(t, { radiusMul: radiusDip, alphaMul: alphaDip, duration: duration * 0.2, ease: 'power2.out' })
+            .to(t, { radiusMul: 1, alphaMul: 1, duration: duration * 0.2, ease: 'power1.in' })
+            .to(t, { radiusMul: partial(radiusDip, 0.5), alphaMul: partial(alphaDip, 0.5), duration: duration * 0.2, ease: 'power2.out' })
+            .to(t, { radiusMul: 1, alphaMul: 1, duration: duration * 0.4, ease: 'sine.out' });
+    }
+
     public destroy() {
         this.changeRadiusTween?.kill();
+        this.stingTween?.kill();
         super.destroy();
     }
 

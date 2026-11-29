@@ -32,6 +32,7 @@ export interface PlayerOptions {
 
 export class Player extends BaseEntity {
     private readonly onFireLidar: (origin: Point) => void;
+    private readonly dynamicLight: DynamicLight;
 
     constructor(options: PlayerOptions) {
         const preset = EntitiesConfig.Player;
@@ -68,6 +69,7 @@ export class Player extends BaseEntity {
         });
 
         this.onFireLidar = options.onFireLidar;
+        this.dynamicLight = light;
 
         // Set initial position
         EntityUtils.syncEffectToSprite(this);
@@ -269,11 +271,13 @@ export class Player extends BaseEntity {
     onPickup(type: BodyType) {
         switch (type) {
             case EntityType.Torch:
-                // Grow the light
-                this.light?.increaseBaseRadius(
-                    this.light.options.baseRadius + Config.Player.lightRadiusIncrement,
+                // Grow the light, overshooting the new size slightly before settling
+                this.dynamicLight.pulseBaseRadius(
+                    this.dynamicLight.options.baseRadius + Config.Player.lightRadiusIncrement,
                     Config.Player.maxLightRadius,
-                    Config.Player.lightChangeDuration
+                    Config.GameFeel.TorchPulse.overshoot,
+                    Config.GameFeel.TorchPulse.riseDuration,
+                    Config.GameFeel.TorchPulse.settleDuration
                 );
                 break;
             case EntityType.Anti:
@@ -282,6 +286,12 @@ export class Player extends BaseEntity {
                     this.light.options.baseRadius - Config.Player.lightRadiusDecrement,
                     Config.Player.minLightRadius,
                     Config.Player.lightChangeDuration
+                );
+                // Brief stutter on top (multiplier channels, so it doesn't fight the shrink tween)
+                this.dynamicLight.flickerSting(
+                    Config.GameFeel.AntiSting.flicker.radiusDip,
+                    Config.GameFeel.AntiSting.flicker.alphaDip,
+                    Config.GameFeel.AntiSting.flicker.duration
                 );
                 break;
             case EntityType.Sentry:

@@ -140,7 +140,10 @@ export class World {
                     AudioManager.instance.playSfx('exit');
                 }
             },
-            () => this.onSentryCollected()
+            this.postEntitiesContainer,
+            () => this.onSentryCollected(),
+            // Anti sting: a micro-shake, but never while a transition is covering the cave
+            () => { if (!this.transitioning && !this.pendingReset) this.cameraManager.shake(); }
         );
 
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
@@ -480,6 +483,9 @@ export class World {
     }
 
     private tearDownWorld() {
+        // Drop any in-flight camera shake so no offset carries into the next cave
+        this.cameraManager.clearShake();
+
         // Null out mutable references in subsystems before any destruction
         this.collisionDispatcher.setPlayer(null);
         this.collisionDispatcher.setLevel(null);

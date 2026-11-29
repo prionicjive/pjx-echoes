@@ -8,6 +8,9 @@ export class ParticleEffectManager {
     private static readonly MAX_POOL_SIZE = 20;
     private effectPools: Map<ParticleEffectType, ParticleEffect[]> = new Map();
     private activeEffects: Set<ParticleEffect> = new Set();
+    // Effects owned by the pools (vs. entity-owned effects); used to recycle rather than destroy them on teardown
+    private pooled: Set<ParticleEffect> = new Set();
+    private warnedFull: Set<ParticleEffectType> = new Set();
 
     // Singleton accessor
     static get instance(): ParticleEffectManager {
@@ -46,7 +49,9 @@ export class ParticleEffectManager {
     /** Remove all effects, one by one */
     removeAllEffects() {
         for (const effect of this.activeEffects) {
-            this.removeEffect(effect);
+            // Pooled one-shot bursts are recycled so a mid-effect level exit can't permanently eat pool slots
+            if (this.pooled.has(effect)) this.returnToPool(effect);
+            else this.removeEffect(effect);
         }
         this.activeEffects.clear();
     }
@@ -70,13 +75,19 @@ export class ParticleEffectManager {
         const idle = pool.find(e => !e.isPlaying());
         if (idle) return idle;
 
-        if (pool.length >= ParticleEffectManager.MAX_POOL_SIZE) {
-            console.warn(`[ParticleEffectManager] Pool for "${type}" is full (${ParticleEffectManager.MAX_POOL_SIZE}). Effect skipped.`);
+        const cap = ParticleEffectsConfig[type].maxPoolSize ?? ParticleEffectManager.MAX_POOL_SIZE;
+        if (pool.length >= cap) {
+            // Warn once per type: bursts can be requested in bulk and shouldn't spam the console
+            if (!this.warnedFull.has(type)) {
+                this.warnedFull.add(type);
+                console.warn(`[ParticleEffectManager] Pool for "${type}" is full (${cap}). Effect skipped.`);
+            }
             return null;
         }
 
         const effect = new ParticleEffect(ParticleEffectsConfig[type]);
         pool.push(effect);
+        this.pooled.add(effect);
         return effect;
     }
 
@@ -127,6 +138,23 @@ export class ParticleEffectManager {
         effect.play();
 
         return effect;
+    }
+
+    /**
+     * Plays a one-shot burst (an effect type configured with `burstCount`) at a position in the
+     * container's local pixel space. `tint` overrides the preset colors for this play only; the template is
+     * rebuilt from config on every call so a previous tint can never leak into the next burst.
+     */
+    playBurst(container: PIXI.Container, type: ParticleEffectType, position: {x: number, y: number}, tint?: number): ParticleEffect | null {
+        const effect = this.getFromPool(type);
+        if (!effect) return null;
+
+        const base = ParticleEffectsConfig[type].particleOptions;
+        effect.template = tint === undefined
+            ? { ...base }
+            : { ...base, startTint: new PIXI.Color(tint), endTint: new PIXI.Color(tint) };
+
+        return this.playEffect(container, type, position);
     }
 
     update(deltaTime: number) {

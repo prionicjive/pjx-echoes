@@ -11,6 +11,10 @@ export interface ParticleEffectOptions {
     spreadAmount: number;
     emitRotationSpeed?: number;
     emitRotateClockwise?: boolean;
+    /** One-shot mode: emit this many particles at once on play(), then stop emitting (pool recycles it when they die). */
+    burstCount?: number;
+    /** Per-type cap on pooled instances (defaults to ParticleEffectManager.MAX_POOL_SIZE). */
+    maxPoolSize?: number;
     particleOptions: ParticleOptions;
 }
 
@@ -108,10 +112,12 @@ export class ParticleEffect {
     private spreadAmount: number;
     private emitRotationSpeed: number;
     private emitRotateClockwise: boolean;
+    private burstCount: number;
 
     constructor(options: ParticleEffectOptions) {
         this.container = new Container();
-        this.maxParticles = options.maxParticles ?? 100;
+        this.burstCount = options.burstCount ?? 0;
+        this.maxParticles = options.maxParticles ?? Math.max(100, this.burstCount);
         this.template = { ...options.particleOptions };
 
         this.emitPerSecond = options.emitPerSecond ?? 30;
@@ -170,6 +176,13 @@ export class ParticleEffect {
       // with the assumption that the emit per second really
       // wants something from the get-go
       this._emitOne();
+
+      // One-shot burst: emit the rest right now and never emit again
+      if (this.burstCount > 0) {
+          for (let i = 1; i < this.burstCount; i++) this._emitOne();
+          this.stopEmission();
+          return;
+      }
 
       // Reset the accumulator to a random value between 0 and the emit interval
       // This staggers the emissions for multiple effects

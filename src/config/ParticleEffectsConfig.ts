@@ -3,6 +3,48 @@ import { ParticleEffectOptions } from '../particles/ParticleEffect';
 import { Config } from './Config';
 import { ParticleEffectType } from '../particles/types';
 
+/**
+ * One-shot burst preset: `count` soft circles fly outward in all directions, decelerate to a stop and fade.
+ * Lifetimes stay short and counts small so many can overlap without hurting tablet FPS.
+ */
+function burst(o: {
+    count: number;
+    tint: number;
+    endTint?: number;
+    maxAge: number;
+    speed: [start: number, end: number];
+    sizePx: number;
+    maxPoolSize?: number;
+}): ParticleEffectOptions {
+    return {
+        texture: Config.Spritesheet.Textures.Particles.circleSoft,
+        emitPerSecond: 1, // Unused in burst mode, but must be positive
+        maxParticles: o.count,
+        burstCount: o.count,
+        maxPoolSize: o.maxPoolSize,
+        emitAngle: 0,
+        spreadAmount: 360,
+        particleOptions: {
+            maxAge: o.maxAge,
+            maxAgeVariance: { min: 0.8, max: 1.2 },
+            startAlpha: 1,
+            endAlpha: 0,
+            startScaleX: 1,
+            startScaleY: 1,
+            endScaleX: 0.25,
+            endScaleY: 0.25,
+            width: o.sizePx,
+            height: o.sizePx,
+            startTint: new PIXI.Color(o.tint),
+            endTint: new PIXI.Color(o.endTint ?? o.tint),
+            startSpeed: o.speed[0],
+            startSpeedVariance: { min: 0.6, max: 1.2 },
+            endSpeed: o.speed[1],
+            endDirection: { x: 0, y: 0 }, // Direction fades to zero so the burst settles instead of drifting
+        }
+    };
+}
+
 // Centralized particle effect configuration
 export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOptions> = {
     PlayerTrail: {
@@ -253,4 +295,10 @@ export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOpt
             endDirection: { x: 0, y: 0 }
         }
     },
+
+    // ---- One-shot bursts for gates and pickups (see ParticleEffectManager.playBurst) ----
+    // Gate color is supplied per play (the pair's color); Config.Gate.color is only the fallback.
+    GateDissolve: burst({ count: 7, tint: Config.Gate.color, maxAge: 0.45, speed: [38, 6], sizePx: 7, maxPoolSize: 40 }),
+    TorchBurst: burst({ count: 10, tint: Config.Torch.color, endTint: 0xfff0a0, maxAge: 0.6, speed: [46, 8], sizePx: 8 }),
+    AntiBurst: burst({ count: 8, tint: 0xff3b6b, endTint: Config.Anti.color, maxAge: 0.45, speed: [40, 6], sizePx: 7 }),
 };

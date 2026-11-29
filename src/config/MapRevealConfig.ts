@@ -2,7 +2,7 @@
 // glowing outline, no tiles) stay lit for the rest of that depth. See MapRevealLayer / World.
 export const MapRevealConfig = {
     /** Sentries needed to trigger the reveal. Clamped per cave to the Sentries that actually spawned. */
-    sentryTarget: 3,
+    sentryTarget: 5,
 
     /** Border color (matches the Sentry tint, Config.Sentry.color) */
     color: 0xBB32FF,

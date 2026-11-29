@@ -2,7 +2,7 @@ import planck from 'planck';
 import * as PIXI from 'pixi.js';
 import { AudioManager } from '../audio/AudioManager.ts';
 import { Config } from '../config/Config.ts';
-import { EntityUserData } from '../entities/BaseEntity.ts';
+import { BaseEntity, EntityUserData } from '../entities/BaseEntity.ts';
 import { EntityType, BodyType } from '../entities/types.ts';
 import { Player } from '../entities/Player.ts';
 import { Level } from '../level/Level.ts';
@@ -13,17 +13,23 @@ export class CollisionDispatcher {
     private level: Level | null = null;
 
     private readonly preEntitiesContainer: PIXI.Container;
+    private readonly postEntitiesContainer: PIXI.Container;
     private readonly onResetRequested: () => void;
     private readonly onLevelCompleted: () => void;
     private readonly onSentryCollected: () => void;
+    private readonly onAntiCollected: () => void;
 
     constructor(
         preEntitiesContainer: PIXI.Container,
         onResetRequested: () => void,
         onLevelCompleted: () => void,
-        onSentryCollected: () => void = () => {}
+        postEntitiesContainer: PIXI.Container,
+        onSentryCollected: () => void = () => {},
+        onAntiCollected: () => void = () => {}
     ) {
         this.preEntitiesContainer = preEntitiesContainer;
+        this.postEntitiesContainer = postEntitiesContainer;
+        this.onAntiCollected = onAntiCollected;
         this.onResetRequested = onResetRequested;
         this.onLevelCompleted = onLevelCompleted;
         this.onSentryCollected = onSentryCollected;
@@ -89,6 +95,7 @@ export class CollisionDispatcher {
             if (torchEntity.entity) {
                 AudioManager.instance.playSfx('torch');
                 this.player!.onPickup(torchEntity.type);
+                this.playPickupBurst('TorchBurst', torchEntity.entity);
                 this.level!.gentlyDestroyEntity(torchEntity.entity);
             }
         } else if (
@@ -103,6 +110,8 @@ export class CollisionDispatcher {
             if (antiEntity.entity) {
                 AudioManager.instance.playSfx('anti');
                 this.player!.onPickup(antiEntity.type);
+                this.playPickupBurst('AntiBurst', antiEntity.entity);
+                this.onAntiCollected();
                 this.level!.gentlyDestroyEntity(antiEntity.entity);
             }
         } else if (
@@ -115,6 +124,17 @@ export class CollisionDispatcher {
                 this.level!.onSwitchPressed(switchEntity.groupId);
             }
         }
+    }
+
+    /** One-shot burst centered on the pickup's physics body (still alive here; destruction is deferred). */
+    private playPickupBurst(type: 'TorchBurst' | 'AntiBurst', entity: BaseEntity): void {
+        const pos = entity.body?.getPosition();
+        if (!pos) return;
+        ParticleEffectManager.instance.playBurst(
+            this.postEntitiesContainer,
+            type,
+            { x: pos.x * Config.PixelsPerMeter, y: pos.y * Config.PixelsPerMeter }
+        );
     }
 
     /**

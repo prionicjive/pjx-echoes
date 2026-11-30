@@ -1,4 +1,4 @@
-// Hand-crafted practice rooms (see World.practiceIndex / LevelUtils.createLevelFromAscii) and the
+// Hand-crafted practice rooms (see GameFlow.practiceIndex / LevelUtils.createLevelFromAscii) and the
 // copy for the practice HUD label, transition cards and the Room 1 LIDAR hint.
 //
 // Legend:  # wall   . floor   P player spawn   T torch   A anti   S sentry

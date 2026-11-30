@@ -23,6 +23,10 @@ import { SkinManager } from './SkinManager.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
 import { TransitionOverlay } from './TransitionOverlay.ts';
 import gsap from 'gsap';
+import { GameFlow } from './GameFlow.ts';
+import { transitionCard, caveDebugLine } from './FlowLabels.ts';
+import { LevelLifecycle, LifecycleStep, LevelBound, LevelSession } from './LevelLifecycle.ts';
+import { LeakCheck } from '../dev/LeakCheck.ts';
 
 export class World {
     private app: PIXI.Application;
@@ -80,10 +84,9 @@ export class World {
     // LIDAR
     private lidarManager: LidarManager = new LidarManager();
 
-    // Sentry-collection reward (HUD pips + glowy-borders-only map reveal). Per cave, never persisted.
+    // Sentry-collection reward (HUD pips + glowy-borders-only map reveal). Per cave, never persisted;
+    // the count itself lives in GameFlow.
     private mapRevealLayer!: MapRevealLayer;
-    private sentriesCollected = 0;
-    private sentryTarget = 0;
     private depthSentryTarget = 0; // Depth-scaled target for the current procedural cave
     // Resolved depth-scaling summary of the current procedural cave (null in practice rooms), for the debug overlay
     private caveSummary: DepthSummary | null = null;
@@ -96,29 +99,23 @@ export class World {
     private viewportWidth: number;
     private viewportHeight: number;
 
-    // Deferred reset flag — set inside contact callbacks, acted on after world.step()
-    private pendingReset: boolean = false;
-
-    // Level transition state. While true, player input is discarded.
+    // Session / flow state (intro hold, play, exit transitions, menu, practice progression, Sentry count,
+    // one-shot `?seed=` override): pure and unit-tested. The physics step only runs while the intro is
+    // closed, so sentries can't drift into the idle player behind the menu. Practice rooms never touch
+    // saved progress (levelsCompleted / lastSeed).
+    private readonly flow = new GameFlow({
+        practiceRoomCount: Config.Practice.rooms.length,
+        seedOverride: new URLSearchParams(window.location.search).get('seed'),
+    });
     private overlay: TransitionOverlay;
-    private transitioning: boolean = false;
-    private coverReady: boolean = false; // Overlay fully opaque: safe to swap the level
-
-    // Practice mode: index (0-based) of the hand-crafted room being played, or null in normal
-    // procedural play. Practice rooms never touch saved progress (levelsCompleted / lastSeed).
-    private practiceIndex: number | null = null;
     private lidarListener: (() => void) | null = null;
+    private inputLockListener: ((locked: boolean) => void) | null = null; // HUD visibility
 
-    // True while the intro screen is open: the cave is rendered (lights flicker, preview skins)
-    // but physics is not stepped, so sentries can't drift into the idle player behind the menu.
-    private physicsHeld: boolean = false;
+    // Ordered attach/detach of everything bound to one level (see buildLevelLifecycle)
+    private lifecycle!: LevelLifecycle;
 
-    // Optional `?seed=` URL override, consumed by the FIRST level only (used for reproducible
-    // screenshots such as the OpenGraph image). Later levels are random as usual.
-    // Notified whenever `transitioning` changes (HUD visibility)
-    private inputLockListener: ((locked: boolean) => void) | null = null;
-
-    private pendingSeedOverride: string | null = new URLSearchParams(window.location.search).get('seed') || null;
+    // Dev-only (`?leakcheck`): GSAP / PIXI counts sampled between level detach and attach
+    private readonly leakCheck: LeakCheck | null;
 
     // Stable bound reference for world.on() / world.off() — delegates to collisionDispatcher at call time
     private readonly onBeginContactBound = (contact: planck.Contact) =>
@@ -127,6 +124,17 @@ export class World {
     constructor(app: PIXI.Application, overlay: TransitionOverlay) {
         this.app = app;
         this.overlay = overlay;
+
+        // import.meta.env.DEV is false in production builds, so the leak check is compiled out there
+        this.leakCheck = import.meta.env.DEV && LeakCheck.isRequested()
+            ? new LeakCheck(app.renderer as PIXI.Renderer, () => {
+                const fx = ParticleEffectManager.instance.getDebugCounts();
+                return { lights: LightManager.instance.getLightCount(), effects: fx.active, pooled: fx.pooled };
+            })
+            : null;
+
+        // Input lock flips (intro, exits, menu) drive the HUD
+        this.flow.onInputLockChanged(locked => this.inputLockListener?.(locked));
 
         // Initialize input manager
         this.inputManager = new InputManager(app.canvas);
@@ -137,18 +145,17 @@ export class World {
         // Initialize collision dispatcher (depends on preEntitiesContainer from initializeContainers)
         this.collisionDispatcher = new CollisionDispatcher(
             this.preEntitiesContainer,
-            () => { if (!this.transitioning) this.pendingReset = true; },
+            // Exit contact: counted once (repeat contacts and contacts mid-transition are refused by the flow);
+            // the transition itself starts after world.step()
             () => {
-                // Ignore repeat exit contacts while a transition is pending/running
-                if (!this.transitioning && !this.pendingReset) {
-                    if (this.practiceIndex === null) SkinManager.instance.recordLevelCompleted();
-                    AudioManager.instance.playSfx('exit');
-                }
+                if (!this.flow.requestExit()) return;
+                if (this.flow.practiceIndex === null) SkinManager.instance.recordLevelCompleted();
+                AudioManager.instance.playSfx('exit');
             },
             this.postEntitiesContainer,
             () => this.onSentryCollected(),
             // Anti sting: a micro-shake, but never while a transition is covering the cave
-            () => { if (!this.transitioning && !this.pendingReset) this.cameraManager.shake(); }
+            () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); }
         );
 
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
@@ -205,7 +212,7 @@ export class World {
             () => {
                 const ls = this.lightRenderPipeline.getLightUpdateStats();
                 return {
-                    caveLine: this.caveDebugLine(),
+                    caveLine: caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
                     skinName: SkinManager.instance.getActiveSkin().name,
                     audioLine: AudioManager.instance.getDebugLine(),
                     raycastTime: this.lightRenderPipeline.getRaycastTime(),
@@ -221,10 +228,153 @@ export class World {
             (enabled: boolean) => { if (!enabled) this.maskingSystem.clearAllMasks(); },
         );
 
-        // TODO Handle additional setup if needed
+        // Lastly, build the opening cave. Input stays locked (and physics held) behind the intro until startPlay()
+        this.lifecycle = this.buildLevelLifecycle();
+        this.lifecycle.attach();
+    }
 
-        // Lastly, initialize the world
-        this.init();
+    /**
+     * Everything bound to one level, in attach order (detach runs in reverse). Ordering constraints:
+     * - physics before the level (bodies) and stage before the level (containers it builds into);
+     * - the level before every level-bound subsystem (they receive its player);
+     * - on detach, every subsystem drops its refs (camera also clears its shake) before level.destroy();
+     *   level.destroy() runs before the lights/particles sweep (entity effects destroyed, pooled bursts
+     *   recycled, mid-fade lights destroyed with their fade tweens) and before physics.destroy() flushes
+     *   the bodies it queued.
+     * Resulting teardown: session, debug overlay, light pipeline, masking, camera, collisions, level,
+     * stage containers, lights / map reveal / LIDAR / particles, physics.
+     */
+    private buildLevelLifecycle(): LevelLifecycle {
+        const bound: [string, LevelBound<Level, Player>][] = [
+            ['collisions', this.collisionDispatcher],
+            ['camera', this.cameraManager], // attach snaps the camera onto the new player
+            ['masking', this.maskingSystem],
+            ['lightPipeline', this.lightRenderPipeline],
+            ['debugOverlay', this.debugOverlay],
+        ];
+        const steps: LifecycleStep[] = [
+            {
+                name: 'physics',
+                attach: () => {
+                    this.world = new planck.World(new planck.Vec2(0, 0)); // No gravity
+                    this.world.on('begin-contact', this.onBeginContactBound);
+                    this.physicsManager = new PhysicsManager(this.world);
+                },
+                detach: () => {
+                    // Remove all bodies / fixtures (including those queued by level.destroy), then the listener
+                    this.physicsManager?.destroy();
+                    this.world?.off('begin-contact', this.onBeginContactBound);
+                    this.world = null;
+                    this.physicsManager = null;
+                },
+            },
+            {
+                // Global managers with per-level state: nothing to set up, swept after the level is destroyed
+                name: 'levelEffects',
+                attach: () => {},
+                detach: () => {
+                    LightManager.instance.removeAllLights(); // also kills mid-fade tweens
+                    this.mapRevealLayer.clear(); // kills its timeline
+                    this.lidarManager.reset(); // keeps the shared glow Graphics
+                    ParticleEffectManager.instance.removeAllEffects(); // recycles pooled bursts
+                },
+            },
+            {
+                name: 'stage',
+                attach: () => {
+                    this.setUpContainersInOrder();
+                    this.uiContainer.addChild(this.debugText);
+                    // The lightmap sprite is drawn below everything else in the world
+                    this.lightsContainer.addChild(this.lightmapSprite);
+                },
+                detach: () => this.tearDownContainersInOrder(),
+            },
+            {
+                name: 'level',
+                attach: () => this.buildLevel(),
+                detach: () => {
+                    // Destroys every entity (player included): sprites, lights, effects; bodies are queued
+                    this.level?.destroy();
+                    this.level = null;
+                    this.player = null;
+                },
+            },
+            ...bound.map(([name, system]): LifecycleStep => ({
+                name,
+                attach: () => system.attach(this.session()),
+                detach: () => system.detach(),
+            })),
+            {
+                name: 'session',
+                attach: () => {
+                    // Sentry target for this cave: configured value, clamped to the Sentries that spawned
+                    const room = this.currentPracticeRoom();
+                    this.flow.beginCave(Math.min(
+                        room ? room.sentryTarget : this.depthSentryTarget,
+                        this.level!.getInitialSentryCount()
+                    ));
+                    const { collected, target } = this.flow.sentryProgress();
+                    this.sentryListener?.(collected, target);
+                },
+                detach: () => this.flow.endCave(),
+            },
+        ];
+        return new LevelLifecycle(steps);
+    }
+
+    private session(): LevelSession<Level, Player> {
+        return { level: this.level!, player: this.player! };
+    }
+
+    private currentPracticeRoom() {
+        const index = this.flow.practiceIndex;
+        return index === null ? null : Config.Practice.rooms[index];
+    }
+
+    /** Builds the practice room or the depth-scaled procedural cave the flow points at. */
+    private buildLevel() {
+        const containers = {
+            bgContainer: this.bgContainer,
+            levelGeometryContainer: this.levelGeometryContainer,
+            wallsContainer: this.wallsContainer,
+            preEntitiesContainer: this.preEntitiesContainer,
+            entitiesContainer: this.entitiesContainer,
+            postEntitiesContainer: this.postEntitiesContainer
+        };
+        const practiceRoom = this.currentPracticeRoom();
+        this.caveSummary = null;
+        if (practiceRoom) {
+            // Hand-crafted room: same Level pipeline, but never recorded as the last seed
+            this.level = LevelUtils.createLevelFromAscii(
+                this.app.renderer,
+                this.world!,
+                this.physicsManager!,
+                containers,
+                practiceRoom.rows,
+                this.lidarManager,
+                `practice-${this.flow.practiceIndex! + 1}`
+            );
+        } else {
+            // Create a procedurally generated level, scaled to the current depth
+            const resolved = resolveProcGenForDepth(this.currentDepth());
+            this.caveSummary = resolved.summary;
+            this.depthSentryTarget = resolved.sentryTarget;
+            this.level = LevelUtils.createProcGenLevel(
+                this.app.renderer,
+                this.world!,
+                this.physicsManager!,
+                containers,
+                resolved.options,
+                this.lidarManager,
+                this.flow.takeSeedOverride() ?? undefined
+            );
+
+            // Remember the seed of the level being played
+            SkinManager.instance.setLastSeed(this.level.getSeed());
+        }
+
+        // Get the player - our "first class" entity (built with the active skin)
+        this.player = this.level.getPlayer();
     }
 
     private initializeContainers() {
@@ -327,23 +477,14 @@ export class World {
         this.debugText.position.set(10, Config.Hud.debugTextOffsetY);
     }   
 
-    private init() {
-        // Basically, set up a new world!
-        this.setUpWorld();
-
-        // Input stays locked (and physics held) behind the intro screen until startPlay()
-        this.transitioning = true;
-        this.physicsHeld = true;
-    }
-
     /**
      * Called once the intro screen has fully faded out: releases the physics hold and unlocks
      * input. clearState() drops any buffered pointer/tap state and edge flags (e.g. the Space
      * keydown that pressed Play), so nothing leaks into a LIDAR fire or a movement impulse.
      */
     startPlay() {
-        this.physicsHeld = false;
-        this.endTransition();
+        this.inputManager.clearState();
+        this.flow.startPlay();
     }
 
     /**
@@ -352,11 +493,8 @@ export class World {
      * a transition or exit is already in progress.
      */
     pauseForMenu(): boolean {
-        if (this.transitioning || this.pendingReset || this.coverReady) return false;
-        this.transitioning = true;
-        this.physicsHeld = true;
+        if (!this.flow.pauseForMenu()) return false;
         this.inputManager.clearState();
-        this.notifyInputLock();
         return true;
     }
 
@@ -367,36 +505,27 @@ export class World {
 
     /** Current practice room as { index (0-based), total }, or null in normal play. */
     getPracticeProgress(): { index: number; total: number } | null {
-        return this.practiceIndex === null
-            ? null
-            : { index: this.practiceIndex, total: Config.Practice.rooms.length };
+        return this.flow.practiceProgress();
     }
 
     /** Swaps the (frozen, behind-the-intro) cave for practice Room 1. Saved progress is untouched. */
     startPractice() {
-        this.practiceIndex = 0;
-        this.reset();
+        if (this.flow.startPractice()) this.reset();
     }
 
     /** Leaves practice for a fresh procedural cave at the current depth. Saved progress is untouched. */
     leavePractice() {
-        if (this.practiceIndex === null) return;
-        this.practiceIndex = null;
-        this.reset();
+        if (this.flow.leavePractice()) this.reset();
     }
 
     /** True while input is discarded (intro, level transition, or menu). */
     isInputLocked(): boolean {
-        return this.transitioning || this.pendingReset;
+        return this.flow.isInputLocked();
     }
 
     /** Subscribe to input lock/unlock (drives HUD visibility). Fires on every change. */
     onInputLockChanged(cb: (locked: boolean) => void) {
         this.inputLockListener = cb;
-    }
-
-    private notifyInputLock() {
-        this.inputLockListener?.(this.transitioning);
     }
 
     /** Subscribe to Sentry progress (HUD pips). Fires on every pickup and on every new cave. */
@@ -405,18 +534,18 @@ export class World {
     }
 
     getSentryProgress(): { collected: number; target: number } {
-        return { collected: this.sentriesCollected, target: this.sentryTarget };
+        return this.flow.sentryProgress();
     }
 
     private onSentryCollected() {
         // Same guards as exit contacts: nothing counts while a transition is pending/running
-        if (this.transitioning || this.pendingReset) return;
-        if (this.sentryTarget <= 0 || this.sentriesCollected >= this.sentryTarget) return;
+        const result = this.flow.recordSentryPickup();
+        if (result === 'ignored') return;
 
-        this.sentriesCollected++;
-        this.sentryListener?.(this.sentriesCollected, this.sentryTarget);
+        const { collected, target } = this.flow.sentryProgress();
+        this.sentryListener?.(collected, target);
 
-        if (this.sentriesCollected >= this.sentryTarget) this.triggerMapReveal();
+        if (result === 'completed') this.triggerMapReveal();
     }
 
     private triggerMapReveal() {
@@ -432,35 +561,11 @@ export class World {
         return SkinManager.instance.getLevelsCompleted() + 1;
     }
 
-    /** Debug overlay line: the active cave's depth, resolved size and entity counts. */
-    private caveDebugLine(): string {
-        const c = this.caveSummary;
-        if (!c) {
-            const p = this.getPracticeProgress();
-            return p ? `Practice ${p.index + 1}/${p.total} (next depth ${this.currentDepth()})` : 'Cave: n/a';
-        }
-        return `Depth ${c.depth} | Cave ${c.width}x${c.height} | open ${c.percentOpen} | exits ${c.numExits} | ` +
-            `T${c.torches} A${c.antis} S${c.sentries} | reveal ${c.sentryTarget} | lights ${c.totalLights}`;
-    }
-
-    /** Transition card for the level about to be entered (practice room, hand-off, or next depth). */
-    private nextCard(): { title: string; subtitle?: string } {
-        const depthCard = { title: `${Config.Transition.depthLabel} ${this.currentDepth()}` };
-        if (this.practiceIndex === null) return depthCard;
-
-        const rooms = Config.Practice.rooms;
-        const next = this.practiceIndex + 1;
-        if (next >= rooms.length) return { ...depthCard, subtitle: Config.Practice.handoffSubtitle };
-        return { title: `${Config.Practice.label} ${next + 1} / ${rooms.length}`, subtitle: rooms[next].subtitle };
-    }
-
-    /** Level exit: lock input, fade in; the swap itself happens in update() once covered. */
+    /** Level exit (input already locked by the flow): fade in; the swap happens in update() once covered. */
     private async beginTransition() {
-        this.transitioning = true;
-        this.notifyInputLock();
         AudioManager.instance.duckMusic();
-        await this.overlay.show(this.nextCard());
-        this.coverReady = true;
+        await this.overlay.show(transitionCard(this.flow.nextLevel(), this.currentDepth()));
+        this.flow.coverComplete();
     }
 
     /** Called after the level swap, while still covered: hold, fade out, unlock. */
@@ -469,13 +574,8 @@ export class World {
         await this.wait(T.holdDuration);
         AudioManager.instance.restoreMusic(); // Music swells back as the next cave fades in
         await this.overlay.hide(T.fadeOutDuration);
-        this.endTransition();
-    }
-
-    private endTransition() {
         this.inputManager.clearState();
-        this.transitioning = false;
-        this.notifyInputLock();
+        this.flow.revealComplete();
     }
 
     private wait(seconds: number): Promise<void> {
@@ -483,153 +583,12 @@ export class World {
     }
 
     /**
-     * Resets the game state: clears containers, destroys physics bodies,
-     * and generates a fresh level and player.
+     * Level reset: detaches everything bound to the current level (reverse lifecycle order) and builds the
+     * level the flow points at. The dev leak check samples in between, when nothing level-owned exists.
      */
     private reset() {
-        // TODO Consider how / what to reset or destroy and rebuild
         if (!this.app) return;
-
-        // Tear down the old world
-        this.tearDownWorld();
-
-        // ------------------------
-        // NOW, it's time to add things and set up a new world
-        // ------------------------
-        this.setUpWorld();
-    }
-
-    private tearDownWorld() {
-        // Drop any in-flight camera shake so no offset carries into the next cave
-        this.cameraManager.clearShake();
-
-        // Null out mutable references in subsystems before any destruction
-        this.collisionDispatcher.setPlayer(null);
-        this.collisionDispatcher.setLevel(null);
-        this.cameraManager.setPlayer(null);
-        this.cameraManager.setLevel(null);
-        this.maskingSystem.setPlayer(null);
-        this.lightRenderPipeline.setPlayer(null);
-        this.debugOverlay.setPlayer(null);
-        this.debugOverlay.setLevel(null);
-
-        // Tear down dynamic entities
-        this.tearDownEntities();
-        
-        // Empty the various PIXI containers in order
-        this.tearDownContainersInOrder();
-
-        // Remove all lights
-        LightManager.instance.removeAllLights();
-
-        // Drop the map reveal (kills its tweens) and the Sentry progress for the next cave
-        this.mapRevealLayer.clear();
-        this.sentriesCollected = 0;
-        this.sentryTarget = 0;
-
-        // Reset LIDAR state (clears active pulses/glows without destroying the Graphics object)
-        this.lidarManager.reset();
-
-        // Remove all effects
-        ParticleEffectManager.instance.removeAllEffects();
-        
-        // Remove all bodies / fixtures from Planck world
-        this.physicsManager?.destroy();
-
-        // Remove any listeners
-        this.world!.off('begin-contact', this.onBeginContactBound);
-        this.world = null;
-    
-        // Remove the physics manager
-        this.physicsManager = null;
-    }
-
-    private setUpWorld() {
-        // Add empty containers in the proper order / heiarchy, then we can add directly to the containers as needed
-        this.setUpContainersInOrder();
-
-        // Add the debug text to the UI container
-        this.uiContainer.addChild(this.debugText);
-
-        // Add the sprite that contains the render texture of the light map, to be draw sort of below everything else
-        this.lightsContainer.addChild(this.lightmapSprite); // Do the lightmap before any of the other world entities are processed / rendered
-        // TODO Any other render-to-textures that need to be at the screen level and NOT on the world (As the camera there moves)?
-
-        // TODO This may be too drastic, but regenerate entire Planck world and the physics manager
-        this.world = new planck.World(new planck.Vec2(0, 0)); // No gravity
-        this.world.on('begin-contact', this.onBeginContactBound);
-        this.physicsManager = new PhysicsManager(this.world);
-
-        const containers = {
-            bgContainer: this.bgContainer,
-            levelGeometryContainer: this.levelGeometryContainer,
-            wallsContainer: this.wallsContainer,
-            preEntitiesContainer: this.preEntitiesContainer,
-            entitiesContainer: this.entitiesContainer,
-            postEntitiesContainer: this.postEntitiesContainer
-        };
-        const practiceRoom = this.practiceIndex === null ? null : Config.Practice.rooms[this.practiceIndex];
-        this.caveSummary = null;
-        if (practiceRoom) {
-            // Hand-crafted room: same Level pipeline, but never recorded as the last seed
-            this.level = LevelUtils.createLevelFromAscii(
-                this.app.renderer,
-                this.world,
-                this.physicsManager,
-                containers,
-                practiceRoom.rows,
-                this.lidarManager,
-                `practice-${this.practiceIndex! + 1}`
-            );
-        } else {
-            // Create a procedurally generated level, scaled to the current depth
-            const resolved = resolveProcGenForDepth(this.currentDepth());
-            this.caveSummary = resolved.summary;
-            this.depthSentryTarget = resolved.sentryTarget;
-            const seedOverride = this.pendingSeedOverride ?? undefined;
-            this.pendingSeedOverride = null;
-            this.level = LevelUtils.createProcGenLevel(
-                this.app.renderer,
-                this.world,
-                this.physicsManager,
-                containers,
-                resolved.options,
-                this.lidarManager,
-                seedOverride
-            );
-
-            // Remember the seed of the level being played
-            SkinManager.instance.setLastSeed(this.level.getSeed());
-        }
-
-        // Get the player - our "first class" entity (built with the active skin)
-        this.player = this.level.getPlayer();
-
-        // Propagate mutable references to subsystems
-        this.collisionDispatcher.setPlayer(this.player);
-        this.collisionDispatcher.setLevel(this.level);
-        this.cameraManager.setPlayer(this.player);
-        this.cameraManager.setLevel(this.level);
-        this.maskingSystem.setPlayer(this.player);
-        this.lightRenderPipeline.setPlayer(this.player);
-        this.debugOverlay.setPlayer(this.player);
-        this.debugOverlay.setLevel(this.level);
-
-        // Instantly center camera on player to avoid an initial soft follow
-        this.cameraManager.instantlyCenterCamera();
-
-        // Sentry target for this cave: configured value, clamped to the Sentries that spawned
-        this.sentriesCollected = 0;
-        this.sentryTarget = Math.min(
-            practiceRoom ? practiceRoom.sentryTarget : this.depthSentryTarget,
-            this.level.getInitialSentryCount()
-        );
-        this.sentryListener?.(0, this.sentryTarget);
-    }
-
-    private tearDownEntities() {
-         // Destroy the level (and all entities within, including the player)
-        this.level!.destroy();
+        this.lifecycle.rebuild(() => this.leakCheck?.sampleReset());
     }
 
     private tearDownContainersInOrder() {
@@ -705,21 +664,14 @@ export class World {
 
         // Update and step the physics
         this.physicsManager?.update();
-        if (!this.physicsHeld) this.world!.step(deltaTime);
+        if (!this.flow.isPhysicsHeld()) this.world!.step(deltaTime);
 
-        // Check for a reset requested from inside a contact callback (must happen after world.step)
-        if (this.pendingReset) {
-            this.pendingReset = false;
-            void this.beginTransition();
-        }
+        // An exit contact from inside the step starts the transition (must happen after world.step)
+        if (this.flow.beginExitTransition()) void this.beginTransition();
 
-        // Overlay is fully opaque: swap the level out of sight
-        if (this.coverReady) {
-            this.coverReady = false;
-            if (this.practiceIndex !== null) {
-                // Next practice room, or hand off to normal procedural play after the last one
-                this.practiceIndex = this.practiceIndex + 1 < Config.Practice.rooms.length ? this.practiceIndex + 1 : null;
-            }
+        // Overlay is fully opaque: swap the level out of sight. takeSwap() advances practice first
+        // (next room, or hand off to normal procedural play after the last one).
+        if (this.flow.takeSwap()) {
             this.reset();
             void this.finishTransition();
             return;
@@ -750,10 +702,10 @@ export class World {
         this.maskingSystem.updatePlayerViewMask();
 
         // Render LIDAR (uses camera offset, same as lights)
-        this.renderLidar();
+        this.lidarManager.render(this.lidarContainer);
 
-        // Update anything needed for post processing
-        this.updatePostProcessing(deltaTime);
+        // Re-seed the CRT noise every frame
+        if (this.crtFilter.enabled) this.crtFilter.seed = Math.random();
 
         // Update debug text
         if (Config.Debug.showDebugText) {
@@ -780,7 +732,7 @@ export class World {
         }
 
         // Discard all other input during transitions (and drain edge flags so nothing buffers)
-        if (this.transitioning) {
+        if (this.flow.isInputLocked()) {
             this.inputManager.update();
             return;
         }
@@ -801,18 +753,6 @@ export class World {
 
         // Reset flags
         this.inputManager.update();
-    }
-
-    private renderLidar() {
-        this.lidarManager.render(this.lidarContainer);
-    }
-
-    // @ts-ignore
-    private updatePostProcessing(deltaTime: number) 
-    {
-        if (this.crtFilter.enabled) {
-            this.crtFilter.seed = Math.random();
-        }
     }
 
     /**

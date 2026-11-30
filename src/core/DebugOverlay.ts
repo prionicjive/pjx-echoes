@@ -3,6 +3,7 @@ import { Config } from '../config/Config.ts';
 import { Player } from '../entities/Player.ts';
 import { Level } from '../level/Level.ts';
 import { InputManager } from '../input/InputManager.ts';
+import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
 interface DebugStats {
     /** One-line description of the active cave: depth, size, entity counts */
@@ -19,7 +20,7 @@ interface DebugStats {
     totalRaySegmentTests: number;
 }
 
-export class DebugOverlay {
+export class DebugOverlay implements LevelBound<Level, Player> {
     private player: Player | null = null;
     private level: Level | null = null;
 
@@ -46,12 +47,14 @@ export class DebugOverlay {
         this.onPlayerViewToggled = onPlayerViewToggled;
     }
 
-    setPlayer(player: Player | null): void {
+    attach({ level, player }: LevelSession<Level, Player>): void {
+        this.level = level;
         this.player = player;
     }
 
-    setLevel(level: Level | null): void {
-        this.level = level;
+    detach(): void {
+        this.player = null;
+        this.level = null;
     }
 
     handleDebugInput(): void {

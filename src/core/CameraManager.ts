@@ -2,8 +2,9 @@ import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config.ts';
 import { Player } from '../entities/Player.ts';
 import { Level } from '../level/Level.ts';
+import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
-export class CameraManager {
+export class CameraManager implements LevelBound<Level, Player> {
     private player: Player | null = null;
     private level: Level | null = null;
 
@@ -32,12 +33,18 @@ export class CameraManager {
         this.getViewport = getViewport;
     }
 
-    setPlayer(player: Player | null): void {
+    /** New level: follow its player, snapping the camera onto it (no initial soft-follow). Zoom persists. */
+    attach({ level, player }: LevelSession<Level, Player>): void {
+        this.level = level;
         this.player = player;
+        this.instantlyCenterCamera();
     }
 
-    setLevel(level: Level | null): void {
-        this.level = level;
+    /** Level teardown: drop any in-flight shake (so no offset carries into the next cave) and the refs. */
+    detach(): void {
+        this.clearShake();
+        this.player = null;
+        this.level = null;
     }
 
     /**

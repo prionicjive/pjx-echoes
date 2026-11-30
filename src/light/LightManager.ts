@@ -1,4 +1,3 @@
-import gsap from 'gsap';
 import { Light, DynamicLight } from './Light';
 import type { ViewBounds } from './LightCulling';
 
@@ -69,32 +68,25 @@ export class LightManager {
     removeLight(lightOrId: Light | LightId) {
         const light = typeof lightOrId === 'string' ? this.lights.get(lightOrId) : lightOrId;
         if (light) {
-            // Destroy and remove right away
+            // Destroy and remove right away (destroy() also kills a fade in progress)
             light.destroy();
             this.lights.delete(light.id);
+            this.pendingRemove.delete(light.id);
         }
     }
 
     /**
      * Fades out a light, queues for removal after update/render. Do not destroy immediately.
+     * The fade tween is owned by the Light (Light.fadeOut), so destroying the light at any point
+     * (removeLight, removeAllLights on a level exit) kills it. Repeat calls while fading are ignored.
      */
     private fadeOutAndRemoveLight(light: Light, fadeDuration: number = 1) {
         const id = light.id;
-        if (!id) return;
-        // Mark as fading out so update/render skips this light
-        light.isFadingOut = true;
-        if (light.sprite && typeof light.sprite.alpha === 'number') {
-            // Use GSAP to fade out the sprite
-            gsap.to(light.sprite, {
-                alpha: 0,
-                duration: fadeDuration,
-                onComplete: () => {
-                    this.pendingRemove.add(id);
-                }
-            });
-        } else {
-            this.pendingRemove.add(id);
-        }
+        if (!id || light.destroyed) return;
+        light.fadeOut(fadeDuration, () => {
+            // Only queue it if this light is still the registered one (not already removed)
+            if (this.lights.get(id) === light) this.pendingRemove.add(id);
+        });
     }
 
     // At the end of update/render (or at the start of the next frame)
@@ -110,7 +102,7 @@ export class LightManager {
     }
 
     /**
-     * Destroy then remove all lights.
+     * Destroy then remove all lights, including any mid-fade (their fade tweens are killed with them).
      */
     removeAllLights() {
         for (const light of this.lights.values()) {
@@ -119,6 +111,11 @@ export class LightManager {
 
         this.lights.clear();
         this.pendingRemove.clear();
+    }
+
+    /** Number of registered lights (dev leak check). */
+    getLightCount(): number {
+        return this.lights.size;
     }
 
     /** `view`: visible world rectangle in meters; DynamicLights outside it skip raycasting. Omit to raycast all. */

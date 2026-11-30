@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
 import type { ContourGeometry } from '../utils/CaveContourUtils';
 import { buildWallRegions } from './WallRegions';
+import { traceContourLoops } from './ContourPath';
 
 /**
  * Static vector rendering of the rounded cave walls: one Graphics holding the solid rock fill (padded
@@ -48,19 +49,7 @@ export class CaveWallRenderer {
         const ppm = Config.PixelsPerMeter;
         const cfg = Config.WallRender;
         const rim = new PIXI.Graphics();
-        let hasPath = false;
-        for (const loop of this.contours.loops) {
-            const first = loop.pieces[0];
-            if (!first) continue;
-            rim.moveTo(first.a.x * ppm, first.a.y * ppm);
-            for (const p of loop.pieces) {
-                if (p.kind === 'line') rim.lineTo(p.b.x * ppm, p.b.y * ppm);
-                else rim.arc(p.center.x * ppm, p.center.y * ppm, p.radius * ppm, p.startAngle, p.endAngle, p.endAngle < p.startAngle);
-            }
-            rim.closePath();
-            hasPath = true;
-        }
-        if (hasPath) rim.stroke({ width: cfg.rimWidthPx, color: cfg.rimColor, alpha: cfg.rimAlpha });
+        if (traceContourLoops(rim, this.contours.loops, ppm)) rim.stroke({ width: cfg.rimWidthPx, color: cfg.rimColor, alpha: cfg.rimAlpha });
         this.container.addChild(rim);
         return rim;
     }

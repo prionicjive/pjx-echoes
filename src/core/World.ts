@@ -423,7 +423,7 @@ export class World {
         if (!this.level || !this.player?.body) return;
         const pos = this.player.body.getPosition();
         const ppm = Config.PixelsPerMeter;
-        this.mapRevealLayer.reveal(this.level.getEdgesList(), { x: pos.x * ppm, y: pos.y * ppm });
+        this.mapRevealLayer.reveal(this.level.getContourLoops(), { x: pos.x * ppm, y: pos.y * ppm });
         AudioManager.instance.playSfx('mapReveal');
     }
 

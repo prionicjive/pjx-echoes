@@ -8,7 +8,7 @@ An exploration game rooted in navigating the unknown and unseen.
 
 ## Features
 
-- **Procedural caves:** seeded maze generation (Drunkard's Walk or Cellular Automata) with smooth, rounded cave walls, so any level is reproducible
+- **Procedural caves:** seeded maze generation (Drunkard's Walk with cellular-automata smoothing) with smooth, rounded cave walls, so any level is reproducible
 - **Progressive depths:** caves start small and grow with each depth until they reach full size (Depth 6)
 - **Dynamic lighting:** raycasted occlusion against the rounded wall contours, so you only see what your light reaches
 - **LIDAR pulse:** ping from the player to reveal and glow nearby edges

@@ -6,20 +6,20 @@
 
 ```
 npm run dev          # Vite dev server (http://localhost:5173)
-npm run check        # tsc --noEmit && vitest run && vite build (run before pushing; CI runs it too)
+npm run check        # tsc --noEmit && vitest run && npm run knip && vite build (run before pushing; CI runs it too)
 npm test             # Vitest, single run (pure Node, ~3s)
 npm run test:watch   # Vitest watch mode
 npm run build        # tsc && vite build
 npm run preview      # Preview production build
 npm run generate:og  # Regenerate public/og-image.png (see docs/build-and-deploy.md)
-npm run knip         # Dead-code report (report-only, always exits 0; not part of check yet)
+npm run knip         # Unused files/exports/deps; any finding fails (part of check). Class members are not covered, so grep before deleting
 ```
 
 URL param `?seed=<string>` forces the first level's seed. `/?leakcheck` (dev) logs leak metrics (docs/performance.md).
 
 ## Tests
 
-Vitest, Node, `src/**/*.test.ts` colocated (type-checked by `tsc`, never bundled). Pure logic only: no PIXI renderer, Planck stepping, DOM or audio. `src/testing/` has helpers (cave builder). Golden pins are inline snapshots: if generation changes on purpose, review the diff and run `npx vitest run -u`. The Depth 1 guardrail test failing means re-verify `OG_SEED` in `scripts/generate-og.mjs`. Extract pure logic from PIXI-heavy modules (see `level/AsciiRoom.ts`) instead of mocking PIXI.
+Vitest, Node, `src/**/*.test.ts` colocated (type-checked by `tsc`, never bundled). Pure logic only: no PIXI renderer, Planck stepping, DOM or audio. `src/testing/` has test-only helpers (cave builder, blocky edges, reference raycasts, color/math); production code never imports it, and code only tests use belongs there, not in `utils/`. Golden pins are inline snapshots: if generation changes on purpose, review the diff and run `npx vitest run -u`. The Depth 1 guardrail test failing means re-verify `OG_SEED` in `scripts/generate-og.mjs`. Extract pure logic from PIXI-heavy modules (see `level/AsciiRoom.ts`) instead of mocking PIXI.
 
 **Guardrail tests** (`src/testing/`, helper `sourceGraph.ts`): `architecture.test.ts` (pure modules must not reach pixi/planck/gsap/howler/window/document; only `AudioManager` imports howler), `configInvariants.test.ts` (filter resolution 1, contiguous bloom kernels, CRT noise, `.mp3` first, skin ΔE, mask symmetry, light budget), `docRefs.test.ts` (backticked symbols in CLAUDE.md/docs must exist in `src/`; external names go in its `ALLOWLIST`). `noImplicitOverride` is on: use `override`.
 
@@ -31,7 +31,7 @@ Vitest, Node, `src/**/*.test.ts` colocated (type-checked by `tsc`, never bundled
 
 **Game loop** (`World.update`): debug input (`DebugOverlay`) → player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`) → player view mask (`MaskingSystem`) → LIDAR render → post-processing → debug text.
 
-**Level build:** `ProcGenLevelsConfig` preset resolved per depth by `DepthScaling.resolveProcGenForDepth` → `RandomGenerator` (seeded) → map gen (Drunkard's Walk or Cellular Automata) → `CaveContourUtils.buildCaveContours` → `LevelSkeleton` (blueprint) → `Level` (creates all entities). Practice rooms parse ASCII (`AsciiRoom`) into the same skeleton + `LevelUtils.buildLevel`.
+**Level build:** `ProcGenLevelsConfig` preset resolved per depth by `DepthScaling.resolveProcGenForDepth` → `RandomGenerator` (seeded) → map gen (Drunkard's Walk + cellular-automata smoothing) → `CaveContourUtils.buildCaveContours` → `LevelSkeleton` (blueprint) → `Level` (creates all entities). Practice rooms parse ASCII (`AsciiRoom`) into the same skeleton + `LevelUtils.buildLevel`.
 
 **Session flow (`core/GameFlow`, pure, tested):** one `phase` (`boot` → `playing` ⇄ `menu`; exit: `playing → exitPending → covering → covered → revealing → playing`). Wrong-phase calls return `false`, changing nothing. It also owns the practice index, the cave's Sentry count and the one-shot `?seed=` override. `acceptsGameplayEvents()` gates exits, Sentry pickups and the Anti shake; `isInputLocked()` / `isPhysicsHeld()` drive input and `world.step()`. Card/debug text: `core/FlowLabels`. New session state goes here, not in World (docs/ui-and-flow.md).
 

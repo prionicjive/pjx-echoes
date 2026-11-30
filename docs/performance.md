@@ -62,7 +62,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 
 - The rounded contour pipeline replaced blocky merged tile edges for physics, lights, LIDAR and the Sentry map reveal.
 - Segment count is about 5x the blocky list (Depth 6: 1,168 -> 5,850).
-- The blocky `MapUtils.createMergedEdgesFromTilemap` list survives only in tests and test helpers (`src/testing/caves.ts`).
+- The blocky merged-edge list survives only as test helpers (`createMergedEdgesFromTilemap()` in `src/testing/blockyEdges.ts`).
 - Physics uses one closed Planck chain per loop (`PhysicsUtils.createChainsBodyFromLoops`), so there is no O(n^2) re-grouping of segments.
 - Tuning (`Config.Contour`): `cornerRadius` 0.4 of a tile (max 0.5), `chordsPerQuarter` 4, so every vertex turns <= 22.5 degrees.
 

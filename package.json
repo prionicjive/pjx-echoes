@@ -7,12 +7,12 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "check": "tsc --noEmit && vitest run && vite build",
+    "check": "tsc --noEmit && vitest run && npm run knip && vite build",
     "generate:og": "node scripts/generate-og.mjs",
     "generate:icons": "node scripts/generate-icons.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "knip": "knip --no-exit-code"
+    "knip": "knip"
   },
   "devDependencies": {
     "@types/howler": "^2.2.13",

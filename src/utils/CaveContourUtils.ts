@@ -8,7 +8,7 @@
 export type Pt = { x: number; y: number };
 export type PlainSegment = { a: Pt; b: Pt };
 
-export type ContourPiece =
+type ContourPiece =
     | { kind: 'line'; a: Pt; b: Pt }
     | { kind: 'arc'; a: Pt; b: Pt; center: Pt; radius: number; startAngle: number; endAngle: number };
 

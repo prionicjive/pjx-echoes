@@ -7,7 +7,7 @@
 // momentum-based ball never has to thread a 1-tile gap. All rows of a room must be the same width and fully enclosed by walls. Each room holds at most
 // one exit group (E + s + G tiles), paired automatically.
 
-export interface PracticeRoom {
+interface PracticeRoom {
     rows: readonly string[];
     /** Sentries needed for the map reveal (clamped to those present). 0 hides the HUD pips. */
     sentryTarget: number;

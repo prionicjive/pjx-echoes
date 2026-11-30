@@ -13,7 +13,6 @@ dist-ssr
 og-debug.png
 *.local
 
-.assetpack
 
 # Editor directories and files
 .vscode/*

@@ -1,7 +1,7 @@
 import { FiltersConfig } from './FiltersConfig';
 
 /** Live-mutable CRT parameters. All fields are required so switching skins never leaks old values. */
-export interface CrtPreset {
+interface CrtPreset {
     enabled: boolean;
     curvature: number;
     lineWidth: number;
@@ -18,7 +18,7 @@ export interface CrtPreset {
  * `threshold` (0..1): only pixels brighter than this bloom — higher keeps more of the scene dark.
  * `bloomScale`: intensity of the added glow.
  */
-export interface BloomPreset {
+interface BloomPreset {
     enabled: boolean;
     threshold: number;
     bloomScale: number;

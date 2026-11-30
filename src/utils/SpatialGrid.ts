@@ -100,7 +100,7 @@ export function gatherNearbySegments(data: LightCollisionData, bounds: QueryBoun
 }
 
 /** ~4 m cells: smaller than the Torch/Player light radii, so a query touches only a handful of cells. */
-export const LIGHT_GRID_CELL_SIZE = 4;
+const LIGHT_GRID_CELL_SIZE = 4;
 
 export function createLightCollisionData(segments: Segment[], cellSize = LIGHT_GRID_CELL_SIZE): LightCollisionData {
     return { segments, grid: new SpatialGrid(segments, cellSize) };

@@ -266,7 +266,7 @@ export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOpt
             width: Config.Torch.width * Config.PixelsPerMeter,
             height: Config.Torch.height * Config.PixelsPerMeter,
             startTint: new PIXI.Color(0x0000ff),
-            endTint: new PIXI.Color(0xbbbbff), // TODO Just for test, should be configurable
+            endTint: new PIXI.Color(0xbbbbff),
             endDirection: {x: 0, y: 0},
             startSpeed: 200,
             endSpeed: 100

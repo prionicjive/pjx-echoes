@@ -32,7 +32,7 @@ export class LevelUtils {
         let openSpaces: string[] = [];
 
         const rng = new RandomGenerator(seedOverride ?? levelOptions.seed);
-        console.log("Generating level with seed: " + rng.seed);
+        if (Config.Debug.showDebugText) console.log("Generating level with seed: " + rng.seed);
 
         switch (levelOptions.MapGeneration.type) {
             case "DrunkardsWalkWithSmoothing":

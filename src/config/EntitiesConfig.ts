@@ -146,14 +146,6 @@ export const EntitiesConfig: Record<EntityType, EntityPreset> = {
         },
         light: LightsConfig.ExitLight,
     },
-    Wall: {
-        sprite: {
-            texture: Config.Spritesheet.Textures.block,
-            widthInMeters: Config.Wall.width,
-            heightInMeters: Config.Wall.height,
-            color: Config.Wall.color
-        }
-    },
     Gate: {
         sprite: {
             texture: Config.Spritesheet.Textures.gate,

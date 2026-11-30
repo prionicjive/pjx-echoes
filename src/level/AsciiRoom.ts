@@ -11,7 +11,6 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
     const skeleton: LevelSkeleton = {
         dimensions: { width, height: rows.length },
         playerSpawnPosition: { x: 0, y: 0 },
-        wallPositions: [],
         exitGroups: [],
         torchPositions: [],
         antiPositions: [],
@@ -31,7 +30,7 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
             const ch = row[x];
             map[y].push(ch === '#' ? 1 : 0);
             switch (ch) {
-                case '#': skeleton.wallPositions.push(point); break;
+                case '#': break; // walls live in `map` only
                 case 'P': spawn = point; break;
                 case 'T': skeleton.torchPositions.push(point); break;
                 case 'A': skeleton.antiPositions.push(point); break;

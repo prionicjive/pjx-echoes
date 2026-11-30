@@ -52,11 +52,6 @@ export const Config = {
         radius: 0.25,     // Physics radius of the sentry (in meters)
         maxSpeed: 5.00,
     },
-    Wall: {
-        width: 1,
-        height: 1,
-        color: 0x111111,
-    },
     Gate: {
         width: 1,
         height: 1,

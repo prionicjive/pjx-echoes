@@ -23,7 +23,6 @@ function fingerprint(seed: string, depth: number, fresh = false) {
         torches: skeleton.torchPositions.length,
         antis: skeleton.antiPositions.length,
         sentries: skeleton.sentryPositions.length,
-        walls: skeleton.wallPositions.length,
         edges: edges.length,
     };
 }
@@ -57,7 +56,6 @@ describe('cave determinism (golden pins)', () => {
           "y": 21,
         },
         "torches": 3,
-        "walls": 640,
       }
     `); });
     it('echoes-5 depth 3', () => { expect(fingerprint('echoes-5', 3)).toMatchInlineSnapshot(`
@@ -95,7 +93,6 @@ describe('cave determinism (golden pins)', () => {
           "y": 8,
         },
         "torches": 4,
-        "walls": 1133,
       }
     `); });
     it('alpha depth 6', () => { expect(fingerprint('alpha', 6)).toMatchInlineSnapshot(`
@@ -144,7 +141,6 @@ describe('cave determinism (golden pins)', () => {
           "y": 89,
         },
         "torches": 5,
-        "walls": 2920,
       }
     `); });
     it('beta depth 12', () => { expect(fingerprint('beta', 12)).toMatchInlineSnapshot(`
@@ -193,7 +189,6 @@ describe('cave determinism (golden pins)', () => {
           "y": 63,
         },
         "torches": 5,
-        "walls": 2947,
       }
     `); });
 

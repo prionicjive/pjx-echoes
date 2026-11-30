@@ -9,7 +9,6 @@ export const SpritesheetConfig = {
         torch: 'torch.png',
         exit: 'exit.png',
         anti: 'anti.png',
-        block: 'block.png',
         Particles: {
             ring: 'particles/ring.png',
             ringSoft: 'particles/ring_soft.png',

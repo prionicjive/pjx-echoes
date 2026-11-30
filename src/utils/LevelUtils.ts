@@ -125,7 +125,6 @@ export class LevelUtils {
             height: map.length
         };
 
-        const wallPositions = LevelUtils.gatherWallPositions(map);
         const playerSpawnPosition = LevelUtils.spliceRandomValidPoint(openSpaces, rng);
 
         if (!playerSpawnPosition) {
@@ -141,7 +140,6 @@ export class LevelUtils {
 
         return {
             dimensions,
-            wallPositions,
             playerSpawnPosition,
             exitGroups,
             torchPositions,
@@ -153,16 +151,6 @@ export class LevelUtils {
     // ---------------------------------------------------------------------------
     // Private placement helpers
     // ---------------------------------------------------------------------------
-
-    private static gatherWallPositions(map: number[][]): Point[] {
-        const wallPositions: Point[] = [];
-        for (let y = 0; y < map.length; y++) {
-            for (let x = 0; x < map[y].length; x++) {
-                if (map[y][x] === 1) wallPositions.push({ x, y });
-            }
-        }
-        return wallPositions;
-    }
 
     /**
      * Places `exactCount` entities when given, otherwise `Math.ceil(openSpaces.length * chance)`,

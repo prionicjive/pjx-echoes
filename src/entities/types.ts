@@ -1,7 +1,6 @@
 export const EntityType = {
     Player: 'Player',
     Sentry: 'Sentry',
-    Wall: 'Wall',
     Gate: 'Gate',
     Switch: 'Switch',
     Exit: 'Exit',

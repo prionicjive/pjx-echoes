@@ -31,6 +31,7 @@ export class CaveWallRenderer {
 
         // Rim lives in its own Graphics so debug key 2 can toggle it without rebuilding anything
         const rim = new PIXI.Graphics();
+        let hasRim = false;
         {
             for (const loop of contours.loops) {
                 const first = loop.pieces[0];
@@ -41,8 +42,9 @@ export class CaveWallRenderer {
                     else rim.arc(p.center.x * ppm, p.center.y * ppm, p.radius * ppm, p.startAngle, p.endAngle, p.endAngle < p.startAngle);
                 }
                 rim.closePath();
+                hasRim = true;
             }
-            rim.stroke({ width: cfg.rimWidthPx, color: cfg.rimColor, alpha: cfg.rimAlpha });
+            if (hasRim) rim.stroke({ width: cfg.rimWidthPx, color: cfg.rimColor, alpha: cfg.rimAlpha });
         }
 
         rim.visible = Config.Debug.showWallRim;

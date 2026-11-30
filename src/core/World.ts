@@ -664,14 +664,14 @@ export class World {
 
         this.worldContainer.addChild(this.bgContainer); // Here and below are added to the world container
 
-        // We may not want to show the level geometry to start with
-        this.levelGeometryContainer.visible = Config.Debug.showContourWireframe;
-        this.worldContainer.addChild(this.levelGeometryContainer);
-
         // We may want lights off to start with
         this.lightsContainer.visible = Config.Debug.showLights;
         this.worldContainer.addChild(this.lightsContainer); 
         this.worldContainer.addChild(this.wallsContainer); // Opaque rock over the lightmap; under map reveal, LIDAR and entities
+
+        // Debug contour wireframe: must sit above the opaque rock fill or half of it is painted over
+        this.levelGeometryContainer.visible = Config.Debug.showContourWireframe;
+        this.worldContainer.addChild(this.levelGeometryContainer);
         this.worldContainer.addChild(this.mapRevealContainer); // Under LIDAR so pulses draw on top
         this.worldContainer.addChild(this.lidarContainer);
 

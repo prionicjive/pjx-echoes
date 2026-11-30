@@ -39,7 +39,6 @@ export interface LevelOptions {
     containers: LevelContainers;
     /** Smooth contour tessellation: drives physics, lights, LIDAR and map reveal. */
     contours: ContourGeometry;
-    /** Original blocky merged edges (debug wireframe only). */
     entitiesOptions: LevelSkeleton;
     seed: string;
     lidarManager: LidarManager;

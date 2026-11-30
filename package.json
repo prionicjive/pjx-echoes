@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@types/howler": "^2.2.13",
+    "@types/node": "^22.20.7",
     "@types/seedrandom": "^3.0.8",
     "knip": "^6.49.0",
     "pixelmatch": "^8.0.0",

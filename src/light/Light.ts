@@ -332,7 +332,7 @@ export class DynamicLight extends Light {
         // TODO Any additional setup / initialization
     }
 
-    public setupTweens() {
+    public override setupTweens() {
         this.flickerAlpha();
         //this.flickerRadius();
         this.oscillateColor(this.options.startColor, this.options.endColor);      
@@ -341,7 +341,7 @@ export class DynamicLight extends Light {
     /** True when the last update skipped raycasting because the light was outside the view. */
     public culled: boolean = false;
 
-    public update(pos: Point | null = null, view: ViewBounds | null = null) {
+    public override update(pos: Point | null = null, view: ViewBounds | null = null) {
         super.update(pos);
 
         // Skip the raycast entirely when the light's bounding circle misses the camera view (radius is current).
@@ -358,7 +358,7 @@ export class DynamicLight extends Light {
     /** Meters of slack around the view so radius growth / camera motion never pops a light in late. */
     private static readonly CULL_MARGIN = 1;
 
-    public increaseBaseRadius(newRadius: number, maxRadius?: number, duration: number = 0.5) {
+    public override increaseBaseRadius(newRadius: number, maxRadius?: number, duration: number = 0.5) {
         super.increaseBaseRadius(newRadius, maxRadius, duration);
         
         // Kill any previous change tweens
@@ -372,7 +372,7 @@ export class DynamicLight extends Light {
         });
     }
 
-    public decreaseBaseRadius(newRadius: number, minRadius?: number, duration: number = 0.5) {
+    public override decreaseBaseRadius(newRadius: number, minRadius?: number, duration: number = 0.5) {
         super.decreaseBaseRadius(newRadius, minRadius, duration);
 
         // Kill any previous change tweens
@@ -419,7 +419,7 @@ export class DynamicLight extends Light {
             .to(t, { radiusMul: 1, alphaMul: 1, duration: duration * 0.4, ease: 'sine.out' });
     }
 
-    public destroy() {
+    public override destroy() {
         this.changeRadiusTween?.kill();
         this.stingTween?.kill();
         this.changeRadiusTween = this.stingTween = undefined;
@@ -463,7 +463,7 @@ export class StaticLight extends Light {
         this.rebuildPolygon(pos);
     }
 
-    public update(pos: Point | null = null) {
+    public override update(pos: Point | null = null) {
         super.update(pos);
     }
 
@@ -493,7 +493,7 @@ export class StaticLight extends Light {
         this.computePolygon(this.lastPos);
     }
 
-    public setupTweens() {
+    public override setupTweens() {
         this.flickerAlpha();
         this.oscillateColor(this.options.startColor, this.options.endColor);      
     }

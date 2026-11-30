@@ -6,12 +6,13 @@
 
 ```
 npm run dev          # Vite dev server (http://localhost:5173)
-npm run check        # tsc --noEmit && npm test && npm run build (run before pushing; CI runs it too)
+npm run check        # tsc --noEmit && vitest run && vite build (run before pushing; CI runs it too)
 npm test             # Vitest, single run (pure Node, ~3s)
 npm run test:watch   # Vitest watch mode
 npm run build        # tsc && vite build
 npm run preview      # Preview production build
 npm run generate:og  # Regenerate public/og-image.png (see docs/build-and-deploy.md)
+npm run knip         # Dead-code report (report-only, always exits 0; not part of check yet)
 ```
 
 URL param `?seed=<string>` forces the first level's seed. `/?leakcheck` (dev) logs leak metrics (docs/performance.md).
@@ -19,6 +20,8 @@ URL param `?seed=<string>` forces the first level's seed. `/?leakcheck` (dev) lo
 ## Tests
 
 Vitest, Node, `src/**/*.test.ts` colocated (type-checked by `tsc`, never bundled). Pure logic only: no PIXI renderer, Planck stepping, DOM or audio. `src/testing/` has helpers (cave builder). Golden pins are inline snapshots: if generation changes on purpose, review the diff and run `npx vitest run -u`. The Depth 1 guardrail test failing means re-verify `OG_SEED` in `scripts/generate-og.mjs`. Extract pure logic from PIXI-heavy modules (see `level/AsciiRoom.ts`) instead of mocking PIXI.
+
+**Guardrail tests** (`src/testing/`, helper `sourceGraph.ts`): `architecture.test.ts` (pure modules must not reach pixi/planck/gsap/howler/window/document; only `AudioManager` imports howler), `configInvariants.test.ts` (filter resolution 1, contiguous bloom kernels, CRT noise, `.mp3` first, skin ΔE, mask symmetry, light budget), `docRefs.test.ts` (backticked symbols in CLAUDE.md/docs must exist in `src/`; external names go in its `ALLOWLIST`). `noImplicitOverride` is on: use `override`.
 
 ## Layout
 

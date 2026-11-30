@@ -1,0 +1,121 @@
+// Doc-drift guardrail: every backticked code reference in CLAUDE.md and docs/*.md (`Name.member`,
+// `Name.member()`, `fn()`) must still exist in src/. Renaming or deleting a symbol without updating
+// the docs fails here. Pure Node, text + AST only.
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { declaredNames, listSourceFiles, parseFile, ROOT_DIR, SRC_DIR } from './sourceGraph';
+
+/**
+ * References that legitimately do NOT live in src/. Keep this small; every entry needs a reason, and
+ * the "no stale allowlist entries" test fails if an entry stops matching anything in the docs.
+ * A `string` matches a whole token; a `RegExp` is tested against the whole token.
+ */
+const ALLOWLIST: { match: string | RegExp; reason: string }[] = [
+    { match: /^PIXI\./, reason: 'PIXI.js API (external library)' },
+    { match: 'Howler.masterGain', reason: 'Howler.js global (external library)' },
+    { match: 'Config.X', reason: 'placeholder in the "Config barrel pattern" gotcha, not a real key' },
+    { match: 'world.step()', reason: 'Planck.js World.step (external library)' },
+    { match: 'removeChildren()', reason: 'PIXI.Container.removeChildren (external library)' },
+    { match: 'worldContainer.filters', reason: 'PIXI.Container.filters (external library)' },
+    { match: 'import.meta.env.DEV', reason: 'Vite env flag (build tooling)' },
+    { match: 'window.__echoesLeak()', reason: 'browser global that dev/LeakCheck.ts assigns through a cast, so it is not a declaration' },
+    { match: 'Debug.createVisibleWalls', reason: 'docs/performance.md names it as REMOVED (history), so it must not exist' },
+];
+
+/** Tokens that end in a file extension are file names, not symbols (`Config.ts`, `README.txt`, `CLAUDE.md`). */
+const FILE_EXT = /\.(ts|tsx|js|mjs|json|md|txt|html|css|png|svg|yml|yaml|mp3|ogg|webmanifest)(\(\))?$/;
+
+const TOKEN = /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*(\(\))?$/;
+
+function docFiles(): string[] {
+    const docsDir = path.join(ROOT_DIR, 'docs');
+    return [
+        path.join(ROOT_DIR, 'CLAUDE.md'),
+        ...fs.readdirSync(docsDir).filter(f => f.endsWith('.md')).sort().map(f => path.join(docsDir, f)),
+    ];
+}
+
+/** Inline-code tokens that look like `Name.member`, `Name.member()` or `fn()`; fenced blocks are skipped. */
+function extractRefs(markdown: string): string[] {
+    const inline = markdown.replace(/```[\s\S]*?```/g, '');
+    const refs: string[] = [];
+    for (const m of inline.matchAll(/`([^`\n]+)`/g)) {
+        const token = m[1].trim();
+        if (!TOKEN.test(token) || FILE_EXT.test(token)) continue;
+        if (token.includes('.') || token.endsWith('()')) refs.push(token);
+    }
+    return refs;
+}
+
+const isAllowed = (token: string) => ALLOWLIST.some(a => (typeof a.match === 'string' ? a.match === token : a.match.test(token)));
+
+// ---- symbol index -------------------------------------------------------------------------------
+
+const srcFiles = listSourceFiles();
+const namesByFile = new Map(srcFiles.map(f => [f, declaredNames(parseFile(f))]));
+const declaredAnywhere = new Set<string>();
+const filesDeclaring = new Map<string, string[]>();
+for (const [file, names] of namesByFile) {
+    for (const n of names) {
+        declaredAnywhere.add(n);
+        (filesDeclaring.get(n) ?? filesDeclaring.set(n, []).get(n)!).push(file);
+    }
+}
+// File basenames count as symbols too (`GameFlow` the module).
+for (const f of srcFiles) {
+    const base = path.basename(f, '.ts');
+    declaredAnywhere.add(base);
+    (filesDeclaring.get(base) ?? filesDeclaring.set(base, []).get(base)!).push(f);
+}
+const configFiles = srcFiles.filter(f => f.startsWith(path.join(SRC_DIR, 'config') + path.sep));
+
+/** Returns a human-readable problem, or null when the reference resolves. */
+function resolveRef(token: string): string | null {
+    const segments = token.replace(/\(\)$/, '').split('.');
+    const [head, ...rest] = segments;
+    // Docs shorthand: `GameFeel.X` means `Config.GameFeel.X` (declared in GameFeelConfig.ts).
+    const configAlias = filesDeclaring.get(`${head}Config`);
+    if (!declaredAnywhere.has(head) && !configAlias) return `\`${head}\` is not declared anywhere in src/`;
+    if (/^[a-z]/.test(head)) {
+        // Instance variable (`light.tweenables`): its type is not resolvable from text, so require each member to be declared somewhere in src/.
+        const missing = rest.find(segment => !declaredAnywhere.has(segment));
+        return missing ? `\`${missing}\` (member of instance \`${head}\`) is not declared anywhere in src/` : null;
+    }
+    // Members may be declared in any file that declares the head symbol (+ all config files for `Config.*`).
+    const homes = [...(filesDeclaring.get(head) ?? []), ...(configAlias ?? [])];
+    if (head === 'Config') homes.push(...configFiles);
+    const members = new Set<string>();
+    for (const file of homes) for (const n of namesByFile.get(file) ?? []) members.add(n);
+    for (const segment of rest) {
+        if (!members.has(segment)) return `\`${head}\` has no \`${segment}\` (looked in ${homes.map(f => path.relative(SRC_DIR, f)).join(', ')})`;
+    }
+    return null;
+}
+
+describe('docs reference real symbols', () => {
+    const refsByDoc = docFiles().map(file => ({ file: path.relative(ROOT_DIR, file), refs: extractRefs(fs.readFileSync(file, 'utf8')) }));
+
+    it('parses a plausible number of references (guards against a broken extractor)', () => {
+        const total = refsByDoc.reduce((n, d) => n + d.refs.length, 0);
+        expect(total).toBeGreaterThan(80);
+    });
+
+    it('every `Name.member` / `fn()` reference exists in src/ (or is allowlisted)', () => {
+        const problems: string[] = [];
+        for (const { file, refs } of refsByDoc) {
+            for (const token of new Set(refs)) {
+                if (isAllowed(token)) continue;
+                const problem = resolveRef(token);
+                if (problem) problems.push(`${file}: \`${token}\`: ${problem}`);
+            }
+        }
+        expect(problems).toEqual([]);
+    });
+
+    it('has no stale allowlist entries', () => {
+        const allTokens = new Set(refsByDoc.flatMap(d => d.refs));
+        const stale = ALLOWLIST.filter(a => ![...allTokens].some(t => (typeof a.match === 'string' ? a.match === t : a.match.test(t))));
+        expect(stale.map(a => String(a.match))).toEqual([]);
+    });
+});

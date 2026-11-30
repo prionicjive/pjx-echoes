@@ -7,16 +7,18 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "check": "tsc --noEmit && npm test && npm run build",
+    "check": "tsc --noEmit && vitest run && vite build",
     "generate:og": "node scripts/generate-og.mjs",
     "generate:icons": "node scripts/generate-icons.mjs",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "knip": "knip --no-exit-code"
   },
   "devDependencies": {
     "@assetpack/core": "^1.4.0",
     "@types/howler": "^2.2.13",
     "@types/seedrandom": "^3.0.8",
+    "knip": "^6.49.0",
     "pixelmatch": "^8.0.0",
     "playwright-core": "^1.65.1",
     "pngjs": "^7.0.0",

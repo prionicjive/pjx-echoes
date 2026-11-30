@@ -1,11 +1,13 @@
 import * as PIXI from 'pixi.js';
 import gsap from 'gsap';
 import { Config } from '../config/Config';
-import type { Point, Segment } from '../utils/types';
+import type { Point } from '../utils/types';
+import type { ContourLoop } from '../utils/CaveContourUtils';
+import { traceContourLoops, maxLoopDistancePx } from '../level/ContourPath';
 
 /**
- * Glowy-borders-only map reveal. Draws every merged wall edge of the cave once, as two static
- * additive strokes (a steady one and a wider flash one) in single batched paths, so there is no
+ * Glowy-borders-only map reveal. Draws the cave's rounded contour loops once (continuous closed
+ * line+arc paths), as two static additive strokes (a steady one and a wider flash one), so there is no
  * per-frame geometry work. Lives in `worldContainer` (scales with camera zoom, goes through
  * Bloom/CRT) and never touches tile sprites or the lightmap.
  *
@@ -34,31 +36,22 @@ export class MapRevealLayer {
     }
 
     /** Builds the border geometry and plays the pulse. `originPx` is in world pixels. */
-    reveal(edges: Segment[], originPx: Point): void {
+    reveal(loops: readonly ContourLoop[], originPx: Point): void {
         if (this.revealed) return;
         this.revealed = true;
 
         const C = Config.MapReveal;
         const ppm = Config.PixelsPerMeter;
 
-        let maxDistSq = 1;
-        for (const e of edges) {
-            this.steady.moveTo(e.a.x * ppm, e.a.y * ppm).lineTo(e.b.x * ppm, e.b.y * ppm);
-            for (const p of [e.a, e.b]) {
-                const dx = p.x * ppm - originPx.x;
-                const dy = p.y * ppm - originPx.y;
-                maxDistSq = Math.max(maxDistSq, dx * dx + dy * dy);
-            }
-        }
-        this.steady.stroke({ width: C.thickness, color: C.color, alpha: 1 });
+        // Continuous closed line+arc paths (same helper as the wall rim); round joins fill any seam
+        traceContourLoops(this.steady, loops, ppm);
+        this.steady.stroke({ width: C.thickness, color: C.color, alpha: 1, join: 'round', cap: 'round' });
 
         // Same geometry again, wider and brighter, for the flash
-        for (const e of edges) {
-            this.flash.moveTo(e.a.x * ppm, e.a.y * ppm).lineTo(e.b.x * ppm, e.b.y * ppm);
-        }
-        this.flash.stroke({ width: C.flashThickness, color: C.flashColor, alpha: 1 });
+        traceContourLoops(this.flash, loops, ppm);
+        this.flash.stroke({ width: C.flashThickness, color: C.flashColor, alpha: 1, join: 'round', cap: 'round' });
 
-        this.maxRadiusPx = Math.sqrt(maxDistSq) + C.flashThickness;
+        this.maxRadiusPx = maxLoopDistancePx(loops, originPx, ppm) + C.flashThickness;
 
         // Mask centered on the origin, grown by the wave tween
         this.maskGfx.position.set(originPx.x, originPx.y);

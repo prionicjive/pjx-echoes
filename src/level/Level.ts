@@ -501,6 +501,11 @@ export class Level implements LevelContext {
         return this.dimensions.height;
     }
 
+    /** Closed contour loops (true line/arc pieces) shared by walls and the map reveal. */
+    getContourLoops(): ContourGeometry['loops'] {
+        return this.contours.loops;
+    }
+
     getEdgesList(): Segment[] {
         return this.edgesList;
     }

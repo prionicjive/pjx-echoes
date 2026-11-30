@@ -108,6 +108,17 @@ export class ParticleEffect {
 
     // Behavioral properties of the effect
     public duration?: number;
+
+    /** Particles currently alive (`?perf` overlay counter). */
+    get aliveParticleCount(): number {
+        return this.numAliveParticles;
+    }
+
+    /** Preallocated particle sprites (`?perf` overlay counter). */
+    get particleCapacity(): number {
+        return this.maxParticles;
+    }
+
     private emitPerSecond: number;
     private emitAngle: number;
     private spreadAmount: number;

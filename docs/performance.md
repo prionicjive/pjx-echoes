@@ -1,6 +1,6 @@
 # Performance notes
 
-Rendering resolution, raycast internals, benchmarks, contour history and the dev leak check.
+Rendering resolution, raycast internals, benchmarks, contour history, the dev leak check and the `?perf` overlay.
 Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the render setup.
 
 ## Rendering resolution (deliberate DPR 1)
@@ -84,3 +84,23 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - `pooled` bursts: grow to their caps by design.
 - It warns when a metric rises across 5 resets in a row; `window.__echoesLeak()` prints a snapshot.
 - Built only behind `import.meta.env.DEV`, so it is absent from production bundles.
+
+## Perf overlay (`?perf`)
+
+Measurement only: it changes nothing about how the game runs. Open `/?perf` on any build (production and preview included, unlike `?leakcheck`), on desktop or a tablet.
+
+- **Zero cost when off.** Without the param `PerfOverlay.current` is null: no DOM, no stats buffers, no interval, no ticker callback, no GL wrapper. `World.update` keeps one null check per timed stage.
+- **Panel.** A plain DOM panel (bottom-left, never `PIXI.Text`) refreshed at 4 Hz. Only its buttons take pointer events, so the canvas stays playable. `Hide` collapses it, `Freeze` holds the readout, `Reset` clears the 120-frame windows.
+- **Timings** (ms, rolling `p50` / `p95` / `max` over the last 120 frames, `RollingStats`):
+  - `frame` is the gap between frame starts (about the rAF delta, not the capped ticker delta).
+  - Stages of `World.update`: `input`, `physics`, `level`, `particles`, `lidar upd`, `camera`, `lights` (with `raycast` and `lightmap` sub-lines taken from the pipeline's own timers), `masking`, `lidar rnd`.
+  - `render*` is CPU submit time of PIXI's render, measured by a ticker callback that runs after it. `unacct**` is frame minus all CPU stages: a proxy for GPU / vsync wait. True GPU time is not measurable on tablets, so use the A/B toggles and compare `frame` p50 / p95.
+  - `draws` is GL draw calls per frame (a counter wrapped around the WebGL context only under `?perf`; `n/a` if the renderer is not WebGL).
+- **Counters.** Lights drawn / culled / total, LIDAR glow segments and points, particle sprites alive vs preallocated, active and pooled effects, entity count.
+- **Level build.** Last build total and its buckets (`map+place`, `contours`, `physics`, `visuals`), plus the last full detach + attach (`reset`). Windows are cleared after each build, so percentiles describe the new cave.
+- **A/B toggles.**
+  - `Bloom` / `CRT`: enable flags only; skin cycling cannot undo them. Both off skips the whole filter pass. Filter `resolution` stays 1.
+  - `Lights`: skips the light update and lightmap render entirely and hides the lightmap sprite.
+  - `Lightmap 1.00x -> 0.75x -> 0.50x`: the lightmap `RenderTexture` is recreated at that fraction of the viewport (via `World.onResize`'s own path, so window resizes keep it) and `LightRenderPipeline.setLightmapScale()` draws the lights at zoom * scale; the sprite stays viewport-sized and is upscaled. At 1.00x nothing differs from normal play.
+- **Recording a baseline.** Use Depth 6, debug text off, and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
+- The always-on clock reads inside `LightRenderPipeline` and `MaskingSystem` (raycast, lightmap render, mask time) predate the overlay and are reused, not duplicated.

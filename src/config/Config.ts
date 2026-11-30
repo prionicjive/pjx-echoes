@@ -13,6 +13,7 @@ import { MapRevealConfig } from './MapRevealConfig';
 import { PracticeConfig } from './PracticeConfig';
 import { GameFeelConfig } from './GameFeelConfig';
 import { ContourConfig } from './ContourConfig';
+import { WallRenderConfig } from './WallRenderConfig';
 
 export const Config = {
     PixelsPerMeter: 16, // How many pixels represent one physics meter
@@ -32,6 +33,7 @@ export const Config = {
     Practice: PracticeConfig,
     GameFeel: GameFeelConfig,
     Contour: ContourConfig,
+    WallRender: WallRenderConfig,
 
     // Entity type identifiers and visual/physics constants
     Player: {
@@ -79,9 +81,5 @@ export const Config = {
         width: 1,
         height: 1,
         color: 0x2ddf03,
-    },
-    Edges: {
-        color: 0x039BDF,
-        thickness: 3
     },
 };

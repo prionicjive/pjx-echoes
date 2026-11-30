@@ -69,13 +69,13 @@ export class DebugOverlay {
             this.lightsContainer.visible = Config.Debug.showLights;
         }
 
-        // Toggle level geometry
+        // Toggle the wall rim outline
         if (keys.get("2")?.justPressed) {
-            Config.Debug.showLevelGeometry = !Config.Debug.showLevelGeometry;
+            Config.Debug.showWallRim = !Config.Debug.showWallRim;
             this.level?.applyDebugGeometryVisibility();
         }
 
-        // Toggle smooth contour wireframe (independent of key 2)
+        // Toggle smooth contour wireframe (independent of the key 2 rim)
         if (keys.get("5")?.justPressed) {
             Config.Debug.showContourWireframe = !Config.Debug.showContourWireframe;
             this.level?.applyDebugGeometryVisibility();

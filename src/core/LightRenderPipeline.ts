@@ -2,11 +2,13 @@ import * as PIXI from 'pixi.js';
 import { viewBoundsFromPixels } from '../light/LightCulling.ts';
 import { Config } from '../config/Config.ts';
 import { Player } from '../entities/Player.ts';
+import type { Level } from '../level/Level.ts';
+import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 import { LightManager, LightUpdateStats } from '../light/LightManager.ts';
 import { Light, DynamicLight } from '../light/Light.ts';
 import { LightUtils } from '../utils/LightUtils.ts';
 
-export class LightRenderPipeline {
+export class LightRenderPipeline implements LevelBound<Level, Player> {
     private player: Player | null = null;
     private lightRenderTime: number = 0;
     private raycastTime: number = 0;
@@ -40,8 +42,12 @@ export class LightRenderPipeline {
         this.playerLightPolygonMask = playerLightPolygonMask;
     }
 
-    setPlayer(player: Player | null): void {
+    attach({ player }: LevelSession<Level, Player>): void {
         this.player = player;
+    }
+
+    detach(): void {
+        this.player = null;
     }
 
     /** Called by World after resizeTexturesAndGraphicalElements recreates the texture. */

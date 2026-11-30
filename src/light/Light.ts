@@ -69,6 +69,10 @@ export class Light {
     // Set to true whenever the polygon buffer changes; render() skips the polygon redraw when false
     protected isDirty: boolean = true;
 
+    // Gentle-removal fade (LightManager.gentlyRemoveLight). Owned here so destroy() always kills it.
+    private fadeTween?: gsap.core.Tween;
+    private _destroyed = false;
+
     constructor(pos: Point, collisionData: LightCollisionData, options: LightOptions) {
         if (new.target === Light) {
             throw new Error("Light cannot be instantiated directly");
@@ -248,12 +252,51 @@ export class Light {
         this.collisionData = data;
     }
 
+    /** True once destroy() has run (the sprite and mask are gone). */
+    public get destroyed(): boolean {
+        return this._destroyed;
+    }
+
+    /**
+     * Fades the sprite out (it is skipped by update while `isFadingOut`) and calls `onDone` when finished.
+     * Idempotent: a second call while already fading is ignored. destroy() kills the fade, so the tween can
+     * never outlive the sprite it targets.
+     */
+    public fadeOut(duration: number, onDone: () => void): void {
+        if (this._destroyed || this.isFadingOut) return;
+        this.isFadingOut = true;
+        this.fadeTween = gsap.to(this.sprite, {
+            alpha: 0,
+            duration,
+            onComplete: () => {
+                this.fadeTween = undefined;
+                onDone();
+            },
+        });
+    }
+
+    /**
+     * Kills every tween owned by this light, then destroys the mask and sprite. Idempotent.
+     * The sprite's texture is the shared radial-gradient singleton, so it is never destroyed here.
+     */
     public destroy() {
+        if (this._destroyed) return;
+        this._destroyed = true;
+
         this.colorTween?.kill();
         this.radiusTween?.kill();
         this.alphaTween?.kill();
-        this.mask?.destroy();
-        this.sprite?.destroy();
+        this.fadeTween?.kill();
+        this.colorTween = this.radiusTween = this.alphaTween = this.fadeTween = undefined;
+        // Backstop: anything else still targeting the proxy or the sprite (timelines included)
+        gsap.killTweensOf([this.tweenables, this.sprite]);
+
+        // Unhook the mask before destroying either side, then free both (the mask owns GPU geometry)
+        this.sprite.mask = null;
+        this.sprite.removeFromParent();
+        this.mask.removeFromParent();
+        this.sprite.destroy();
+        this.mask.destroy();
     }
 
     public setPosition(pos: Point) {
@@ -379,6 +422,7 @@ export class DynamicLight extends Light {
     public destroy() {
         this.changeRadiusTween?.kill();
         this.stingTween?.kill();
+        this.changeRadiusTween = this.stingTween = undefined;
         super.destroy();
     }
 

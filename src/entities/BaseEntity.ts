@@ -125,8 +125,24 @@ export abstract class BaseEntity {
         this.destroyInternal(physicsManager, true);
     }
 
+    /** True once destroy() / gentlyDestroy() has run. */
+    public get destroyed(): boolean {
+        return this._destroyed;
+    }
+    private _destroyed = false;
+
+    /**
+     * Idempotent: a repeat call (e.g. two contacts with the same pickup in one step) is a no-op, so the
+     * light is never faded twice and the sprite is destroyed once.
+     */
     private destroyInternal(physicsManager: PhysicsManager, gentle: boolean) {
-        this.containers.containerForEntity.removeChild(this.sprite);
+        if (this._destroyed) return;
+        this._destroyed = true;
+
+        // Destroy (not just detach) the sprite: PIXI 8 keeps a per-sprite GPU cache entry until the sprite
+        // fires 'destroyed'. The texture is a shared spritesheet frame, so it is kept.
+        this.sprite.removeFromParent();
+        this.sprite.destroy();
 
         if (this.body && this.body.getWorld()) {
             if (physicsManager) {

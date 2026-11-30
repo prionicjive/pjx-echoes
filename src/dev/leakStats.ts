@@ -1,0 +1,36 @@
+/**
+ * Pure helpers for the dev leak check (no PIXI / GSAP / DOM): formatting a sample and spotting metrics
+ * that keep climbing across level resets. A sample is taken between level detach and attach, when
+ * nothing level-owned should exist, so every metric is expected to stay flat once pools have warmed up.
+ */
+
+/** Metric name -> value; null when a probe is unavailable (e.g. a private PIXI field changed). */
+export type LeakSample = Record<string, number | null>;
+
+/**
+ * Metrics whose last `window` samples never decrease and end higher than they started (a steady climb).
+ * Metrics listed in `ignore` (e.g. particle pools that grow up to a cap by design) are skipped.
+ */
+export function findDriftingMetrics(samples: readonly LeakSample[], window = 5, ignore: readonly string[] = []): string[] {
+    if (window < 2 || samples.length < window) return [];
+    const recent = samples.slice(-window);
+    const drifting: string[] = [];
+    for (const key of Object.keys(recent[recent.length - 1])) {
+        if (ignore.includes(key)) continue;
+        const values = recent.map(s => s[key]);
+        if (values.some(v => v === null || v === undefined)) continue;
+        const nums = values as number[];
+        let monotonic = true;
+        for (let i = 1; i < nums.length; i++) {
+            if (nums[i] < nums[i - 1]) { monotonic = false; break; }
+        }
+        if (monotonic && nums[nums.length - 1] > nums[0]) drifting.push(key);
+    }
+    return drifting;
+}
+
+/** `[leak] reset #3  gsapTweens=4 orphans=0 | textures=12 ...`: groups are joined with ` | `. */
+export function formatLeakLine(label: string, groups: readonly LeakSample[]): string {
+    const fmt = (g: LeakSample) => Object.entries(g).map(([k, v]) => `${k}=${v ?? 'n/a'}`).join(' ');
+    return `[leak] ${label}  ${groups.map(fmt).join(' | ')}`;
+}

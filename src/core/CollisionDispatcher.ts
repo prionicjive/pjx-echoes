@@ -7,22 +7,21 @@ import { EntityType, BodyType } from '../entities/types.ts';
 import { Player } from '../entities/Player.ts';
 import { Level } from '../level/Level.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
+import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
-export class CollisionDispatcher {
+export class CollisionDispatcher implements LevelBound<Level, Player> {
     private player: Player | null = null;
     private level: Level | null = null;
 
     private readonly preEntitiesContainer: PIXI.Container;
     private readonly postEntitiesContainer: PIXI.Container;
-    private readonly onResetRequested: () => void;
-    private readonly onLevelCompleted: () => void;
+    private readonly onExitReached: () => void;
     private readonly onSentryCollected: () => void;
     private readonly onAntiCollected: () => void;
 
     constructor(
         preEntitiesContainer: PIXI.Container,
-        onResetRequested: () => void,
-        onLevelCompleted: () => void,
+        onExitReached: () => void,
         postEntitiesContainer: PIXI.Container,
         onSentryCollected: () => void = () => {},
         onAntiCollected: () => void = () => {}
@@ -30,17 +29,18 @@ export class CollisionDispatcher {
         this.preEntitiesContainer = preEntitiesContainer;
         this.postEntitiesContainer = postEntitiesContainer;
         this.onAntiCollected = onAntiCollected;
-        this.onResetRequested = onResetRequested;
-        this.onLevelCompleted = onLevelCompleted;
+        this.onExitReached = onExitReached;
         this.onSentryCollected = onSentryCollected;
     }
 
-    setPlayer(player: Player | null): void {
+    attach({ level, player }: LevelSession<Level, Player>): void {
+        this.level = level;
         this.player = player;
     }
 
-    setLevel(level: Level | null): void {
-        this.level = level;
+    detach(): void {
+        this.player = null;
+        this.level = null;
     }
 
     /**
@@ -55,8 +55,8 @@ export class CollisionDispatcher {
             (aData.type === EntityType.Player && bData.type === EntityType.Exit) ||
             (aData.type === EntityType.Exit && bData.type === EntityType.Player)
         ) {
-            this.onLevelCompleted();
-            this.onResetRequested();
+            // World decides (via GameFlow) whether this contact counts; repeats are ignored there
+            this.onExitReached();
         } else if (
             (aData.type === EntityType.Player && bData.type === BodyType.Edges) ||
             (aData.type === BodyType.Edges && bData.type === EntityType.Player)

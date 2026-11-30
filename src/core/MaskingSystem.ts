@@ -1,8 +1,10 @@
 import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config.ts';
 import { Player } from '../entities/Player.ts';
+import type { Level } from '../level/Level.ts';
+import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
-export class MaskingSystem {
+export class MaskingSystem implements LevelBound<Level, Player> {
     private player: Player | null = null;
 
     private maskUpdateTime: number = 0;
@@ -21,8 +23,12 @@ export class MaskingSystem {
         this.entityContainerGroup = entityContainerGroup;
     }
 
-    setPlayer(player: Player | null): void {
+    attach({ player }: LevelSession<Level, Player>): void {
         this.player = player;
+    }
+
+    detach(): void {
+        this.player = null;
     }
 
     getMaskUpdateTime(): number {

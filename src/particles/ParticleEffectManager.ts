@@ -38,6 +38,11 @@ export class ParticleEffectManager {
         return Array.from(this.activeEffects);
     }
 
+    /** Active (playing or entity-owned) and pooled effect counts, for the dev leak check. */
+    getDebugCounts(): { active: number; pooled: number } {
+        return { active: this.activeEffects.size, pooled: this.pooled.size };
+    }
+
     /** Remove an effect, destroy it, and remove from master list */
     removeEffect(effect: ParticleEffect) {
         if (this.activeEffects.has(effect)) {

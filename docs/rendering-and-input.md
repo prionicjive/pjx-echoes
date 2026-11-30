@@ -2,8 +2,50 @@
 
 Bloom/CRT, camera zoom and gamepad handling.
 
-- **Bloom/CRT presets:** Bloom is `AdvancedBloomFilter` (only pixels above `threshold` bloom, so darks stay black). The blur is Kawase with fixed contiguous `kernels` (`[0,1,2,3]`, set in `FiltersConfig`) — don't use auto `blur`/`quality` kernels (gappy offsets render as blocky repeating squares around lights); skins vary bloom `threshold`/`bloomScale`/`enabled` and CRT params/`enabled`. Disabled filters are skipped by PIXI; if both are off the whole pass is skipped. PIXI already clips filter bounds to the viewport, so don't add `filterArea`.
+## Bloom/CRT presets
 
-- **Camera zoom:** `CameraConfig.Zoom` (`minZoom`/`maxZoom`/`defaultZoom`, sensitivities, `smoothing`, `baseScale`). `CameraManager` owns `targetZoom`/`currentZoom` (eased exponentially; persists across level resets, not across reloads) and sets `worldContainer.scale = baseScale * zoom`. **All camera math is in screen px** (`sprite * scale + container offset`); the dead zone stays screen-sized, and zoom pivots about the screen center. Screen→world is `(screen - container.xy) / (PPM * scale)` (`Player.handleInput` context carries `scale`; swipe velocity is divided by it too). `getCameraOffset()` is the visible area's top-left in **world px** (visible size = viewport / scale). The viewport-sized lightmap stays 1:1 with the screen: `lightsContainer` gets `scale = 1/s` and position `-container.xy/s`, and `LightRenderPipeline` sets `tempLightmapContainer.scale = s` and culls with `viewport / s`. Don't add `filterArea`. Input: `InputManager` accumulates wheel/pinch as a log-space `zoomImpulse` (drained in `update()`/`clearState()`); `ActionMapping` exposes `zoomImpulse`, `zoomRate` (keys `=`/`+`, `-`, gamepad RT/LT analog `buttonValues`, D-pad Up/Down) and `zoomReset` (`0`). `World.updateFromInput` applies them only after the `transitioning` guard, so the intro and level transitions ignore zoom. **Pinch:** a second finger calls `beginPinch` (silently cancels pointer/swipe/tap state, no `justReleased`) and sets `suppressUntilAllUp`, so single-finger input stays ignored until *all* fingers lift (no swipe/attractor/double-tap LIDAR from a pinch). The canvas has `touch-action: none` and non-passive `wheel`/`touchmove` listeners.
+- Bloom is `AdvancedBloomFilter`: only pixels above `threshold` bloom, so darks stay black.
+- The blur is Kawase with fixed contiguous `kernels` (`[0,1,2,3]`, set in `FiltersConfig`).
+  Don't use auto `blur`/`quality` kernels: gappy offsets render as blocky repeating squares around lights.
+- Skins vary bloom `threshold`/`bloomScale`/`enabled` and CRT params/`enabled`.
+- Disabled filters are skipped by PIXI; if both are off the whole pass is skipped.
+- PIXI already clips filter bounds to the viewport, so don't add `filterArea`.
+- Never lower filter `resolution` (see the `CLAUDE.md` Gotchas); the canvas itself is deliberately DPR 1 (see `performance.md`).
 
-- **Gamepad support:** Native Gamepad API, polled in `InputManager` (standard mapping). Left stick is deadzoned (`Config.Movement.Gamepad.stickDeadzone`) and rescaled to 0..1 magnitude, so gentle tilts move slowly. Buttons use `justPressed` edge detection. A gamepad stick takes precedence over WASD for `moveVector`. **Snap-back filter:** `Player.applyDirectionalForce` re-aims velocity at *any* non-zero stick direction (intensity only scales force), so the thumbstick springing through center on release would reverse the ball. `InputManager.isStickSnapBack` opens a short window (`Gamepad.SnapBack` in `MovementConfig`) after a rapid drop toward center and zeroes opposite-direction readings below `maxMagnitude` during it; a stronger push or window expiry resumes input. Its state is reset in `clearState()`.
+## Camera zoom
+
+- `CameraConfig.Zoom` has `minZoom`/`maxZoom`/`defaultZoom`, sensitivities, `smoothing` and `baseScale`.
+- `CameraManager` owns `targetZoom`/`currentZoom`.
+  - Zoom is eased exponentially.
+  - It persists across level resets, not across reloads.
+  - It sets `worldContainer.scale = baseScale * zoom`.
+- **All camera math is in screen px** (`sprite * scale + container offset`).
+  - The dead zone stays screen-sized, and zoom pivots about the screen center.
+  - Screen→world is `(screen - container.xy) / (PPM * scale)`.
+    The `Player.handleInput` context carries `scale`; swipe velocity is divided by it too.
+  - `getCameraOffset()` is the visible area's top-left in **world px** (visible size = viewport / scale).
+- The viewport-sized lightmap stays 1:1 with the screen:
+  - `lightsContainer` gets `scale = 1/s` and position `-container.xy/s`.
+  - `LightRenderPipeline` sets `tempLightmapContainer.scale = s` and culls with `viewport / s`.
+  - Don't add `filterArea`.
+- Input:
+  - `InputManager` accumulates wheel/pinch as a log-space `zoomImpulse` (drained in `update()`/`clearState()`).
+  - `ActionMapping` exposes `zoomImpulse`, `zoomRate` (keys `=`/`+`, `-`, gamepad RT/LT analog `buttonValues`, D-pad Up/Down) and `zoomReset` (`0`).
+  - `World.updateFromInput` applies them only after the `flow.isInputLocked()` guard, so the intro, menu and level transitions ignore zoom.
+- **Pinch:**
+  - A second finger calls `beginPinch`: it silently cancels pointer/swipe/tap state (no `justReleased`) and sets `suppressUntilAllUp`.
+  - Single-finger input stays ignored until *all* fingers lift, so a pinch never triggers swipe/attractor/double-tap LIDAR.
+  - The canvas has `touch-action: none` and non-passive `wheel`/`touchmove` listeners.
+
+## Gamepad support
+
+- Native Gamepad API, polled in `InputManager` (standard mapping).
+- The left stick is deadzoned (`Config.Movement.Gamepad.stickDeadzone`) and rescaled to 0..1 magnitude, so gentle tilts move slowly.
+- Buttons use `justPressed` edge detection.
+- A gamepad stick takes precedence over WASD for `moveVector`.
+- **Snap-back filter:**
+  - `Player.applyDirectionalForce` re-aims velocity at *any* non-zero stick direction (intensity only scales force).
+    So the thumbstick springing through center on release would reverse the ball.
+  - `InputManager.isStickSnapBack` opens a short window (`Gamepad.SnapBack` in `MovementConfig`) after a rapid drop toward center.
+  - During it, opposite-direction readings below `maxMagnitude` are zeroed; a stronger push or window expiry resumes input.
+  - Its state is reset in `clearState()`.

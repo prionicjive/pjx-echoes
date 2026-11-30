@@ -16,13 +16,10 @@ import { Exit } from '../entities/Exit';
 import { Player } from '../entities/Player';
 import { Sentry } from '../entities/Sentry';
 import { Torch } from '../entities/Torch';
-import { EntityUtils } from '../utils/EntityUtils';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
 import { Point, Segment } from '../utils/types';
 import { LevelContext } from './LevelContext';
 import { LevelSkeleton } from './LevelSkeleton';
-import { SpriteUtils } from '../utils/SpriteUtils';
-import { EntitiesConfig } from '../config/EntitiesConfig';
 import { Gate } from '../entities/Gate';
 import { Switch } from '../entities/Switch';
 import { PhysicsManager } from '../physics/PhysicsManager';
@@ -33,6 +30,7 @@ import { toPlanckSegments } from '../utils/ContourAdapters';
 import { LightCollisionData, createLightCollisionData } from '../utils/SpatialGrid';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { ColorUtils } from '../utils/ColorUtils';
+import { CaveWallRenderer } from './CaveWallRenderer';
 
 export interface LevelOptions {
     renderer: PIXI.Renderer;
@@ -41,8 +39,6 @@ export interface LevelOptions {
     containers: LevelContainers;
     /** Smooth contour tessellation: drives physics, lights, LIDAR and map reveal. */
     contours: ContourGeometry;
-    /** Original blocky merged edges (debug wireframe only). */
-    blockyEdges: Segment[];
     entitiesOptions: LevelSkeleton;
     seed: string;
     lidarManager: LidarManager;
@@ -51,6 +47,7 @@ export interface LevelOptions {
 export interface LevelContainers {
     bgContainer: PIXI.Container;
     levelGeometryContainer: PIXI.Container;
+    wallsContainer: PIXI.Container;
     preEntitiesContainer: PIXI.Container;
     entitiesContainer: PIXI.Container;
     postEntitiesContainer: PIXI.Container;
@@ -62,7 +59,6 @@ export interface LevelContainers {
  * physics and rendering objects.
  */
 export class Level implements LevelContext {
-    private renderer: PIXI.Renderer;
     private lidarManager: LidarManager;
     private player: Player | null;
     private exits: Exit[];
@@ -73,12 +69,10 @@ export class Level implements LevelContext {
     private antiEntities: Anti[];
     private sentries: Sentry[];
     private edgesList: Segment[];
-    private blockyEdgesList: Segment[];
     private contours: ContourGeometry;
     private lightCollision: LightCollisionData;
     private edgesBody: planck.Body | null = null;
-    private tilemapSprite: PIXI.Sprite | null = null;
-    private blockyEdgeGraphics: PIXI.Graphics | null = null;
+    private wallRenderer: CaveWallRenderer | null = null;
     private contourGraphics: PIXI.Graphics | null = null;
     private dimensions: { width: number; height: number };
     private physicsWorld: planck.World;
@@ -93,7 +87,6 @@ export class Level implements LevelContext {
         // Store LevelContext related things
         this.contours = options.contours;
         this.edgesList = toPlanckSegments(options.contours.edges);
-        this.blockyEdgesList = options.blockyEdges;
         this.lightCollision = createLightCollisionData(this.edgesList);
         this.physicsWorld = options.physicsWorld;
         this.physicsManager = options.physicsManager;
@@ -101,9 +94,6 @@ export class Level implements LevelContext {
 
         // Store the seed
         this.seed = options.seed;
-
-        // Store the renderer
-        this.renderer = options.renderer;
 
         // Store the containers
         this.containers = options.containers;
@@ -120,18 +110,11 @@ export class Level implements LevelContext {
         this.antiEntities = [];
         this.sentries = [];
 
-        // Create the edges collision data and (optionally) render it
-        const { body: edgesBody, graphics: edgeGraphics } = this.createLevelEdges(options.physicsWorld, this.containers.levelGeometryContainer);
-        this.edgesBody = edgesBody;
-        this.blockyEdgeGraphics = edgeGraphics;
+        // Create the edges collision data
+        this.edgesBody = this.createLevelEdges(options.physicsWorld);
 
-        // Create each wall (If we determine that to be the case)
-        if (Config.Debug.createVisibleWalls) {
-            this.tilemapSprite = this.createTilemap(
-                [...options.entitiesOptions.wallPositions],
-                this.containers.levelGeometryContainer
-            );
-        }
+        // Smooth rock fill (and optional rim) built from the same contours as physics and light
+        this.wallRenderer = new CaveWallRenderer(this.contours, this.dimensions, this.containers.wallsContainer);
 
         this.applyDebugGeometryVisibility();
 
@@ -164,27 +147,7 @@ export class Level implements LevelContext {
         ); 
     }
 
-    private createLevelEdges(world: planck.World, container: PIXI.Container) {
-        let edgeGraphics: PIXI.Graphics | null = null;
-        
-        // We may not want to draw the edges
-        if (Config.Debug.createVisibleEdges) {
-            // Also, while iterating, draw the edges of the walls
-            edgeGraphics = new PIXI.Graphics();
-            
-            for (const edge of this.blockyEdgesList){
-                edgeGraphics.moveTo(edge.a.x * Config.PixelsPerMeter, edge.a.y * Config.PixelsPerMeter);
-                edgeGraphics.lineTo(edge.b.x * Config.PixelsPerMeter, edge.b.y * Config.PixelsPerMeter);
-                edgeGraphics.stroke({width:Config.Edges.thickness, color: Config.Edges.color});
-            }
-            
-            // Add the renderer edges to the proper container
-            container.addChild(edgeGraphics);
-        }
-
-        // Create single body and multiple fixtures for all the edges of the level
-        const id = EntityUtils.generateRandomId(BodyType.Edges);
-
+    private createLevelEdges(world: planck.World) {
         // One closed chain per smooth contour loop (ghost-vertex smoothing at every joint)
         const body = PhysicsUtils.createChainsBodyFromLoops(world, { 
             loops: this.contours.loops, 
@@ -201,17 +164,15 @@ export class Level implements LevelContext {
             type: BodyType.Edges,
         } as EntityUserData);
 
-        return { id, body, graphics: edgeGraphics }
+        return body;
     }
 
     /**
-     * Syncs debug geometry with Config.Debug: the baked tilemap + blocky edges follow `showLevelGeometry`
-     * (key 2); the smooth contour wireframe follows `showContourWireframe` (key 5, built lazily).
+     * Syncs debug geometry with Config.Debug: the wall rim follows `showWallRim` (key 2); the smooth
+     * contour wireframe follows `showContourWireframe` (key 5, built lazily).
      */
     applyDebugGeometryVisibility() {
-        const showBlocky = Config.Debug.showLevelGeometry;
-        if (this.tilemapSprite) this.tilemapSprite.visible = showBlocky;
-        if (this.blockyEdgeGraphics) this.blockyEdgeGraphics.visible = showBlocky;
+        this.wallRenderer?.setRimVisible(Config.Debug.showWallRim);
 
         if (Config.Debug.showContourWireframe && !this.contourGraphics) {
             this.contourGraphics = this.createContourWireframe();
@@ -219,7 +180,7 @@ export class Level implements LevelContext {
         }
         if (this.contourGraphics) this.contourGraphics.visible = Config.Debug.showContourWireframe;
 
-        this.containers.levelGeometryContainer.visible = showBlocky || Config.Debug.showContourWireframe;
+        this.containers.levelGeometryContainer.visible = Config.Debug.showContourWireframe;
     }
 
     private createContourWireframe(): PIXI.Graphics {
@@ -235,76 +196,6 @@ export class Level implements LevelContext {
         for (const loop of loops) for (const piece of loop.pieces) g.circle(piece.a.x * ppm, piece.a.y * ppm, 1.5);
         g.fill({ color: 0xffff00 });
         return g;
-    }
-
-    private createTilemap(positions: Point[], container: PIXI.Container): PIXI.Sprite | null {
-        if (positions.length === 0) return null;
-    
-        // 1. Calculate the bounds of all positions
-        const bounds = positions.reduce((acc, pos) => ({
-            minX: Math.min(acc.minX, pos.x),
-            minY: Math.min(acc.minY, pos.y),
-            maxX: Math.max(acc.maxX, pos.x),
-            maxY: Math.max(acc.maxY, pos.y)
-        }), { 
-            minX: Infinity, 
-            minY: Infinity, 
-            maxX: -Infinity, 
-            maxY: -Infinity 
-        });
-    
-        // 2. Calculate dimensions in tiles and pixels
-        const tileWidth = Config.Wall.width * Config.PixelsPerMeter; // Your desired tile size in pixels
-        const tileHeight = Config.Wall.height * Config.PixelsPerMeter; // Your desired tile size in pixels
-        const widthInTiles = (bounds.maxX - bounds.minX + 1);
-        const heightInTiles = (bounds.maxY - bounds.minY + 1);
-        const widthInPixels = widthInTiles * tileWidth;
-        const heightInPixels = heightInTiles * tileHeight;
-    
-        // 3. Create a temporary container to hold our sprites
-        const tempContainer = new PIXI.Container();
-        
-        // 5. Create and position each tile's sprite
-        for (const pos of positions) {
-            const sprite = SpriteUtils.createSprite({
-                texture: PIXI.Texture.from(EntitiesConfig.Wall.sprite.texture),
-                x: (pos.x - bounds.minX) * tileWidth,
-                y: (pos.y - bounds.minY) * tileHeight,
-                width: tileWidth,
-                height: tileHeight,
-                color: EntitiesConfig.Wall.sprite.color
-            });
-            tempContainer.addChild(sprite);
-        }
-    
-        // 6. Create a render texture and render the container to it
-        const renderTexture = PIXI.RenderTexture.create({
-            width: widthInPixels,
-            height: heightInPixels
-        });
-        
-        // 7. Make sure we have a renderer reference
-        this.renderer.render({
-            container: tempContainer, 
-            target: renderTexture, 
-            clear: false
-        });
-    
-        // 8. Create a sprite using the render texture
-        const mapSprite = new PIXI.Sprite(renderTexture);
-        
-        // 9. Position the sprite in the world
-        mapSprite.x = bounds.minX * Config.PixelsPerMeter;
-        mapSprite.y = bounds.minY * Config.PixelsPerMeter;
-        
-        // 10. Add to container
-        container.addChild(mapSprite);
-
-        // The per-tile sprites were only needed to bake the render texture.
-        // (children only: the shared wall Texture must stay alive)
-        tempContainer.destroy({ children: true });
-
-        return mapSprite;
     }
 
     private createPlayer(
@@ -533,17 +424,9 @@ export class Level implements LevelContext {
             this.edgesBody = null;
         }
 
-        // Destroy the baked wall tilemap and its RenderTexture (GPU memory)
-        if (this.tilemapSprite) {
-            this.tilemapSprite.destroy({ texture: true, textureSource: true });
-            this.tilemapSprite = null;
-        }
-
-        // Destroy the blocky debug edge lines (GPU geometry)
-        if (this.blockyEdgeGraphics) {
-            this.blockyEdgeGraphics.destroy();
-            this.blockyEdgeGraphics = null;
-        }
+        // Destroy the rounded wall Graphics (GPU geometry; no textures are created)
+        this.wallRenderer?.destroy();
+        this.wallRenderer = null;
 
         // Destroy the debug contour wireframe
         if (this.contourGraphics) {

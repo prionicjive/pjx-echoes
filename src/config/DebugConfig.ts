@@ -1,8 +1,6 @@
 export const DebugConfig = {
     showDebugText: false,
-    createVisibleEdges: true,
-    createVisibleWalls: true,
-    showLevelGeometry: false,
+    showWallRim: false, // Key 2: outline the rounded cave walls (Config.WallRender rim*)
     showCollisionMarkers: false,
     showContourWireframe: false,
     showLights: true,

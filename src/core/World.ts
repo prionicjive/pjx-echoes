@@ -27,6 +27,7 @@ import { GameFlow } from './GameFlow.ts';
 import { transitionCard, caveDebugLine } from './FlowLabels.ts';
 import { LevelLifecycle, LifecycleStep, LevelBound, LevelSession } from './LevelLifecycle.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
+import { PerfOverlay, PerfStage, PerfSample, PerfToggle } from '../dev/PerfOverlay.ts';
 
 export class World {
     private app: PIXI.Application;
@@ -115,6 +116,9 @@ export class World {
     // Dev-only (`?leakcheck`): GSAP / PIXI counts sampled between level detach and attach
     private readonly leakCheck: LeakCheck | null;
 
+    // `?perf` profiling overlay (docs/performance.md): null in normal play, where it costs one null check per stage
+    private readonly perf: PerfOverlay | null;
+
     // Stable bound reference for world.on() / world.off() — delegates to collisionDispatcher at call time
     private readonly onBeginContactBound = (contact: planck.Contact) =>
         this.collisionDispatcher.handleContact(contact);
@@ -130,6 +134,9 @@ export class World {
                 return { lights: LightManager.instance.getLightCount(), effects: fx.active, pooled: fx.pooled };
             })
             : null;
+
+        // Created before the filters and the first level so their toggles and build marks are seen
+        this.perf = PerfOverlay.create(app, () => this.perfSample(), toggle => this.onPerfToggle(toggle));
 
         // Input lock flips (intro, exits, menu) drive the HUD
         this.flow.onInputLockChanged(locked => this.inputLockListener?.(locked));
@@ -331,6 +338,7 @@ export class World {
 
     /** Builds the practice room or the depth-scaled procedural cave the flow points at. */
     private buildLevel() {
+        this.perf?.beginBuild(); // LevelUtils / Level add their phase marks; endBuild closes it below
         const containers = {
             levelGeometryContainer: this.levelGeometryContainer,
             wallsContainer: this.wallsContainer,
@@ -370,6 +378,7 @@ export class World {
 
         // Get the player - our "first class" entity (built with the active skin)
         this.player = this.level.getPlayer();
+        this.perf?.endBuild();
     }
 
     private initializeContainers() {
@@ -428,12 +437,13 @@ export class World {
      */
     private applyFilterPreset(skin: SkinPreset) {
         const { bloom, crt } = skin;
-        this.bloomFilter.enabled = bloom.enabled;
+        // `?perf` A/B toggles override the skin, so cycling skins can't silently undo them
+        this.bloomFilter.enabled = bloom.enabled && (this.perf?.bloomOn ?? true);
         this.bloomFilter.threshold = bloom.threshold;
         this.bloomFilter.bloomScale = bloom.bloomScale;
 
         const { enabled, ...crtParams } = crt;
-        this.crtFilter.enabled = enabled;
+        this.crtFilter.enabled = enabled && (this.perf?.crtOn ?? true);
         Object.assign(this.crtFilter, crtParams);
     }
 
@@ -572,7 +582,9 @@ export class World {
      * level the flow points at. The dev leak check samples in between, when nothing level-owned exists.
      */
     private reset() {
+        this.perf?.beginReset();
         this.lifecycle.rebuild(() => this.leakCheck?.sampleReset());
+        this.perf?.endReset();
     }
 
     private tearDownContainersInOrder() {
@@ -604,8 +616,8 @@ export class World {
         this.app.stage.addChild(this.worldContainer); // Added directly to the stage
 
         // We may want lights off to start with
-        this.lightsContainer.visible = Config.Debug.showLights;
-        this.worldContainer.addChild(this.lightsContainer); 
+        this.lightsContainer.visible = Config.Debug.showLights && (this.perf?.lightsOn ?? true);
+        this.worldContainer.addChild(this.lightsContainer);
         this.worldContainer.addChild(this.wallsContainer); // Opaque rock over the lightmap; under map reveal, LIDAR and entities
 
         // Debug contour wireframe: must sit above the opaque rock fill or half of it is painted over
@@ -630,6 +642,9 @@ export class World {
      * @param {number} deltaTime - Time since the last frame, in seconds.
      */
     update(deltaTime: number) { 
+        const perf = this.perf; // null in normal play: every `perf?.` below is a single null check
+        perf?.beginFrame();
+
         // Poll gamepad first so edge-triggered button state is fresh for this frame
         this.inputManager.pollGamepad();
         if (this.inputManager.anyGamepadButtonJustPressed()) AudioManager.instance.nudge();
@@ -639,6 +654,7 @@ export class World {
 
         // Handle input, as this might affect the physics
         this.updateFromInput(deltaTime);
+        perf?.lap(PerfStage.Input);
 
         // Update and step the physics
         this.physicsManager?.update();
@@ -650,37 +666,53 @@ export class World {
         // Overlay is fully opaque: swap the level out of sight. takeSwap() advances practice first
         // (next room, or hand off to normal procedural play after the last one).
         if (this.flow.takeSwap()) {
+            perf?.skipFrame();
             this.reset();
             void this.finishTransition();
             return;
         }
+        perf?.lap(PerfStage.Physics);
     
         // Update level 
         // (For player, dynamic entities, static entities with effect, dynamic geometry, etc)
         this.level!.update(deltaTime);
+        perf?.lap(PerfStage.Level);
 
         // Update particle effects
         ParticleEffectManager.instance.update(deltaTime);
+        perf?.lap(PerfStage.Particles);
 
         // Update LIDAR
         this.lidarManager.update(deltaTime);
+        perf?.lap(PerfStage.LidarUpdate);
 
         // Update camera
         this.cameraManager.updateCamera(deltaTime);
+        perf?.lap(PerfStage.Camera);
 
-        // Update and render the lights
-        this.lightRenderPipeline.updateAndRenderLights(
-            this.cameraManager.getCameraOffset(),
-            this.viewportWidth,
-            this.viewportHeight,
-            this.cameraManager.getScale()
-        );
+        // Update and render the lights (`?perf` can switch them off entirely to measure their cost)
+        if (!perf || perf.lightsOn) {
+            this.lightRenderPipeline.updateAndRenderLights(
+                this.cameraManager.getCameraOffset(),
+                this.viewportWidth,
+                this.viewportHeight,
+                this.cameraManager.getScale()
+            );
+        }
+        perf?.lap(PerfStage.Lights);
+        if (perf && perf.lightsOn) {
+            // Already measured inside the pipeline: shown as sub-lines under "lights", not timed again
+            perf.record(PerfStage.Raycast, this.lightRenderPipeline.getRaycastTime());
+            perf.record(PerfStage.LightRender, this.lightRenderPipeline.getLightRenderTime());
+        }
 
         // Apply/clear the player-view mask on entity containers (must run after lights update the polygon)
         this.maskingSystem.updatePlayerViewMask();
+        perf?.lap(PerfStage.Masking);
 
         // Render LIDAR (uses camera offset, same as lights)
         this.lidarManager.render(this.lidarContainer);
+        perf?.lap(PerfStage.LidarRender);
 
         // Re-seed the CRT noise every frame
         if (this.crtFilter.enabled) this.crtFilter.seed = Math.random();
@@ -753,12 +785,21 @@ export class World {
         this.cameraManager.instantlyCenterCamera();
     }
 
+    /**
+     * Recreates the lightmap texture. Its size is viewport * the `?perf` lightmap scale (1 in normal play);
+     * the sprite stays viewport-sized, so a smaller texture is simply upscaled. The pipeline draws the
+     * lights at zoom * scale to match (see LightRenderPipeline.setLightmapScale).
+     */
     private resizeTexturesAndGraphicalElements(width: number, height: number) {
+        const scale = this.perf?.lightmapScale ?? 1;
+        const texWidth = Math.max(1, Math.round(width * scale));
+        const texHeight = Math.max(1, Math.round(height * scale));
+
         // Recreate the lightmap texture to avoid artifacts
         if (this.lightmapTexture) {
             this.lightmapTexture.destroy(true);
         }
-        this.lightmapTexture = PIXI.RenderTexture.create({ width, height });
+        this.lightmapTexture = PIXI.RenderTexture.create({ width: texWidth, height: texHeight });
         this.lightRenderPipeline.setLightmapTexture(this.lightmapTexture);
         this.lightmapSprite.texture = this.lightmapTexture;
         this.lightmapSprite.width = width;
@@ -767,8 +808,55 @@ export class World {
 
         // Resize backgrounds or overlays used for various post processing effects (and other things)
         if (this.transparentBgRect) {
-            this.transparentBgRect.width = width;
-            this.transparentBgRect.height = height;
+            this.transparentBgRect.width = texWidth;
+            this.transparentBgRect.height = texHeight;
         }  
+    }
+
+    /** A `?perf` overlay toggle changed: re-apply just that part of the game. */
+    private onPerfToggle(toggle: PerfToggle) {
+        if (!this.perf) return;
+        switch (toggle) {
+            case 'filters':
+                this.applyFilterPreset(SkinManager.instance.getActiveSkin());
+                break;
+            case 'lights':
+                this.lightsContainer.visible = Config.Debug.showLights && this.perf.lightsOn;
+                break;
+            case 'lightmap':
+                this.lightRenderPipeline.setLightmapScale(this.perf.lightmapScale);
+                this.resizeTexturesAndGraphicalElements(this.viewportWidth, this.viewportHeight);
+                break;
+        }
+    }
+
+    /** Low-rate counters for the `?perf` overlay (4 Hz): reads live objects, never per-frame work. */
+    private perfSample(): PerfSample {
+        const lights = this.lightRenderPipeline.getLightUpdateStats();
+        const lidar = this.lidarManager.getDebugCounts();
+        const particles = ParticleEffectManager.instance.getParticleCounts();
+        const effects = ParticleEffectManager.instance.getDebugCounts();
+        const practice = this.flow.practiceProgress();
+        const seed = this.level?.getSeed() ?? '';
+        return {
+            lightsTotal: lights.activeLightCount,
+            lightsCulled: lights.culledLightCount,
+            // Each drawn light adds its sprite and mask to the scratch container
+            lightsDrawn: this.perf?.lightsOn ? Math.floor(this.tempLightmapContainer.children.length / 2) : 0,
+            glowSegments: lidar.glowSegments,
+            glowPoints: lidar.glowPoints,
+            particlesAlive: particles.alive,
+            particlesCapacity: particles.capacity,
+            effectsActive: effects.active,
+            effectsPooled: effects.pooled,
+            entities: this.preEntitiesContainer.children.length
+                + this.entitiesContainer.children.length
+                + this.postEntitiesContainer.children.length,
+            zoom: this.cameraManager.getScale(),
+            viewWidth: this.viewportWidth,
+            viewHeight: this.viewportHeight,
+            levelLabel: `${practice ? `practice ${practice.index + 1}` : `depth ${this.currentDepth()}`} ${seed.slice(0, 12)}`,
+            debugTextOn: Config.Debug.showDebugText,
+        };
     }
 }

@@ -10,7 +10,7 @@ import {
 /** Modules documented as pure (CLAUDE.md "Tests", docs/performance.md). Looked up by basename. */
 const PURE_MODULES = [
     'CaveContourUtils', 'WallRegions', 'ContourPath', 'SpatialGrid', 'LightCulling', 'GameFlow',
-    'LevelLifecycle', 'FlowLabels', 'DepthScaling', 'ActionMapping', 'AsciiRoom', 'leakStats',
+    'LevelLifecycle', 'FlowLabels', 'DepthScaling', 'ActionMapping', 'AsciiRoom', 'leakStats', 'rollingStats',
 ];
 
 /** Packages that need a renderer, a physics engine, an audio device or the DOM. */

@@ -90,6 +90,13 @@ export class LidarManager {
         container.addChild(this.edgeGlowGraphics);
     }
 
+    /** Live edge-glow segments and their total points, i.e. what `render` strokes each frame (`?perf` overlay). */
+    getDebugCounts(): { glowSegments: number; glowPoints: number } {
+        let glowPoints = 0;
+        for (const glow of this.activeGlows) glowPoints += glow.points.length;
+        return { glowSegments: this.activeGlows.length, glowPoints };
+    }
+
     /** Clears all active state between levels. Does not destroy the Graphics object. */
     reset(): void {
         if (this.activePulse) {

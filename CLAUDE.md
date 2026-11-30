@@ -16,6 +16,7 @@ npm run knip         # Unused files/exports/deps; any finding fails (part of che
 ```
 
 URL param `?seed=<string>` forces the first level's seed. `/?leakcheck` (dev) logs leak metrics (docs/performance.md).
+`/?perf` (any build, incl. production) shows a profiling overlay: per-stage CPU timings, counters, level-build breakdown, tappable Bloom / CRT / Lights / lightmap-scale toggles. Zero cost without the param (`PerfOverlay.current` is null); see docs/performance.md.
 
 ## Tests
 

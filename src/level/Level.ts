@@ -23,6 +23,7 @@ import { LevelContext } from './LevelContext';
 import { LevelSkeleton } from './LevelSkeleton';
 import { Gate } from '../entities/Gate';
 import { Switch } from '../entities/Switch';
+import { PerfOverlay, BuildPhase } from '../dev/PerfOverlay';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { ExitGroup } from './ExitGroup';
 import { LidarManager } from '../lidar/LidarManager';
@@ -108,6 +109,7 @@ export class Level implements LevelContext {
 
         // Create the edges collision data
         this.edgesBody = this.createLevelEdges(options.physicsWorld);
+        PerfOverlay.current?.markBuild(BuildPhase.Physics); // light collision grid + physics chain body
 
         // Smooth rock fill (and optional rim) built from the same contours as physics and light
         this.wallRenderer = new CaveWallRenderer(this.contours, this.dimensions, this.containers.wallsContainer);
@@ -141,6 +143,7 @@ export class Level implements LevelContext {
             {...options.entitiesOptions.playerSpawnPosition},
             this.containers
         ); 
+        PerfOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
 
     private createLevelEdges(world: planck.World) {

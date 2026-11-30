@@ -38,6 +38,25 @@ export class ParticleEffectManager {
         return { active: this.activeEffects.size, pooled: this.pooled.size };
     }
 
+    /**
+     * Particle sprites alive vs preallocated across every pooled and entity-owned effect (`?perf` overlay).
+     * Walks the registries, so call it at a low rate only.
+     */
+    getParticleCounts(): { alive: number; capacity: number } {
+        let alive = 0;
+        let capacity = 0;
+        for (const effect of this.pooled) {
+            alive += effect.aliveParticleCount;
+            capacity += effect.particleCapacity;
+        }
+        for (const effect of this.activeEffects) {
+            if (this.pooled.has(effect)) continue; // already counted above
+            alive += effect.aliveParticleCount;
+            capacity += effect.particleCapacity;
+        }
+        return { alive, capacity };
+    }
+
     /** Remove an effect, destroy it, and remove from master list */
     removeEffect(effect: ParticleEffect) {
         if (this.activeEffects.has(effect)) {

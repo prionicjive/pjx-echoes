@@ -12,6 +12,7 @@ import { LidarManager } from '../lidar/LidarManager';
 import { ProcGenLevelOptions } from '../config/ProcGenLevelsConfig';
 import { RandomGenerator } from './RandomGenerator';
 import { Config } from '../config/Config';
+import { PerfOverlay, BuildPhase } from '../dev/PerfOverlay';
 
 export class LevelUtils {
     /**
@@ -39,9 +40,12 @@ export class LevelUtils {
             walk.smoothingSteps,
             rng
         );
+        PerfOverlay.current?.markBuild(BuildPhase.Map);
 
         const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
+        PerfOverlay.current?.markBuild(BuildPhase.Contours);
         const entitiesOptions = LevelUtils.createLevelSkeletonFromProcGenMap(map, openSpaces, levelOptions, rng);
+        PerfOverlay.current?.markBuild(BuildPhase.Map); // placement counts with map generation
 
         return LevelUtils.buildLevel(world, physicsManager, containers, contours, entitiesOptions, rng.seed, lidarManager);
     }
@@ -60,8 +64,10 @@ export class LevelUtils {
         seed: string
     ) {
         const { map, skeleton } = parseAsciiRoom(rows, ColorUtils.getDistinctColors()[Config.Practice.gateColorIndex]);
+        PerfOverlay.current?.markBuild(BuildPhase.Map);
 
         const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
+        PerfOverlay.current?.markBuild(BuildPhase.Contours);
         return LevelUtils.buildLevel(world, physicsManager, containers, contours, skeleton, seed, lidarManager);
     }
 

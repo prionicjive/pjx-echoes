@@ -14,7 +14,7 @@ const PURE_MODULES = [
 ];
 
 /** Packages that need a renderer, a physics engine, an audio device or the DOM. */
-const FORBIDDEN_PACKAGE = /^(pixi\.js|pixi-filters|pixijs-input-devices|planck|gsap|howler)(\/|$)/;
+const FORBIDDEN_PACKAGE = /^(pixi\.js|pixi-filters|planck|gsap|howler)(\/|$)/;
 const FORBIDDEN_ASSET = /\.(css|scss|png|jpe?g|svg|webp|mp3|ogg)(\?.*)?$/i;
 const BROWSER_GLOBALS = new Set(['window', 'document']);
 

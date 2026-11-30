@@ -75,10 +75,6 @@ export class SkinManager {
         this.storage.update({ levelsCompleted: this.storage.get().levelsCompleted + 1 });
     }
 
-    getLastSeed(): string | null {
-        return this.storage.get().lastSeed;
-    }
-
     setLastSeed(seed: string): void {
         this.storage.update({ lastSeed: seed });
     }

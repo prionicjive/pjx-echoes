@@ -46,8 +46,7 @@ export class World {
 
     // PIXI Containers different rendering objects / layers
     private worldContainer!: PIXI.Container; // Added to stage directly
-    private bgContainer!: PIXI.Container; // Here and below are added to the world container
-    private lightsContainer!: PIXI.Container;
+    private lightsContainer!: PIXI.Container; // Here and below are added to the world container
     private levelGeometryContainer!: PIXI.Container; 
     private wallsContainer!: PIXI.Container; // Rounded cave rock fill, above the lightmap so it clips light at the contour
     private preEntitiesContainer!: PIXI.Container;
@@ -55,7 +54,6 @@ export class World {
     private postEntitiesContainer!: PIXI.Container;
     private mapRevealContainer!: PIXI.Container; // Glowy cave borders after the Sentry reward
     private lidarContainer!: PIXI.Container;
-    private fgContainer!: PIXI.Container; // Final world container / layer
     private uiContainer!: PIXI.Container; // Added lastly to the stage directly
 
     // Scratch containers never added anywhere, used for temporary rendering
@@ -334,7 +332,6 @@ export class World {
     /** Builds the practice room or the depth-scaled procedural cave the flow points at. */
     private buildLevel() {
         const containers = {
-            bgContainer: this.bgContainer,
             levelGeometryContainer: this.levelGeometryContainer,
             wallsContainer: this.wallsContainer,
             preEntitiesContainer: this.preEntitiesContainer,
@@ -346,7 +343,6 @@ export class World {
         if (practiceRoom) {
             // Hand-crafted room: same Level pipeline, but never recorded as the last seed
             this.level = LevelUtils.createLevelFromAscii(
-                this.app.renderer,
                 this.world!,
                 this.physicsManager!,
                 containers,
@@ -360,7 +356,6 @@ export class World {
             this.caveSummary = resolved.summary;
             this.depthSentryTarget = resolved.sentryTarget;
             this.level = LevelUtils.createProcGenLevel(
-                this.app.renderer,
                 this.world!,
                 this.physicsManager!,
                 containers,
@@ -381,8 +376,7 @@ export class World {
         this.tempLightmapContainer = new PIXI.Container(); // Not directly added to anything, only used for render to texture / post processing
         
         this.worldContainer = new PIXI.Container(); // Added directly to the stage
-        this.bgContainer = new PIXI.Container(); // Here and below are added to the world container
-        this.lightsContainer = new PIXI.Container();
+        this.lightsContainer = new PIXI.Container(); // Here and below are added to the world container
         this.levelGeometryContainer = new PIXI.Container();
         this.wallsContainer = new PIXI.Container();
         this.preEntitiesContainer = new PIXI.Container();
@@ -391,7 +385,6 @@ export class World {
         this.mapRevealContainer = new PIXI.Container();
         this.lidarContainer = new PIXI.Container();
         this.mapRevealLayer = new MapRevealLayer(this.mapRevealContainer);
-        this.fgContainer = new PIXI.Container(); // Final world container / layer
         this.entityContainerGroup = new PIXI.Container(); // Groups pre/main/post entity containers for unified masking
         this.playerViewMask = new PIXI.Graphics();
         this.playerLightPolygonMask = new PIXI.Graphics();
@@ -417,10 +410,6 @@ export class World {
     }
 
     private initializePostProcessingFilters() {
-        if(!this.app) {
-            return;
-        }
-
         this.crtFilter = new CRTFilter({ ...FiltersConfig.crt });
         const { kernels, ...bloomOptions } = FiltersConfig.bloom;
         this.bloomFilter = new AdvancedBloomFilter(bloomOptions);
@@ -454,10 +443,6 @@ export class World {
     }
 
     private initializeDebugText() {
-        if(!this.app) {
-            return;
-        }
-
         this.debugText = new PIXI.Text({
             style: {
                 fontFamily: 'UbuntuMono', // or any system font
@@ -587,14 +572,12 @@ export class World {
      * level the flow points at. The dev leak check samples in between, when nothing level-owned exists.
      */
     private reset() {
-        if (!this.app) return;
         this.lifecycle.rebuild(() => this.leakCheck?.sampleReset());
     }
 
     private tearDownContainersInOrder() {
         this.tempLightmapContainer.removeChildren();
         
-        this.fgContainer.removeChildren();
         this.postEntitiesContainer.removeChildren();        
         this.entitiesContainer.removeChildren();
         this.preEntitiesContainer.removeChildren();
@@ -609,7 +592,6 @@ export class World {
         this.levelGeometryContainer.removeChildren();
         this.wallsContainer.removeChildren();
         this.lightsContainer.removeChildren();
-        this.bgContainer.removeChildren();
         this.worldContainer.removeChildren();
         
         this.uiContainer.removeChildren();
@@ -620,8 +602,6 @@ export class World {
         // Add the world container as a big container that will hold the entire world with all its entities and layer
         // that can mimic having a camera, serving as a big carpet that can slide around above the stage.
         this.app.stage.addChild(this.worldContainer); // Added directly to the stage
-
-        this.worldContainer.addChild(this.bgContainer); // Here and below are added to the world container
 
         // We may want lights off to start with
         this.lightsContainer.visible = Config.Debug.showLights;
@@ -642,8 +622,6 @@ export class World {
         this.entityContainerGroup.addChild(this.playerViewMask);
         this.worldContainer.addChild(this.entityContainerGroup);
 
-        this.worldContainer.addChild(this.fgContainer); // End of world containers / layers
-        
         this.app.stage.addChild(this.uiContainer); // Added lastly to the stage directly
     }
     
@@ -758,7 +736,8 @@ export class World {
     /**
      * Handles window resize events.
      * 
-     * Updates the viewport dimensions, recalculates the visible world area, optionally updates the camera position, resizes backgrounds and overlays, updates lightmaps and render textures, and triggers any UI manager resize events.
+     * Stores the new viewport size, recreates the lightmap render texture and resizes the lightmap sprite and
+     * transparent background rect to match, then snaps the camera back onto the player.
      * @param {number} width - New width of the window in pixels.
      * @param {number} height - New height of the window in pixels.
      */

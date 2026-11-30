@@ -16,7 +16,7 @@ Depth scaling, Sentry map reveal and game-feel juice.
   - Spawn/exit/switch distances keep Standard's ratios to the cave size.
 - It returns `{ options, sentryTarget, summary }`.
   - `LevelUtils.createProcGenLevel` takes the resolved `ProcGenLevelOptions` (no tuning numbers in it).
-  - The optional `torchCount`/`antiCount`/`sentryCount` replace the density `*Chance` fields (`Simple` still uses chances).
+  - The optional `torchCount`/`antiCount`/`sentryCount` replace the density `*Chance` fields.
 - **Light budget:** player + 2 per exit group + torches + antis + sentries ≤ `maxTotalLights`.
   Sentries (dynamic lights) are trimmed first.
 - Tune the table in the config, not in code.

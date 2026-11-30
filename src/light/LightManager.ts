@@ -47,15 +47,6 @@ export class LightManager {
     }
 
     /**
-     * Add multiple lights at once.
-     */
-    addLights(lights: Light[]): void {
-        for (const light of lights) {
-            this.addLight(light);
-        }
-    }
-
-    /**
      * Remove a light by reference or ID, with a fade-out tween.
      */
     gentlyRemoveLight(lightOrId: Light | LightId) {

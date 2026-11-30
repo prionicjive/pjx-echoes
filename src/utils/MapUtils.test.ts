@@ -1,6 +1,6 @@
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { buildCave, buildCaveUncached, reachableFrom } from '../testing/caves';
-import { MapUtils } from './MapUtils';
+import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
 import type { Segment } from './types';
 
 beforeAll(() => {
@@ -260,7 +260,7 @@ describe('merged wall edges', () => {
 
     it('a single open tile in a wall box yields a closed 4-edge square', () => {
         const map = [[1, 1, 1], [1, 0, 1], [1, 1, 1]];
-        expect(withoutKnownDegenerates(MapUtils.createMergedEdgesFromTilemap(map), map)).toHaveLength(4);
+        expect(withoutKnownDegenerates(createMergedEdgesFromTilemap(map), map)).toHaveLength(4);
     });
 
     it.fails('KNOWN GAP: bottom/right map borders are closed (sweep-4 @ depth 4 touches the bottom border)', () => {

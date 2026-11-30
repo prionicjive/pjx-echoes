@@ -10,7 +10,7 @@ function snapshot(over: Partial<InputSnapshot> & { keysDown?: string[]; keysPres
     for (const k of over.keysDown ?? []) keys.set(k, key({ isDown: true }));
     for (const k of over.keysPressed ?? []) keys.set(k, key({ isDown: true, justPressed: true }));
     return {
-        pointer: { screen: { x: 100, y: 50 }, world: { x: 0, y: 0 }, isDown: false, justReleased: false },
+        pointer: { screen: { x: 100, y: 50 }, isDown: false, justReleased: false },
         touchState: {
             active: false, startTime: 0, startPos: { x: 0, y: 0 }, lastPos: { x: 0, y: 0 }, history: [],
             lastSwipeTime: 0, lastSwipeSpeedPixelsPerSecond: 0, lastSwipeDirection: { x: 0, y: 0 },
@@ -66,7 +66,7 @@ describe('fireLidar', () => {
 describe('pointer: attractor vs swipe vs release', () => {
     const swipeWindow = Config.Movement.Gesture.swipeReleaseWindowInMs;
     const released = (lastSwipeTime: number) => snapshot({
-        pointer: { screen: { x: 100, y: 50 }, world: { x: 0, y: 0 }, isDown: false, justReleased: true },
+        pointer: { screen: { x: 100, y: 50 }, isDown: false, justReleased: true },
         touchState: {
             active: false, startTime: 0, startPos: { x: 0, y: 0 }, lastPos: { x: 0, y: 0 }, history: [],
             lastSwipeTime, lastSwipeSpeedPixelsPerSecond: 500, lastSwipeDirection: { x: 0, y: -1 },
@@ -74,7 +74,7 @@ describe('pointer: attractor vs swipe vs release', () => {
     });
 
     it('holding the pointer yields a copy of the screen position as the attractor', () => {
-        const snap = snapshot({ pointer: { screen: { x: 7, y: 9 }, world: { x: 0, y: 0 }, isDown: true, justReleased: false } });
+        const snap = snapshot({ pointer: { screen: { x: 7, y: 9 }, isDown: true, justReleased: false } });
         const a = resolvePlayerActions(snap);
         expect(a.attractorScreenPos).toEqual({ x: 7, y: 9 });
         expect(a.attractorScreenPos).not.toBe(snap.pointer.screen);

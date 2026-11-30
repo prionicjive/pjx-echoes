@@ -1,9 +1,9 @@
 // Test-only helpers: build a procedural cave exactly the way LevelUtils.createProcGenLevel does, minus PIXI/physics.
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { MapUtils } from '../utils/MapUtils';
+import { createMergedEdgesFromTilemap } from './blockyEdges';
 import { LevelUtils } from '../utils/LevelUtils';
 import { RandomGenerator } from '../utils/RandomGenerator';
-import type { DrunkardsWalkWithSmoothingOptions } from '../config/ProcGenLevelsConfig';
 import type { Point } from '../utils/types';
 
 const cache = new Map<string, ReturnType<typeof buildCaveUncached>>();
@@ -19,12 +19,12 @@ export function buildCave(seed: string, depth: number) {
 export function buildCaveUncached(seed: string, depth: number) {
     const { options } = resolveProcGenForDepth(depth);
     const rng = new RandomGenerator(seed);
-    const walk = options.MapGeneration.Options as DrunkardsWalkWithSmoothingOptions;
+    const walk = options.MapGeneration.Options;
     const { map, openSpaces } = MapUtils.generateFromDrunkardsWalkWithSmoothing(
         options.Dimensions.width, options.Dimensions.height,
         walk.percentOpen, walk.maxWalkers, walk.walkerLifetime, walk.smoothingSteps, rng,
     );
-    const edges = MapUtils.createMergedEdgesFromTilemap(map);
+    const edges = createMergedEdgesFromTilemap(map);
     const skeleton = LevelUtils.createLevelSkeletonFromProcGenMap(map, openSpaces, options, rng);
     return { map, edges, skeleton };
 }

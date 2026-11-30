@@ -23,19 +23,12 @@ export interface ProcGenLevelOptions {
     sentryCount?: number;
     seed?: string | number; // Optional seed for deterministic generation
     MapGeneration: {
-        type: MapGenerationType;
-        Options: CellularAutomataOptions | DrunkardsWalkWithSmoothingOptions;
+        type: 'DrunkardsWalkWithSmoothing';
+        Options: DrunkardsWalkWithSmoothingOptions;
     };
 }
 
-export type MapGenerationType = 'CellularAutomata' | 'DrunkardsWalkWithSmoothing';
-
-export interface CellularAutomataOptions {
-    wallChance: number;
-    smoothingSteps: number;
-}
-
-export interface DrunkardsWalkWithSmoothingOptions {
+interface DrunkardsWalkWithSmoothingOptions {
     percentOpen: number;
     maxWalkers: number;
     walkerLifetime: number;
@@ -66,30 +59,6 @@ export const ProcGenLevelsConfig: Record<ProcGenLevelType, ProcGenLevelOptions> 
                 maxWalkers: 18, // Try 10-20 walkers
                 walkerLifetime: 70, // Try 30-80
                 smoothingSteps: 2 // Try 1-3
-            }
-        } 
-    },
-    Simple: { 
-        //seed: "h43pe25ithdf1mkwzbvj",    
-        Dimensions: {
-            width: 42,       // Width of the generated level (in grid units)
-            height: 42
-        },
-        minDistanceBetweenPlayerSpawnAndExit: 21,
-        minDistanceBetweenSwitchAndExit: 12,
-        minDistanceBetweenExits: 10,
-        radiusAroundExitForGates: 2,
-        numExits: 2,
-        exitPlacementRetries: 10,
-        switchPlacementRetries: 20,
-        torchChance: 0.00087,
-        antiChance: 0.00065,
-        sentryChance: 0.0095,
-        MapGeneration: {   
-            type: 'CellularAutomata',
-            Options: {
-                wallChance: 0.45, // Chance that any given space is a wall
-                smoothingSteps: 4 // How many times to smooth the map
             }
         } 
     }

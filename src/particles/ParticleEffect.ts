@@ -1,6 +1,7 @@
 import { Color, Container, Sprite } from 'pixi.js';
 import { Point } from '../utils/types';
 import { MathUtils } from '../utils/MathUtils';
+import { ColorUtils } from '../utils/ColorUtils';
 
 export interface ParticleEffectOptions {
     texture: string;
@@ -281,7 +282,7 @@ export class ParticleEffect {
             const scaleY = this.lerp(particle.startScaleY, particle.endScaleY, t);
             s.width = particle.width * scaleX;
             s.height = particle.height * scaleY;
-            s.tint = this.lerpColor(particle.startTint, particle.endTint, t);
+            s.tint = ColorUtils.lerpRgb01(particle.startTint, particle.endTint, t);
         }
 
         // If the emission has stopped and all particles are dead, call the callback
@@ -422,11 +423,4 @@ export class ParticleEffect {
         return (ri << 16) | (gi << 8) | bi;
     }
 
-    /** Lerps two pre-extracted RGB tuples and returns a hex number. No allocation. */
-    private lerpColor(a: RgbTuple, b: RgbTuple, t: number): number {
-        const ri = Math.round(Math.max(0, Math.min(1, this.lerp(a[0], b[0], t))) * 255);
-        const gi = Math.round(Math.max(0, Math.min(1, this.lerp(a[1], b[1], t))) * 255);
-        const bi = Math.round(Math.max(0, Math.min(1, this.lerp(a[2], b[2], t))) * 255);
-        return (ri << 16) | (gi << 8) | bi;
-    }
 }

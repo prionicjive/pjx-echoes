@@ -1,7 +1,8 @@
 // Level.ts
 /**
- * Handles procedural level generation, wall and exit tile creation, and rendering.
- * Converts a numeric map into physics bodies and sprites for gameplay.
+ * One playable level: turns a LevelSkeleton (entity positions) and ContourGeometry (cave walls) into the
+ * physics chain body, light/LIDAR collision data, rounded wall renderer and every entity, and destroys
+ * all of it again. Map generation lives in LevelUtils / MapUtils, not here.
  *
  * @module Level
  */
@@ -17,7 +18,7 @@ import { Player } from '../entities/Player';
 import { Sentry } from '../entities/Sentry';
 import { Torch } from '../entities/Torch';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
-import { Point, Segment } from '../utils/types';
+import { Point } from '../utils/types';
 import { LevelContext } from './LevelContext';
 import { LevelSkeleton } from './LevelSkeleton';
 import { Gate } from '../entities/Gate';
@@ -33,7 +34,6 @@ import { ColorUtils } from '../utils/ColorUtils';
 import { CaveWallRenderer } from './CaveWallRenderer';
 
 export interface LevelOptions {
-    renderer: PIXI.Renderer;
     physicsWorld: planck.World;
     physicsManager: PhysicsManager;
     containers: LevelContainers;
@@ -45,7 +45,6 @@ export interface LevelOptions {
 }
 
 export interface LevelContainers {
-    bgContainer: PIXI.Container;
     levelGeometryContainer: PIXI.Container;
     wallsContainer: PIXI.Container;
     preEntitiesContainer: PIXI.Container;
@@ -54,9 +53,8 @@ export interface LevelContainers {
 }
 
 /**
- * The Level class generates and manages all static entities for a level,
- * including walls and exit tiles. Handles conversion from map data to
- * physics and rendering objects.
+ * Creates, updates and destroys everything a level owns: the physics contour body, the wall renderer,
+ * the player and every entity, plus the exit/gate/switch groups that tie them together.
  */
 export class Level implements LevelContext {
     private lidarManager: LidarManager;
@@ -68,7 +66,6 @@ export class Level implements LevelContext {
     private torches: Torch[];
     private antiEntities: Anti[];
     private sentries: Sentry[];
-    private edgesList: Segment[];
     private contours: ContourGeometry;
     private lightCollision: LightCollisionData;
     private edgesBody: planck.Body | null = null;
@@ -86,8 +83,7 @@ export class Level implements LevelContext {
     ) {
         // Store LevelContext related things
         this.contours = options.contours;
-        this.edgesList = toPlanckSegments(options.contours.edges);
-        this.lightCollision = createLightCollisionData(this.edgesList);
+        this.lightCollision = createLightCollisionData(toPlanckSegments(options.contours.edges));
         this.physicsWorld = options.physicsWorld;
         this.physicsManager = options.physicsManager;
         this.lidarManager = options.lidarManager;
@@ -351,7 +347,6 @@ export class Level implements LevelContext {
         });
     }
 
-    // @ts-ignore
     onSwitchPressed(groupId: number) {
         const exitGroup = this.exitGroups.get(groupId);
         if (!exitGroup) return;
@@ -489,10 +484,6 @@ export class Level implements LevelContext {
         return this.seed;
     }
 
-    getDimensions(): { width: number; height: number } {
-        return this.dimensions;
-    }
-    
     getWidth(): number {
         return this.dimensions.width;
     }
@@ -504,10 +495,6 @@ export class Level implements LevelContext {
     /** Closed contour loops (true line/arc pieces) shared by walls and the map reveal. */
     getContourLoops(): ContourGeometry['loops'] {
         return this.contours.loops;
-    }
-
-    getEdgesList(): Segment[] {
-        return this.edgesList;
     }
 
     getLightCollision(): LightCollisionData {

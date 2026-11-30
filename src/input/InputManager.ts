@@ -5,7 +5,6 @@ import { PlayerActions, resolvePlayerActions } from "./ActionMapping";
 
 export interface PointerState {
     screen: Point,
-    world: Point,
     isDown: boolean,
     justReleased: boolean,
 }
@@ -45,7 +44,6 @@ export interface GamepadState {
 export class InputManager {
     private pointer: PointerState = {
         screen: { x: 0, y: 0 },
-        world: { x: 0, y: 0 },
         isDown: false,
         justReleased: false,
     };
@@ -394,7 +392,6 @@ export class InputManager {
             zoomImpulse: this.zoomImpulse,
         });
     }
-    public isDoubleTapped(): boolean { return this.doubleTapped; }
     /** True if any gamepad button went down on the latest poll (allocation-free; for audio unlock nudges). */
     public anyGamepadButtonJustPressed(): boolean { return this.gamepadState.justPressed.some(Boolean); }
 }

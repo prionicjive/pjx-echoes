@@ -11,7 +11,7 @@ import { buildCaveContours } from '../utils/CaveContourUtils';
 import { toPlanckSegments } from '../utils/ContourAdapters';
 import { Config } from '../config/Config';
 import { LightsConfig } from '../config/LightsConfig';
-import { CollisionUtils } from '../utils/CollisionUtils';
+import { findClosestIntersection } from './rayReference';
 import { LightUtils } from '../utils/LightUtils';
 import { createLightCollisionData, gatherNearbySegments, type LightCollisionData } from '../utils/SpatialGrid';
 import { isLightInView } from '../light/LightCulling';
@@ -26,7 +26,7 @@ function legacyPolygon(point: Point, segments: Segment[], numRays: number, radiu
     for (let i = 0; i < numRays; i++) {
         const angle = (i / numRays) * Math.PI * 2;
         const ray = { start: point, direction: { x: Math.cos(angle), y: Math.sin(angle) } };
-        points.push({ point: CollisionUtils.findClosestIntersection(ray, segments, radius).point, angle });
+        points.push({ point: findClosestIntersection(ray, segments, radius).point, angle });
     }
     return points;
 }

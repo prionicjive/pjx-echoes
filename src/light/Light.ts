@@ -21,8 +21,6 @@ export interface LightOptions {
     // TODO Put properties for tween durations somewhere else?
     flickerAlphaDuration: number;
     flickerAlphaDurationVariance: number;
-    flickerRadiusDuration?: number;
-    flickerRadiusDurationVariance?: number;
     oscillateColorDuration: number;
     oscillateColorDurationVariance: number;
     oscillateColorDelay: number;
@@ -60,10 +58,9 @@ export class Light {
 
     // Needed for tweens
     protected colorTween?: gsap.core.Tween;
-    protected radiusTween?: gsap.core.Tween;
     protected alphaTween?: gsap.core.Tween;
     // radiusMul / alphaMul are transient multiplier channels (default 1) for one-off effects like the Anti
-    // flicker, so they never fight the base radius tween or the endless alpha flicker loop.
+    // flicker, so they never fight the base radius or the endless alpha flicker loop.
     protected tweenables: { radius: number; tint: number; alpha: number; radiusMul: number; alphaMul: number };
 
     // Set to true whenever the polygon buffer changes; render() skips the polygon redraw when false
@@ -248,10 +245,6 @@ export class Light {
         this.oscillateColor(startColor, endColor);
     }
 
-    public setCollisionData(data: LightCollisionData) {
-        this.collisionData = data;
-    }
-
     /** True once destroy() has run (the sprite and mask are gone). */
     public get destroyed(): boolean {
         return this._destroyed;
@@ -284,10 +277,9 @@ export class Light {
         this._destroyed = true;
 
         this.colorTween?.kill();
-        this.radiusTween?.kill();
         this.alphaTween?.kill();
         this.fadeTween?.kill();
-        this.colorTween = this.radiusTween = this.alphaTween = this.fadeTween = undefined;
+        this.colorTween = this.alphaTween = this.fadeTween = undefined;
         // Backstop: anything else still targeting the proxy or the sprite (timelines included)
         gsap.killTweensOf([this.tweenables, this.sprite]);
 
@@ -334,8 +326,7 @@ export class DynamicLight extends Light {
 
     public override setupTweens() {
         this.flickerAlpha();
-        //this.flickerRadius();
-        this.oscillateColor(this.options.startColor, this.options.endColor);      
+        this.oscillateColor(this.options.startColor, this.options.endColor);
     }
 
     /** True when the last update skipped raycasting because the light was outside the view. */
@@ -426,71 +417,23 @@ export class DynamicLight extends Light {
         super.destroy();
     }
 
-    // TODO Put in some other Light-related file / class
-    private flickerRadius() {
-        // Kill any previous tweens
-        if (this.radiusTween) {
-            this.radiusTween.kill();
-        }
-
-        this.radiusTween = gsap.to(this.tweenables, {
-            radius: this.options.baseRadius + Math.random() * this.options.radiusVariance,
-            duration: 1.5 + Math.random() * 0.5,
-            ease: 'power1.inOut',
-            onComplete: () => this.flickerRadius()
-        });
-    }
-
 }
 
 export class StaticLight extends Light {
-     // This is needed to keep track of the position in case it itself hasn't changed but radius or collision data has, 
-    // which would be used to invalidate and regenerate the light points
-    private lastPos: Point;
-   
     constructor(pos: Point, collisionData: LightCollisionData, options: LightOptions) {
         super(pos, collisionData, options);
 
-        // Set up values we assume will RARELY change
-        this.lastPos = pos;
-
-        // Compute the light points that should rarely change
+        // Compute the light points once; they only change if the polygon is explicitly rebuilt
         this.computePolygon(pos);
     }
 
-    // Compute the light polygon only once, or if forced
+    // Compute the light polygon only once
     private computePolygon(pos: Point) {
         this.rebuildPolygon(pos);
     }
 
     public override update(pos: Point | null = null) {
         super.update(pos);
-    }
-
-    // Optionally, allow manual recomputation if needed
-    public recomputePolygon(pos?: Point, collisionData?: LightCollisionData, radius?: number) {
-        // Update sprite position if new position is provided
-        if (pos) {
-            this.pos = {...pos };
-            this.lastPos = { ...pos };
-            this.sprite.x = pos.x * Config.PixelsPerMeter;
-            this.sprite.y = pos.y * Config.PixelsPerMeter;
-        }
-
-        // If collision data of the world has changed, update it
-        if (collisionData) {
-            this.collisionData = collisionData;
-        }
-
-        // If radius has changed, adjust the sprite
-        if (radius !== undefined) {
-            this.radius = radius;
-            this.sprite.width = this.radius * 2 * Config.PixelsPerMeter;
-            this.sprite.height = this.radius * 2 * Config.PixelsPerMeter;
-        }
-        
-        // Compute the light points once again
-        this.computePolygon(this.lastPos);
     }
 
     public override setupTweens() {

@@ -31,10 +31,6 @@ export class MapRevealLayer {
         this.container.visible = false;
     }
 
-    isRevealed(): boolean {
-        return this.revealed;
-    }
-
     /** Builds the border geometry and plays the pulse. `originPx` is in world pixels. */
     reveal(loops: readonly ContourLoop[], originPx: Point): void {
         if (this.revealed) return;

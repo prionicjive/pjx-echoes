@@ -151,11 +151,7 @@ export class Player extends BaseEntity {
         const screenThreshold = (Config.PixelsPerMeter / 2) * context.scale;
 
         if (screenDistance > screenThreshold || !Config.Movement.instantlyChangeDirection) {
-            if (Config.Movement.towardsPoint) {
-                this.applyForceTowards(levelRelative, deltaTime);
-            } else {
-                this.applyForceAwayFrom(levelRelative, deltaTime);
-            }
+            this.applyForceTowards(levelRelative, deltaTime);
         } else {
             this.body!.setLinearVelocity(new planck.Vec2(0, 0));
         }
@@ -234,24 +230,6 @@ export class Player extends BaseEntity {
             this.body!.setLinearVelocity(PhysicsUtils.normalizeVector(currLinearVelocity).mul(speed));
         }
 
-        this.body!.applyForceToCenter(force);
-    }
-
-    private applyForceAwayFrom(levelRelativePositionInPixels: Point, deltaTime: number) {
-        // Convert pixel coordinates to world (meter) coordinates
-        const playerPos = this.body!.getPosition();
-        
-        // Calculate normalized force vector
-        const force = PhysicsUtils.calculateForceVector(
-            new planck.Vec2(
-                levelRelativePositionInPixels.x / Config.PixelsPerMeter, 
-                levelRelativePositionInPixels.y / Config.PixelsPerMeter
-            ),
-            playerPos, 
-            Config.Movement.forceFactorPerSecond * deltaTime
-        );
-
-        // Apply force at the center of mass
         this.body!.applyForceToCenter(force);
     }
 

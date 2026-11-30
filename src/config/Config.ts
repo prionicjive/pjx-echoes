@@ -3,7 +3,6 @@ import { PhysicsConfig } from './PhysicsConfig';
 import { SpritesheetConfig } from './SpritesheetConfig';
 import { MovementConfig } from './MovementConfig';
 import { DebugConfig } from './DebugConfig';
-import { MaskConfig } from './MaskConfig';
 import { SkinsConfig } from './SkinsConfig';
 import { TransitionConfig } from './TransitionConfig';
 import { AudioConfig } from './AudioConfig';
@@ -23,7 +22,6 @@ export const Config = {
     Spritesheet: SpritesheetConfig,
     Movement: MovementConfig,
     Debug: DebugConfig,
-    Mask: MaskConfig,
     Skins: SkinsConfig,
     Transition: TransitionConfig,
     Audio: AudioConfig,

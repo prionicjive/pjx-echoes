@@ -22,7 +22,6 @@ export class TransitionOverlay {
     private readonly depthEl: HTMLDivElement;
     private readonly subtitleEl: HTMLDivElement;
 
-    private active = true;
     private lastFlavorIndex = -1;
     private tween: gsap.core.Timeline | null = null;
 
@@ -84,11 +83,6 @@ export class TransitionOverlay {
         document.body.appendChild(this.root);
     }
 
-    /** True while the overlay is visible or animating (input should be locked). */
-    isActive(): boolean {
-        return this.active;
-    }
-
     /** Sets the title and subtitle (a rotating flavor line when no subtitle is given). */
     setContent(card: TransitionCard) {
         this.depthEl.textContent = card.title;
@@ -98,7 +92,6 @@ export class TransitionOverlay {
     /** Fades the overlay in over the game and animates the text in. */
     show(card: TransitionCard, duration: number = TransitionConfig.fadeInDuration): Promise<void> {
         this.setContent(card);
-        this.active = true;
         Object.assign(this.root.style, { visibility: 'visible', pointerEvents: 'all' });
         return this.run(tl => {
             tl.fromTo(this.root, { opacity: 0 }, { opacity: 1, duration, ease: 'power1.inOut' }, 0);
@@ -113,7 +106,6 @@ export class TransitionOverlay {
             tl.to(this.root, { opacity: 0, duration, ease: 'power1.inOut' }, 0);
         }).then(() => {
             Object.assign(this.root.style, { visibility: 'hidden', pointerEvents: 'none' });
-            this.active = false;
         });
     }
 

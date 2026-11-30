@@ -91,11 +91,6 @@ export class CameraManager implements LevelBound<Level, Player> {
         return { x: Math.cos(this.shakeAngle) * magnitude, y: Math.sin(this.shakeAngle) * magnitude };
     }
 
-    /** Current user zoom multiplier (eased). */
-    getZoom(): number {
-        return this.currentZoom;
-    }
-
     /** Effective world scale: base viewport scale * zoom. */
     getScale(): number {
         return Config.Camera.Zoom.baseScale * this.currentZoom;

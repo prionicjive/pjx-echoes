@@ -33,11 +33,6 @@ export class ParticleEffectManager {
         });
     }
 
-    /** Get all effects as an array */
-    getAllEffects(): ParticleEffect[] {
-        return Array.from(this.activeEffects);
-    }
-
     /** Active (playing or entity-owned) and pooled effect counts, for the dev leak check. */
     getDebugCounts(): { active: number; pooled: number } {
         return { active: this.activeEffects.size, pooled: this.pooled.size };

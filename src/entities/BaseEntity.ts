@@ -78,7 +78,6 @@ export abstract class BaseEntity {
         }
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     update(_deltaTime: number): void {}
 
     // ---------------------------------------------------------------------------

@@ -8,7 +8,7 @@
 export type Pt = { x: number; y: number };
 export type PlainSegment = { a: Pt; b: Pt };
 
-export type ContourPiece =
+type ContourPiece =
     | { kind: 'line'; a: Pt; b: Pt }
     | { kind: 'arc'; a: Pt; b: Pt; center: Pt; radius: number; startAngle: number; endAngle: number };
 
@@ -31,7 +31,7 @@ export interface ContourOptions {
 
 export interface ContourGeometry {
     loops: ContourLoop[];
-    /** Tessellated edges of every loop, in loop order (feeds physics / lighting / LIDAR in later tickets). */
+    /** Tessellated edges of every loop, in loop order (feeds lighting / LIDAR). */
     edges: PlainSegment[];
     stats: { loopCount: number; lineCount: number; arcCount: number; edgeCount: number };
 }

@@ -57,8 +57,8 @@ export class Sentry extends BaseEntity {
     }
 
     /**
-     * Updates the player's sprite position to match the physics body.
-     * Should be called every frame.
+     * Keeps the Sentry bouncing (kicks it off any axis it has stopped moving along) and syncs its sprite
+     * and light to the physics body. Called every frame.
      */
     override update(_deltaTime: number) {
         // Check to see if the sentry is locked to a certain axis and if so, nudge it away

@@ -6,11 +6,10 @@ import { parseAsciiRoom } from "../level/AsciiRoom";
 import { PhysicsManager } from "../physics/PhysicsManager";
 import { Point } from "../utils/types";
 import { MapUtils } from "./MapUtils";
-import * as PIXI from 'pixi.js';
 import { ExitGroup } from '../level/ExitGroup';
 import { ColorUtils } from './ColorUtils';
 import { LidarManager } from '../lidar/LidarManager';
-import { CellularAutomataOptions, DrunkardsWalkWithSmoothingOptions, ProcGenLevelOptions } from '../config/ProcGenLevelsConfig';
+import { ProcGenLevelOptions } from '../config/ProcGenLevelsConfig';
 import { RandomGenerator } from './RandomGenerator';
 import { Config } from '../config/Config';
 
@@ -20,7 +19,6 @@ export class LevelUtils {
      * for depth-driven caves).
      */
     static createProcGenLevel(
-        renderer: PIXI.Renderer,
         world: planck.World,
         physicsManager: PhysicsManager,
         containers: LevelContainers,
@@ -28,50 +26,32 @@ export class LevelUtils {
         lidarManager: LidarManager,
         seedOverride?: string
     ) {
-        let map: number[][] = [];
-        let openSpaces: string[] = [];
-
         const rng = new RandomGenerator(seedOverride ?? levelOptions.seed);
         if (Config.Debug.showDebugText) console.log("Generating level with seed: " + rng.seed);
 
-        switch (levelOptions.MapGeneration.type) {
-            case "DrunkardsWalkWithSmoothing":
-                const drunkardsWalkOptions = levelOptions.MapGeneration.Options as DrunkardsWalkWithSmoothingOptions;
-                ({ map, openSpaces } = MapUtils.generateFromDrunkardsWalkWithSmoothing(
-                    levelOptions.Dimensions.width,
-                    levelOptions.Dimensions.height,
-                    drunkardsWalkOptions.percentOpen,
-                    drunkardsWalkOptions.maxWalkers,
-                    drunkardsWalkOptions.walkerLifetime,
-                    drunkardsWalkOptions.smoothingSteps,
-                    rng
-                ));
-            break;
-            case "CellularAutomata":
-                const cellularAutomataOptions = levelOptions.MapGeneration.Options as CellularAutomataOptions;
-                ({ map, openSpaces } = MapUtils.generateFromCellularAutomata(
-                    levelOptions.Dimensions.width,
-                    levelOptions.Dimensions.height,
-                    cellularAutomataOptions.wallChance,
-                    cellularAutomataOptions.smoothingSteps,
-                    rng
-                ));
-            break;
-        }
+        const walk = levelOptions.MapGeneration.Options;
+        const { map, openSpaces } = MapUtils.generateFromDrunkardsWalkWithSmoothing(
+            levelOptions.Dimensions.width,
+            levelOptions.Dimensions.height,
+            walk.percentOpen,
+            walk.maxWalkers,
+            walk.walkerLifetime,
+            walk.smoothingSteps,
+            rng
+        );
 
         const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
         const entitiesOptions = LevelUtils.createLevelSkeletonFromProcGenMap(map, openSpaces, levelOptions, rng);
 
-        return LevelUtils.buildLevel(renderer, world, physicsManager, containers, contours, entitiesOptions, rng.seed, lidarManager);
+        return LevelUtils.buildLevel(world, physicsManager, containers, contours, entitiesOptions, rng.seed, lidarManager);
     }
 
     /**
      * Builds a hand-crafted level from ASCII rows (see PracticeConfig for the legend). Goes through
-     * the same edge merge + LevelSkeleton + Level pipeline as procgen, so physics, lighting, LIDAR
+     * the same contour + LevelSkeleton + Level pipeline as procgen, so physics, lighting, LIDAR
      * and the rest behave identically.
      */
     static createLevelFromAscii(
-        renderer: PIXI.Renderer,
         world: planck.World,
         physicsManager: PhysicsManager,
         containers: LevelContainers,
@@ -82,11 +62,10 @@ export class LevelUtils {
         const { map, skeleton } = parseAsciiRoom(rows, ColorUtils.getDistinctColors()[Config.Practice.gateColorIndex]);
 
         const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
-        return LevelUtils.buildLevel(renderer, world, physicsManager, containers, contours, skeleton, seed, lidarManager);
+        return LevelUtils.buildLevel(world, physicsManager, containers, contours, skeleton, seed, lidarManager);
     }
 
     private static buildLevel(
-        renderer: PIXI.Renderer,
         world: planck.World,
         physicsManager: PhysicsManager,
         containers: LevelContainers,
@@ -96,11 +75,9 @@ export class LevelUtils {
         lidarManager: LidarManager
     ) {
         return new Level({
-            renderer,
             physicsWorld: world,
             physicsManager,
             containers: {
-                bgContainer: containers.bgContainer,
                 levelGeometryContainer: containers.levelGeometryContainer,
                 wallsContainer: containers.wallsContainer,
                 preEntitiesContainer: containers.preEntitiesContainer,

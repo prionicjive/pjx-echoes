@@ -8,16 +8,22 @@ An exploration game rooted in navigating the unknown and unseen.
 
 ## Features
 
-- **Procedural caves:** seeded maze generation (Drunkard's Walk or Cellular Automata), so any level is reproducible
-- **Dynamic lighting:** raycasted occlusion, so you only see what your light reaches
+- **Procedural caves:** seeded maze generation (Drunkard's Walk or Cellular Automata) with smooth, rounded cave walls, so any level is reproducible
+- **Progressive depths:** caves start small and grow with each depth until they reach full size (Depth 6)
+- **Dynamic lighting:** raycasted occlusion against the rounded wall contours, so you only see what your light reaches
 - **LIDAR pulse:** ping from the player to reveal and glow nearby edges
 - **Physics movement:** force/impulse-based control via mouse, touch (swipe/flick), keyboard, or gamepad
+- **Zoom:** pinch or scroll to zoom from 0.6x to 2.0x
 - **Progression:** find a switch to open gates and unlock the exit, then descend to the next depth
+- **Practice mode:** a short 3-room tutorial sequence that teaches movement, LIDAR, switches, and Sentries
 - **Entities:** torches (grow light), anti pickups (shrink light), sentries (bouncing enemies), gates, switches, and exits
+- **Sentry map reveal:** collect enough Sentries and the cave's walls stay lit for the rest of that depth
+- **HUD:** minimal depth label, Sentry progress, and mute and title/skins buttons
 - **Skins:** cosmetic presets, picked on the intro screen, with saved progress
 - **Audio:** sound effects and looping music, with a mute toggle (**M**)
-- **Visuals:** particle effects, bloom and CRT post-processing, soft-follow camera
-- **Debug mode:** toggle with `` ` `` to inspect lights, collision geometry, and audio state
+- **Visuals:** particle effects, bloom and CRT post-processing, soft-follow camera, and subtle game-feel juice for gates and pickups
+- **Installable PWA:** add it to your home screen and play offline
+- **Debug mode:** toggle with `` ` `` for stats; keys `1`-`5` toggle lights, wall rim, collision markers, player-view mode, and contour wireframe
 
 ## Getting Started
 
@@ -34,11 +40,11 @@ Open http://localhost:5173. To play on another device on your network (e.g. a ph
 
 To build for production: `npm run build`.
 
-## TODOs
+## Roadmap (v0.3)
 
-- Option to show entities only when in non-occluded light
-- Load mazes from file (e.g. Tiled Map)
-- Minimal HUD (levels cleared, level time, seed, items collected)
+- Contour-aware LIDAR overhaul
+- Special cave surfaces (new tile types)
+- Active Echo Trail powers
 
 ## Contributing
 

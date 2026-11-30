@@ -162,14 +162,4 @@ export class ParticleEffectManager {
             effect.update(deltaTime);
         }
     }
-
-    debugPoolState() {
-        console.log('=== Particle Effect Pool State ===');
-        console.log(`Active effects: ${this.activeEffects.size}`);
-        
-        this.effectPools.forEach((pool, type) => {
-            const active = pool.filter(e => e.isPlaying()).length;
-            console.log(`Type ${type}: ${pool.length} total, ${active} active, ${pool.length - active} available`);
-        });
-    }
 }

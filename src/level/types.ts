@@ -1,1 +1,1 @@
-export type ProcGenLevelType = 'Standard' | 'Simple';
+export type ProcGenLevelType = 'Standard';

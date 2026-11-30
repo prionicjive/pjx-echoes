@@ -5,7 +5,7 @@ import { parseAsciiRoom } from '../level/AsciiRoom';
 import { buildCave } from '../testing/caves';
 import { buildCaveContours, type ContourOptions, type PlainSegment, type Pt } from './CaveContourUtils';
 import { toPlanckSegments } from './ContourAdapters';
-import { MapUtils } from './MapUtils';
+import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
 
 beforeAll(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -216,7 +216,7 @@ describe('seeded procgen caves', () => {
     it('blocky contours match the merged-edge segment count within border closure', () => {
         const { map } = buildCave('sweep-0', 1);
         const contour = buildCaveContours(map, BLOCKY);
-        const merged = MapUtils.createMergedEdgesFromTilemap(map).filter(e => e.a.x !== e.b.x || e.a.y !== e.b.y);
+        const merged = createMergedEdgesFromTilemap(map).filter(e => e.a.x !== e.b.x || e.a.y !== e.b.y);
         expect(Math.abs(contour.edges.length - merged.length)).toBeLessThanOrEqual(Math.max(4, merged.length * 0.1));
     });
 });

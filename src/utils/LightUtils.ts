@@ -67,11 +67,9 @@ export class LightUtils {
         lights: Light[],
         cameraOffset: { x: number; y: number },
         screenBounds: { left: number; top: number; right: number; bottom: number },
-        container: PIXI.Container,
-        preUpdate?: (light: Light) => void
+        container: PIXI.Container
     ) {
         for (const light of lights) {
-            if (preUpdate) preUpdate(light);
             LightUtils.renderLight(light, cameraOffset, screenBounds, container);
         }
     }

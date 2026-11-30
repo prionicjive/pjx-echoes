@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LightUtils } from './LightUtils';
-import { CollisionUtils } from './CollisionUtils';
+import { findClosestIntersection } from '../testing/rayReference';
 import type { Segment } from './types';
 
 const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } }) as Segment;
@@ -83,7 +83,7 @@ describe('buildLightPolygon', () => {
         expect(LightUtils.getRayDirections(12)).toBe(LightUtils.getRayDirections(12));
     });
 
-    it('matches per-ray CollisionUtils.findClosestIntersection on a cluttered scene', () => {
+    it('matches per-ray findClosestIntersection on a cluttered scene', () => {
         const segs = [...box(0, 0, 20, 20), seg(5, 5, 9, 7), seg(12, 3, 12, 15), seg(3, 12, 14, 18), seg(8, 8, 8, 8)];
         const o = { x: 10, y: 10 };
         const numRays = 90;
@@ -91,7 +91,7 @@ describe('buildLightPolygon', () => {
         const dirs = LightUtils.getRayDirections(numRays);
         for (let i = 0; i < numRays; i++) {
             const ray = { start: o, direction: { x: dirs[i * 2], y: dirs[i * 2 + 1] } };
-            const hit = CollisionUtils.findClosestIntersection(ray, segs, 8).point;
+            const hit = findClosestIntersection(ray, segs, 8).point;
             expect(poly[i].x).toBeCloseTo(hit.x, 4);
             expect(poly[i].y).toBeCloseTo(hit.y, 4);
         }

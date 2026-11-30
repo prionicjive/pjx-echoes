@@ -1,5 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { LidarConfig } from '../config/LidarConfig';
+import { ColorUtils } from '../utils/ColorUtils';
 import { Point } from '../utils/types';
 
 export interface GlowPoint {
@@ -69,7 +70,7 @@ export class EdgeGlowSegment {
         for (let i = 0; i < this.points.length - 1; i++) {
             const a = this.points[i];
             const b = this.points[i + 1];
-            const color = EdgeGlowSegment.lerpColor(a.color, b.color, 0.5);
+            const color = ColorUtils.lerp(a.color, b.color, 0.5);
 
             gfx.moveTo(a.position.x * ppm + ox, a.position.y * ppm + oy);
             gfx.lineTo(b.position.x * ppm + ox, b.position.y * ppm + oy);
@@ -79,14 +80,5 @@ export class EdgeGlowSegment {
                 alpha: alpha,
             });
         }
-    }
-
-    private static lerpColor(a: number, b: number, t: number): number {
-        const ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
-        const br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
-        const r = Math.round(ar + (br - ar) * t);
-        const g = Math.round(ag + (bg - ag) * t);
-        const bv = Math.round(ab + (bb - ab) * t);
-        return (r << 16) | (g << 8) | bv;
     }
 }

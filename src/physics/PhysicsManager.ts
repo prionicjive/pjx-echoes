@@ -8,12 +8,6 @@ export class PhysicsManager {
         this.world = world;
     }
 
-    createBody(...args: Parameters<planck.World['createBody']>): planck.Body {
-        return this.world.createBody(...args);
-    }
-
-    // TODO Add other world methods you need to expose
-
     destroyBody(body: planck.Body) {
         this.bodiesToDestroy.push(body);
     }
@@ -25,14 +19,12 @@ export class PhysicsManager {
     destroy() {
         // First, process all pending destructions
         this.processPendingDestructions();
-        
-        // Destory ALL remaining bodies in the world
-        let body = this.world!.getBodyList();
-        let counter = 0;
+
+        // Destroy ALL remaining bodies in the world
+        let body = this.world.getBodyList();
         while (body) {
             const nextBody = body.getNext();
-            this.world!.destroyBody(body);
-            counter++;
+            this.world.destroyBody(body);
             body = nextBody;
         }
         this.bodiesToDestroy = [];

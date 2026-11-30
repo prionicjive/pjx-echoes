@@ -1,5 +1,4 @@
 import * as planck from 'planck';
-import { Segment } from './types';
 import type { ContourLoop } from './CaveContourUtils';
 
 export interface CreateBodyOptions {
@@ -16,11 +15,6 @@ export interface CreateBodyOptions {
         // For circle
         radius?: number;    // Alternative to width/height for circles
     };
-}
-
-interface CreateLevelEdgesBodyOptions {
-    edges: Segment[];
-    edgeFixture: planck.FixtureOpt;
 }
 
 export class PhysicsUtils {
@@ -75,17 +69,6 @@ export class PhysicsUtils {
         return body;
     }
 
-    static createLevelEdgesBody(
-        world: planck.World,
-        options: CreateLevelEdgesBodyOptions
-    ): planck.Body {
-        const body = world.createBody();
-        options.edges.forEach(edge => {
-            body.createFixture(new planck.Edge(edge.a, edge.b), options.edgeFixture);
-        });    
-        return body;
-    }
-
     /**
      * One closed Planck chain per contour loop. Loops are already ordered, closed and consistently wound
      * (wall on the right), so no segment re-grouping is needed (an O(n^2) segment search does not scale
@@ -125,15 +108,6 @@ export class PhysicsUtils {
             if (ring.length >= 3) rings.push(ring);
         }
         return rings;
-    }
-
-    static calculateForceVector(startPos: planck.Vec2, endPos: planck.Vec2, forceFactor: number = 1): planck.Vec2 {
-        const normalizedVec = this.normalizeVector(new planck.Vec2(
-            endPos.x - startPos.x, 
-            endPos.y - startPos.y
-        ));
-
-        return new planck.Vec2(normalizedVec.x * forceFactor, normalizedVec.y * forceFactor);
     }
 
     static normalizeVector(vec: planck.Vec2): planck.Vec2 {

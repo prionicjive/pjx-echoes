@@ -119,4 +119,20 @@ describe('RollingStats', () => {
         expect(() => new RollingStats(-3)).toThrow(RangeError);
         expect(() => new RollingStats(2.5)).toThrow(RangeError);
     });
+
+    it('fractionAbove counts samples strictly above the threshold (0 when empty)', () => {
+        const s = new RollingStats(10);
+        expect(s.fractionAbove(5)).toBe(0);
+        for (const v of [1, 5, 5, 6, 9]) s.push(v);
+        expect(s.fractionAbove(5)).toBeCloseTo(2 / 5); // only 6 and 9
+        expect(s.fractionAbove(0)).toBe(1);
+        expect(s.fractionAbove(9)).toBe(0);
+    });
+
+    it('fractionAbove follows the window after wraparound', () => {
+        const s = new RollingStats(4);
+        for (const v of [100, 100, 100, 100]) s.push(v);
+        for (const v of [1, 1, 1, 200]) s.push(v); // the old 100s are gone
+        expect(s.fractionAbove(50)).toBeCloseTo(1 / 4);
+    });
 });

@@ -50,10 +50,11 @@ describe('filters', () => {
         expect(bad).toEqual([]);
     });
 
-    it('Kawase bloom kernels are contiguous integers starting at 0', () => {
-        const kernels: readonly number[] = FiltersConfig.bloom.kernels;
-        expect(kernels.length).toBeGreaterThan(0);
-        expect(kernels).toEqual(kernels.map((_, i) => i));
+    it('Kawase bloom kernels (full and half resolution) are contiguous integers starting at 0', () => {
+        for (const kernels of [FiltersConfig.bloom.kernels, FiltersConfig.bloom.halfKernels] as (readonly number[])[]) {
+            expect(kernels.length).toBeGreaterThan(0);
+            expect(kernels).toEqual(kernels.map((_, i) => i));
+        }
     });
 
     it('CRT noise stays <= 0.1 in the base config and every skin preset (darks stay crisp)', () => {

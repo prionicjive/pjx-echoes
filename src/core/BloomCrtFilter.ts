@@ -16,6 +16,13 @@ import { KawaseBlurFilter, vertex } from 'pixi-filters';
  *   extract bright pixels -> Kawase blur passes -> combine: `base * brightness + blur * bloomScale`, then CRT
  *   (noise, vignette, interlaced lines) on that colour.
  *
+ * The bloom's blur can run at reduced resolution (`setBlurResolution(2, ...)`): the extract pass writes a
+ * half-size texture, the Kawase passes run there at a quarter of the pixel cost and the combine upsamples it.
+ * The filter's own `resolution` is untouched (lowering it would soften the whole world); only its private
+ * intermediate textures are smaller. The extract averages the four full-resolution pixels each half-resolution
+ * texel covers AFTER thresholding them, so a small bright pixel keeps its energy instead of being averaged
+ * away before the threshold.
+ *
  * `bloomEnabled` / `crtEnabled` switch each half off without touching the other (bloom off skips the extract
  * and blur passes entirely). The property names match `CRTFilter` and `AdvancedBloomFilter` so skins can be
  * applied with a plain `Object.assign`. WebGL only (the game never asks PIXI for WebGPU); on any other renderer
@@ -28,16 +35,28 @@ out vec4 finalColor;
 
 uniform sampler2D uTexture;
 uniform float uThreshold;
+uniform float uDownscale;
+uniform vec4 uInputPixel;
+uniform vec4 uInputClamp;
 
-void main() {
-    vec4 color = texture(uTexture, vTextureCoord);
+vec4 extractBright(vec2 coord) {
+    vec4 color = texture(uTexture, clamp(coord, uInputClamp.xy, uInputClamp.zw));
     float _max = max(max(color.r, color.g), color.b);
     float _min = min(min(color.r, color.g), color.b);
     float brightness = (_max + _min) * 0.5;
-    if (brightness > uThreshold) {
-        finalColor = color;
+    return brightness > uThreshold ? color : vec4(0.0, 0.0, 0.0, 0.0);
+}
+
+void main() {
+    if (uDownscale > 1.5) {
+        // Output texel centre = corner of a 2x2 block of input pixels: threshold each pixel, then average
+        vec2 o = uInputPixel.zw * 0.5;
+        finalColor = 0.25 * (extractBright(vTextureCoord + vec2(-o.x, -o.y))
+                           + extractBright(vTextureCoord + vec2( o.x, -o.y))
+                           + extractBright(vTextureCoord + vec2(-o.x,  o.y))
+                           + extractBright(vTextureCoord + vec2( o.x,  o.y)));
     } else {
-        finalColor = vec4(0.0, 0.0, 0.0, 0.0);
+        finalColor = extractBright(vTextureCoord);
     }
 }
 `;
@@ -180,7 +199,10 @@ const DEFAULTS: Required<Omit<BloomCrtFilterOptions, 'kernels'>> = {
 function createExtractFilter(threshold: number): Filter {
     return new Filter({
         glProgram: GlProgram.from({ vertex, fragment: EXTRACT_FRAGMENT, name: 'bloom-crt-extract' }),
-        resources: { extractUniforms: { uThreshold: { value: threshold, type: 'f32' } } },
+        resources: { extractUniforms: {
+            uThreshold: { value: threshold, type: 'f32' },
+            uDownscale: { value: 1, type: 'f32' },
+        } },
         compatibleRenderers: RendererType.WEBGL,
     });
 }
@@ -199,6 +221,8 @@ export class BloomCrtFilter extends Filter {
 
     private readonly extract: Filter;
     private readonly blur: KawaseBlurFilter;
+    /** 1 = full-resolution bloom; 2 = the blur runs at half resolution. */
+    private downscale = 1;
     private readonly fx: {
         uBloomOn: number; uCrtOn: number; uBloomScale: number; uBrightness: number;
         uLine: Float32Array; uNoise: Float32Array; uVignette: Float32Array;
@@ -267,9 +291,20 @@ export class BloomCrtFilter extends Filter {
             return;
         }
 
-        const brightTarget = TexturePool.getSameSizeTexture(input);
+        // A texture with a smaller `resolution` has fewer pixels and the same uv layout, so the combine can sample
+        // it with the input's own texture coordinates. Its logical frame is rounded UP to a multiple of the
+        // downscale: PIXI's filter vertex shader maps a quad to clip space with the output frame's logical width
+        // but the viewport is rounded to whole texels, so an odd frame (535 -> 268 texels = 536 logical) is
+        // scaled by 268/535 instead of exactly 1/2 and every later pass samples it slightly off. That error
+        // compounds over the blur passes and drifts up to a few pixels toward the bottom-right on odd canvases.
+        const down = this.downscale;
+        const res = input.source._resolution / down;
+        const fw = Math.ceil(input.frame.width / down) * down;
+        const fh = Math.ceil(input.frame.height / down) * down;
+        const brightTarget = TexturePool.getOptimalTexture(fw, fh, res, false);
+        this.extract.resources.extractUniforms.uniforms.uDownscale = down;
         this.extract.apply(filterManager, input, brightTarget, true);
-        const bloomTarget = TexturePool.getSameSizeTexture(input);
+        const bloomTarget = TexturePool.getOptimalTexture(fw, fh, res, false);
         this.blur.apply(filterManager, brightTarget, bloomTarget, true);
 
         this.resources.uMapTexture = bloomTarget.source;
@@ -286,6 +321,17 @@ export class BloomCrtFilter extends Filter {
 
     get kernels(): number[] { return this.blur.kernels; }
     set kernels(value: number[]) { this.blur.kernels = value; }
+
+    /**
+     * Runs the bloom blur at `1 / downscale` of the resolution (1 or 2). The Kawase offsets are measured in
+     * screen pixels, so `pixelSize = downscale` keeps them whole texels of the smaller texture: pass kernels
+     * with one pass fewer to get about the same glow width (see FiltersConfig.bloom.halfKernels).
+     */
+    setBlurResolution(downscale: 1 | 2, kernels: readonly number[], pixelSize: number = downscale): void {
+        this.downscale = downscale;
+        this.blur.pixelSize = pixelSize;
+        this.blur.kernels = [...kernels];
+    }
 
     // ---- CRT (same names / units as pixi-filters' CRTFilter) -------------------------------------------------
 

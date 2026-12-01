@@ -50,9 +50,12 @@ export interface PerfSample {
 }
 
 /** What a toggle changed, so World can re-apply just that part. */
-export type PerfToggle = 'filters' | 'lights' | 'lightmap';
+export type PerfToggle = 'filters' | 'lights' | 'lightmap' | 'layers';
 
 const LIGHTMAP_SCALES = [1, 0.75, 0.5];
+/** Diagnostic: hide one layer at a time to see where the GPU time goes. */
+const PERF_LAYERS = ['all', 'lightmap', 'walls', 'entities', 'lidar'] as const;
+type PerfLayer = typeof PERF_LAYERS[number];
 const WINDOW_FRAMES = 120;
 const REFRESH_MS = 250;
 
@@ -104,6 +107,10 @@ export class PerfOverlay {
     crtOn = true;
     lightsOn = true;
     lightmapScale = 1;
+    /** Which layer is hidden for the GPU-cost probe ('all' = nothing hidden). `lightmap` is only the composite sprite; `entities` includes particles. */
+    hiddenLayer: PerfLayer = 'all';
+    /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. World sets the initial value from FiltersConfig. */
+    bloomHalf = true;
 
     private readonly stats: RollingStats[];
     private lastFrameStart = 0;
@@ -287,6 +294,12 @@ export class PerfOverlay {
                 this.lightmapScale = LIGHTMAP_SCALES[(i + 1) % LIGHTMAP_SCALES.length];
                 this.onToggle('lightmap');
             }),
+            this.button(() => `Layer: ${this.hiddenLayer === 'all' ? 'all' : '-' + this.hiddenLayer}`, () => {
+                const i = PERF_LAYERS.indexOf(this.hiddenLayer);
+                this.hiddenLayer = PERF_LAYERS[(i + 1) % PERF_LAYERS.length];
+                this.onToggle('layers');
+            }),
+            this.button(() => `Bloom ${this.bloomHalf ? 'half' : 'full'}`, () => { this.bloomHalf = !this.bloomHalf; this.onToggle('filters'); }),
             this.button(() => (this.frozen ? 'Frozen' : 'Freeze'), () => { this.frozen = !this.frozen; }),
             this.button(() => this.copyLabel, () => this.copyReadout()),
             this.button(() => 'Reset', () => { this.resetWindows(); this.refresh(true); }),
@@ -401,6 +414,9 @@ ${this.counters.textContent ?? ''}`;
             const digits = unit === 'ms' ? 1 : 0;
             lines.push(`${label.padEnd(10)}${num(st[stage].p50(), digits)}${num(st[stage].p95(), digits)}${num(st[stage].max(), digits)}`);
         }
+        const fs = st[PerfStage.Frame];
+        const pct = (t: number) => (100 * fs.fractionAbove(t)).toFixed(0).padStart(3);
+        lines.push(`jank >17.5ms${pct(17.5)}%  >25ms${pct(25)}%  >34ms${pct(34)}%`);
         extra.push(`lights ${s.lightsDrawn} drawn / ${s.lightsCulled} culled / ${s.lightsTotal} total`);
         extra.push(`lidar glow ${s.glowSegments} segs, ${s.glowPoints} pts`);
         extra.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} sprites`);

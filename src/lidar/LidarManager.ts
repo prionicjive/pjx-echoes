@@ -4,17 +4,25 @@ import { LidarConfig } from '../config/LidarConfig';
 import { Point } from '../utils/types';
 import type { LightCollisionData } from '../utils/SpatialGrid';
 import { EdgeGlowSegment } from './EdgeGlowSegment';
+import { GlowChunkPacker } from './GlowChunkPacker';
 import { LidarPulse } from './LidarPulse';
 
 export class LidarManager {
     private activePulse: LidarPulse | null = null;
     private cooldownTimer: number = 0;
 
-    // Persistent pool of edge glows — survives pulse death, supports multiple pulses
+    // Edge glows come in two modes, chosen by LidarConfig.glowDuration:
+    //  - Retained (0 = glows never expire, the shipped setting): every glow is stroked ONCE into a chunked
+    //    Graphics and kept; per frame the cost is a few static draws instead of re-stroking every segment.
+    //  - Timed (> 0): glows fade, so the old path re-strokes `activeGlows` into one shared Graphics each frame.
     private activeGlows: EdgeGlowSegment[] = [];
+    private readonly edgeGlowGraphics: PIXI.Graphics = new PIXI.Graphics();
 
-    // Shared graphics object for all edge glow rendering
-    private edgeGlowGraphics: PIXI.Graphics = new PIXI.Graphics();
+    private readonly glowLayer = new PIXI.Container();
+    private readonly glowChunks: PIXI.Graphics[] = [];
+    private readonly packer = new GlowChunkPacker(LidarConfig.glowChunkSegments);
+    private retainedGlows = 0;
+    private retainedPoints = 0;
 
     /** Called only when a pulse actually starts (not on cooldown / active-pulse no-ops). */
     onFired: (() => void) | null = null;
@@ -55,7 +63,8 @@ export class LidarManager {
 
             const newGlows = this.activePulse.drainNewGlows();
             if (newGlows.length > 0) {
-                this.activeGlows.push(...newGlows);
+                if (this.isRetained()) this.retainGlows(newGlows);
+                else this.activeGlows.push(...newGlows);
             }
 
             if (this.activePulse.isDead()) {
@@ -64,11 +73,36 @@ export class LidarManager {
             }
         }
 
-        // Age all active glows and remove expired ones
-        for (const glow of this.activeGlows) {
-            glow.update(dt);
+        // Age timed glows and remove expired ones (retained glows never change, so there is nothing to age)
+        if (this.activeGlows.length > 0) {
+            for (const glow of this.activeGlows) {
+                glow.update(dt);
+            }
+            this.activeGlows = this.activeGlows.filter(g => !g.isExpired());
         }
-        this.activeGlows = this.activeGlows.filter(g => !g.isExpired());
+    }
+
+    private isRetained(): boolean {
+        return LidarConfig.glowDuration <= 0;
+    }
+
+    /** Strokes each new glow once into the open chunk (a new chunk Graphics is created when the packer says so). */
+    private retainGlows(glows: readonly EdgeGlowSegment[]): void {
+        const ppm = Config.PixelsPerMeter;
+        for (const glow of glows) {
+            const subSegments = glow.points.length - 1;
+            if (subSegments < 1) continue;
+            const { chunk, opened } = this.packer.place(subSegments);
+            if (opened) {
+                const gfx = new PIXI.Graphics();
+                gfx.blendMode = 'add';
+                this.glowChunks.push(gfx);
+                this.glowLayer.addChild(gfx);
+            }
+            glow.render(this.glowChunks[chunk], ppm);
+            this.retainedGlows++;
+            this.retainedPoints += glow.points.length;
+        }
     }
 
     render(container: PIXI.Container): void {
@@ -79,7 +113,11 @@ export class LidarManager {
             this.activePulse.renderArc(container);
         }
 
-        // Render all persistent edge glows
+        // Persistent edge glows: retained chunks are static (nothing to do per frame), timed ones are re-stroked
+        if (this.isRetained()) {
+            container.addChild(this.glowLayer);
+            return;
+        }
         this.edgeGlowGraphics.clear();
         const ppm = Config.PixelsPerMeter;
 
@@ -92,9 +130,9 @@ export class LidarManager {
 
     /** Live edge-glow segments and their total points, i.e. what `render` strokes each frame (`?perf` overlay). */
     getDebugCounts(): { glowSegments: number; glowPoints: number } {
-        let glowPoints = 0;
+        let glowPoints = this.retainedPoints;
         for (const glow of this.activeGlows) glowPoints += glow.points.length;
-        return { glowSegments: this.activeGlows.length, glowPoints };
+        return { glowSegments: this.retainedGlows + this.activeGlows.length, glowPoints };
     }
 
     /** Clears all active state between levels. Does not destroy the Graphics object. */
@@ -105,12 +143,24 @@ export class LidarManager {
         }
         this.activeGlows = [];
         this.edgeGlowGraphics.clear();
+        this.clearRetainedGlows();
         this.cooldownTimer = 0;
+    }
+
+    /** Destroys every retained chunk (a Graphics that was only removed from its parent would keep its GPU geometry). */
+    private clearRetainedGlows(): void {
+        this.glowLayer.removeChildren();
+        for (const gfx of this.glowChunks) gfx.destroy();
+        this.glowChunks.length = 0;
+        this.packer.reset();
+        this.retainedGlows = 0;
+        this.retainedPoints = 0;
     }
 
     /** Full teardown — only call when the manager itself will no longer be used. */
     destroy(): void {
         this.reset();
         this.edgeGlowGraphics.destroy();
+        this.glowLayer.destroy();
     }
 }

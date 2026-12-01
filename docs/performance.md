@@ -99,7 +99,7 @@ Measurement only: it changes nothing about how the game runs. Open `/?perf` on a
 - **Counters.** Lights drawn / culled / total, LIDAR glow segments and points, particle sprites alive vs preallocated, active and pooled effects, entity count.
 - **Level build.** Last build total and its buckets (`map+place`, `contours`, `physics`, `visuals`), plus the last full detach + attach (`reset`). Windows are cleared after each build, so percentiles describe the new cave.
 - **A/B toggles.**
-  - `Bloom` / `CRT`: enable flags only; skin cycling cannot undo them. Both off skips the whole filter pass. Filter `resolution` stays 1. **Only "both on" and "both off" are trustworthy for now:** PIXI applies every filter in the chain whatever its `enabled` flag, and only skips the pass when all are disabled (see Known issues below).
+  - `Bloom` / `CRT`: enable flags only; skin cycling cannot undo them. Each one drops its filter out of the chain (`World.applyFilterPreset`), and with both off the whole filter pass is skipped. Filter `resolution` stays 1.
   - `Lights`: skips the light update and lightmap render entirely and hides the lightmap sprite.
   - `Lightmap 1.00x -> 0.75x -> 0.50x`: the lightmap `RenderTexture` is recreated at that fraction of the viewport (via `World.onResize`'s own path, so window resizes keep it) and `LightRenderPipeline.setLightmapScale()` draws the lights at zoom * scale; the sprite stays viewport-sized and is upscaled. At 1.00x nothing differs from normal play.
 - **Recording a baseline.** Use Depth 6, debug text off, and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
@@ -154,7 +154,7 @@ Total CPU per frame on desktop is about 2 ms of a 4.2 ms frame. LIDAR after 20 p
 
 ### Known issues found while measuring
 
-- **PIXI ignores per-filter `enabled`.** In the PIXI version in use, the filter system applies every filter in `worldContainer.filters` and only uses `enabled` to skip the whole pass when all are off. Consequences: the overlay's Bloom-only and CRT-only toggles do not work; a skin with `crt.enabled: false` still gets the CRT look (so `World.applyFilterPreset`'s comment is wrong). Fix is a separate PR (build the chain from enabled filters, review every skin before and after, check the Depth 1 OG image), then re-measure the Bloom / CRT deltas.
+- **Filter `enabled` (fixed).** PIXI applies every filter in a chain regardless of `enabled` and only skips the pass when all are off, so until the fix the Bloom-only / CRT-only toggles did nothing and skins with `crt.enabled: false` (Ember, High-Bloom Solar) still rendered CRT. `World.applyFilterPreset` now builds the chain from the enabled filters. The Bloom / CRT deltas in the tables above predate the fix and are not recorded; re-measure them on the phone.
 - **Map-reveal artifacts on phones.** Lines radiating from the top-left corner when a Sentry map reveal fires; reproduces without `?perf`, does not happen on desktop. A game bug, not the profiler. Not investigated.
 - **Leak-check false positive during warm-up.** The drift warning fired once at reset 5 while the particle pools were still filling. It could ignore `spriteCache` while `pooled` is still rising.
 - **Tablet baseline is missing.** Phone and desktop are recorded; add a tablet table when one is measured.

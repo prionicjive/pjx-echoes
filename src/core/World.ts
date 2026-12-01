@@ -433,7 +433,8 @@ export class World {
     /**
      * Applies a skin's post-processing look. Only live-mutable properties are touched:
      * bloom kernels are fixed at construction (see FiltersConfig).
-     * Disabled filters are skipped by PIXI, and if both are disabled the whole filter pass is skipped.
+     * PIXI ignores a filter's `enabled` flag inside a chain (it only skips the pass when every filter is
+     * off), so the chain itself is rebuilt from the enabled filters. No enabled filter = no filter pass.
      */
     private applyFilterPreset(skin: SkinPreset) {
         const { bloom, crt } = skin;
@@ -445,6 +446,8 @@ export class World {
         const { enabled, ...crtParams } = crt;
         this.crtFilter.enabled = enabled && (this.perf?.crtOn ?? true);
         Object.assign(this.crtFilter, crtParams);
+
+        this.worldContainer.filters = [this.bloomFilter, this.crtFilter].filter(f => f.enabled);
     }
 
     private applySkin(skin: SkinPreset) {

@@ -13,23 +13,28 @@ const loop: ContourLoop = {
 };
 
 describe('traceContourLoops', () => {
-    it('emits one closed path per loop with scaled lines and arcs', () => {
-        const calls: unknown[][] = [];
-        const rec = (name: string) => (...args: unknown[]) => { calls.push([name, ...args]); };
-        const sink = { moveTo: rec('m'), lineTo: rec('l'), arc: rec('a'), closePath: rec('c') };
-        expect(traceContourLoops(sink, [loop, { pieces: [], vertices: [], signedArea: 0 }], 10)).toBe(true);
-        expect(calls).toEqual([
-            ['m', 0, 0],
-            ['l', 20, 0],
-            ['a', 20, 10, 10, -Math.PI / 2, 0, false],
-            ['a', 20, 10, 10, 0, -Math.PI, true],
-            ['c'],
-        ]);
+    it('emits arcs as finite chords that start and end exactly on the piece endpoints', () => {
+        const calls: ['m' | 'l' | 'c', ...number[]][] = [];
+        const rec = (name: 'm' | 'l') => (...args: unknown[]) => { calls.push([name, ...(args as number[])]); };
+        const sink = { moveTo: rec('m'), lineTo: rec('l'), closePath: () => { calls.push(['c']); } };
+        expect(traceContourLoops(sink, [loop], 10)).toBe(true);
+
+        expect(calls.flat().every(v => typeof v === 'string' || Number.isFinite(v))).toBe(true);
+        expect(calls[0]).toEqual(['m', 0, 0]);
+        expect(calls[1]).toEqual(['l', 20, 0]);
+        expect(calls.at(-1)).toEqual(['c']);
+        // Each arc ends exactly on its piece's `b` (first arc: (3,1), second: (2,2)), scaled by 10
+        expect(calls).toContainEqual(['l', 30, 10]);
+        expect(calls.at(-2)).toEqual(['l', 20, 20]);
+        // A quarter arc gets 8 chords, a half arc 16: 1 + 8 + 16 line calls in total
+        expect(calls.filter(c => c[0] === 'l')).toHaveLength(1 + 8 + 16);
+        // Chord points stay on the circle (radius 1 m = 10 px around (20, 10))
+        for (const c of calls.slice(2, -1)) expect(Math.hypot(c[1] - 20, c[2] - 10)).toBeCloseTo(10, 6);
     });
 
     it('returns false with no loops', () => {
         const noop = () => undefined;
-        expect(traceContourLoops({ moveTo: noop, lineTo: noop, arc: noop, closePath: noop }, [], 16)).toBe(false);
+        expect(traceContourLoops({ moveTo: noop, lineTo: noop, closePath: noop }, [], 16)).toBe(false);
     });
 });
 

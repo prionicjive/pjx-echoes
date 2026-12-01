@@ -39,15 +39,12 @@ export class MapRevealLayer {
         const C = Config.MapReveal;
         const ppm = Config.PixelsPerMeter;
 
-        // DIAGNOSTIC (throwaway): `?mrarc=native` restores PIXI's own arc() to A/B the phone artifact
-        const arcs = new URLSearchParams(window.location.search).get('mrarc') === 'native' ? 'native' : 'chords';
-
         // Continuous closed paths (same helper as the wall rim); round joins fill any seam
-        traceContourLoops(this.steady, loops, ppm, arcs);
+        traceContourLoops(this.steady, loops, ppm);
         this.steady.stroke({ width: C.thickness, color: C.color, alpha: 1, join: 'round', cap: 'round' });
 
         // Same geometry again, wider and brighter, for the flash
-        traceContourLoops(this.flash, loops, ppm, arcs);
+        traceContourLoops(this.flash, loops, ppm);
         this.flash.stroke({ width: C.flashThickness, color: C.flashColor, alpha: 1, join: 'round', cap: 'round' });
 
         this.maxRadiusPx = maxLoopDistancePx(loops, originPx, ppm) + C.flashThickness;

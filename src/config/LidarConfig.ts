@@ -28,6 +28,7 @@ export const LidarConfig = {
     glowBaseAlpha: 1.0,        // base alpha when first activated
     glowDuration: 0,           // seconds before fade starts (0 = infinite / level lifetime)
     glowFadeDuration: 2.0,     // seconds for the fade-out (only used if glowDuration > 0)
+    glowChunkSegments: 800,    // retained mode (glowDuration 0): sub-segments per Graphics chunk; only the newest chunk is rebuilt
 
     // Cooldown
     cooldown: 0.5,             // seconds before another pulse can fire

@@ -4,7 +4,7 @@ Bloom/CRT, camera zoom and gamepad handling.
 
 ## Bloom/CRT presets
 
-- Bloom and CRT are ONE filter, `BloomCrtFilter` (`core/BloomCrtFilter.ts`): the same maths as pixi-filters' `AdvancedBloomFilter` followed by `CRTFilter`, applied in a single combine shader. Two chained filters made PIXI ping-pong through an extra full-resolution texture and pass, which cost about 3 ms on the iPad 7th gen on top of the effects themselves. Pixel-compared against the old chain for every skin: max difference 1/255. The combine clamps to [0,1] after the bloom add, because the old chain's 8-bit intermediate texture did, and the CRT's vignette and scanlines act on that clamped colour.
+- Bloom and CRT are ONE filter, `BloomCrtFilter` (`core/BloomCrtFilter.ts`): the same maths as pixi-filters' `AdvancedBloomFilter` followed by `CRTFilter`, applied in a single combine shader. Merging removes the CRT's separate full-resolution pass and intermediate texture; measured gain on the iPad 7th gen is about 1 ms (same-session A/B, `performance.md`). Pixel-compared against the old chain for every skin: max difference 1/255. The combine clamps to [0,1] after the bloom add, because the old chain's 8-bit intermediate texture did, and the CRT's vignette and scanlines act on that clamped colour.
 - Only pixels above `threshold` bloom, so darks stay black.
 - The blur is Kawase with fixed contiguous `kernels` (`[0,1,2,3]`, set in `FiltersConfig`).
   Don't use auto `blur`/`quality` kernels: gappy offsets render as blocky repeating squares around lights.

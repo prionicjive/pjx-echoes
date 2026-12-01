@@ -4,10 +4,10 @@ import { KawaseBlurFilter, vertex } from 'pixi-filters';
 
 /**
  * Bloom and CRT in ONE filter. The world used to run `AdvancedBloomFilter` then `CRTFilter` as two filters in
- * a chain; PIXI then renders the world into a texture, ping-pongs through a second full-resolution texture and
- * makes an extra full-screen pass. On a tile-based mobile GPU that structure cost about 3 ms on top of the two
- * effects themselves (iPad 7th gen: 24 ms with both, 18 ms with Bloom only removed, 20 ms with CRT only removed,
- * 17 ms with neither; docs/performance.md).
+ * a chain, which costs a separate full-resolution pass and an intermediate texture for the CRT. Merging them
+ * removes that pass. Measured gain, same-session A/B on an iPad 7th gen: about 1 ms (21 -> 20 ms p50,
+ * docs/performance.md); an earlier estimate of about 3 ms came from readings taken at different scene positions
+ * and was wrong. The remaining filter cost is the bloom's own extract + blur passes.
  *
  * The maths is identical to pixi-filters' (the CRT shader reads its input once at the pixel's own coordinate;
  * `curvature` only changes the scanline phase, it does not resample), so the CRT operations are applied to the

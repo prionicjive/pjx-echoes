@@ -1,5 +1,4 @@
 import { BloomCrtFilter } from './BloomCrtFilter.ts';
-import { LegacyFilterChain } from '../dev/LegacyFilterChain.ts';
 import { FiltersConfig } from '../config/FiltersConfig';
 import type { SkinPreset } from '../config/SkinsConfig';
 import * as PIXI from 'pixi.js';
@@ -67,7 +66,6 @@ export class World {
     private transparentBgRect!: PIXI.Graphics;
 
     private postFx!: BloomCrtFilter;
-    private legacyFx: LegacyFilterChain | null = null; // `?perf` "Fx split" A/B only
     
     // Player view mode masking containers (owned here; passed to MaskingSystem/LightRenderPipeline)
     private entityContainerGroup!: PIXI.Container;
@@ -441,12 +439,6 @@ export class World {
         const bloomOn = bloom.enabled && (this.perf?.bloomOn ?? true);
         const crtOn = enabled && (this.perf?.crtOn ?? true);
 
-        if (this.perf && !this.perf.mergedFx) {
-            this.legacyFx ??= new LegacyFilterChain();
-            this.worldContainer.filters = this.legacyFx.configure(bloom, crtParams, bloomOn, crtOn);
-            return;
-        }
-
         const fx = this.postFx;
         fx.bloomEnabled = bloomOn;
         fx.crtEnabled = crtOn;
@@ -725,8 +717,7 @@ export class World {
         perf?.lap(PerfStage.LidarRender);
 
         // Re-seed the CRT noise every frame
-        if (this.perf && !this.perf.mergedFx) this.legacyFx?.reseed();
-        else if (this.postFx.crtEnabled) this.postFx.seed = Math.random();
+        if (this.postFx.crtEnabled) this.postFx.seed = Math.random();
 
         // Update debug text
         if (Config.Debug.showDebugText) {

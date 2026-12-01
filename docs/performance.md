@@ -100,7 +100,6 @@ Measurement only: it changes nothing about how the game runs. Open `/?perf` on a
 - **Level build.** Last build total and its buckets (`map+place`, `contours`, `physics`, `visuals`), plus the last full detach + attach (`reset`). Windows are cleared after each build, so percentiles describe the new cave.
 - **A/B toggles.**
   - `Bloom` / `CRT`: switch that half of the merged `BloomCrtFilter` off (bloom off skips its extract and blur passes); skin cycling cannot undo them. With both off the whole filter pass is skipped. Filter `resolution` stays 1.
-  - `Fx merged` / `Fx split`: `merged` is the shipped single-pass filter; `split` builds the original two-filter chain (`LegacyFilterChain`, lazily, `?perf` only) so the two can be A/B'd on a real device in the same session. Delete `LegacyFilterChain` and this toggle once the merged filter is confirmed on device.
   - `Lights`: skips the light update and lightmap render entirely and hides the lightmap sprite.
   - `Lightmap 1.00x -> 0.75x -> 0.50x`: the lightmap `RenderTexture` is recreated at that fraction of the viewport (via `World.onResize`'s own path, so window resizes keep it) and `LightRenderPipeline.setLightmapScale()` draws the lights at zoom * scale; the sprite stays viewport-sized and is upscaled. At 1.00x nothing differs from normal play.
 - **Recording a baseline.** Use Depth 6, debug text off, and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
@@ -180,6 +179,33 @@ What the numbers say:
 5. **Level builds are slower on the iPad** (132 ms at Depth 1, 227 ms at Depth 6; 47 to 129 ms on the phone). They are hidden behind the transition card, so this is a note, not a problem.
 6. **Missing:** a usable iPad reading with the Sentry map reveal active (the one taken was frozen right after the level build, so every timing was zero), and any iPad reading with filters or lights toggled.
 
+### iPad toggle readings and the merged Bloom + CRT filter
+
+iPad 7th gen, Chrome for iOS, Depth 6, fresh cave, zoom 1.0 (whole-millisecond timers, 60 Hz display, so 17 ms is the vsync floor). Each row is a separate reading with the player standing in a slightly different place, so the number of lights drawn differs (10 to 19) and moves the frame by 1 to 2 ms; treat differences under about 2 ms as noise.
+
+| Setup | frame p50 / p95 / max | unacct** | draws | lights drawn |
+|---|---|---|---|---|
+| Bloom + CRT + Lights ON (two-filter chain) | 24 / 26 / 29 | 14 | 66 | 19 |
+| Bloom OFF only | 18 / 22 / 26 | 9 | 60 | 18 |
+| CRT OFF only | 20 / 23 / 31 | 12 | 59 | 16 |
+| Bloom OFF + CRT OFF | 17 / 18 / 22 | 9 | 52 | 16 |
+| Lights OFF (filters ON) | 18 / 20 / 22 | 12 | 10 | 0 |
+| Bloom OFF, lightmap 0.50x | 21 / 25 / 31 | 13 | 60 | 16 |
+
+**Merged filter, same-session A/B** (both ON, Lights ON, same cave and spot):
+
+| | frame p50 / p95 / max | unacct** | draws |
+|---|---|---|---|
+| Two-filter chain (old) | 21 / 25 / 32 (48 fps) | 14 / 16 / 19 | 42 |
+| `BloomCrtFilter` (new, shipped) | 20 / 24 / 37 (50 fps) | 14 / 16 / 28 | 41 |
+
+What this says:
+1. **The merge is worth about 1 ms (about 5%)**, at the edge of what the timers resolve. It removes the CRT's own full-resolution pass and is pixel-identical to the old chain (max 1/255 difference, all five skins), so it stays. The earlier idea that the two-filter chain had about 3 ms of extra structural overhead was wrong: that gap came from comparing readings at different scene positions (19 lights drawn against 10 to 16).
+2. **Bloom is the remaining filter cost** (about 3 ms on the iPad: Bloom OFF only 18 ms against both-off 17 ms in the same cave position; its extract, four blur passes and combine are full-resolution passes at 810x954), CRT about 1 ms, now folded into the combine pass.
+3. **Lights are about 4 ms of CPU plus a couple of ms of GPU**; Lights OFF removes about 56 draw calls but only about 2 ms of non-CPU time.
+4. **Lightmap 0.50x is no faster** (21 ms against 18 ms for the same setup at 1.00x). It stays rejected.
+5. **The iPad is now at about 50 fps with p95 24 ms in a fresh cave** and with 8,000 retained glows (23 ms before the merge). Reaching a locked 60 would need roughly 3 ms more, and the only remaining lever that costs nothing visible is the bloom's blur resolution (computing the glow at reduced resolution in its own layer, never as a world filter: lowering a world filter's resolution softens the entire world). That needs a side-by-side visual check first and is not built.
+
 ### T12 / T13 go / no-go
 
 | Ticket | Call | Why |
@@ -188,7 +214,7 @@ What the numbers say:
 | T13 lightmap scale | **No-go** | No measurable gain, visibly softer. The `?perf` toggle can stay as a diagnostic. |
 | T13 particle tuning | **No-go** | `particles` is 0.8 to 1.2 ms (about 6% of the frame). |
 | LIDAR glow rendering | **Done** (retained chunks) | Phone back to 60 fps with about 8,800 glows; iPad about halved. Remaining question is the `render*` cost with many glows (finding 2 above). |
-| **New: iPad GPU-bound work (Bloom, CRT, lightmap, composite)** | **Next: measure first** | Frame time is about 23 ms regardless of scene. Take the filter and Lights toggles on the iPad (Copy button), then choose fidelity-preserving savings (fewer or cheaper Bloom passes, not a blurry lightmap) for whatever dominates. |
+| iPad GPU-bound work (Bloom, CRT, lightmap, composite) | **Measured; merge done** | Bloom + CRT merged into one pass (about 1 ms). Remaining filter cost is the bloom's full-resolution blur (about 3 ms). Next lever, only if wanted: bloom glow at reduced resolution in its own layer (needs a visual A/B). |
 
 ### Known issues found while measuring
 

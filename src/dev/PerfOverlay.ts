@@ -103,8 +103,6 @@ export class PerfOverlay {
     bloomOn = true;
     crtOn = true;
     lightsOn = true;
-    /** true = the shipped single Bloom+CRT filter; false = the original two-filter chain (lazily built by World). */
-    mergedFx = true;
     lightmapScale = 1;
 
     private readonly stats: RollingStats[];
@@ -283,7 +281,6 @@ export class PerfOverlay {
         this.controls.append(
             this.button(() => `Bloom ${this.bloomOn ? 'ON' : 'OFF'}`, () => { this.bloomOn = !this.bloomOn; this.onToggle('filters'); }),
             this.button(() => `CRT ${this.crtOn ? 'ON' : 'OFF'}`, () => { this.crtOn = !this.crtOn; this.onToggle('filters'); }),
-            this.button(() => `Fx ${this.mergedFx ? 'merged' : 'split'}`, () => { this.mergedFx = !this.mergedFx; this.onToggle('filters'); }),
             this.button(() => `Lights ${this.lightsOn ? 'ON' : 'OFF'}`, () => { this.lightsOn = !this.lightsOn; this.onToggle('lights'); }),
             this.button(() => `Lightmap ${this.lightmapScale.toFixed(2)}x`, () => {
                 const i = LIGHTMAP_SCALES.indexOf(this.lightmapScale);

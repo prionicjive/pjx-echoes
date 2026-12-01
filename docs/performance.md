@@ -99,8 +99,62 @@ Measurement only: it changes nothing about how the game runs. Open `/?perf` on a
 - **Counters.** Lights drawn / culled / total, LIDAR glow segments and points, particle sprites alive vs preallocated, active and pooled effects, entity count.
 - **Level build.** Last build total and its buckets (`map+place`, `contours`, `physics`, `visuals`), plus the last full detach + attach (`reset`). Windows are cleared after each build, so percentiles describe the new cave.
 - **A/B toggles.**
-  - `Bloom` / `CRT`: enable flags only; skin cycling cannot undo them. Both off skips the whole filter pass. Filter `resolution` stays 1.
+  - `Bloom` / `CRT`: enable flags only; skin cycling cannot undo them. Both off skips the whole filter pass. Filter `resolution` stays 1. **Only "both on" and "both off" are trustworthy for now:** PIXI applies every filter in the chain whatever its `enabled` flag, and only skips the pass when all are disabled (see Known issues below).
   - `Lights`: skips the light update and lightmap render entirely and hides the lightmap sprite.
   - `Lightmap 1.00x -> 0.75x -> 0.50x`: the lightmap `RenderTexture` is recreated at that fraction of the viewport (via `World.onResize`'s own path, so window resizes keep it) and `LightRenderPipeline.setLightmapScale()` draws the lights at zoom * scale; the sprite stays viewport-sized and is upscaled. At 1.00x nothing differs from normal play.
 - **Recording a baseline.** Use Depth 6, debug text off, and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
 - The always-on clock reads inside `LightRenderPipeline` and `MaskingSystem` (raycast, lightmap render, mask time) predate the overlay and are reused, not duplicated.
+
+## Depth 6 baselines (2026-12-01)
+
+Production preview build, default skin (Bloom + CRT both on), Depth 6, debug text off, windows reset and settled about 5 s per reading. Times are `p50` ms unless marked; `frame` is `p50 / p95 / max`. The tablet has not been measured yet; the phone below is the weakest device so far.
+
+**Phone** (411x809, 60 Hz, vsync-locked: `frame` can never go below 16.6, so read `unacct**` as spare time).
+
+| # | Setup | frame | lights (raycast / lightmap) | lidar rnd | render* | unacct** | draws | lights drawn / culled / total |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Fresh, zoom 0.62 | 16.6 / 17.9 / 18.9 | 5.0 (2.5 / 2.6) | 0.0 | 2.0 | 8.1 | 84 | 23 / 8 / 36 |
+| 2 | Fresh, zoom 1.0 | 16.7 / 17.2 / 18.0 | 4.2 (2.1 / 1.9) | 0.0 | 2.4 | 8.3 | 36 | 8 / 17 / 36 |
+| 3 | Fresh, zoom 2.0 | 16.6 / 17.8 / 18.3 | 2.8 (1.1 / 1.7) | 0.0 | 2.0 | 9.8 | 27 | 6 / 15 / 35 |
+| 4 | Lights OFF, zoom 1.0 | 16.6 / 18.1 / 19.0 | 0.1 | 0.0 | 1.4 | 13.6 | 10 | 0 / 17 / 34 |
+| 5 | Lightmap 0.75x, zoom 1.0 | 16.6 / 17.4 / 18.8 | 1.9 (0.9 / 1.0) | 0.0 | 1.5 | 11.7 | 30 | 6 / 14 / 33 |
+| 6 | Lightmap 0.50x, zoom 1.0 | 16.6 / 17.2 / 18.0 | 3.3 (1.5 / 1.9) | 0.0 | 2.4 | 9.0 | 33 | 7 / 13 / 32 |
+| 7 | **After 20 LIDAR pulses**, zoom 1.0 | **32.2 / 46.4 / 53.0** | 0.9 (0.4 / 0.5) | **11.4** (p95 18.9, max 28.9) | **17.7** (p95 23.6) | 0.6 | 28 | 5 / 14 / 31 |
+
+Reading 7 had 10139 glow segments / 20278 points alive. Other rows: `particles` 0.8 to 1.2, `physics` 0.4 to 0.5, everything else 0.1 or less. Level build on the phone: 92 to 122 ms (reset 103 ms), hidden behind the transition. Values in readings 6 and 7 were read off screenshots by OCR; the conclusions do not depend on the last digit.
+
+**Desktop** (238 fps: the display / compositor caps it even with `--disable-frame-rate-limit --disable-gpu-vsync`, so `frame` stays 4.2 and only CPU stages are comparable).
+
+| Setup | viewport | lights (raycast / lightmap) | render* | draws | lights drawn / culled / total |
+|---|---|---|---|---|---|
+| Fresh, zoom 0.6 | 2227x1302 | 1.7 (0.8 / 0.8) | 0.3 | 117 | 34 / 0 / 36 |
+| Lights OFF, zoom 1.0 | 1524x1302 | 0.0 | 0.4 | 10 | 0 / 4 / 36 |
+| Lightmap 0.50x, zoom 1.0 | 1524x1302 | 1.7 (0.8 / 0.9) | 0.4 | 117 | 35 / 0 / 36 |
+| Earlier seed: zoom 0.6 / 0.94 / 2.0 | 1524x1302 | 1.2 / 1.0 / 0.5 | 0.2 to 0.3 | 101 / 98 / 41 | 30 / 30 / 11 drawn |
+
+Total CPU per frame on desktop is about 2 ms of a 4.2 ms frame. LIDAR after 20 pulses was not measured on desktop.
+
+**Leak check** (dev build, 10 resets): `textures` 16, `gfxCtx` 3, `tweens` 0 and `orphans` 0 stayed flat. `spriteCache` climbed 1, 19, 40, 40 and then jumped to about 173 at reset 5, where it stayed (163 to 177) through reset 10 while `pooled` levelled off at 24 to 26. That is the particle pools warming to their caps (by design), not a leak, but it tripped the "rising across 5 resets" warning once at reset 5. Cycling the Lightmap button left `textures` flat (the old `RenderTexture` is destroyed on each change).
+
+### Findings
+
+1. **A fresh cave is not a bottleneck.** The phone holds a locked 60 fps at every zoom: `p95` 17.2 to 18.1 ms, `max` under 19 ms, with 8 to 10 ms of each frame spare (`unacct**`).
+2. **Lights are the largest CPU stage** (2.8 to 5.0 ms depending on zoom and lights in view; about 5 ms including their share of `render*`; Lights OFF takes `draws` from 36 to 10). They are still not what limits the frame.
+3. **Lightmap scale does nothing measurable and looks worse.** `frame` is unchanged at 0.75x and 0.50x; the `lights` numbers move with how many lights are in view (6, 7 and 8 drawn), not with the scale (0.75x came out cheapest, 0.50x dearer). The render-target size only changes GPU fill, which is hidden under vsync. It is visibly softer on the phone, so the opaque walls (hypothesis H3) do not hide the difference there. Desktop and CPU timings show no change either.
+4. **LIDAR glow is the real problem.** After 20 pulses the phone drops to about 31 fps and is CPU-bound (`unacct**` 0.6): `lidar rnd` 11.4 ms plus `render*` 17.7 ms (up from 2.4). `LidarConfig.glowDuration` is 0 (glows never expire), so every pulse adds about 500 segments forever, and `LidarManager.render` clears one Graphics and re-strokes every segment every frame (one Graphics stroke per sub-segment). Cost grows linearly with pulses fired: roughly 2.6 ms of extra CPU per 1000 segments on this phone, so a 60 fps budget runs out at roughly 3000 segments, about 6 pulses (extrapolated from one data point, not measured).
+
+### T12 / T13 go / no-go
+
+| Ticket | Call | Why |
+|---|---|---|
+| T12 `PIXI.Mesh` lights | **No-go for now** | Would claw back part of about 5 ms in caves that already hold 60 fps with 8+ ms spare. Revisit only if the tablet or a weaker phone misses 60 fps in a fresh cave. |
+| T13 lightmap scale | **No-go** | No measurable gain, visibly softer. The `?perf` toggle can stay as a diagnostic. |
+| T13 particle tuning | **No-go** | `particles` is 0.8 to 1.2 ms (about 6% of the frame). |
+| **New: LIDAR glow rendering** | **Go, top priority** | The only measured failure. Stop re-stroking thousands of constant-alpha segments per frame (for example append each glow once to retained geometry and only rebuild when one fades). Acceptance: 20 pulses at Depth 6 on this phone keeps `frame` p95 under 18 ms. |
+
+### Known issues found while measuring
+
+- **PIXI ignores per-filter `enabled`.** In the PIXI version in use, the filter system applies every filter in `worldContainer.filters` and only uses `enabled` to skip the whole pass when all are off. Consequences: the overlay's Bloom-only and CRT-only toggles do not work; a skin with `crt.enabled: false` still gets the CRT look (so `World.applyFilterPreset`'s comment is wrong). Fix is a separate PR (build the chain from enabled filters, review every skin before and after, check the Depth 1 OG image), then re-measure the Bloom / CRT deltas.
+- **Map-reveal artifacts on phones.** Lines radiating from the top-left corner when a Sentry map reveal fires; reproduces without `?perf`, does not happen on desktop. A game bug, not the profiler. Not investigated.
+- **Leak-check false positive during warm-up.** The drift warning fired once at reset 5 while the particle pools were still filling. It could ignore `spriteCache` while `pooled` is still rising.
+- **Tablet baseline is missing.** Phone and desktop are recorded; add a tablet table when one is measured.

@@ -126,7 +126,10 @@ export class PerfOverlay {
     private frozen = false;
     private collapsed = false;
     private readonly panel: HTMLDivElement;
+    /** Timing table (left column). */
     private readonly text: HTMLPreElement;
+    /** Counters and level-build lines (right column, above the buttons). */
+    private readonly counters: HTMLPreElement;
     private readonly controls: HTMLDivElement;
 
     private constructor(
@@ -142,6 +145,7 @@ export class PerfOverlay {
 
         this.panel = document.createElement('div');
         this.text = document.createElement('pre');
+        this.counters = document.createElement('pre');
         this.controls = document.createElement('div');
         this.buildPanel();
         setInterval(() => this.refresh(), REFRESH_MS);
@@ -249,16 +253,25 @@ export class PerfOverlay {
     private buildPanel(): void {
         const panel = this.panel;
         panel.id = 'perf-overlay';
+        // Two columns (timings | counters + buttons) that wrap on narrow screens, so a short landscape phone fits
+        // the whole readout side by side and a portrait one stacks it. Capped to the dynamic viewport (browser
+        // chrome included) and kept inside the safe areas, so the buttons can never be pushed off-screen.
         Object.assign(panel.style, {
-            position: 'fixed', left: '4px', bottom: '4px', zIndex: '1200', maxWidth: '96vw',
+            position: 'fixed', zIndex: '1200', maxWidth: '98vw', boxSizing: 'border-box',
+            left: 'max(4px, env(safe-area-inset-left))', bottom: 'max(4px, env(safe-area-inset-bottom))',
+            maxHeight: 'calc(100vh - 8px)',
+            display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '4px', overflow: 'hidden',
             pointerEvents: 'none', // only the buttons take input, so the canvas stays playable underneath
             font: '11px/1.25 ui-monospace, Menlo, Consolas, monospace', color: '#d8ffd8',
         });
+        panel.style.maxHeight = 'calc(100dvh - 8px - env(safe-area-inset-bottom))'; // ignored where dvh is unsupported
 
-        Object.assign(this.text.style, {
-            margin: '0 0 4px', padding: '4px 6px', background: 'rgba(0,0,0,0.72)', borderRadius: '4px',
-            whiteSpace: 'pre', overflow: 'hidden', font: 'inherit',
-        });
+        for (const pre of [this.text, this.counters]) {
+            Object.assign(pre.style, {
+                margin: '0', padding: '4px 6px', background: 'rgba(0,0,0,0.72)', borderRadius: '4px',
+                whiteSpace: 'pre', overflow: 'hidden', font: 'inherit',
+            });
+        }
 
         Object.assign(this.controls.style, { display: 'flex', flexWrap: 'wrap', gap: '4px', maxWidth: '340px' });
 
@@ -275,11 +288,14 @@ export class PerfOverlay {
             this.button(() => 'Reset', () => { this.resetWindows(); this.refresh(true); }),
             this.button(() => (this.collapsed ? 'Show' : 'Hide'), () => {
                 this.collapsed = !this.collapsed;
-                this.text.style.display = this.collapsed ? 'none' : 'block';
+                this.text.style.display = this.counters.style.display = this.collapsed ? 'none' : 'block';
             }),
         );
 
-        panel.append(this.text, this.controls);
+        const right = document.createElement('div');
+        Object.assign(right.style, { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' });
+        right.append(this.counters, this.controls);
+        panel.append(this.text, right);
         document.body.appendChild(panel);
         // No refresh here: World is still mid-construction, so its sample callback isn't safe yet. The interval fills it.
     }
@@ -311,6 +327,7 @@ export class PerfOverlay {
         const num = (v: number, digits: number, width = 6) => v.toFixed(digits).padStart(width);
         const frameP50 = st[PerfStage.Frame].p50();
         const lines: string[] = [];
+        const extra: string[] = [];
 
         lines.push(`${frameP50 > 0 ? (1000 / frameP50).toFixed(0) : '--'} fps  zoom ${s.zoom.toFixed(2)}  ${s.viewWidth}x${s.viewHeight}`);
         lines.push(`${s.levelLabel}  window ${WINDOW_FRAMES}f${this.frozen ? '  FROZEN' : ''}`);
@@ -324,15 +341,16 @@ export class PerfOverlay {
             const digits = unit === 'ms' ? 1 : 0;
             lines.push(`${label.padEnd(10)}${num(st[stage].p50(), digits)}${num(st[stage].p95(), digits)}${num(st[stage].max(), digits)}`);
         }
-        lines.push(`lights ${s.lightsDrawn} drawn / ${s.lightsCulled} culled / ${s.lightsTotal} total`);
-        lines.push(`lidar glow ${s.glowSegments} segs, ${s.glowPoints} pts`);
-        lines.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} sprites`);
-        lines.push(`effects ${s.effectsActive} active / ${s.effectsPooled} pooled  ents ${s.entities}`);
+        extra.push(`lights ${s.lightsDrawn} drawn / ${s.lightsCulled} culled / ${s.lightsTotal} total`);
+        extra.push(`lidar glow ${s.glowSegments} segs, ${s.glowPoints} pts`);
+        extra.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} sprites`);
+        extra.push(`effects ${s.effectsActive} active / ${s.effectsPooled} pooled  ents ${s.entities}`);
         const b = this.buildMs;
-        lines.push(`build ${this.buildTotalMs.toFixed(1)} ms (reset ${this.resetTotalMs.toFixed(1)})`);
-        lines.push(` map+place ${b[BuildPhase.Map].toFixed(1)}  contours ${b[BuildPhase.Contours].toFixed(1)}`);
-        lines.push(` physics ${b[BuildPhase.Physics].toFixed(1)}  visuals ${b[BuildPhase.Visuals].toFixed(1)}`);
-        lines.push('* CPU submit only  ** frame - CPU = GPU/vsync wait');
+        extra.push(`build ${this.buildTotalMs.toFixed(1)} ms (reset ${this.resetTotalMs.toFixed(1)})`);
+        extra.push(` map+place ${b[BuildPhase.Map].toFixed(1)}  contours ${b[BuildPhase.Contours].toFixed(1)}`);
+        extra.push(` physics ${b[BuildPhase.Physics].toFixed(1)}  visuals ${b[BuildPhase.Visuals].toFixed(1)}`);
+        extra.push('* CPU submit only  ** frame - CPU = GPU/vsync wait');
         this.text.textContent = lines.join('\n');
+        this.counters.textContent = extra.join('\n');
     }
 }

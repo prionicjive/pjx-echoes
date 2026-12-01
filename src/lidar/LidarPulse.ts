@@ -3,7 +3,7 @@ import { Config } from '../config/Config';
 import { LidarConfig } from '../config/LidarConfig';
 import { CollisionUtils } from '../utils/CollisionUtils';
 import { ColorUtils } from '../utils/ColorUtils';
-import { LightUtils } from '../utils/LightUtils';
+import { getRayDirections } from '../utils/LightPolygon';
 import { Point, Segment } from '../utils/types';
 import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
 import { EdgeGlowSegment } from './EdgeGlowSegment';
@@ -65,7 +65,7 @@ export class LidarPulse {
             nearbyEdges
         );
 
-        const dirs = LightUtils.getRayDirections(numRays);
+        const dirs = getRayDirections(numRays);
         const results: RayHit[] = [];
 
         for (let i = 0; i < numRays; i++) {

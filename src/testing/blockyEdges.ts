@@ -1,6 +1,5 @@
 // Blocky (tile-aligned, run-merged) wall edges. The game now builds rounded contours (CaveContourUtils);
 // this older geometry survives only as a reference for tests and test helpers (docs/performance.md).
-import * as planck from 'planck';
 import type { Segment } from '../utils/types';
 
 function createMergedHorizontalEdgesFromTilemap(tileMap: number[][], tileSize = 1) {
@@ -34,8 +33,8 @@ function createMergedHorizontalEdgesFromTilemap(tileMap: number[][], tileSize = 
 
             if (shouldEnd && startX !== null) {
                 edgeSegments.push({
-                    a: new planck.Vec2(startX * tileSize, y * tileSize),
-                    b: new planck.Vec2(x * tileSize, y * tileSize)
+                    a: { x: startX * tileSize, y: y * tileSize },
+                    b: { x: x * tileSize, y: y * tileSize }
                 });
                 startX = null;
             }
@@ -70,8 +69,8 @@ function createMergedVerticalEdgesFromTilemap(tileMap: number[][], tileSize = 1)
 
             if (shouldEnd && startY !== null) {
                 edgeSegments.push({
-                    a: new planck.Vec2(x * tileSize, startY * tileSize),
-                    b: new planck.Vec2(x * tileSize, y * tileSize)
+                    a: { x: x * tileSize, y: startY * tileSize },
+                    b: { x: x * tileSize, y: y * tileSize }
                 });
                 startY = null;
             }

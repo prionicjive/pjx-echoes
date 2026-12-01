@@ -44,6 +44,22 @@ export function findClosestIntersection(
 }
 
 /**
+ * Brute-force closest hit over every segment (reference for `SpatialGrid.raycast`): same `raySegmentT`
+ * test and the same contract, so `t` must match bit for bit and exact ties go to the lowest index.
+ * @returns `{ t, index }`, or null when nothing is hit within `maxT`.
+ */
+export function bruteForceRaycast(
+    ox: number, oy: number, dx: number, dy: number, maxT: number, segments: Segment[],
+): { t: number; index: number } | null {
+    let bestT = maxT, bestIndex = -1;
+    segments.forEach((s, i) => {
+        const t = CollisionUtils.raySegmentT(ox, oy, dx, dy, s.a.x, s.a.y, s.b.x, s.b.y, bestT);
+        if (t >= 0 && (bestIndex < 0 || t < bestT)) { bestT = t; bestIndex = i; } // index order: first wins ties
+    });
+    return bestIndex < 0 ? null : { t: bestT, index: bestIndex };
+}
+
+/**
  * Tests whether a point lies inside a polygon using the ray-casting algorithm.
  * @param point The point to test (world meters).
  * @param polygon Ordered array of polygon vertices (world meters).

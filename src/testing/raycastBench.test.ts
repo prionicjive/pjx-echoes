@@ -4,16 +4,19 @@
 //   blocky  = new zero-alloc raycast, blocky edges, linear AABB filter
 //   rounded = new zero-alloc raycast, rounded contour edges, linear AABB filter (no grid)
 //   grid    = new zero-alloc raycast, rounded contour edges, SpatialGrid
+// plus rays/ms for single closest-hit rays (LIDAR-shaped 25 m, feeler-shaped 3 m):
+//   gather + linear = gatherNearbySegments + raySegmentT over the result (LidarPulse today)
+//   grid.raycast    = SpatialGrid.raycast cell walk with early exit
 // Desktop Node numbers: use for relative comparison, not absolute tablet timings.
 import { describe, expect, it } from 'vitest';
 import { buildCave } from './caves';
 import { buildCaveContours } from '../utils/CaveContourUtils';
-import { toPlanckSegments } from '../utils/ContourAdapters';
 import { Config } from '../config/Config';
 import { LightsConfig } from '../config/LightsConfig';
 import { findClosestIntersection } from './rayReference';
-import { LightUtils } from '../utils/LightUtils';
-import { createLightCollisionData, gatherNearbySegments, type LightCollisionData } from '../utils/SpatialGrid';
+import { buildLightPolygon, getRayDirections } from '../utils/LightPolygon';
+import { CollisionUtils } from '../utils/CollisionUtils';
+import { createLightCollisionData, gatherNearbySegments, type GridRayHit, type LightCollisionData } from '../utils/SpatialGrid';
 import { isLightInView } from '../light/LightCulling';
 import type { Point, Segment } from '../utils/types';
 
@@ -33,7 +36,7 @@ function legacyPolygon(point: Point, segments: Segment[], numRays: number, radiu
 
 describe.skipIf(!process.env.BENCH)('raycast benchmark (Depth 6)', () => {
     const { map, edges: blocky, skeleton } = buildCave(SEED, DEPTH);
-    const rounded = toPlanckSegments(buildCaveContours(map, { tileSize: 1, ...Config.Contour }).edges);
+    const rounded = buildCaveContours(map, { tileSize: 1, ...Config.Contour }).edges;
     const lights = [
         { cfg: LightsConfig.PlayerLight, pos: skeleton.playerSpawnPosition },
         ...skeleton.sentryPositions.map(pos => ({ cfg: LightsConfig.SentryLight, pos })),
@@ -61,7 +64,7 @@ describe.skipIf(!process.env.BENCH)('raycast benchmark (Depth 6)', () => {
                 const bounds = { minX: x - r, maxX: x + r, minY: y - r, maxY: y + r };
                 const n = gatherNearbySegments(data, bounds, scratch);
                 if (mode === 'legacy') sink += legacyPolygon({ x, y }, scratch.slice(0, n), l.cfg!.numRays, r).length;
-                else sink += LightUtils.buildLightPolygon(x, y, scratch, n, l.cfg!.numRays, r, bufs[i]);
+                else sink += buildLightPolygon(x, y, scratch, n, l.cfg!.numRays, r, bufs[i]);
                 segSum += n; calls++;
             });
         }
@@ -86,6 +89,62 @@ describe.skipIf(!process.env.BENCH)('raycast benchmark (Depth 6)', () => {
         pass(); // JIT warm pass; report the second
         const rows = pass();
         console.log(`\nDepth ${DEPTH}: ${lights.length} dynamic lights, ${blocky.length} blocky segs, ${rounded.length} rounded segs, ${FRAMES} frames`);
+        console.table(rows);
+    }, 120_000);
+
+    it('reports rays/ms for single closest-hit rays (gather + linear vs grid.raycast)', () => {
+        const data = createLightCollisionData(rounded);
+        const grid = data.grid!;
+        const origins = [skeleton.playerSpawnPosition, ...skeleton.sentryPositions].map(p => ({ x: p.x + 0.5, y: p.y + 0.5 }));
+        const NUM_RAYS = 360;
+        const dirs = getRayDirections(NUM_RAYS);
+        const scratch: typeof rounded = [];
+        const hit: GridRayHit = { t: 0, index: 0 };
+
+        // Same closest hit both ways; returns a checksum so the JIT can't drop the work.
+        function linear(maxR: number): number {
+            let sum = 0;
+            for (const o of origins) {
+                const n = gatherNearbySegments(data, { minX: o.x - maxR, maxX: o.x + maxR, minY: o.y - maxR, maxY: o.y + maxR }, scratch);
+                for (let i = 0; i < NUM_RAYS; i++) {
+                    let best = maxR;
+                    for (let s = 0; s < n; s++) {
+                        const g = scratch[s];
+                        const t = CollisionUtils.raySegmentT(o.x, o.y, dirs[i * 2], dirs[i * 2 + 1], g.a.x, g.a.y, g.b.x, g.b.y, best);
+                        if (t >= 0 && t < best) best = t;
+                    }
+                    sum += best;
+                }
+            }
+            return sum;
+        }
+        function cast(maxR: number): number {
+            let sum = 0;
+            for (const o of origins) {
+                for (let i = 0; i < NUM_RAYS; i++) sum += grid.raycast(o.x, o.y, dirs[i * 2], dirs[i * 2 + 1], maxR, hit) ? hit.t : maxR;
+            }
+            return sum;
+        }
+        function time(fn: (r: number) => number, maxR: number) {
+            for (let k = 0; k < 5; k++) fn(maxR); // warm-up
+            const reps = 40;
+            let sink = 0;
+            const t0 = performance.now();
+            for (let k = 0; k < reps; k++) sink += fn(maxR);
+            const ms = performance.now() - t0;
+            return { raysPerMs: Math.round((reps * origins.length * NUM_RAYS) / ms), sink: sink / reps };
+        }
+
+        const rows = [25, 3].flatMap(maxR => {
+            const a = time(linear, maxR), b = time(cast, maxR);
+            expect(b.sink).toBeCloseTo(a.sink, 6);
+            return [
+                { label: `${maxR} m gather + linear`, raysPerMs: a.raysPerMs },
+                { label: `${maxR} m grid.raycast`, raysPerMs: b.raysPerMs },
+            ];
+        });
+        console.log(`
+Depth ${DEPTH}: ${origins.length} origins x ${NUM_RAYS} rays, ${rounded.length} rounded segs`);
         console.table(rows);
     }, 120_000);
 });

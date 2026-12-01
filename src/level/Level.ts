@@ -28,7 +28,6 @@ import { PhysicsManager } from '../physics/PhysicsManager';
 import { ExitGroup } from './ExitGroup';
 import { LidarManager } from '../lidar/LidarManager';
 import type { ContourGeometry } from '../utils/CaveContourUtils';
-import { toPlanckSegments } from '../utils/ContourAdapters';
 import { LightCollisionData, createLightCollisionData } from '../utils/SpatialGrid';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { ColorUtils } from '../utils/ColorUtils';
@@ -84,7 +83,7 @@ export class Level implements LevelContext {
     ) {
         // Store LevelContext related things
         this.contours = options.contours;
-        this.lightCollision = createLightCollisionData(toPlanckSegments(options.contours.edges));
+        this.lightCollision = createLightCollisionData(options.contours.edges);
         this.physicsWorld = options.physicsWorld;
         this.physicsManager = options.physicsManager;
         this.lidarManager = options.lidarManager;

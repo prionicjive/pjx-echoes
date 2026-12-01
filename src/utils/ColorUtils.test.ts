@@ -17,17 +17,6 @@ describe('ColorUtils', () => {
         expect(lum(ColorUtils.lighten(0x448aff, 0.3))).toBeGreaterThan(lum(0x448aff));
         expect(lum(ColorUtils.darken(0x448aff, 0.3))).toBeLessThan(lum(0x448aff));
     });
-    it('getDistinctColors returns 16 fresh arrays', () => {
-        const a = ColorUtils.getDistinctColors();
-        expect(a).toHaveLength(16);
-        a.pop();
-        expect(ColorUtils.getDistinctColors()).toHaveLength(16);
-    });
-    it('getRandomColor respects brightness bounds (mocked RNG)', () => {
-        vi.spyOn(Math, 'random').mockReturnValue(0);
-        expect(ColorUtils.getRandomColor(0, 0.5)).toBe(0);
-        expect(ColorUtils.getRandomColor(1, 1)).toBe(0xffffff);
-    });
 
     describe('lerp', () => {
         it('returns the endpoints at t = 0 and t = 1', () => {

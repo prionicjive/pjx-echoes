@@ -7,7 +7,7 @@ import { PhysicsManager } from "../physics/PhysicsManager";
 import { Point } from "../utils/types";
 import { MapUtils } from "./MapUtils";
 import { ExitGroup } from '../level/ExitGroup';
-import { ColorUtils } from './ColorUtils';
+import { distinctColors, randomColor } from './ColorMath';
 import { LidarManager } from '../lidar/LidarManager';
 import { ProcGenLevelOptions } from '../config/ProcGenLevelsConfig';
 import { RandomGenerator } from './RandomGenerator';
@@ -63,7 +63,7 @@ export class LevelUtils {
         lidarManager: LidarManager,
         seed: string
     ) {
-        const { map, skeleton } = parseAsciiRoom(rows, ColorUtils.getDistinctColors()[Config.Practice.gateColorIndex]);
+        const { map, skeleton } = parseAsciiRoom(rows, distinctColors()[Config.Practice.gateColorIndex]);
         PerfOverlay.current?.markBuild(BuildPhase.Map);
 
         const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
@@ -163,7 +163,7 @@ export class LevelUtils {
         const exitGroups: ExitGroup[] = [];
         const exitPositions: Point[] = [];
         const allGatedAreas: Point[] = [];
-        const distinctColors = ColorUtils.getDistinctColors();
+        const palette = distinctColors();
 
         // Remove a tile from the available pool so nothing else spawns on it.
         const removePoint = (point: Point) => {
@@ -285,8 +285,8 @@ export class LevelUtils {
 
             if (!switchPos) continue;
 
-            const result = distinctColors.splice(rng.nextInt(distinctColors.length), 1);
-            const color = result.length > 0 ? result[0] : ColorUtils.getRandomColor();
+            const result = palette.splice(rng.nextInt(palette.length), 1);
+            const color = result.length > 0 ? result[0] : randomColor();
 
             exitGroups.push({
                 id: i,

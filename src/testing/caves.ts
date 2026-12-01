@@ -8,7 +8,7 @@ import { MapUtils } from '../utils/MapUtils';
 import { createMergedEdgesFromTilemap } from './blockyEdges';
 import { LevelUtils } from '../utils/LevelUtils';
 import { RandomGenerator } from '../utils/RandomGenerator';
-import { ColorUtils } from '../utils/ColorUtils';
+import { distinctColors } from '../utils/ColorMath';
 import type { Point } from '../utils/types';
 import { isSolid, type TileMap } from '../level/TileKind';
 
@@ -40,7 +40,7 @@ export function buildCaveUncached(seed: string, depth: number) {
 
 /** Practice room `index` (0-based) built the way the game builds it (production gate colour, rounded contours). */
 export function buildPracticeRoom(index: number) {
-    const { map, skeleton } = parseAsciiRoom(PracticeConfig.rooms[index].rows, ColorUtils.getDistinctColors()[PracticeConfig.gateColorIndex]);
+    const { map, skeleton } = parseAsciiRoom(PracticeConfig.rooms[index].rows, distinctColors()[PracticeConfig.gateColorIndex]);
     const openSpaces: string[] = [];
     map.forEach((row, y) => row.forEach((tile, x) => { if (!isSolid(tile)) openSpaces.push(`${x},${y}`); }));
     const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });

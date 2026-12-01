@@ -1,6 +1,6 @@
 # Rendering, camera & input
 
-Bloom/CRT, camera zoom and gamepad handling.
+Bloom/CRT, camera zoom, gamepad handling and the LIDAR pipeline (plus the contour overhaul's requirements).
 
 ## Bloom/CRT presets
 
@@ -55,3 +55,17 @@ Bloom/CRT, camera zoom and gamepad handling.
   - `InputManager.isStickSnapBack` opens a short window (`Gamepad.SnapBack` in `MovementConfig`) after a rapid drop toward center.
   - During it, opposite-direction readings below `maxMagnitude` are zeroed; a stronger push or window expiry resumes input.
   - Its state is reset in `clearState()`.
+
+## LIDAR
+
+- **Pipeline.** `LidarManager.fire()` creates a `LidarPulse`, whose constructor runs the pure scan once: `scanLidar()` (`lidar/LidarScan.ts`) casts 360 rays through `SpatialGrid.raycast` and returns per-ray `hitT` / `hitEdge` plus the glows (one per pair of neighbouring rays on the same wall edge, sorted by trigger radius). The pulse then only expands the wavefront, hands glows to the manager as the radius passes them (`drainNewGlows`) and draws the arc over the rays still open (`findOpenArcRuns()`). With `LidarConfig.glowDuration` 0 the manager strokes each glow once into retained chunks (`GlowChunkPacker`). Scan internals, the tie rule and benchmarks: `performance.md`.
+- **Behaviour pinned on purpose**, quirks included: the first and last groups are merged when they hit the same edge, even across rays that hit nothing (the glow then bridges that gap along the edge); an edge hit by a single ray gets a 10 cm glow; a wall exactly at `maxRadius` is not tagged. `LidarScan.golden.test.ts` fails on any change; update it only for an intended one.
+
+### Contour LIDAR overhaul (next: feat/contour-lidar-overhaul)
+
+Design requirements for the curve-aware rewrite. Not built yet; names below are descriptive, not code.
+
+- **Reveal state is covered intervals per contour piece.** For each piece (line or arc of a contour loop), keep a sorted, merged list of covered parameter intervals. A pulse adds coverage; nothing is stored per pulse, so memory and draw cost are bounded by the cave's pieces, not by how many times the player fires (today every pulse adds about 285 glows for the rest of the level).
+- **Mapping hits.** The scan already returns, per ray, the edge index (`hitEdge`) and distance (`hitT`). The contour output maps an edge to its piece (`pieces[edgePiece[e]]`, with `edgeStart` / `edgeCount` giving the hit's position along the piece's tessellation). Two neighbouring rays that hit the same piece cover the interval between their hits; whether coverage may bridge rays that hit nothing (today's wrap merge does) is a decision for the overhaul, not something to inherit by accident.
+- **Drawn into persistent Graphics.** Covered intervals are drawn into Graphics that persist across frames, and only pieces whose intervals changed are redrawn. Curves are traced as chords, never stroked PIXI arcs (CLAUDE.md gotcha). The wavefront still decides when coverage appears (trigger radius per covered stretch).
+- **Open questions for that branch:** per-interval colour (today each glow keeps the depth colour of the pulse that made it), how the result relates to the Sentry map reveal (same pieces, same trace path), and keeping the glow-ups visually identical to now unless the change is intended.

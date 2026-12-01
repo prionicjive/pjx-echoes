@@ -5,8 +5,11 @@
 //   rounded = new zero-alloc raycast, rounded contour edges, linear AABB filter (no grid)
 //   grid    = new zero-alloc raycast, rounded contour edges, SpatialGrid
 // plus rays/ms for single closest-hit rays (LIDAR-shaped 25 m, feeler-shaped 3 m):
-//   gather + linear = gatherNearbySegments + raySegmentT over the result (LidarPulse today)
+//   gather + linear = gatherNearbySegments + raySegmentT over the result (the original LidarPulse scan)
 //   grid.raycast    = SpatialGrid.raycast cell walk with early exit
+// plus ms per LIDAR pulse scan (360 rays to 25 m + glow grouping):
+//   original  = legacyLidarScan (frozen copy of the pre-LidarScan LidarPulse constructor)
+//   LidarScan = scanLidar (grid.raycast + edge-index grouping)
 // Desktop Node numbers: use for relative comparison, not absolute tablet timings.
 import { describe, expect, it } from 'vitest';
 import { buildCave } from './caves';
@@ -18,6 +21,8 @@ import { buildLightPolygon, getRayDirections } from '../utils/LightPolygon';
 import { CollisionUtils } from '../utils/CollisionUtils';
 import { createLightCollisionData, gatherNearbySegments, type GridRayHit, type LightCollisionData } from '../utils/SpatialGrid';
 import { isLightInView } from '../light/LightCulling';
+import { scanLidar } from '../lidar/LidarScan';
+import { legacyLidarScan } from './lidarReference';
 import type { Point, Segment } from '../utils/types';
 
 const SEED = 'bench-depth-6';
@@ -145,6 +150,36 @@ describe.skipIf(!process.env.BENCH)('raycast benchmark (Depth 6)', () => {
         });
         console.log(`
 Depth ${DEPTH}: ${origins.length} origins x ${NUM_RAYS} rays, ${rounded.length} rounded segs`);
+        console.table(rows);
+    }, 120_000);
+
+    it('reports ms per LIDAR pulse scan (original vs LidarScan)', () => {
+        const data = createLightCollisionData(rounded);
+        const origins = [skeleton.playerSpawnPosition, ...skeleton.sentryPositions].map(p => ({ x: p.x + 0.5, y: p.y + 0.5 }));
+        const legacy = (o: Point) => legacyLidarScan(o, data).glows.length;
+        const fast = (o: Point) => scanLidar(o.x, o.y, data).glows.length;
+        function time(fn: (o: Point) => number) {
+            for (let k = 0; k < 3; k++) for (const o of origins) fn(o); // warm-up
+            const reps = 10;
+            let glows = 0;
+            const t0 = performance.now();
+            for (let k = 0; k < reps; k++) for (const o of origins) glows += fn(o);
+            const ms = performance.now() - t0;
+            return { msPerPulse: ms / (reps * origins.length), glowsPerPulse: glows / (reps * origins.length) };
+        }
+        const rounds = 5;
+        const rows: { label: string; msPerPulse: number; glowsPerPulse: number }[] = [];
+        let a = { msPerPulse: 0, glowsPerPulse: 0 }, b = { msPerPulse: 0, glowsPerPulse: 0 };
+        for (let r = 0; r < rounds; r++) { // interleaved A/B, best of each
+            const ra = time(legacy), rb = time(fast);
+            if (r === 0 || ra.msPerPulse < a.msPerPulse) a = ra;
+            if (r === 0 || rb.msPerPulse < b.msPerPulse) b = rb;
+        }
+        expect(b.glowsPerPulse).toBe(a.glowsPerPulse);
+        rows.push({ label: 'original (gather + linear, segKey)', msPerPulse: +a.msPerPulse.toFixed(3), glowsPerPulse: a.glowsPerPulse });
+        rows.push({ label: 'LidarScan (grid.raycast, edge index)', msPerPulse: +b.msPerPulse.toFixed(3), glowsPerPulse: b.glowsPerPulse });
+        console.log(`
+Depth ${DEPTH}: ${origins.length} origins, ${rounded.length} rounded segs, best of ${rounds} interleaved rounds; speedup ${(a.msPerPulse / b.msPerPulse).toFixed(1)}x`);
         console.table(rows);
     }, 120_000);
 });

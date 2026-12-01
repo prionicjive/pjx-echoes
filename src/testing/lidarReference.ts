@@ -189,3 +189,34 @@ function buildEdgeGlowSegments(origin: Point, rayData: LegacyRayHit[]): LegacyGl
 
     return segments;
 }
+
+/** The old `LidarPulse.renderArc` run finder: runs of ray indices with `hitDistance >= radius`, wrap run first. */
+export function legacyArcRuns(rayData: { hitDistance: number }[], currentRadius: number): number[][] {
+    const numRays = rayData.length;
+    const runs: number[][] = [];
+    let currentRun: number[] | null = null;
+
+    for (let i = 0; i < numRays; i++) {
+        if (rayData[i].hitDistance >= currentRadius) {
+            if (!currentRun) currentRun = [];
+            currentRun.push(i);
+        } else {
+            if (currentRun) {
+                runs.push(currentRun);
+                currentRun = null;
+            }
+        }
+    }
+    if (currentRun) runs.push(currentRun);
+
+    // Handle wrap-around: merge last and first run if both start/end at edges
+    if (runs.length >= 2) {
+        const first = runs[0];
+        const last = runs[runs.length - 1];
+        if (first[0] === 0 && last[last.length - 1] === numRays - 1) {
+            runs[0] = [...last, ...first];
+            runs.pop();
+        }
+    }
+    return runs;
+}

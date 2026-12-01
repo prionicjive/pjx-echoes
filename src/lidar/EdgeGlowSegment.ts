@@ -1,12 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { LidarConfig } from '../config/LidarConfig';
 import { ColorUtils } from '../utils/ColorUtils';
-import { Point } from '../utils/types';
-
-export interface GlowPoint {
-    position: Point;   // world meters
-    color: number;     // hex color based on ray depth at this point
-}
+import type { GlowPoint } from './LidarScan';
 
 export class EdgeGlowSegment {
     readonly points: GlowPoint[];

@@ -23,6 +23,8 @@ export class LidarManager {
     private readonly packer = new GlowChunkPacker(LidarConfig.glowChunkSegments);
     private retainedGlows = 0;
     private retainedPoints = 0;
+    /** Reused per frame: glows the pulse activated this frame (retained mode). */
+    private readonly newGlowScratch: EdgeGlowSegment[] = [];
 
     /** Called only when a pulse actually starts (not on cooldown / active-pulse no-ops). */
     onFired: (() => void) | null = null;
@@ -61,10 +63,13 @@ export class LidarManager {
         if (this.activePulse) {
             this.activePulse.update(dt);
 
-            const newGlows = this.activePulse.drainNewGlows();
-            if (newGlows.length > 0) {
-                if (this.isRetained()) this.retainGlows(newGlows);
-                else this.activeGlows.push(...newGlows);
+            if (this.isRetained()) {
+                const fresh = this.newGlowScratch;
+                this.activePulse.drainNewGlows(fresh);
+                if (fresh.length > 0) this.retainGlows(fresh);
+                fresh.length = 0;
+            } else {
+                this.activePulse.drainNewGlows(this.activeGlows);
             }
 
             if (this.activePulse.isDead()) {

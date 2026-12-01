@@ -45,6 +45,16 @@ export function goldenLidarCases(): LidarCase[] {
     });
 }
 
+/** Every spawn and Sentry origin of the golden caves (the wider parity sweep). */
+export function sweepLidarCases(): LidarCase[] {
+    return GOLDEN_CAVES.flatMap(({ seed, depth }) => {
+        const { skeleton } = buildCave(seed, depth);
+        const collision = caveCollision(seed, depth);
+        return [skeleton.playerSpawnPosition, ...skeleton.sentryPositions]
+            .map((p, i) => ({ label: `${seed}@${depth} #${i}`, origin: tileCentre(p), collision }));
+    });
+}
+
 /** FNV-1a (32-bit) over the bytes of a Float64 sequence. */
 function hashFloats(values: number[]): string {
     const bytes = new Uint8Array(new Float64Array(values).buffer);

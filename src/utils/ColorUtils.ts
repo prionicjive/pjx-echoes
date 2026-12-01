@@ -1,5 +1,6 @@
 // src/utils/ColorUtils.ts
 import * as PIXI from 'pixi.js';
+import { lerpColor } from './ColorMath';
 
 export class ColorUtils {
     /**
@@ -104,15 +105,10 @@ export class ColorUtils {
 
     /**
      * Linearly interpolates two 0xRRGGBB colors channel by channel (rounded to whole channel values).
-     * `t` is 0 at `a` and 1 at `b`; it is not clamped.
+     * `t` is 0 at `a` and 1 at `b`; it is not clamped. Pure code calls `lerpColor` (utils/ColorMath) directly.
      */
     public static lerp(a: number, b: number, t: number): number {
-        const ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
-        const br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
-        const r = Math.round(ar + (br - ar) * t);
-        const g = Math.round(ag + (bg - ag) * t);
-        const bv = Math.round(ab + (bb - ab) * t);
-        return (r << 16) | (g << 8) | bv;
+        return lerpColor(a, b, t);
     }
 
     /**

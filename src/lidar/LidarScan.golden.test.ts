@@ -1,16 +1,17 @@
 // Golden pin of the LIDAR scan output (glow count, hit rays, trigger radii, endpoints, colors, normals) on
 // 3 caves x 3 origins. Hashes are over the raw Float64 bits, so a 1-ulp or ordering change fails.
+// Pinned from the original LidarPulse scan (src/testing/lidarReference.ts) before LidarScan replaced it.
 // If the scan changes on purpose, review the diff and run `npx vitest run -u`.
 import { describe, expect, it } from 'vitest';
 import { goldenLidarCases, summarizeGlows } from '../testing/lidarCases';
-import { legacyLidarScan } from '../testing/lidarReference';
+import { scanLidar } from './LidarScan';
 
 describe('LIDAR scan golden pin (3 caves x 3 origins)', () => {
     it('matches the pinned glow output', () => {
         const out: Record<string, ReturnType<typeof summarizeGlows>> = {};
         for (const { label, origin, collision } of goldenLidarCases()) {
-            const { rays, glows } = legacyLidarScan(origin, collision);
-            out[label] = summarizeGlows(glows, rays.filter(r => r.hitSegment).length);
+            const { hitEdge, glows } = scanLidar(origin.x, origin.y, collision);
+            out[label] = summarizeGlows(glows, hitEdge.filter(e => e >= 0).length);
         }
         expect(out).toMatchInlineSnapshot(`
           {

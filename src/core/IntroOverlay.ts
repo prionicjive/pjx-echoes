@@ -4,6 +4,7 @@ import { Config } from '../config/Config';
 import type { SkinPreset } from '../config/SkinsConfig';
 import { SkinManager } from './SkinManager';
 import { AudioManager } from '../audio/AudioManager';
+import { AnimationSlot } from './AnimationSlot';
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
@@ -59,7 +60,7 @@ export class IntroOverlay {
     private readonly presets: readonly SkinPreset[] = Config.Skins.presets;
 
     private started = false;
-    private tween: gsap.core.Timeline | null = null;
+    private readonly anim = new AnimationSlot();
     private unsubscribeMute: (() => void) | null = null;
 
     /**
@@ -132,7 +133,7 @@ export class IntroOverlay {
         window.addEventListener('keydown', this.onKeyDown);
     }
 
-    /** Fades the content in (call once fonts are loaded). */
+    /** Fades the content in (call once fonts are loaded). Resolves when done or superseded (e.g. by dismiss). */
     reveal(): Promise<void> {
         const C = Config.Intro;
         return this.run(tl => {
@@ -142,13 +143,14 @@ export class IntroOverlay {
                 { opacity: 1, y: 0, duration: C.revealDuration, stagger: C.revealStagger, ease: 'power2.out' },
                 0,
             );
-        });
+        }).then(() => undefined);
     }
 
     /**
      * Fades the content and scrim out onto the cave. The overlay keeps capturing pointer events
      * until the fade completes (so nothing leaks to the canvas), then hides itself with
-     * pointer-events: none and leaves the DOM.
+     * pointer-events: none and leaves the DOM. If something supersedes the fade, the promise still resolves
+     * but the overlay is left in place for the newer animation.
      */
     dismiss(): Promise<void> {
         const duration = Config.Intro.dismissDuration;
@@ -157,7 +159,8 @@ export class IntroOverlay {
         return this.run(tl => {
             tl.to(this.items, { opacity: 0, y: -8, duration: duration * 0.5, ease: 'power1.in' }, 0);
             tl.to(this.root, { opacity: 0, duration, ease: 'power1.inOut' }, 0);
-        }).then(() => {
+        }).then(finished => {
+            if (!finished) return;
             Object.assign(this.root.style, { visibility: 'hidden', pointerEvents: 'none' });
             this.root.setAttribute('inert', '');
             this.root.remove();
@@ -264,13 +267,15 @@ export class IntroOverlay {
         this.unsubscribeMute = null;
     }
 
-    /** Runs a timeline, killing any in-flight one first; resolves on completion. */
-    private run(build: (tl: gsap.core.Timeline) => void): Promise<void> {
-        this.tween?.kill();
-        return new Promise<void>(resolve => {
-            const tl = gsap.timeline({ onComplete: resolve });
-            this.tween = tl;
+    /**
+     * Runs a timeline, killing any in-flight one first. Resolves true on completion, false if a later
+     * reveal()/dismiss() superseded it (the earlier caller's promise still settles; see AnimationSlot).
+     */
+    private run(build: (tl: gsap.core.Timeline) => void): Promise<boolean> {
+        return this.anim.run(onComplete => {
+            const tl = gsap.timeline({ onComplete });
             build(tl);
+            return tl;
         });
     }
 }

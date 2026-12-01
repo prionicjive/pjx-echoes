@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import { TransitionConfig } from '../config/TransitionConfig';
+import { AnimationSlot } from './AnimationSlot';
 
 /**
  * Full-viewport HTML/CSS overlay used for level transitions (and as the opaque black cover
@@ -23,7 +24,7 @@ export class TransitionOverlay {
     private readonly subtitleEl: HTMLDivElement;
 
     private lastFlavorIndex = -1;
-    private tween: gsap.core.Timeline | null = null;
+    private readonly anim = new AnimationSlot();
 
     constructor() {
         this.root = document.createElement('div');
@@ -89,23 +90,26 @@ export class TransitionOverlay {
         this.subtitleEl.textContent = card.subtitle ?? this.nextFlavor();
     }
 
-    /** Fades the overlay in over the game and animates the text in. */
+    /** Fades the overlay in over the game and animates the text in. Resolves when done or superseded. */
     show(card: TransitionCard, duration: number = TransitionConfig.fadeInDuration): Promise<void> {
         this.setContent(card);
         Object.assign(this.root.style, { visibility: 'visible', pointerEvents: 'all' });
         return this.run(tl => {
             tl.fromTo(this.root, { opacity: 0 }, { opacity: 1, duration, ease: 'power1.inOut' }, 0);
             this.textIn(tl, duration * 0.3, duration);
-        });
+        }).then(() => undefined);
     }
 
-    /** Fades the overlay out; on completion it is hidden and never intercepts pointer events. */
+    /**
+     * Fades the overlay out; on completion it is hidden and never intercepts pointer events.
+     * If a show() supersedes it, the promise still resolves but the overlay is left visible for the show.
+     */
     hide(duration: number = TransitionConfig.fadeOutDuration): Promise<void> {
         return this.run(tl => {
             tl.to(this.content, { opacity: 0, y: -8, duration: duration * 0.5, ease: 'power1.in' }, 0);
             tl.to(this.root, { opacity: 0, duration, ease: 'power1.inOut' }, 0);
-        }).then(() => {
-            Object.assign(this.root.style, { visibility: 'hidden', pointerEvents: 'none' });
+        }).then(finished => {
+            if (finished) Object.assign(this.root.style, { visibility: 'hidden', pointerEvents: 'none' });
         });
     }
 
@@ -118,13 +122,15 @@ export class TransitionOverlay {
         );
     }
 
-    /** Runs a timeline, killing any in-flight one first; resolves on completion (callers sequence transitions, so none is interrupted). */
-    private run(build: (tl: gsap.core.Timeline) => void): Promise<void> {
-        this.tween?.kill();
-        return new Promise<void>(resolve => {
-            const tl = gsap.timeline({ onComplete: resolve });
-            this.tween = tl;
+    /**
+     * Runs a timeline, killing any in-flight one first. Resolves true on completion, false if a later
+     * show()/hide() superseded it (the earlier caller's promise still settles; see AnimationSlot).
+     */
+    private run(build: (tl: gsap.core.Timeline) => void): Promise<boolean> {
+        return this.anim.run(onComplete => {
+            const tl = gsap.timeline({ onComplete });
             build(tl);
+            return tl;
         });
     }
 

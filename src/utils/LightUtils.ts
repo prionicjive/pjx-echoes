@@ -81,13 +81,14 @@ export class LightUtils {
         container: PIXI.Container
     ) {
         if (!light) return;
-    
+
         if (LightUtils.isLightOnScreen(light, screenBounds.left, screenBounds.top, screenBounds.right, screenBounds.bottom)) {
             light.sprite.visible = true;
             light.mask.visible = true;
-    
-            const screenX = (light.getPosition().x * Config.PixelsPerMeter) - cameraOffset.x;
-            const screenY = (light.getPosition().y * Config.PixelsPerMeter) - cameraOffset.y;
+
+            const pos = light.getPosition();
+            const screenX = (pos.x * Config.PixelsPerMeter) - cameraOffset.x;
+            const screenY = (pos.y * Config.PixelsPerMeter) - cameraOffset.y;
     
             light.sprite.x = screenX;
             light.sprite.y = screenY;
@@ -104,12 +105,19 @@ export class LightUtils {
         }
     }
 
+    /**
+     * True if the light's bounding box overlaps the visible area. Bounds are WORLD pixels (camera offset ..
+     * offset + viewport / zoom), so the test uses the light's world position, never `sprite.x/y`: renderLight
+     * moves the sprite to screen pixels, and a fading light skips Light.update() (which would put it back in
+     * world pixels), so its sprite would be tested in the wrong space and hidden far from the cave origin.
+     */
     static isLightOnScreen(light: Light, screenLeft: number, screenTop: number, screenRight: number, screenBottom: number): boolean {
         if (!light.sprite) return false;
-        
-        const x = light.sprite.x;
-        const y = light.sprite.y;
-        const r = light.radius * Config.PixelsPerMeter; // If radius is in meters
+
+        const pos = light.getPosition();
+        const x = pos.x * Config.PixelsPerMeter;
+        const y = pos.y * Config.PixelsPerMeter;
+        const r = light.radius * Config.PixelsPerMeter; // radius is in meters
     
         return (
             x + r > screenLeft &&

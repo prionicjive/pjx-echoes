@@ -1,4 +1,5 @@
-import { AdvancedBloomFilter, CRTFilter } from 'pixi-filters';
+import { BloomCrtFilter } from './BloomCrtFilter.ts';
+import { LegacyFilterChain } from '../dev/LegacyFilterChain.ts';
 import { FiltersConfig } from '../config/FiltersConfig';
 import type { SkinPreset } from '../config/SkinsConfig';
 import * as PIXI from 'pixi.js';
@@ -65,8 +66,8 @@ export class World {
     private lightmapSprite!: PIXI.Sprite;
     private transparentBgRect!: PIXI.Graphics;
 
-    private crtFilter!: CRTFilter;
-    private bloomFilter!: AdvancedBloomFilter;
+    private postFx!: BloomCrtFilter;
+    private legacyFx: LegacyFilterChain | null = null; // `?perf` "Fx split" A/B only
     
     // Player view mode masking containers (owned here; passed to MaskingSystem/LightRenderPipeline)
     private entityContainerGroup!: PIXI.Container;
@@ -419,35 +420,41 @@ export class World {
     }
 
     private initializePostProcessingFilters() {
-        this.crtFilter = new CRTFilter({ ...FiltersConfig.crt });
+        // Bloom + CRT as ONE filter (see BloomCrtFilter): two chained filters cost an extra full-resolution pass
         const { kernels, ...bloomOptions } = FiltersConfig.bloom;
-        this.bloomFilter = new AdvancedBloomFilter(bloomOptions);
-        // Set after construction: the constructor path for custom kernels is overridden by the
-        // default blur/quality options (see FiltersConfig.bloom for why kernels must be contiguous)
-        this.bloomFilter.kernels = [...kernels];
+        this.postFx = new BloomCrtFilter({ ...bloomOptions, ...FiltersConfig.crt, kernels });
 
         // Apply bloom and CRT to the world (We might not want any of this on UI layer)
-        this.worldContainer.filters = [this.bloomFilter, this.crtFilter];
+        this.worldContainer.filters = [this.postFx];
     }
 
     /**
      * Applies a skin's post-processing look. Only live-mutable properties are touched:
      * bloom kernels are fixed at construction (see FiltersConfig).
      * PIXI ignores a filter's `enabled` flag inside a chain (it only skips the pass when every filter is
-     * off), so the chain itself is rebuilt from the enabled filters. No enabled filter = no filter pass.
+     * off), so the chain itself holds only enabled filters. No enabled filter = no filter pass.
      */
     private applyFilterPreset(skin: SkinPreset) {
         const { bloom, crt } = skin;
-        // `?perf` A/B toggles override the skin, so cycling skins can't silently undo them
-        this.bloomFilter.enabled = bloom.enabled && (this.perf?.bloomOn ?? true);
-        this.bloomFilter.threshold = bloom.threshold;
-        this.bloomFilter.bloomScale = bloom.bloomScale;
-
         const { enabled, ...crtParams } = crt;
-        this.crtFilter.enabled = enabled && (this.perf?.crtOn ?? true);
-        Object.assign(this.crtFilter, crtParams);
+        // `?perf` A/B toggles override the skin, so cycling skins can't silently undo them
+        const bloomOn = bloom.enabled && (this.perf?.bloomOn ?? true);
+        const crtOn = enabled && (this.perf?.crtOn ?? true);
 
-        this.worldContainer.filters = [this.bloomFilter, this.crtFilter].filter(f => f.enabled);
+        if (this.perf && !this.perf.mergedFx) {
+            this.legacyFx ??= new LegacyFilterChain();
+            this.worldContainer.filters = this.legacyFx.configure(bloom, crtParams, bloomOn, crtOn);
+            return;
+        }
+
+        const fx = this.postFx;
+        fx.bloomEnabled = bloomOn;
+        fx.crtEnabled = crtOn;
+        fx.enabled = bloomOn || crtOn;
+        fx.threshold = bloom.threshold;
+        fx.bloomScale = bloom.bloomScale;
+        Object.assign(fx, crtParams);
+        this.worldContainer.filters = fx.enabled ? [fx] : [];
     }
 
     private applySkin(skin: SkinPreset) {
@@ -718,7 +725,8 @@ export class World {
         perf?.lap(PerfStage.LidarRender);
 
         // Re-seed the CRT noise every frame
-        if (this.crtFilter.enabled) this.crtFilter.seed = Math.random();
+        if (this.perf && !this.perf.mergedFx) this.legacyFx?.reseed();
+        else if (this.postFx.crtEnabled) this.postFx.seed = Math.random();
 
         // Update debug text
         if (Config.Debug.showDebugText) {

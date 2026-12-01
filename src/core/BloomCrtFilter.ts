@@ -1,0 +1,318 @@
+import { Filter, GlProgram, RendererType, Texture, TexturePool } from 'pixi.js';
+import type { FilterSystem, RenderSurface } from 'pixi.js';
+import { KawaseBlurFilter, vertex } from 'pixi-filters';
+
+/**
+ * Bloom and CRT in ONE filter. The world used to run `AdvancedBloomFilter` then `CRTFilter` as two filters in
+ * a chain; PIXI then renders the world into a texture, ping-pongs through a second full-resolution texture and
+ * makes an extra full-screen pass. On a tile-based mobile GPU that structure cost about 3 ms on top of the two
+ * effects themselves (iPad 7th gen: 24 ms with both, 18 ms with Bloom only removed, 20 ms with CRT only removed,
+ * 17 ms with neither; docs/performance.md).
+ *
+ * The maths is identical to pixi-filters' (the CRT shader reads its input once at the pixel's own coordinate;
+ * `curvature` only changes the scanline phase, it does not resample), so the CRT operations are applied to the
+ * bloom-combined colour in the same fragment shader:
+ *
+ *   extract bright pixels -> Kawase blur passes -> combine: `base * brightness + blur * bloomScale`, then CRT
+ *   (noise, vignette, interlaced lines) on that colour.
+ *
+ * `bloomEnabled` / `crtEnabled` switch each half off without touching the other (bloom off skips the extract
+ * and blur passes entirely). The property names match `CRTFilter` and `AdvancedBloomFilter` so skins can be
+ * applied with a plain `Object.assign`. WebGL only (the game never asks PIXI for WebGPU); on any other renderer
+ * PIXI skips the filter.
+ */
+
+const EXTRACT_FRAGMENT = `
+in vec2 vTextureCoord;
+out vec4 finalColor;
+
+uniform sampler2D uTexture;
+uniform float uThreshold;
+
+void main() {
+    vec4 color = texture(uTexture, vTextureCoord);
+    float _max = max(max(color.r, color.g), color.b);
+    float _min = min(min(color.r, color.g), color.b);
+    float brightness = (_max + _min) * 0.5;
+    if (brightness > uThreshold) {
+        finalColor = color;
+    } else {
+        finalColor = vec4(0.0, 0.0, 0.0, 0.0);
+    }
+}
+`;
+
+const COMBINED_FRAGMENT = `
+precision highp float;
+in vec2 vTextureCoord;
+out vec4 finalColor;
+
+uniform sampler2D uTexture;
+uniform sampler2D uMapTexture;
+uniform float uBloomOn;
+uniform float uCrtOn;
+uniform float uBloomScale;
+uniform float uBrightness;
+uniform vec4 uLine;
+uniform vec2 uNoise;
+uniform vec3 uVignette;
+uniform float uSeed;
+uniform float uTime;
+uniform vec2 uDimensions;
+
+uniform vec4 uInputSize;
+
+const float SQRT_2 = 1.414213;
+
+float rand(vec2 co) {
+    return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+float vignette(vec3 co, vec2 coord)
+{
+    float outter = SQRT_2 - uVignette[0] * SQRT_2;
+    vec2 dir = vec2(0.5) - coord;
+    dir.y *= uDimensions.y / uDimensions.x;
+    float darker = clamp((outter - length(dir) * SQRT_2) / ( 0.00001 + uVignette[2] * SQRT_2), 0.0, 1.0);
+    return darker + (1.0 - darker) * (1.0 - uVignette[1]);
+}
+
+float noise(vec2 coord)
+{
+    vec2 pixelCoord = coord * uInputSize.xy;
+    pixelCoord.x = floor(pixelCoord.x / uNoise[1]);
+    pixelCoord.y = floor(pixelCoord.y / uNoise[1]);
+    return (rand(pixelCoord * uNoise[1] * uSeed) - 0.5) * uNoise[0];
+}
+
+vec3 interlaceLines(vec3 co, vec2 coord)
+{
+    vec3 color = co;
+
+    float curvature = uLine[0];
+    float lineWidth = uLine[1];
+    float lineContrast = uLine[2];
+    float verticalLine = uLine[3];
+
+    vec2 dir = vec2(coord * uInputSize.xy / uDimensions - 0.5);
+
+    float _c = curvature > 0. ? curvature : 1.;
+    float k = curvature > 0. ? (length(dir * dir) * 0.25 * _c * _c + 0.935 * _c) : 1.;
+    vec2 uv = dir * k;
+    float v = verticalLine > 0.5 ? uv.x * uDimensions.x : uv.y * uDimensions.y;
+    v *= min(1.0, 2.0 / lineWidth ) / _c;
+    float j = 1. + cos(v * 1.2 - uTime) * 0.5 * lineContrast;
+    color *= j;
+
+    float segment = verticalLine > 0.5 ? mod((dir.x + .5) * uDimensions.x, 4.) : mod((dir.y + .5) * uDimensions.y, 4.);
+    color *= 0.99 + ceil(segment) * 0.015;
+
+    return color;
+}
+
+void main(void)
+{
+    finalColor = texture(uTexture, vTextureCoord);
+
+    // Bloom combine (AdvancedBloomFilter): base * brightness + blurred bright pixels * bloomScale
+    if (uBloomOn > 0.5)
+    {
+        finalColor.rgb *= uBrightness;
+        finalColor += vec4(texture(uMapTexture, vTextureCoord).rgb * uBloomScale, 0.0);
+        // The two-filter chain stored the bloom result in an 8-bit texture, which clamped overbright pixels to 1
+        // BEFORE the CRT darkened them (vignette, scanlines). Clamp here to keep that exact look.
+        finalColor = clamp(finalColor, 0.0, 1.0);
+    }
+
+    // CRT (CRTFilter), applied to the bloom-combined colour
+    if (uCrtOn > 0.5)
+    {
+        vec2 coord = vTextureCoord * uInputSize.xy / uDimensions;
+
+        if (uNoise[0] > 0.0 && uNoise[1] > 0.0)
+        {
+            float n = noise(vTextureCoord);
+            finalColor += vec4(n, n, n, finalColor.a);
+        }
+
+        if (uVignette[0] > 0.)
+        {
+            float v = vignette(finalColor.rgb, coord);
+            finalColor *= vec4(v, v, v, finalColor.a);
+        }
+
+        if (uLine[1] > 0.0)
+        {
+            finalColor = vec4(interlaceLines(finalColor.rgb, vTextureCoord), finalColor.a);
+        }
+    }
+}
+`;
+
+export interface BloomCrtFilterOptions {
+    // Bloom (AdvancedBloomFilter names)
+    threshold?: number;
+    bloomScale?: number;
+    brightness?: number;
+    /** Kawase blur kernels, one full-resolution pass each. Must be contiguous (0,1,2,3...): see FiltersConfig. */
+    kernels?: readonly number[];
+    // CRT (CRTFilter names)
+    curvature?: number;
+    lineWidth?: number;
+    lineContrast?: number;
+    verticalLine?: boolean;
+    noise?: number;
+    noiseSize?: number;
+    seed?: number;
+    time?: number;
+    vignetting?: number;
+    vignettingAlpha?: number;
+    vignettingBlur?: number;
+}
+
+const DEFAULTS: Required<Omit<BloomCrtFilterOptions, 'kernels'>> = {
+    threshold: 0.5, bloomScale: 1, brightness: 1,
+    curvature: 1, lineWidth: 1, lineContrast: 0.25, verticalLine: false,
+    noise: 0, noiseSize: 1, seed: 0, time: 0,
+    vignetting: 0.3, vignettingAlpha: 1, vignettingBlur: 0.3,
+};
+
+function createExtractFilter(threshold: number): Filter {
+    return new Filter({
+        glProgram: GlProgram.from({ vertex, fragment: EXTRACT_FRAGMENT, name: 'bloom-crt-extract' }),
+        resources: { extractUniforms: { uThreshold: { value: threshold, type: 'f32' } } },
+        compatibleRenderers: RendererType.WEBGL,
+    });
+}
+
+export class BloomCrtFilter extends Filter {
+    /** Skip the bloom half (no extract / blur passes, no combine). */
+    bloomEnabled = true;
+    /** Skip the CRT half. */
+    crtEnabled = true;
+
+    bloomScale: number;
+    brightness: number;
+    /** Random seed for the CRT noise; the World re-seeds it every frame. */
+    seed: number;
+    time: number;
+
+    private readonly extract: Filter;
+    private readonly blur: KawaseBlurFilter;
+    private readonly fx: {
+        uBloomOn: number; uCrtOn: number; uBloomScale: number; uBrightness: number;
+        uLine: Float32Array; uNoise: Float32Array; uVignette: Float32Array;
+        uSeed: number; uTime: number; uDimensions: Float32Array;
+    };
+
+    constructor(options: BloomCrtFilterOptions = {}) {
+        const o = { ...DEFAULTS, ...options };
+        super({
+            glProgram: GlProgram.from({ vertex, fragment: COMBINED_FRAGMENT, name: 'bloom-crt-filter' }),
+            resources: {
+                postFxUniforms: {
+                    uBloomOn: { value: 1, type: 'f32' },
+                    uCrtOn: { value: 1, type: 'f32' },
+                    uBloomScale: { value: o.bloomScale, type: 'f32' },
+                    uBrightness: { value: o.brightness, type: 'f32' },
+                    uLine: { value: new Float32Array(4), type: 'vec4<f32>' },
+                    uNoise: { value: new Float32Array(2), type: 'vec2<f32>' },
+                    uVignette: { value: new Float32Array(3), type: 'vec3<f32>' },
+                    uSeed: { value: o.seed, type: 'f32' },
+                    uTime: { value: o.time, type: 'f32' },
+                    uDimensions: { value: new Float32Array(2), type: 'vec2<f32>' },
+                },
+                uMapTexture: Texture.WHITE,
+            },
+            compatibleRenderers: RendererType.WEBGL,
+        });
+
+        this.fx = this.resources.postFxUniforms.uniforms;
+        this.bloomScale = o.bloomScale;
+        this.brightness = o.brightness;
+        this.seed = o.seed;
+        this.time = o.time;
+
+        this.extract = createExtractFilter(o.threshold);
+        // Kernels are assigned after construction, exactly as the World did for AdvancedBloomFilter (the
+        // constructor path for custom kernels is overridden by default blur/quality options)
+        this.blur = new KawaseBlurFilter();
+        this.blur.kernels = [...(options.kernels ?? [0, 1, 2, 3])];
+
+        this.curvature = o.curvature;
+        this.lineWidth = o.lineWidth;
+        this.lineContrast = o.lineContrast;
+        this.verticalLine = o.verticalLine;
+        this.noise = o.noise;
+        this.noiseSize = o.noiseSize;
+        this.vignetting = o.vignetting;
+        this.vignettingAlpha = o.vignettingAlpha;
+        this.vignettingBlur = o.vignettingBlur;
+    }
+
+    override apply(filterManager: FilterSystem, input: Texture, output: RenderSurface, clearMode: boolean): void {
+        const fx = this.fx;
+        fx.uDimensions[0] = input.frame.width;
+        fx.uDimensions[1] = input.frame.height;
+        fx.uSeed = this.seed;
+        fx.uTime = this.time;
+        fx.uCrtOn = this.crtEnabled ? 1 : 0;
+        fx.uBloomOn = this.bloomEnabled ? 1 : 0;
+        fx.uBloomScale = this.bloomScale;
+        fx.uBrightness = this.brightness;
+
+        if (!this.bloomEnabled) {
+            this.resources.uMapTexture = input.source; // bound but never sampled
+            filterManager.applyFilter(this, input, output, clearMode);
+            return;
+        }
+
+        const brightTarget = TexturePool.getSameSizeTexture(input);
+        this.extract.apply(filterManager, input, brightTarget, true);
+        const bloomTarget = TexturePool.getSameSizeTexture(input);
+        this.blur.apply(filterManager, brightTarget, bloomTarget, true);
+
+        this.resources.uMapTexture = bloomTarget.source;
+        filterManager.applyFilter(this, input, output, clearMode);
+
+        TexturePool.returnTexture(bloomTarget);
+        TexturePool.returnTexture(brightTarget);
+    }
+
+    // ---- bloom ---------------------------------------------------------------------------------------------
+
+    get threshold(): number { return this.extract.resources.extractUniforms.uniforms.uThreshold; }
+    set threshold(value: number) { this.extract.resources.extractUniforms.uniforms.uThreshold = value; }
+
+    get kernels(): number[] { return this.blur.kernels; }
+    set kernels(value: number[]) { this.blur.kernels = value; }
+
+    // ---- CRT (same names / units as pixi-filters' CRTFilter) -------------------------------------------------
+
+    get curvature(): number { return this.fx.uLine[0]; }
+    set curvature(value: number) { this.fx.uLine[0] = value; }
+
+    get lineWidth(): number { return this.fx.uLine[1]; }
+    set lineWidth(value: number) { this.fx.uLine[1] = value; }
+
+    get lineContrast(): number { return this.fx.uLine[2]; }
+    set lineContrast(value: number) { this.fx.uLine[2] = value; }
+
+    get verticalLine(): boolean { return this.fx.uLine[3] > 0.5; }
+    set verticalLine(value: boolean) { this.fx.uLine[3] = value ? 1 : 0; }
+
+    get noise(): number { return this.fx.uNoise[0]; }
+    set noise(value: number) { this.fx.uNoise[0] = value; }
+
+    get noiseSize(): number { return this.fx.uNoise[1]; }
+    set noiseSize(value: number) { this.fx.uNoise[1] = value; }
+
+    get vignetting(): number { return this.fx.uVignette[0]; }
+    set vignetting(value: number) { this.fx.uVignette[0] = value; }
+
+    get vignettingAlpha(): number { return this.fx.uVignette[1]; }
+    set vignettingAlpha(value: number) { this.fx.uVignette[1] = value; }
+
+    get vignettingBlur(): number { return this.fx.uVignette[2]; }
+    set vignettingBlur(value: number) { this.fx.uVignette[2] = value; }
+}

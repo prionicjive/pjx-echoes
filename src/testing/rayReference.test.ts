@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CollisionUtils } from '../utils/CollisionUtils';
-import type { Segment } from '../utils/types';
 import { findClosestIntersection, getRaySegmentIntersection, isPointInPolygon } from './rayReference';
 
-const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } }) as Segment;
+const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } });
 const ray = (x: number, y: number, dx: number, dy: number) => ({ start: { x, y }, direction: { x: dx, y: dy } });
 
 describe('getRaySegmentIntersection', () => {

@@ -15,15 +15,21 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 ## Raycast pipeline internals
 
 - Lights and LIDAR take a `LightCollisionData` (`{ segments, grid }`) from `Level.getLightCollision()` / `LevelContext`, never a bare `Segment[]`.
+- `Segment` is plain `{ a: Point; b: Point }` (no Planck). `Level` hands `contours.edges` to `createLightCollisionData` as-is (no copy), so segments share point objects with the contour pieces: read-only.
 - `utils/SpatialGrid` is a pure uniform grid:
-  - 4 m cells, CSR layout, `Int32Array` stamp dedup, exact-AABB result.
+  - 4 m cells, CSR layout, endpoints packed in a `Float64Array`, `Int32Array` stamp dedup, exact-AABB result.
   - No per-query allocation; built once per level.
+  - `queryIndices(bounds, out: number[])` writes segment indices; `query(bounds, out: Segment[])` maps those to segments (same set and order).
+  - `raycast(ox, oy, dx, dy, maxT, out?)` returns the closest hit `{ t, index }` or null. Unit direction, the same hit test as `CollisionUtils.raySegmentT` (inlined, ~1.9x faster than calling it; `t` is bit-identical), `t <= maxT`, exact ties go to the lowest index. Pass `out` for allocation-free loops.
+  - It walks cells along the ray (DDA, boundaries recomputed from the origin) and stops once the best hit is closer than the next cell boundary by more than `RAY_EPS`. Where the ray crosses a cell corner it also scans both side cells: walls sit exactly on cell boundaries and a corner point belongs to the higher-index cell, which a plain DDA can skip. Origins outside the grid are clipped in.
+  - Parity: `SpatialGrid.raycast.test.ts` fires 10,000 seeded rays per cave (Depths 1, 3, 6, plus other cell sizes and blocky geometry) against `bruteForceRaycast` and requires the same index and `t`.
 - `gatherNearbySegments(data, bounds, scratchArray)` fills a per-light scratch array and returns the count.
   `grid: null` falls back to a linear filter (used for benchmarking).
-- `LightUtils.buildLightPolygon(ox, oy, segs, count, numRays, radius, out: Float32Array)`:
-  - Writes a radial vertex fan `[x0,y0,x1,y1,...]` (ascending fixed angles, cached cos/sin table) into the light's own buffer.
+- `buildLightPolygon(ox, oy, segs, count, numRays, radius, out: Float32Array)` (pure `utils/LightPolygon`; the PIXI side stays in `LightUtils`):
+  - Writes a radial vertex fan `[x0,y0,x1,y1,...]` (ascending fixed angles, `getRayDirections` cos/sin table) into the light's own buffer.
   - Read it with `light.getPolygon()` -> `{ buffer, count }`; never keep it across frames.
   - Its inner ray/segment test is an inlined copy of `CollisionUtils.raySegmentT` (calling it was ~1.7x slower; parity is tested).
+  - A hit exactly at the radius doesn't count (`t < closest`), unlike `raycast` (`t <= maxT`). Don't unify them; that moves shadow edges.
 - **Culling:**
   - `LightManager.update(view)` passes the visible world rect in meters (`viewBoundsFromPixels`, viewport / zoom, so it holds at 0.6x-2.0x).
   - `DynamicLight.update` skips the raycast when its current-radius circle (+1 m) misses the view (`light.culled`; the debug line shows the count).
@@ -47,6 +53,13 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 | Rounded + grid + culling, 2.0x zoom | 0.32 |
 
 - With culling, 6-9 of the 21 lights raycast per frame.
+- Plain `Segment` objects (2026-12, interleaved A/B, five rounds, machine in a slower power state than the table above): every row 10-20% faster than the old Planck `Vec2` copies, e.g. rounded + grid 1.43 -> 1.18 ms, culled @1.0x 0.33 -> 0.27 ms.
+- Single closest-hit rays, same file (`rays/ms` test), Depth 6, 21 origins x 360 rays:
+
+| Ray length | gather + linear `raySegmentT` | `SpatialGrid.raycast` |
+|---|---|---|
+| 25 m (LIDAR) | ~28 rays/ms | ~2,000 rays/ms |
+| 3 m (feeler) | ~2,050 rays/ms | ~4,500 rays/ms |
 - Takeaways:
   - The 4.4x segment growth is what costs time.
   - The grid trims the nearby-segment search (~30%).

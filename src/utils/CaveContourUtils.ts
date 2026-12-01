@@ -5,12 +5,15 @@
 // Out-of-bounds counts as wall, so every contour closes (including the bottom/right map borders).
 // Saddles (two diagonal walls) turn LEFT, which keeps the walls connected and every loop simple.
 
-export type Pt = { x: number; y: number };
-export type PlainSegment = { a: Pt; b: Pt };
+import type { Point as Pt, Segment } from './types';
 
-type ContourPiece =
+/** Where a piece sits: its loop (index into `loops`) and its tessellated edges `edges[edgeStart .. edgeStart + edgeCount)`. */
+interface PieceIndex { loop: number; edgeStart: number; edgeCount: number }
+
+type ContourPiece = PieceIndex & (
     | { kind: 'line'; a: Pt; b: Pt }
-    | { kind: 'arc'; a: Pt; b: Pt; center: Pt; radius: number; startAngle: number; endAngle: number };
+    | { kind: 'arc'; a: Pt; b: Pt; center: Pt; radius: number; startAngle: number; endAngle: number }
+);
 
 export interface ContourLoop {
     pieces: ContourPiece[];
@@ -32,7 +35,11 @@ export interface ContourOptions {
 export interface ContourGeometry {
     loops: ContourLoop[];
     /** Tessellated edges of every loop, in loop order (feeds lighting / LIDAR). */
-    edges: PlainSegment[];
+    edges: Segment[];
+    /** Every loop's pieces flattened in loop order (same objects as `loops[i].pieces`). */
+    pieces: ContourPiece[];
+    /** `pieces[edgePiece[e]]` is the piece that edge `e` tessellates (e.g. a `SpatialGrid.raycast` hit index). */
+    edgePiece: Int32Array;
     stats: { loopCount: number; lineCount: number; arcCount: number; edgeCount: number };
 }
 
@@ -116,7 +123,10 @@ function signedArea(points: Pt[]): number {
     return s / 2;
 }
 
-function buildLoop(corners: Array<[number, number]>, opts: ContourOptions): { loop: ContourLoop; segs: PlainSegment[] } {
+/** `loopIndex` / `edgeOffset`: this loop's index in `loops` and its first edge's index in `edges`. */
+function buildLoop(
+    corners: Array<[number, number]>, opts: ContourOptions, loopIndex: number, edgeOffset: number,
+): { loop: ContourLoop; segs: Segment[] } {
     const { tileSize } = opts;
     const r = Math.min(0.5, Math.max(0, opts.cornerRadius)) * tileSize;
     const chords = Math.max(1, Math.floor(opts.chordsPerQuarter));
@@ -134,22 +144,26 @@ function buildLoop(corners: Array<[number, number]>, opts: ContourOptions): { lo
     });
 
     const pieces: ContourPiece[] = [];
-    const segs: PlainSegment[] = [];
+    const segs: Segment[] = [];
     const flat: Pt[] = [];
     const pushSeg = (a: Pt, b: Pt) => { if (dist(a, b) > EPS) { segs.push({ a, b }); flat.push(a); } };
+    const index = (): PieceIndex => ({ loop: loopIndex, edgeStart: edgeOffset + segs.length, edgeCount: 0 });
 
     for (let i = 0; i < n; i++) {
         const cur = info[i], prev = info[(i + n - 1) % n];
         if (dist(prev.exit, cur.entry) > EPS) {
-            pieces.push({ kind: 'line', a: prev.exit, b: cur.entry });
+            const line: ContourPiece = { kind: 'line', a: prev.exit, b: cur.entry, ...index() };
+            pieces.push(line);
             pushSeg(prev.exit, cur.entry);
+            line.edgeCount = edgeOffset + segs.length - line.edgeStart;
         }
         if (r <= EPS) continue;
         const cross = cur.d1[0] * cur.d2[1] - cur.d1[1] * cur.d2[0];
         const center = { x: cur.entry.x + cur.d2[0] * r, y: cur.entry.y + cur.d2[1] * r };
         const startAngle = Math.atan2(-cur.d2[1], -cur.d2[0]);
         const endAngle = startAngle + Math.sign(cross) * Math.PI / 2;
-        pieces.push({ kind: 'arc', a: cur.entry, b: cur.exit, center, radius: r, startAngle, endAngle });
+        const arc: ContourPiece = { kind: 'arc', a: cur.entry, b: cur.exit, center, radius: r, startAngle, endAngle, ...index() };
+        pieces.push(arc);
         let last = cur.entry;
         for (let k = 1; k <= chords; k++) {
             const next = k === chords
@@ -161,6 +175,7 @@ function buildLoop(corners: Array<[number, number]>, opts: ContourOptions): { lo
             pushSeg(last, next);
             last = next;
         }
+        arc.edgeCount = edgeOffset + segs.length - arc.edgeStart;
     }
     return { loop: { pieces, vertices: flat, signedArea: signedArea(flat) }, segs };
 }
@@ -168,20 +183,25 @@ function buildLoop(corners: Array<[number, number]>, opts: ContourOptions): { lo
 /** Grid (1 = wall, 0 = open) -> smooth closed wall contours. Deterministic and side-effect free. */
 export function buildCaveContours(grid: number[][], opts: ContourOptions): ContourGeometry {
     const loops: ContourLoop[] = [];
-    const edges: PlainSegment[] = [];
+    const edges: Segment[] = [];
+    const pieces: ContourPiece[] = [];
     let lineCount = 0, arcCount = 0;
 
     if (grid.length > 0 && grid[0].length > 0) {
         for (const ring of traceLoops(collectEdges(grid))) {
             const corners = cornersOnly(ring);
             if (corners.length < 4) continue;
-            const { loop, segs } = buildLoop(corners, opts);
+            const { loop, segs } = buildLoop(corners, opts, loops.length, edges.length);
             loops.push(loop);
-            edges.push(...segs);
+            for (const s of segs) edges.push(s);
             for (const p of loop.pieces) {
+                pieces.push(p);
                 if (p.kind === 'line') lineCount++; else arcCount++;
             }
         }
     }
-    return { loops, edges, stats: { loopCount: loops.length, lineCount, arcCount, edgeCount: edges.length } };
+
+    const edgePiece = new Int32Array(edges.length);
+    pieces.forEach((p, k) => edgePiece.fill(k, p.edgeStart, p.edgeStart + p.edgeCount));
+    return { loops, edges, pieces, edgePiece, stats: { loopCount: loops.length, lineCount, arcCount, edgeCount: edges.length } };
 }

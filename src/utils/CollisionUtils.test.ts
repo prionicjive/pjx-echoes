@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CollisionUtils } from './CollisionUtils';
-import type { Segment } from './types';
 
-const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } }) as Segment;
+const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } });
 
 describe('isSegmentInBounds', () => {
     const bounds = { minX: 0, maxX: 10, minY: 0, maxY: 10 };

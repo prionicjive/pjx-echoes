@@ -3,8 +3,11 @@ import type { Segment } from './types';
 
 const rayTables = new Map<number, Float64Array>();
 
-/** Cached [cos0, sin0, cos1, sin1, ...] for numRays evenly spaced angles starting at 0. */
-export function getRayDirections(numRays: number): Float64Array {
+/**
+ * Cached [cos0, sin0, cos1, sin1, ...] for numRays evenly spaced angles starting at 0. The table is shared by
+ * every light and LIDAR pulse with the same numRays, so it is typed read-only: copy it before changing values.
+ */
+export function getRayDirections(numRays: number): ArrayLike<number> {
     let table = rayTables.get(numRays);
     if (!table) {
         table = new Float64Array(numRays * 2);

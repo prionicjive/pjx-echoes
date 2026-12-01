@@ -21,9 +21,9 @@ export class LidarPulse {
     private phase: LidarPhase = 'expanding';
     private fadeAlpha: number = 1;
 
-    /** Per-ray hit distance (maxRadius when open) and the [cos, sin] table of the same rays. */
+    /** Per-ray hit distance (maxRadius when open) and the shared, read-only [cos, sin] table of the same rays. */
     private readonly hitT: Float64Array;
-    private readonly dirs: Float64Array;
+    private readonly dirs: ArrayLike<number>;
     /** Scratch for `findOpenArcRuns` ([start, length] pairs). */
     private readonly arcRuns: Int32Array;
 

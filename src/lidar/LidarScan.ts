@@ -8,16 +8,23 @@ import { getRayDirections } from '../utils/LightPolygon';
 import type { GridRayHit, LightCollisionData } from '../utils/SpatialGrid';
 import type { Point, Segment } from '../utils/types';
 
+/**
+ * A glow endpoint. Read-only because neighbouring glows share the endpoint of the ray between them (and every
+ * glow on one wall edge shares its normal): changing one in place would move the others too.
+ */
 export interface GlowPoint {
-    position: Point;   // world meters
-    color: number;     // hex color from the ray depth at this point
+    readonly position: Readonly<Point>;   // world meters
+    readonly color: number;               // hex color from the ray depth at this point
 }
+
+/** Outward unit normal of a wall edge (toward the origin side), shared by the glows on that edge. */
+export type GlowNormal = Readonly<{ x: number; y: number }>;
 
 /** One glow: 2 points along a wall, activated once the wavefront reaches `triggerRadius`. */
 interface ScanGlow {
-    points: GlowPoint[];
-    triggerRadius: number;
-    normal: { x: number; y: number }; // outward unit normal of the wall (toward the origin side)
+    readonly points: readonly GlowPoint[];
+    readonly triggerRadius: number;
+    readonly normal: GlowNormal;
 }
 
 export interface LidarScanResult {
@@ -26,7 +33,7 @@ export interface LidarScanResult {
     hitT: Float64Array;
     /** Index into `collision.segments` of the edge ray i hit, or -1. Contours map it to a piece via `edgePiece`. */
     hitEdge: Int32Array;
-    /** Glows sorted by `triggerRadius` (stable). Points may be shared by neighbouring glows: read-only. */
+    /** Glows sorted by `triggerRadius` (stable). Points and normals are shared between glows: read-only. */
     glows: ScanGlow[];
 }
 
@@ -145,7 +152,7 @@ function buildGlows(
 }
 
 /** A wall edge hit by one ray only: a short glow along the edge, centred on the hit. */
-function pushSingleRayGlow(glows: ScanGlow[], seg: Segment, hit: GlowPoint, t: number, normal: ScanGlow['normal']): void {
+function pushSingleRayGlow(glows: ScanGlow[], seg: Segment, hit: GlowPoint, t: number, normal: GlowNormal): void {
     const sdx = seg.b.x - seg.a.x;
     const sdy = seg.b.y - seg.a.y;
     const sLen = Math.sqrt(sdx * sdx + sdy * sdy);
@@ -164,7 +171,7 @@ function pushSingleRayGlow(glows: ScanGlow[], seg: Segment, hit: GlowPoint, t: n
 }
 
 /** Unit normal of the edge, flipped to the side of (ox, oy) (open space, where the stroke is pushed). */
-function outwardNormal(seg: Segment, ox: number, oy: number): { x: number; y: number } {
+function outwardNormal(seg: Segment, ox: number, oy: number): GlowNormal {
     const sdx = seg.b.x - seg.a.x;
     const sdy = seg.b.y - seg.a.y;
     const sLen = Math.sqrt(sdx * sdx + sdy * sdy);

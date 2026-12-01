@@ -11,6 +11,7 @@ import {
 const PURE_MODULES = [
     'CaveContourUtils', 'WallRegions', 'ContourPath', 'SpatialGrid', 'LightCulling', 'GameFlow',
     'GlowChunkPacker', 'LevelLifecycle', 'FlowLabels', 'DepthScaling', 'ActionMapping', 'AsciiRoom', 'leakStats', 'rollingStats',
+    'movementForce',
 ];
 
 /** Packages that need a renderer, a physics engine, an audio device or the DOM. */

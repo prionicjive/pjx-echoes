@@ -10,6 +10,7 @@ import { LevelUtils } from '../utils/LevelUtils';
 import { RandomGenerator } from '../utils/RandomGenerator';
 import { ColorUtils } from '../utils/ColorUtils';
 import type { Point } from '../utils/types';
+import { isSolid, type TileMap } from '../level/TileKind';
 
 const cache = new Map<string, ReturnType<typeof buildCaveUncached>>();
 
@@ -41,20 +42,21 @@ export function buildCaveUncached(seed: string, depth: number) {
 export function buildPracticeRoom(index: number) {
     const { map, skeleton } = parseAsciiRoom(PracticeConfig.rooms[index].rows, ColorUtils.getDistinctColors()[PracticeConfig.gateColorIndex]);
     const openSpaces: string[] = [];
-    map.forEach((row, y) => row.forEach((tile, x) => { if (tile === 0) openSpaces.push(`${x},${y}`); }));
+    map.forEach((row, y) => row.forEach((tile, x) => { if (!isSolid(tile)) openSpaces.push(`${x},${y}`); }));
     const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
     return { seed: `practice-${index + 1}`, map, openSpaces: openSpaces as readonly string[], contours, skeleton };
 }
 
 /** Flood fill over open tiles (gates/switches/exits are all open tiles). */
-export function reachableFrom(map: number[][], start: Point): Set<string> {
+export function reachableFrom(map: TileMap, start: Point): Set<string> {
     const seen = new Set<string>([`${start.x},${start.y}`]);
     const stack = [start];
     while (stack.length) {
         const { x, y } = stack.pop()!;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const nx = x + dx, ny = y + dy;
-            if (map[ny]?.[nx] !== 0) continue;
+            const tile = map[ny]?.[nx];
+            if (tile === undefined || isSolid(tile)) continue;
             const key = `${nx},${ny}`;
             if (seen.has(key)) continue;
             seen.add(key);

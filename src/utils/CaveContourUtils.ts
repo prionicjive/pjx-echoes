@@ -1,4 +1,4 @@
-// Pure geometry (no PIXI / Planck / DOM): converts a 0/1 tile grid into smooth, closed wall contours.
+// Pure geometry (no PIXI / Planck / DOM): converts a tile grid (`isSolid` = wall) into smooth, closed wall contours.
 //
 // Pipeline: directed boundary edges (wall on the RIGHT of travel, y-down coords) -> traced closed loops
 // -> collinear vertices dropped -> every remaining turn replaced by a quarter-circle arc -> tessellated.
@@ -6,6 +6,7 @@
 // Saddles (two diagonal walls) turn LEFT, which keeps the walls connected and every loop simple.
 
 import type { Point as Pt, Segment } from './types';
+import { isSolid, type TileMap } from '../level/TileKind';
 
 /** Where a piece sits: its loop (index into `loops`) and its tessellated edges `edges[edgeStart .. edgeStart + edgeCount)`. */
 interface PieceIndex { loop: number; edgeStart: number; edgeCount: number }
@@ -51,16 +52,16 @@ const key = (x: number, y: number) => `${x},${y}`;
 /** Directed unit edge between lattice vertices, wall on its right. */
 interface LatticeEdge { x0: number; y0: number; x1: number; y1: number; used: boolean }
 
-function collectEdges(grid: number[][]): LatticeEdge[] {
+function collectEdges(grid: TileMap): LatticeEdge[] {
     const h = grid.length;
     const w = h > 0 ? grid[0].length : 0;
-    const isWall = (x: number, y: number) => x < 0 || y < 0 || x >= w || y >= h || grid[y][x] === 1;
+    const isWall = (x: number, y: number) => x < 0 || y < 0 || x >= w || y >= h || isSolid(grid[y][x]);
     const edges: LatticeEdge[] = [];
     const add = (x0: number, y0: number, x1: number, y1: number) => edges.push({ x0, y0, x1, y1, used: false });
 
     for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
-            if (grid[y][x] === 1) continue;
+            if (isSolid(grid[y][x])) continue;
             if (isWall(x, y - 1)) add(x + 1, y, x, y);         // wall above  -> heading W
             if (isWall(x, y + 1)) add(x, y + 1, x + 1, y + 1); // wall below  -> heading E
             if (isWall(x - 1, y)) add(x, y, x, y + 1);         // wall left   -> heading S
@@ -180,8 +181,8 @@ function buildLoop(
     return { loop: { pieces, vertices: flat, signedArea: signedArea(flat) }, segs };
 }
 
-/** Grid (1 = wall, 0 = open) -> smooth closed wall contours. Deterministic and side-effect free. */
-export function buildCaveContours(grid: number[][], opts: ContourOptions): ContourGeometry {
+/** Tile grid (`isSolid` tiles are wall) -> smooth closed wall contours. Deterministic and side-effect free. */
+export function buildCaveContours(grid: TileMap, opts: ContourOptions): ContourGeometry {
     const loops: ContourLoop[] = [];
     const edges: Segment[] = [];
     const pieces: ContourPiece[] = [];

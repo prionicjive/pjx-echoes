@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildWallRegions, regionArea } from './WallRegions';
 import { buildCaveContours } from '../utils/CaveContourUtils';
+import { isSolid, type TileMap } from './TileKind';
 
 const ring = (x0: number, y0: number, x1: number, y1: number) => [
     { x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 },
@@ -20,7 +21,7 @@ describe('buildWallRegions', () => {
         expect(r.reduce((s, x) => s + regionArea(x), 0)).toBeCloseTo(400 - 256 + 100 - 16);
     });
     it('wall region area equals wall tile area on a real grid (blocky corners)', () => {
-        const grid = [
+        const grid: TileMap = [
             [1, 1, 1, 1, 1, 1, 1],
             [1, 0, 0, 0, 0, 0, 1],
             [1, 0, 1, 1, 1, 0, 1],
@@ -31,11 +32,11 @@ describe('buildWallRegions', () => {
         ];
         const c = buildCaveContours(grid, { tileSize: 1, cornerRadius: 0, chordsPerQuarter: 1 });
         const regions = buildWallRegions(c.loops.map(l => l.vertices), { minX: 0, minY: 0, maxX: 7, maxY: 7 }, 0);
-        const walls = grid.flat().filter(v => v === 1).length;
+        const walls = grid.flat().filter(isSolid).length;
         expect(regions.reduce((s, x) => s + regionArea(x), 0)).toBeCloseTo(walls);
     });
     it('rounded corners only shrink the wall area slightly', () => {
-        const grid = [[1, 1, 1, 1], [1, 0, 0, 1], [1, 0, 0, 1], [1, 1, 1, 1]];
+        const grid: TileMap = [[1, 1, 1, 1], [1, 0, 0, 1], [1, 0, 0, 1], [1, 1, 1, 1]];
         const c = buildCaveContours(grid, { tileSize: 1, cornerRadius: 0.4, chordsPerQuarter: 4 });
         const a = buildWallRegions(c.loops.map(l => l.vertices), { minX: 0, minY: 0, maxX: 4, maxY: 4 }, 0)
             .reduce((s, x) => s + regionArea(x), 0);

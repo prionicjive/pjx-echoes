@@ -1,5 +1,6 @@
 import { Point } from "../utils/types";
 import { RandomGenerator } from './RandomGenerator';
+import { TileKind, isSolid, type TileMap } from '../level/TileKind';
 
 // MapUtils.ts
 /**
@@ -12,11 +13,11 @@ import { RandomGenerator } from './RandomGenerator';
 /**
  * Represents the result of a map generation operation.
  * @typedef {Object} MapData
- * @property {number[][]} map - The generated map (2D array: 1 = wall, 0 = open)
+ * @property {TileMap} map - The generated map (`TileKind` per tile; see `isSolid`)
  * @property {string[]} openSpaces - Array of open tile positions as "x,y" strings
  */
 interface MapData {
-    map: number[][], openSpaces: string[]
+    map: TileMap, openSpaces: string[]
 }
 
 /**
@@ -31,20 +32,20 @@ export class MapUtils {
      * @param {number} maxWalkers
      * @param {number} walkerLifetime - How many steps each walker takes before respawn.
      * @param {number} smoothingSteps - How many smoothing passes to run.
-     * @param {RandomGenerator} rng - Optional random number generator
+     * @param {RandomGenerator} rng - Seeded generator (all randomness flows through it)
      * @returns {MapData}
      */
     static generateFromDrunkardsWalkWithSmoothing(
         mapWidth: number,
         mapHeight: number,
-        percentOpen: number = 0.15,
-        maxWalkers: number = 10,
-        walkerLifetime: number = 60,
-        smoothingSteps: number = 2,
-        rng: RandomGenerator = new RandomGenerator()
+        percentOpen: number,
+        maxWalkers: number,
+        walkerLifetime: number,
+        smoothingSteps: number,
+        rng: RandomGenerator
     ): MapData {
         // 1. Drunkard's Walk with many small caves
-        const map: number[][] = Array.from({ length: mapHeight }, () => Array(mapWidth).fill(1));
+        const map: TileMap = Array.from({ length: mapHeight }, () => Array<TileKind>(mapWidth).fill(TileKind.Wall));
         const totalTiles = mapWidth * mapHeight;
         const targetOpen = Math.floor(totalTiles * percentOpen);
 
@@ -61,8 +62,8 @@ export class MapUtils {
         while (openCount < targetOpen) {
             for (let w = 0; w < walkers.length; w++) {
                 const walker = walkers[w];
-                if (map[walker.y][walker.x] === 1) {
-                    map[walker.y][walker.x] = 0;
+                if (isSolid(map[walker.y][walker.x])) {
+                    map[walker.y][walker.x] = TileKind.Open;
                     openCount++;
                 }
                 walker.steps++;
@@ -81,7 +82,7 @@ export class MapUtils {
                     for (let tries = 0; tries < 100 && !found; tries++) {
                         const rx = rng.nextInt(mapWidth - 2) + 1;
                         const ry = rng.nextInt(mapHeight - 2) + 1;
-                        if (map[ry][rx] === 1) {
+                        if (isSolid(map[ry][rx])) {
                             walker.x = rx;
                             walker.y = ry;
                             walker.steps = 0;
@@ -102,7 +103,7 @@ export class MapUtils {
                     const nx = x + dx, ny = y + dy;
                     if (ny < 0 || ny >= mapHeight || nx < 0 || nx >= mapWidth) {
                         count++; // Out-of-bounds is wall
-                    } else if (map[ny][nx] === 1) {
+                    } else if (isSolid(map[ny][nx])) {
                         count++;
                     }
                 }
@@ -116,9 +117,9 @@ export class MapUtils {
                 for (let x = 0; x < mapWidth; x++) {
                     const wallNeighbors = countWallNeighbors(x, y);
                     if (wallNeighbors >= 5) {
-                        newMap[y][x] = 1;
+                        newMap[y][x] = TileKind.Wall;
                     } else {
-                        newMap[y][x] = 0;
+                        newMap[y][x] = TileKind.Open;
                     }
                 }
             }
@@ -141,16 +142,16 @@ export class MapUtils {
          * Uses a flood fill from the center (or nearest open tile) to find reachable spaces.
          * Any unreachable open space is converted to a wall.
          */
-    static ensureConnectivity(map: number[][], mapWidth: number, mapHeight: number): MapData {
+    static ensureConnectivity(map: TileMap, mapWidth: number, mapHeight: number): MapData {
         const visited = new Set<string>();
         let startX: number = Math.floor(mapWidth / 2);
         let startY: number = Math.floor(mapHeight / 2);
 
         // If the center is a wall, find the first open space
-        if (map[startY][startX] === 1) {
+        if (isSolid(map[startY][startX])) {
             outer: for (let y = 0; y < mapHeight; y++) {
                 for (let x = 0; x < mapWidth; x++) {
-                    if (map[y][x] === 0) {
+                    if (!isSolid(map[y][x])) {
                         startX = x;
                         startY = y;
                         break outer;
@@ -175,7 +176,7 @@ export class MapUtils {
                     const nx = entry.x + dx;
                     const ny = entry.y + dy;
                     if (nx >= 0 && ny >= 0 && nx < mapWidth && ny < mapHeight) {
-                        if (map[ny][nx] === 0) {
+                        if (!isSolid(map[ny][nx])) {
                             queue.push({x: nx, y: ny});
                         }
                     }
@@ -187,8 +188,8 @@ export class MapUtils {
         for (let y = 0; y < mapHeight; y++) {
             for (let x = 0; x < mapWidth; x++) {
                 const key = `${x},${y}`;
-                if (map[y][x] === 0 && !visited.has(key)) {
-                    map[y][x] = 1; // Wall it off
+                if (!isSolid(map[y][x]) && !visited.has(key)) {
+                    map[y][x] = TileKind.Wall; // Wall it off
                 }
             }
         }
@@ -204,7 +205,7 @@ export class MapUtils {
      * Modifies the map in-place.
      */
     static connectCavesWithTunnels(
-        map: number[][],
+        map: TileMap,
         mapWidth: number,
         mapHeight: number,
         tunnelWidth: number = 2
@@ -218,7 +219,7 @@ export class MapUtils {
                 const { x, y } = stack.pop()!;
                 if (
                     x < 0 || x >= mapWidth || y < 0 || y >= mapHeight ||
-                    visited[y][x] || map[y][x] !== 0
+                    visited[y][x] || isSolid(map[y][x])
                 ) continue;
                 visited[y][x] = true;
                 region.push({ x, y });
@@ -227,7 +228,7 @@ export class MapUtils {
         }
         for (let y = 0; y < mapHeight; y++) {
             for (let x = 0; x < mapWidth; x++) {
-                if (!visited[y][x] && map[y][x] === 0) {
+                if (!visited[y][x] && !isSolid(map[y][x])) {
                     const region: { x: number, y: number }[] = [];
                     floodFill(x, y, region);
                     if (region.length > 0) regions.push(region);
@@ -264,7 +265,7 @@ export class MapUtils {
                         for (let dx = -Math.floor(tunnelWidth / 2); dx <= Math.floor(tunnelWidth / 2); dx++) {
                             const nx = x0 + dx, ny = y0 + dy;
                             if (nx >= 0 && nx < mapWidth && ny >= 0 && ny < mapHeight) {
-                                map[ny][nx] = 0;
+                                map[ny][nx] = TileKind.Open;
                             }
                         }
                     }

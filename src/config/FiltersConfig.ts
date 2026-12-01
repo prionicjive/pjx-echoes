@@ -11,7 +11,8 @@ export const FiltersConfig = {
         noise: 0.087,
         noiseSize: 1,
     },
-    // AdvancedBloomFilter: only pixels above `threshold` bloom, so darks stay untouched.
+    // Bloom half of BloomCrtFilter (same maths as pixi-filters' AdvancedBloomFilter): only pixels above
+    // `threshold` bloom, so darks stay untouched.
     // `kernels` (fixed, applied after construction) are the Kawase blur passes: one pass each,
     // sampling 4 diagonal taps at (kernel + 0.5)px. They MUST be contiguous (0,1,2,3...) so the
     // summed offsets form an even lattice. Auto-generated kernels from `blur`/`quality` (e.g.

@@ -110,7 +110,7 @@ Measurement only: it changes nothing about how the game runs. Open `/?perf` on a
 
 ## Depth 6 baselines (2026-12-01)
 
-Production preview build, default skin (Bloom + CRT both on), Depth 6, debug text off, windows reset and settled about 5 s per reading. Times are `p50` ms unless marked; `frame` is `p50 / p95 / max`. The tablet has not been measured yet; the phone below is the weakest device so far.
+Production preview build, default skin (Bloom + CRT both on), Depth 6, debug text off, windows reset and settled about 5 s per reading. Times are `p50` ms unless marked; `frame` is `p50 / p95 / max`. This first baseline is phone and desktop only; the iPad 7th gen floor device was measured afterwards (sections below).
 
 **Phone** (411x809, 60 Hz, vsync-locked: `frame` can never go below 16.6, so read `unacct**` as spare time).
 
@@ -253,7 +253,7 @@ What this says:
 | T13 lightmap scale | **No-go** | No measurable gain, visibly softer. The `?perf` toggle can stay as a diagnostic. |
 | T13 particle tuning | **No-go** | `particles` is 0.8 to 1.2 ms (about 6% of the frame). |
 | LIDAR glow rendering | **Done** (retained chunks) | Phone back to 60 fps with about 8,800 glows; iPad about halved. Remaining question is the `render*` cost with many glows (finding 2 above). |
-| iPad GPU-bound work (Bloom, CRT, lightmap, composite) | **Measured; merge done** | Bloom + CRT merged into one pass (about 1 ms). Remaining filter cost is the bloom's full-resolution blur (about 3 ms). Next lever, only if wanted: bloom glow at reduced resolution in its own layer (needs a visual A/B). |
+| iPad GPU-bound work (Bloom, CRT, lightmap, composite) | **Done** (merge + half-res bloom, PR #50) | Bloom + CRT merged into one pass (about 1 ms); the bloom blur now runs at half resolution inside `BloomCrtFilter` (`FiltersConfig.bloom.halfRes`): 25 to 20 ms p50 at full screen, over-25-ms frames 30% to 3%, no visible difference. About 3 ms short of a locked 60. |
 
 ### Known issues found while measuring
 

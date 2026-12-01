@@ -51,6 +51,14 @@ export class RollingStats {
         return m;
     }
 
+    /** Fraction (0..1) of the samples in the window that are strictly above `threshold`; 0 when empty. */
+    fractionAbove(threshold: number): number {
+        if (this.filled === 0) return 0;
+        let above = 0;
+        for (let i = 0; i < this.filled; i++) if (this.ring[i] > threshold) above++;
+        return above / this.filled;
+    }
+
     reset(): void {
         this.next = 0;
         this.filled = 0;

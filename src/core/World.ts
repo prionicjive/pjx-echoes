@@ -445,6 +445,8 @@ export class World {
         fx.enabled = bloomOn || crtOn;
         fx.threshold = bloom.threshold;
         fx.bloomScale = bloom.bloomScale;
+        // `?perf` Blur probe: fewer Kawase passes (kernels stay contiguous from 0). 4 = the shipped look
+        if (this.perf) fx.kernels = FiltersConfig.bloom.kernels.slice(0, this.perf.blurPasses);
         Object.assign(fx, crtParams);
         this.worldContainer.filters = fx.enabled ? [fx] : [];
     }
@@ -637,6 +639,17 @@ export class World {
         this.worldContainer.addChild(this.entityContainerGroup);
 
         this.app.stage.addChild(this.uiContainer); // Added lastly to the stage directly
+        this.applyPerfLayers();
+    }
+
+    /** `?perf` Layer probe: hide one layer at a time to see where the GPU time goes (no-op without `?perf`). */
+    private applyPerfLayers() {
+        if (!this.perf) return;
+        const hidden = this.perf.hiddenLayer;
+        this.lightmapSprite.visible = hidden !== 'lightmap';
+        this.wallsContainer.visible = hidden !== 'walls';
+        this.entityContainerGroup.visible = hidden !== 'entities';
+        this.lidarContainer.visible = hidden !== 'lidar';
     }
     
     /**
@@ -824,6 +837,9 @@ export class World {
                 break;
             case 'lights':
                 this.lightsContainer.visible = Config.Debug.showLights && this.perf.lightsOn;
+                break;
+            case 'layers':
+                this.applyPerfLayers();
                 break;
             case 'lightmap':
                 this.lightRenderPipeline.setLightmapScale(this.perf.lightmapScale);

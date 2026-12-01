@@ -41,8 +41,9 @@ export function buildLightPolygon(
         const dy = dirs[i * 2 + 1];
         let closest = lightRadius;
         for (let s = 0; s < segCount; s++) {
-            // Inlined CollisionUtils.raySegmentT (same math): the hot loop is ~1.7x faster without the call boundary.
-            // Parity with raySegmentT is pinned in LightPolygon.test.ts.
+            // Inlined ray/segment test, ~1.7x faster than calling CollisionUtils.raySegmentT. Deliberately NOT
+            // bit-identical to it: multiplies by 1/cross and uses a strict `t < closest` (changing either moves
+            // shadow edges). LightPolygon.test.ts only checks it against findClosestIntersection to 1e-4.
             const seg = segments[s];
             const ax = seg.a.x, ay = seg.a.y;
             const sx = seg.b.x - ax, sy = seg.b.y - ay;

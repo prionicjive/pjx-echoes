@@ -28,7 +28,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 - `buildLightPolygon(ox, oy, segs, count, numRays, radius, out: Float32Array)` (pure `utils/LightPolygon`; the PIXI side stays in `LightUtils`):
   - Writes a radial vertex fan `[x0,y0,x1,y1,...]` (ascending fixed angles, `getRayDirections` cos/sin table) into the light's own buffer.
   - Read it with `light.getPolygon()` -> `{ buffer, count }`; never keep it across frames.
-  - Its inner ray/segment test is an inlined copy of `CollisionUtils.raySegmentT` (calling it was ~1.7x slower; parity is tested).
+  - Its inner ray/segment test is an inlined variant of `CollisionUtils.raySegmentT` (calling it was ~1.7x slower). Not bit-identical: it multiplies by `1/cross`; tests check it against `findClosestIntersection` to 1e-4.
   - A hit exactly at the radius doesn't count (`t < closest`), unlike `raycast` (`t <= maxT`). Don't unify them; that moves shadow edges.
 - **Culling:**
   - `LightManager.update(view)` passes the visible world rect in meters (`viewBoundsFromPixels`, viewport / zoom, so it holds at 0.6x-2.0x).

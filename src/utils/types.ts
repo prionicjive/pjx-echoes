@@ -4,10 +4,11 @@ export type Point = {
 }
 
 /**
- * A wall edge in world meters. Plain points (no Planck dependency); contour edges share their point
- * objects with `ContourGeometry` pieces and loop vertices, so treat segments as read-only.
+ * A wall edge in world meters. Plain points (no Planck dependency). Contour edges share their point
+ * objects with `ContourGeometry` pieces and loop vertices, so the type is read-only: an in-place write
+ * would move the shared vertex under physics, the wall rim and the map reveal.
  */
 export type Segment = {
-    a: Point;
-    b: Point;
+    readonly a: Readonly<Point>;
+    readonly b: Readonly<Point>;
 }

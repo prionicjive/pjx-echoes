@@ -67,7 +67,7 @@ function parity(segments: Segment[], grid: SpatialGrid, count: number, seed: str
         if (ref) hits++; else misses++;
         const ok = ref === null
             ? got === null
-            : got !== null && got.index === ref.index && Math.abs(got.t - ref.t) <= 1e-9;
+            : got !== null && got.index === ref.index && got.t === ref.t; // bit-identical, not just close
         if (!ok && failures.length < 5) {
             failures.push(`ray (${ox}, ${oy}) dir (${dx}, ${dy}) maxT ${maxT}: grid ${got && `${got.index}@${got.t}`}, ref ${ref && `${ref.index}@${ref.t}`}`);
         }

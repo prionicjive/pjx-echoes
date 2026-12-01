@@ -90,7 +90,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 Measurement only: it changes nothing about how the game runs. Open `/?perf` on any build (production and preview included, unlike `?leakcheck`), on desktop or a tablet.
 
 - **Zero cost when off.** Without the param `PerfOverlay.current` is null: no DOM, no stats buffers, no interval, no ticker callback, no GL wrapper. `World.update` keeps one null check per timed stage.
-- **Panel.** A plain DOM panel (bottom-left, never `PIXI.Text`) refreshed at 4 Hz. Only its buttons take pointer events, so the canvas stays playable. `Hide` collapses it, `Freeze` holds the readout, `Reset` clears the 120-frame windows.
+- **Panel.** A plain DOM panel (bottom-left, never `PIXI.Text`) refreshed at 4 Hz. Only its buttons take pointer events, so the canvas stays playable. `Hide` collapses it, `Freeze` holds the readout, `Reset` clears the 120-frame windows, `Copy` puts the whole readout (device header, timings, counters) on the clipboard in one block; on a plain `http://` LAN preview it falls back to a selected textarea, since the async clipboard API needs a secure context. Safari rounds `performance.now()` to whole milliseconds, so on an iPad only the big stages are trustworthy.
 - **Timings** (ms, rolling `p50` / `p95` / `max` over the last 120 frames, `RollingStats`):
   - `frame` is the gap between frame starts (about the rAF delta, not the capped ticker delta).
   - Stages of `World.update`: `input`, `physics`, `level`, `particles`, `lidar upd`, `camera`, `lights` (with `raycast` and `lightmap` sub-lines taken from the pipeline's own timers), `masking`, `lidar rnd`.

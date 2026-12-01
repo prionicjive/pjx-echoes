@@ -125,6 +125,9 @@ export class PerfOverlay {
 
     private frozen = false;
     private collapsed = false;
+    private readonly renderers = new Map<HTMLButtonElement, () => void>();
+    private copyLabel = 'Copy';
+    private copyTimer = 0;
     private readonly panel: HTMLDivElement;
     /** Timing table (left column). */
     private readonly text: HTMLPreElement;
@@ -285,6 +288,7 @@ export class PerfOverlay {
                 this.onToggle('lightmap');
             }),
             this.button(() => (this.frozen ? 'Frozen' : 'Freeze'), () => { this.frozen = !this.frozen; }),
+            this.button(() => this.copyLabel, () => this.copyReadout()),
             this.button(() => 'Reset', () => { this.resetWindows(); this.refresh(true); }),
             this.button(() => (this.collapsed ? 'Show' : 'Hide'), () => {
                 this.collapsed = !this.collapsed;
@@ -311,6 +315,7 @@ export class PerfOverlay {
             userSelect: 'none', webkitUserSelect: 'none', cursor: 'pointer',
         });
         const render = () => { b.textContent = label(); };
+        this.renderers.set(b, render);
         b.addEventListener('click', () => {
             onClick();
             render();
@@ -318,6 +323,61 @@ export class PerfOverlay {
         });
         render();
         return b;
+    }
+
+    /** The whole readout as one pasteable block: a device header, the timing table, then the counters. */
+    private readoutText(): string {
+        const header = `perf ${window.innerWidth}x${window.innerHeight} dpr ${window.devicePixelRatio} | ${navigator.userAgent}`;
+        return `${header}
+${this.text.textContent ?? ''}
+${this.counters.textContent ?? ''}`;
+    }
+
+    /**
+     * Copy button. Uses the async clipboard API where the page is a secure context (https, localhost);
+     * a LAN `http://` preview is not one, so it falls back to a selected textarea + execCommand, which has to
+     * run synchronously inside the click.
+     */
+    private copyReadout(): void {
+        const text = this.readoutText();
+        const done = (ok: boolean) => this.flashCopyLabel(ok ? 'Copied' : 'Copy failed');
+        if (window.isSecureContext && navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(text).then(() => done(true), () => done(this.copyViaSelection(text)));
+        } else {
+            done(this.copyViaSelection(text));
+        }
+    }
+
+    private copyViaSelection(text: string): boolean {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.readOnly = true; // keeps the iOS keyboard closed
+        Object.assign(area.style, { position: 'fixed', left: '-9999px', top: '0', fontSize: '16px', opacity: '0' });
+        document.body.appendChild(area);
+        area.select();
+        area.setSelectionRange(0, text.length);
+        let ok = false;
+        try {
+            ok = document.execCommand('copy');
+        } catch {
+            ok = false;
+        }
+        area.remove();
+        return ok;
+    }
+
+    private flashCopyLabel(label: string): void {
+        this.copyLabel = label;
+        this.rerenderButtons();
+        window.clearTimeout(this.copyTimer);
+        this.copyTimer = window.setTimeout(() => {
+            this.copyLabel = 'Copy';
+            this.rerenderButtons();
+        }, 1500);
+    }
+
+    private rerenderButtons(): void {
+        for (const render of this.renderers.values()) render();
     }
 
     private refresh(force = false): void {

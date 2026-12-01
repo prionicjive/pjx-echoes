@@ -56,7 +56,6 @@ const LIGHTMAP_SCALES = [1, 0.75, 0.5];
 /** Diagnostic: hide one layer at a time to see where the GPU time goes. */
 const PERF_LAYERS = ['all', 'lightmap', 'walls', 'entities', 'lidar'] as const;
 type PerfLayer = typeof PERF_LAYERS[number];
-const BLUR_PASSES = [4, 3, 2, 1];
 const WINDOW_FRAMES = 120;
 const REFRESH_MS = 250;
 
@@ -110,8 +109,8 @@ export class PerfOverlay {
     lightmapScale = 1;
     /** Which layer is hidden for the GPU-cost probe ('all' = nothing hidden). `lightmap` is only the composite sprite; `entities` includes particles. */
     hiddenLayer: PerfLayer = 'all';
-    /** Bloom blur passes (Kawase kernels 0..n-1); 4 is the shipped look. */
-    blurPasses = 4;
+    /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. World sets the initial value from FiltersConfig. */
+    bloomHalf = true;
 
     private readonly stats: RollingStats[];
     private lastFrameStart = 0;
@@ -300,11 +299,7 @@ export class PerfOverlay {
                 this.hiddenLayer = PERF_LAYERS[(i + 1) % PERF_LAYERS.length];
                 this.onToggle('layers');
             }),
-            this.button(() => `Blur ${this.blurPasses}`, () => {
-                const i = BLUR_PASSES.indexOf(this.blurPasses);
-                this.blurPasses = BLUR_PASSES[(i + 1) % BLUR_PASSES.length];
-                this.onToggle('filters');
-            }),
+            this.button(() => `Bloom ${this.bloomHalf ? 'half' : 'full'}`, () => { this.bloomHalf = !this.bloomHalf; this.onToggle('filters'); }),
             this.button(() => (this.frozen ? 'Frozen' : 'Freeze'), () => { this.frozen = !this.frozen; }),
             this.button(() => this.copyLabel, () => this.copyReadout()),
             this.button(() => 'Reset', () => { this.resetWindows(); this.refresh(true); }),

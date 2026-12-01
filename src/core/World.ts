@@ -136,6 +136,7 @@ export class World {
 
         // Created before the filters and the first level so their toggles and build marks are seen
         this.perf = PerfOverlay.create(app, () => this.perfSample(), toggle => this.onPerfToggle(toggle));
+        if (this.perf) this.perf.bloomHalf = FiltersConfig.bloom.halfRes;
 
         // Input lock flips (intro, exits, menu) drive the HUD
         this.flow.onInputLockChanged(locked => this.inputLockListener?.(locked));
@@ -419,8 +420,9 @@ export class World {
 
     private initializePostProcessingFilters() {
         // Bloom + CRT as ONE filter (see BloomCrtFilter): two chained filters cost an extra full-resolution pass
-        const { kernels, ...bloomOptions } = FiltersConfig.bloom;
+        const { kernels, halfRes, halfKernels, ...bloomOptions } = FiltersConfig.bloom;
         this.postFx = new BloomCrtFilter({ ...bloomOptions, ...FiltersConfig.crt, kernels });
+        if (halfRes) this.postFx.setBlurResolution(2, halfKernels);
 
         // Apply bloom and CRT to the world (We might not want any of this on UI layer)
         this.worldContainer.filters = [this.postFx];
@@ -445,8 +447,11 @@ export class World {
         fx.enabled = bloomOn || crtOn;
         fx.threshold = bloom.threshold;
         fx.bloomScale = bloom.bloomScale;
-        // `?perf` Blur probe: fewer Kawase passes (kernels stay contiguous from 0). 4 = the shipped look
-        if (this.perf) fx.kernels = FiltersConfig.bloom.kernels.slice(0, this.perf.blurPasses);
+        // `?perf` Bloom full/half A/B; without `?perf` the config decides (set once at construction)
+        if (this.perf) {
+            const half = this.perf.bloomHalf;
+            fx.setBlurResolution(half ? 2 : 1, half ? FiltersConfig.bloom.halfKernels : FiltersConfig.bloom.kernels);
+        }
         Object.assign(fx, crtParams);
         this.worldContainer.filters = fx.enabled ? [fx] : [];
     }

@@ -28,5 +28,13 @@ export const FiltersConfig = {
         bloomScale: 1,
         brightness: 1,
         kernels: [0, 1, 2, 3],
+        // Half-resolution blur (the shipped path): the extract pass writes a half-size texture and the blur
+        // runs there at a quarter of the pixel cost; the combine upsamples it. Blur offsets then span twice
+        // as many screen pixels, so one pass fewer keeps the glow about as wide (spread = 2 * sum(k + 0.5):
+        // [0,1,2] gives 9 px against 8 px for the full-resolution [0,1,2,3]). The filter's own `resolution`
+        // stays 1 (see the warning above); only its private intermediate textures are smaller. Set `halfRes`
+        // to false to use the full-resolution `kernels` above.
+        halfRes: true,
+        halfKernels: [0, 1, 2],
     },
 } as const;

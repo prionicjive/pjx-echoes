@@ -1,6 +1,4 @@
 // Test-only LIDAR fixtures: the golden caves/origins and a bit-exact glow summary.
-import { Config } from '../config/Config';
-import { buildCaveContours } from '../utils/CaveContourUtils';
 import { createLightCollisionData, type LightCollisionData } from '../utils/SpatialGrid';
 import type { Point } from '../utils/types';
 import { buildCave } from './caves';
@@ -26,8 +24,7 @@ function caveCollision(seed: string, depth: number): LightCollisionData {
     const key = `${seed}@${depth}`;
     let data = collisionCache.get(key);
     if (!data) {
-        const { map } = buildCave(seed, depth);
-        collisionCache.set(key, data = createLightCollisionData(buildCaveContours(map, { tileSize: 1, ...Config.Contour }).edges));
+        collisionCache.set(key, data = createLightCollisionData(buildCave(seed, depth).contours.edges));
     }
     return data;
 }

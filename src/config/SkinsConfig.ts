@@ -48,7 +48,9 @@ export interface SkinPreset {
 // so the clear space is cool cyan, orange, and low-chroma near-whites. Skins only ever recolor the
 // player: never change entity/pickup colors to make room for a skin.
 
-const CRT_OFF: CrtPreset = { ...FiltersConfig.crt, enabled: false };
+// The default CRT look (Cool Cyan uses the same). Ember and Solar opt in explicitly: before the filter-chain
+// fix (World.applyFilterPreset) their `enabled: false` was silently ignored and they rendered exactly this.
+const CRT_DEFAULT: CrtPreset = { ...FiltersConfig.crt, enabled: true };
 
 const CyanSkin: SkinPreset = {
     id: 'cool-cyan',
@@ -59,7 +61,7 @@ const CyanSkin: SkinPreset = {
     trailStart: 0x32ddff,
     trailEnd: 0x0a4a7a, // Deep ocean (was Anti-pink 0xff13bb)
     bloom: { enabled: true, threshold: FiltersConfig.bloom.threshold, bloomScale: FiltersConfig.bloom.bloomScale },
-    crt: { ...FiltersConfig.crt, enabled: true }, // The original look
+    crt: CRT_DEFAULT, // The original look
     vibe: 'Bloom + CRT',
 };
 
@@ -73,7 +75,7 @@ const EmberSkin: SkinPreset = {
     trailStart: 0xff7a3d,
     trailEnd: 0x5a1a00,
     bloom: { enabled: true, threshold: 0.55, bloomScale: 0.8 }, // Subtle
-    crt: CRT_OFF,
+    crt: CRT_DEFAULT,
     vibe: 'Soft Bloom',
 };
 
@@ -138,7 +140,7 @@ const SolarSkin: SkinPreset = {
     // Strongest scale of the five, but same threshold as the others. A low threshold (<0.5) or
     // scale above ~1.3 makes nearby additive lights swell and merge.
     bloom: { enabled: true, threshold: 0.5, bloomScale: 1.2 },
-    crt: CRT_OFF,
+    crt: CRT_DEFAULT,
     vibe: 'High Bloom',
 };
 

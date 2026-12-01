@@ -36,6 +36,8 @@ Bloom/CRT, camera zoom and gamepad handling.
   - `InputManager` accumulates wheel/pinch as a log-space `zoomImpulse` (drained in `update()`/`clearState()`).
   - `ActionMapping` exposes `zoomImpulse`, `zoomRate` (keys `=`/`+`, `-`, gamepad RT/LT analog `buttonValues`, D-pad Up/Down) and `zoomReset` (`0`).
   - `World.updateFromInput` applies them only after the `flow.isInputLocked()` guard, so the intro, menu and level transitions ignore zoom.
+  - **Focus loss:** window `blur` (target the window itself) and `visibilitychange` to hidden call `InputManager.releaseAll()`: `clearState()` plus held keys, whose keyups never arrive while unfocused (Alt-Tab with W held). Touch counting is kept, so a finger still down stays ignored until all lift.
+  - `mouseup` listens on `window`, not the canvas, so a drag released off the canvas ends the attractor. It only acts while the pointer is down, so a stray mouseup (press begun on a DOM overlay) never fakes a release-stop.
 - **Pinch:**
   - A second finger calls `beginPinch`: it silently cancels pointer/swipe/tap state (no `justReleased`) and sets `suppressUntilAllUp`.
   - Single-finger input stays ignored until *all* fingers lift, so a pinch never triggers swipe/attractor/double-tap LIDAR.

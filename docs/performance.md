@@ -110,7 +110,7 @@ Measurement only: it changes nothing about how the game runs. Open `/?perf` on a
 
 ## Depth 6 baselines (2026-12-01)
 
-Production preview build, default skin (Bloom + CRT both on), Depth 6, debug text off, windows reset and settled about 5 s per reading. Times are `p50` ms unless marked; `frame` is `p50 / p95 / max`. The tablet has not been measured yet; the phone below is the weakest device so far.
+Production preview build, default skin (Bloom + CRT both on), Depth 6, debug text off, windows reset and settled about 5 s per reading. Times are `p50` ms unless marked; `frame` is `p50 / p95 / max`. This first baseline is phone and desktop only; the iPad 7th gen floor device was measured afterwards (sections below).
 
 **Phone** (411x809, 60 Hz, vsync-locked: `frame` can never go below 16.6, so read `unacct**` as spare time).
 
@@ -180,7 +180,7 @@ What the numbers say:
 3. **The iPad is GPU-bound, not CPU-bound.** In a fresh Depth 6 cave the CPU stages add up to about 7 ms but the frame is 23 ms, leaving `unacct**` at 14 ms. The frame time is the same 23 ms at Depth 1 / zoom 0.68 with 8,000 glows and at Depth 6 / zoom 1.0 with none, so it does not depend on the scene: that points at fixed full-screen work (Bloom, CRT, the lightmap and its composite at 810x954). That cannot be confirmed from these readings; it needs the Bloom OFF / CRT OFF / both OFF / Lights OFF readings on the iPad.
 4. **Lights are cheap on the iPad** (2 to 3 ms of CPU for 13 lights drawn), so T12 stays a no-go: it would only cut CPU, and the iPad's problem is not CPU.
 5. **Level builds are slower on the iPad** (132 ms at Depth 1, 227 ms at Depth 6; 47 to 129 ms on the phone). They are hidden behind the transition card, so this is a note, not a problem.
-6. **Missing:** a usable iPad reading with the Sentry map reveal active (the one taken was frozen right after the level build, so every timing was zero), and any iPad reading with filters or lights toggled.
+6. **Missing:** a usable iPad reading with the Sentry map reveal active (the one taken was frozen right after the level build, so every timing was zero). Filter and lights toggles on the iPad are recorded in the next section.
 
 ### iPad toggle readings and the merged Bloom + CRT filter
 
@@ -207,7 +207,43 @@ What this says:
 2. **Bloom is the remaining filter cost** (about 3 ms on the iPad: Bloom OFF only 18 ms against both-off 17 ms in the same cave position; its extract, four blur passes and combine are full-resolution passes at 810x954), CRT about 1 ms, now folded into the combine pass.
 3. **Lights are about 4 ms of CPU plus a couple of ms of GPU**; Lights OFF removes about 56 draw calls but only about 2 ms of non-CPU time.
 4. **Lightmap 0.50x is no faster** (21 ms against 18 ms for the same setup at 1.00x). It stays rejected.
-5. **The iPad is now at about 50 fps with p95 24 ms in a fresh cave** and with 8,000 retained glows (23 ms before the merge). Reaching a locked 60 would need roughly 3 ms more, and the only remaining lever that costs nothing visible is the bloom's blur resolution (computing the glow at reduced resolution in its own layer, never as a world filter: lowering a world filter's resolution softens the entire world). That needs a side-by-side visual check first and is not built.
+5. **The iPad is now at about 50 fps with p95 24 ms in a fresh cave** and with 8,000 retained glows (23 ms before the merge). Reaching a locked 60 would need roughly 3 ms more, and the only remaining lever that costs nothing visible is the bloom's blur resolution (computing the glow at reduced resolution in its own layer, never as a world filter: lowering a world filter's resolution softens the entire world). That needed a side-by-side visual check first; it was built as a half-resolution blur inside `BloomCrtFilter` and measured in the next section.
+
+### iPad layer and blur probes, Split View, and the half-resolution bloom
+
+iPad 7th gen, Chrome for iOS, Depth 6, fresh cave, zoom 1.0, whole-millisecond timers. `?perf` Copy readings, window 120 frames. `>17.5` / `>25` are the jank line (share of frames over that many ms). The 1080x684 canvas is the iPad full screen; Split View is 535x659 (about half the pixels).
+
+**Layer and blur probes** (1080x684; "Blur N" is the number of full-resolution Kawase passes in the bloom, shipped before the half-resolution change used 4):
+
+| # | Setup | frame p50 / p95 / max | fps | unacct** | draws | >17.5 / >25 / >34 | lights drawn |
+|---|---|---|---|---|---|---|---|
+| 1 | Baseline: Layer all, Blur 4 | 25 / 29 / 33 | 40 | 15 | 59 | 100% / 43% / 0% | 16 |
+| 2 | Layer: -lightmap | 24 / 28 / 31 | 42 | 14 | 61 | 100% / 27% / 0% | 17 |
+| 3 | Layer: -walls | 24 / 29 / 33 | 42 | 15 | 55 | 100% / 19% / 0% | 15 |
+| 4 | Layer: -entities (includes particles) | 21 / 24 / 28 | 48 | 15 | 43 | 100% / 3% / 0% | 11 |
+| 5 | Layer: -lidar | 24 / 29 / 56 | 42 | 14 | 56 | 100% / 23% / 2% | 17 |
+| 6 | Blur 3 | 23 / 27 / 33 | 43 | 14 | 55 | 100% / 11% / 0% | 15 |
+| 7 | Blur 2 | 21 / 24 / 27 | 48 | 13 | 51 | 99% / 3% / 0% | 13 |
+| 8 | Blur 1 | 20 / 24 / 37 | 50 | 12 | 50 | 97% / 3% / 1% | 13 |
+| 9 | Split View 535x659, everything on | 17 / 20 / 22 | 59 | 9 | 41 | 23% / 0% / 0% | 10 |
+
+CPU stages were the same in every row (`lights` 3 to 4, `render*` 2 to 3, `particles` 2, everything else 0 to 1), with 542 particles alive and `lidar` 0 glows. Level build 262 ms (map+place 110, contours 13, physics 54, visuals 85).
+
+**Bloom half vs full, same-session A/B** (`Bloom half` / `Bloom full` toggle):
+
+| Canvas | Bloom | frame p50 / p95 / max | fps | unacct** | draws | >17.5 / >25 / >34 | lights drawn |
+|---|---|---|---|---|---|---|---|
+| 535x659 (Split View) | full | 17 / 22 / 32 | 59 | 9 / 14 / 24 | 35 | 44% / 3% / 0% | 8 |
+| 535x659 (Split View) | half (first version, 3 passes, odd-size drift) | 17 / 18 / 20 | 59 | 8 / 9 / 12 | 28 | 11% / 0% / 0% | 6 |
+| 1080x684 (full screen) | full | 25 / 27 / 40 | 40 | 15 / 17 / 28 | 56 | 100% / 30% / 1% | 15 |
+| 1080x684 (full screen) | half (shipped, 4 passes, even frame) | 20 / 24 / 38 | 50 | 11 / 13 / 26 | 53 | 100% / 3% / 1% | 14 |
+
+What this says:
+1. **The iPad is fill-rate bound.** Halving the pixels (Split View) takes the frame from 25 to 17 ms and the share of frames over 25 ms from 43% to 0%, with the same CPU stages. The frame time follows the pixel count, not the scene.
+2. **The bloom blur is the biggest per-pixel cost we control.** Fewer full-resolution passes buy about 2 ms per pass (Blur 4 to 2: 25 to 21 ms, over-25-ms frames 43% to 3%), but the tester prefers the spread of Blur 4 (Blur 3 to a lesser extent) and finds Blur 2 only acceptable, so narrowing the blur was rejected.
+3. **Half-resolution bloom keeps the Blur 4 look and recovers about 5 ms** at full screen (25 to 20 ms p50, over-25-ms frames 30% to 3%). The reading at 535x659 was taken on the first version, which the tester called "blockier"; that was an odd-canvas sampling drift plus three coarser passes, fixed before the 1080x684 pair. On the shipped version the tester sees essentially no visual difference between `Bloom half` and `Bloom full`.
+4. **The other layers are small.** Hiding the lightmap, walls or LIDAR moves the frame by 1 ms or less (within the 2 ms noise of whole-ms timers and a moving player). Hiding entities saves about 4 ms, but that layer includes about 540 particle sprites, 123 entities and the player, and the lights drawn also fell from 16 to 11, so it is not an isolated particle cost.
+5. **Still at 20 ms, not 17.** 60 fps on the iPad's full screen needs about 3 more ms; the remaining candidates are the `entities` layer cost (particles) and the filter's other full-resolution passes. Not yet measured: a reading with the Sentry map reveal live, and the shipped half-resolution build with Bloom OFF / CRT OFF for a new floor.
 
 ### T12 / T13 go / no-go
 
@@ -217,12 +253,12 @@ What this says:
 | T13 lightmap scale | **No-go** | No measurable gain, visibly softer. The `?perf` toggle can stay as a diagnostic. |
 | T13 particle tuning | **No-go** | `particles` is 0.8 to 1.2 ms (about 6% of the frame). |
 | LIDAR glow rendering | **Done** (retained chunks) | Phone back to 60 fps with about 8,800 glows; iPad about halved. Remaining question is the `render*` cost with many glows (finding 2 above). |
-| iPad GPU-bound work (Bloom, CRT, lightmap, composite) | **Measured; merge done** | Bloom + CRT merged into one pass (about 1 ms). Remaining filter cost is the bloom's full-resolution blur (about 3 ms). Next lever, only if wanted: bloom glow at reduced resolution in its own layer (needs a visual A/B). |
+| iPad GPU-bound work (Bloom, CRT, lightmap, composite) | **Done** (merge + half-res bloom, PR #50) | Bloom + CRT merged into one pass (about 1 ms); the bloom blur now runs at half resolution inside `BloomCrtFilter` (`FiltersConfig.bloom.halfRes`): 25 to 20 ms p50 at full screen, over-25-ms frames 30% to 3%, no visible difference. About 3 ms short of a locked 60. |
 
 ### Known issues found while measuring
 
-- **Filter `enabled` (fixed).** PIXI applies every filter in a chain regardless of `enabled` and only skips the pass when all are off, so until the fix the Bloom-only / CRT-only toggles did nothing and skins with `crt.enabled: false` still rendered CRT. `World.applyFilterPreset` now builds the chain from the enabled filters, and Ember and High-Bloom Solar explicitly enable the default CRT in `SkinsConfig` so their look is unchanged. The Bloom / CRT deltas in the tables above predate the fix and are not recorded; re-measure them on the phone.
+- **Filter `enabled` (fixed).** PIXI applies every filter in a chain regardless of `enabled` and only skips the pass when all are off, so until the fix the Bloom-only / CRT-only toggles did nothing and skins with `crt.enabled: false` still rendered CRT. `World.applyFilterPreset` now builds the chain from the enabled filters, and Ember and High-Bloom Solar explicitly enable the default CRT in `SkinsConfig` so their look is unchanged. The phone's Bloom / CRT deltas were re-measured after the fix (table above).
 - **Map-reveal artifacts on phones (fixed).** Lines fanned out from the world origin (top-left of a small room) during the Sentry map reveal on one Android phone, never on desktop or iPad. Root cause: stroking a PIXI arc path puts NaN vertices into the stroke geometry (measured 264 in practice room 3, about 14,400 at Depth 6). Desktop and iPad GPUs drop those triangles; that phone's GPU drew them. `traceContourLoops` now emits arcs as chords (8 per quarter), so the stroke geometry has zero non-finite values. Confirmed on the phone: gone.
 - **Leak-check false positive during warm-up.** The drift warning fired once at reset 5 while the particle pools were still filling. It could ignore `spriteCache` while `pooled` is still rising.
-- **iPad baseline is partial.** Fresh Depth 6 and Depth 1 with glows are recorded (above). Still missing: Bloom OFF, CRT OFF, both OFF and Lights OFF readings, and a reveal reading with live timings.
+- **iPad baseline is partial.** Fresh Depth 6, Depth 1 with glows, the Bloom / CRT / Lights toggles, the layer and blur probes and the half-resolution bloom A/B are recorded (above). Still missing: a reveal reading with live timings.
 - **Floor device is an iPad 7th generation** (A10 Fusion, iPadOS WebKit, 810x954 canvas at DPR 1, about 0.77 Mpx, 2.3 times the phone's pixel count). The goal there is smooth and consistent rather than a locked 60 fps, with as much visual fidelity as possible: no blurry compromises such as a 0.5x lightmap unless nothing else works. The earlier Galaxy A9+ assumption is superseded; the phone is a best case for CPU and a poor proxy for GPU load (see the resolution caveat above).

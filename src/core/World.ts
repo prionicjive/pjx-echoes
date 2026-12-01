@@ -777,11 +777,7 @@ export class World {
         if (actions.zoomReset) this.cameraManager.resetZoom();
         this.cameraManager.applyZoomInput(actions.zoomImpulse + actions.zoomRate * Config.Camera.Zoom.keyRatePerSecond * deltaTime);
 
-        this.player.handleInput(
-            actions,
-            { levelPosition, playerScreenPos, scale },
-            deltaTime
-        );
+        this.player.handleInput(actions, { levelPosition, playerScreenPos, scale });
 
         // Reset flags
         this.inputManager.update();

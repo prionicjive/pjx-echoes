@@ -97,7 +97,9 @@ export class InputManager {
         canvas.addEventListener('gesturestart', e => e.preventDefault()); // iOS Safari page pinch
 
         canvas.addEventListener('mousedown', this.onMouseDown.bind(this));
-        canvas.addEventListener('mouseup', this.onMouseUp.bind(this));
+        // On window, not the canvas: a drag released outside the canvas (or the browser window, which the
+        // browser still reports to a drag that began in the page) must end the attractor
+        window.addEventListener('mouseup', this.onMouseUp.bind(this));
         canvas.addEventListener('mousemove', this.onMouseMove.bind(this));
 
         canvas.addEventListener('touchstart', this.onTouchStart.bind(this));
@@ -107,6 +109,13 @@ export class InputManager {
 
         window.addEventListener('keydown', this.onKeyDown.bind(this));
         window.addEventListener('keyup', this.onKeyUp.bind(this));
+
+        // Keyups / mouseups that happen while the page is unfocused never arrive (Alt-Tab with W held, a tab
+        // switch mid-drag), so drop everything held. Only the window's own blur: element blur() calls (HUD
+        // buttons, the intro) reach a window listener in the capture phase only, but guard anyway.
+        // These listeners live as long as the page, like keydown / keyup: one InputManager per page.
+        window.addEventListener('blur', e => { if (e.target === window) this.releaseAll(); });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) this.releaseAll(); });
     }
 
     private onMouseDown(e: MouseEvent) {
@@ -116,6 +125,9 @@ export class InputManager {
     }
 
     private onMouseUp(e: MouseEvent) {
+        // Only end a press that began on the canvas: a stray mouseup (press started on a DOM overlay)
+        // must not fake a pointer release, which can stop the player
+        if (!this.pointer.isDown) return;
         this.pointer.isDown = false;
         this.pointer.justReleased = true;
         this.updatePointerScreen(e);
@@ -360,7 +372,7 @@ export class InputManager {
     /**
      * Drops buffered pointer/touch/tap state and pending edge flags. Called when input unlocks
      * after a transition so nothing queued during it (or a still-held pointer) acts on the new level.
-     * Held keys and the gamepad stick are live state and are intentionally left alone.
+     * Held keys and the gamepad stick are live state and are intentionally left alone (releaseAll() also drops keys).
      */
     public clearState() {
         this.pointer.isDown = false;
@@ -376,6 +388,15 @@ export class InputManager {
         this.suppressUntilAllUp = this.activeTouches > 0; // A finger held through the lock stays ignored
         this.resetStickFilter();
         this.update();
+    }
+
+    /**
+     * Focus lost (window blur, hidden tab): clearState() plus held keys, whose keyups will never arrive.
+     * Touch counting is untouched, so a finger still down stays ignored until all fingers lift (clearState).
+     */
+    private releaseAll() {
+        this.keysState.keys.clear();
+        this.clearState();
     }
 
     public getPointerState(): PointerState { return { ...this.pointer }; }

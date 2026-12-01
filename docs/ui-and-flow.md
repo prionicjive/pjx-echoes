@@ -111,6 +111,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - It is created opaque in `Game.init` before the world as the boot cover, then fades out under the intro screen.
   - Timings/copy live in `Config.Transition`.
   - `hide()` sets `visibility: hidden` + `pointer-events: none` on completion.
+  - `TransitionOverlay` and `IntroOverlay` run their timelines through an `AnimationSlot`: starting a new animation kills the in-flight one and still resolves its promise (nothing awaits forever), but skips its finishing step, so a superseded `hide()` / `dismiss()` never hides the overlay under a newer `show()`.
 - Exit sequence (all phase changes go through `GameFlow`; a call from the wrong phase returns `false` and does nothing):
   1. `requestExit()` from the exit contact (inside `world.step()`): `playing → exitPending`.
      It returns `true` once per exit, so the level is recorded and the SFX played only then.

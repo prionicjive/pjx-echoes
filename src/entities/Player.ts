@@ -15,6 +15,7 @@ import { PlayerActions } from '../input/ActionMapping';
 import { LevelContext } from '../level/LevelContext';
 import { DynamicLight } from '../light/Light';
 import { ParticleEffect } from '../particles/ParticleEffect';
+import { movementForce } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
 import { Point } from '../utils/types';
 import { BaseEntity, EntityContainers } from './BaseEntity';
@@ -100,19 +101,18 @@ export class Player extends BaseEntity {
             playerScreenPos: Point,
             /** Effective world scale (screen px per world px) */
             scale: number
-        },
-        deltaTime: number
+        }
     ) {
         this.handleLidar(actions);
         if (actions.attractorScreenPos) {
-            this.handleAttractorMove(actions.attractorScreenPos, context, deltaTime);
+            this.handleAttractorMove(actions.attractorScreenPos, context);
         } else if (actions.swipeVelocityPx) {
             this.handleSwipe(actions.swipeVelocityPx, context.scale);
         } else if (actions.pointerReleasedScreenPos) {
             this.handlePointerRelease(actions.pointerReleasedScreenPos, context.levelPosition, context.scale);
         }
         if (actions.moveVector && !actions.attractorScreenPos) {
-            this.handleDirectionalMove(actions.moveVector, deltaTime);
+            this.handleDirectionalMove(actions.moveVector);
         }
     }
 
@@ -123,21 +123,19 @@ export class Player extends BaseEntity {
     }
 
     /** Analog stick / WASD: force in the given direction, scaled by stick magnitude. */
-    private handleDirectionalMove(moveVector: Point, deltaTime: number) {
+    private handleDirectionalMove(moveVector: Point) {
         const magnitude = Math.hypot(moveVector.x, moveVector.y);
         if (magnitude === 0) return;
         this.applyDirectionalForce(
             new planck.Vec2(moveVector.x / magnitude, moveVector.y / magnitude),
-            Math.min(1, magnitude),
-            deltaTime
+            Math.min(1, magnitude)
         );
     }
 
     /** Touch / mouse held: pull toward (or push away from) the pointer. */
     private handleAttractorMove(
         target: Point,
-        context: { levelPosition: Point, playerScreenPos: Point, scale: number },
-        deltaTime: number
+        context: { levelPosition: Point, playerScreenPos: Point, scale: number }
     ) {
         // Screen -> world pixels: undo the container offset, then the zoom scale
         const levelRelative = {
@@ -151,7 +149,7 @@ export class Player extends BaseEntity {
         const screenThreshold = (Config.PixelsPerMeter / 2) * context.scale;
 
         if (screenDistance > screenThreshold || !Config.Movement.instantlyChangeDirection) {
-            this.applyForceTowards(levelRelative, deltaTime);
+            this.applyForceTowards(levelRelative);
         } else {
             this.body!.setLinearVelocity(new planck.Vec2(0, 0));
         }
@@ -200,26 +198,27 @@ export class Player extends BaseEntity {
         this.body!.setLinearVelocity(new planck.Vec2(vx, vy));   
     }
 
-    private applyForceTowards(levelRelativePositionInPixels: Point, deltaTime: number) {
+    private applyForceTowards(levelRelativePositionInPixels: Point) {
         const playerPos = this.body!.getPosition();
         const direction = PhysicsUtils.normalizeVector(new planck.Vec2(
             levelRelativePositionInPixels.x / Config.PixelsPerMeter - playerPos.x,
             levelRelativePositionInPixels.y / Config.PixelsPerMeter - playerPos.y
         ));
-        this.applyDirectionalForce(direction, 1, deltaTime);
+        this.applyDirectionalForce(direction, 1);
     }
 
     /**
      * Shared movement physics: applies force along a unit direction and
      * (optionally) re-aims the current velocity at it, capped at max speed.
+     * The force is constant per frame (`movementForce`), never scaled by dt: world.step(dt) already
+     * integrates it, so acceleration is the same at any refresh rate.
      *
      * @param direction - Unit vector of desired movement.
      * @param intensity - 0..1 scale on the force (stick magnitude).
-     * @param deltaTime - Frame time in seconds.
      */
-    private applyDirectionalForce(direction: planck.Vec2, intensity: number, deltaTime: number) {
-        const scale = Config.Movement.forceFactorPerSecond * deltaTime * intensity;
-        const force = new planck.Vec2(direction.x * scale, direction.y * scale);
+    private applyDirectionalForce(direction: planck.Vec2, intensity: number) {
+        const f = movementForce(direction, intensity);
+        const force = new planck.Vec2(f.x, f.y);
 
         const currLinearVelocity = this.body!.getLinearVelocity();
         const speed: number = Math.min(currLinearVelocity.length(), Config.Movement.maxSpeed);

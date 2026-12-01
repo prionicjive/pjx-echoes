@@ -1,20 +1,16 @@
 import * as PIXI from 'pixi.js';
 import { LidarConfig } from '../config/LidarConfig';
 import { ColorUtils } from '../utils/ColorUtils';
-import { Point } from '../utils/types';
-
-export interface GlowPoint {
-    position: Point;   // world meters
-    color: number;     // hex color based on ray depth at this point
-}
+import type { GlowNormal, GlowPoint } from './LidarScan';
 
 export class EdgeGlowSegment {
-    readonly points: GlowPoint[];
+    /** Shared with the neighbouring glows of the same pulse (see `GlowPoint`). */
+    readonly points: readonly GlowPoint[];
     readonly triggerRadius: number;
-    readonly normal: { x: number; y: number }; // outward unit normal (toward open space)
+    readonly normal: GlowNormal; // outward unit normal (toward open space), shared by the glows on one edge
     age: number = 0;
 
-    constructor(points: GlowPoint[], triggerRadius: number, normal: { x: number; y: number }) {
+    constructor(points: readonly GlowPoint[], triggerRadius: number, normal: GlowNormal) {
         this.points = points;
         this.triggerRadius = triggerRadius;
         this.normal = normal;

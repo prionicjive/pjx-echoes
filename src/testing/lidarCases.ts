@@ -19,7 +19,7 @@ const GOLDEN_CAVES = [
 
 const collisionCache = new Map<string, LightCollisionData>();
 
-/** The cave's collision data built the way `LevelUtils` + `Level` do (rounded contour edges + grid). */
+/** The cave's collision data built the way `LevelBlueprint` + `Level` do (rounded contour edges + grid). */
 function caveCollision(seed: string, depth: number): LightCollisionData {
     const key = `${seed}@${depth}`;
     let data = collisionCache.get(key);

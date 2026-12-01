@@ -15,7 +15,7 @@ Depth scaling, Sentry map reveal and game-feel juice.
   - Every depth ≥ `fullSizeDepth` is identical, so deep runs never grow past the caps.
   - Spawn/exit/switch distances keep Standard's ratios to the cave size.
 - It returns `{ options, sentryTarget, summary }`.
-  - `LevelUtils.createProcGenLevel` takes the resolved `ProcGenLevelOptions` (no tuning numbers in it).
+  - `LevelBlueprint.buildProcGenBlueprint` takes the resolved `ProcGenLevelOptions` (no tuning numbers in it).
   - The optional `torchCount`/`antiCount`/`sentryCount` replace the density `*Chance` fields.
 - **Light budget:** player + 2 per exit group + torches + antis + sentries ≤ `maxTotalLights`.
   Sentries (dynamic lights) are trimmed first.

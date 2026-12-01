@@ -15,7 +15,7 @@ import { RollingStats } from './rollingStats';
  * records the time since the previous lap. Percentiles are computed only by the 4 Hz refresh. The panel is
  * plain DOM (never `PIXI.Text`, which would re-rasterize and skew WebGL timings).
  *
- * This module has no top-level `window`/`document` access: `Level` and `LevelUtils` import it and plain-Node
+ * This module has no top-level `window`/`document` access: `Level` and `LevelFactory` import it and plain-Node
  * tests import those.
  */
 
@@ -205,7 +205,7 @@ export class PerfOverlay {
         this.drawCalls = 0;
     }
 
-    // ---- level build / reset (World, LevelUtils, Level) ------------------------------------------------
+    // ---- level build / reset (World, LevelFactory, Level) ---------------------------------------------
 
     beginBuild(): void {
         this.building = true;

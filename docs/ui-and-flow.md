@@ -74,8 +74,8 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - `PracticeConfig` (`Config.Practice`) defines three hand-crafted rooms as ASCII grids.
   - Legend: `#` wall, `.` floor, `P` spawn, `T` torch, `A` anti, `S` sentry, `s` switch, `G` gate, `E` exit.
   - Rows are equal width and the room is fully walled.
-- `LevelUtils.createLevelFromAscii` parses a room (via `AsciiRoom`) into the same `LevelSkeleton`.
-  - It builds the same rounded cave contours as procgen, then calls the shared private `LevelUtils.buildLevel`.
+- `LevelBlueprint.buildAsciiBlueprint` parses a room (via `AsciiRoom`) into the same `LevelSkeleton`.
+  - It builds the same rounded cave contours as procgen; `World` then hands the blueprint to the shared `LevelFactory.create`.
   - So physics/lighting/LIDAR/zoom/skins/map reveal are identical.
 - `ExitGroup.switchPosition` is optional: Room 1's exit has no switch/gates; a room with gates needs `s`.
 - The practice index lives in `GameFlow` (`flow.practiceIndex`, `null` = normal play); `World` reads it when building the level.

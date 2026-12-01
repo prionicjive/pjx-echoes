@@ -1,16 +1,12 @@
-// Test-only helpers: build a procedural cave exactly the way LevelUtils.createProcGenLevel does, minus PIXI/physics.
-import { Config } from '../config/Config';
+// Test-only helpers: build caves through the real pure builders (level/LevelBlueprint), so tests and the game
+// share one generation pipeline. Only the blocky reference `edges` are test-specific.
 import { PracticeConfig } from '../config/PracticeConfig';
-import { parseAsciiRoom } from '../level/AsciiRoom';
-import { buildCaveContours } from '../utils/CaveContourUtils';
-import { resolveProcGenForDepth } from '../utils/DepthScaling';
-import { MapUtils } from '../utils/MapUtils';
-import { createMergedEdgesFromTilemap } from './blockyEdges';
-import { LevelUtils } from '../utils/LevelUtils';
-import { RandomGenerator } from '../utils/RandomGenerator';
-import { distinctColors } from '../utils/ColorMath';
-import type { Point } from '../utils/types';
+import { buildAsciiBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint';
 import { isSolid, type TileMap } from '../level/TileKind';
+import { distinctColors } from '../utils/ColorMath';
+import { resolveProcGenForDepth } from '../utils/DepthScaling';
+import type { Point } from '../utils/types';
+import { createMergedEdgesFromTilemap } from './blockyEdges';
 
 const cache = new Map<string, ReturnType<typeof buildCaveUncached>>();
 
@@ -22,29 +18,15 @@ export function buildCave(seed: string, depth: number) {
     return cave;
 }
 
-/** `openSpaces` is the reachable open-tile list before placement consumed it; `edges` are the blocky reference edges. */
+/** The depth-scaled procgen blueprint plus the blocky reference `edges` (testing/blockyEdges). */
 export function buildCaveUncached(seed: string, depth: number) {
-    const { options } = resolveProcGenForDepth(depth);
-    const rng = new RandomGenerator(seed);
-    const walk = options.MapGeneration.Options;
-    const { map, openSpaces } = MapUtils.generateFromDrunkardsWalkWithSmoothing(
-        options.Dimensions.width, options.Dimensions.height,
-        walk.percentOpen, walk.maxWalkers, walk.walkerLifetime, walk.smoothingSteps, rng,
-    );
-    const allOpenSpaces = [...openSpaces];
-    const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
-    const edges = createMergedEdgesFromTilemap(map);
-    const skeleton = LevelUtils.createLevelSkeletonFromProcGenMap(map, openSpaces, options, rng);
-    return { seed: rng.seed, map, openSpaces: allOpenSpaces as readonly string[], contours, edges, skeleton };
+    const blueprint = buildProcGenBlueprint(resolveProcGenForDepth(depth).options, seed);
+    return { ...blueprint, edges: createMergedEdgesFromTilemap(blueprint.map) };
 }
 
-/** Practice room `index` (0-based) built the way the game builds it (production gate colour, rounded contours). */
+/** Practice room `index` (0-based) built the way the game builds it (production gate colour and seed label). */
 export function buildPracticeRoom(index: number) {
-    const { map, skeleton } = parseAsciiRoom(PracticeConfig.rooms[index].rows, distinctColors()[PracticeConfig.gateColorIndex]);
-    const openSpaces: string[] = [];
-    map.forEach((row, y) => row.forEach((tile, x) => { if (!isSolid(tile)) openSpaces.push(`${x},${y}`); }));
-    const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
-    return { seed: `practice-${index + 1}`, map, openSpaces: openSpaces as readonly string[], contours, skeleton };
+    return buildAsciiBlueprint(PracticeConfig.rooms[index].rows, distinctColors()[PracticeConfig.gateColorIndex], `practice-${index + 1}`);
 }
 
 /** Flood fill over open tiles (gates/switches/exits are all open tiles). */

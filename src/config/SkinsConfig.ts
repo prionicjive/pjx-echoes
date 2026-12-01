@@ -76,7 +76,7 @@ const EmberSkin: SkinPreset = {
     trailEnd: 0x5a1a00,
     bloom: { enabled: true, threshold: 0.55, bloomScale: 0.8 }, // Subtle
     crt: CRT_DEFAULT,
-    vibe: 'Soft Bloom',
+    vibe: 'Soft Bloom + CRT',
 };
 
 const NeonSkin: SkinPreset = {
@@ -141,7 +141,7 @@ const SolarSkin: SkinPreset = {
     // scale above ~1.3 makes nearby additive lights swell and merge.
     bloom: { enabled: true, threshold: 0.5, bloomScale: 1.2 },
     crt: CRT_DEFAULT,
-    vibe: 'High Bloom',
+    vibe: 'High Bloom + CRT',
 };
 
 export const SkinsConfig = {

@@ -136,6 +136,19 @@ Total CPU per frame on desktop is about 2 ms of a 4.2 ms frame. LIDAR after 20 p
 
 **Leak check** (dev build, 10 resets): `textures` 16, `gfxCtx` 3, `tweens` 0 and `orphans` 0 stayed flat. `spriteCache` climbed 1, 19, 40, 40 and then jumped to about 173 at reset 5, where it stayed (163 to 177) through reset 10 while `pooled` levelled off at 24 to 26. That is the particle pools warming to their caps (by design), not a leak, but it tripped the "rising across 5 resets" warning once at reset 5. Cycling the Lightmap button left `textures` flat (the old `RenderTexture` is destroyed on each change).
 
+**Bloom / CRT deltas** (phone, after the filter-chain fix, Depth 6, zoom 1.0, same cave, `frame` is `p50 / p95 / max`):
+
+| Setup | frame | lights | render* | unacct** | draws | lights drawn / culled / total |
+|---|---|---|---|---|---|---|
+| Bloom + CRT ON | 16.7 / 17.5 / 19.2 | 3.7 | 1.7 | 9.6 | 45 | 11 / 16 / 36 |
+| Bloom OFF only | 16.6 / 17.4 / 19.5 | 2.0 | 1.1 | 12.2 | 33 | 10 / 16 / 35 |
+| CRT OFF only | 16.6 / 17.3 / 18.1 | 3.0 | 1.5 | 10.9 | 41 | 10 / 13 / 34 |
+| Both OFF | 16.6 / 17.7 / 18.4 | 4.6 | 1.6 | 9.0 | 34 | 10 / 15 / 34 |
+
+`frame` is identical in all four (vsync-locked), so the phone's GPU finishes both filters inside 16.6 ms and their GPU cost cannot be seen at all. What does show: Bloom is about 12 draw calls and about 0.6 ms of CPU submit, CRT about 4 draw calls and about 0.2 ms. `lights` and `unacct**` differ because the player was not standing in the same place (raycast ranged 1.1 to 2.8 ms with 10 or 11 lights drawn), so do not attribute them to the filters; `both OFF` drawing more than `Bloom OFF` is the same noise (draw counts are good to about plus or minus 5 here).
+
+**Resolution caveat.** The canvas is DPR 1, so this phone renders only 411x809 (0.33 Mpx). Bloom, CRT and the lightmap are fill-rate work that scales with pixel count, and a Galaxy A9+ will render a several times larger canvas (roughly 2 to 4 times the pixels; an estimate, the real CSS viewport has not been checked) on a much slower GPU. A clean result here says nothing about the tablet's GPU load, which is the main reason the tablet must be measured before deciding on filter or lightmap changes.
+
 ### Findings
 
 1. **A fresh cave is not a bottleneck.** The phone holds a locked 60 fps at every zoom: `p95` 17.2 to 18.1 ms, `max` under 19 ms, with 8 to 10 ms of each frame spare (`unacct**`).
@@ -158,4 +171,4 @@ Total CPU per frame on desktop is about 2 ms of a 4.2 ms frame. LIDAR after 20 p
 - **Map-reveal artifacts on phones.** Lines radiating from the top-left corner when a Sentry map reveal fires; reproduces without `?perf`, does not happen on desktop. A game bug, not the profiler. Not investigated.
 - **Leak-check false positive during warm-up.** The drift warning fired once at reset 5 while the particle pools were still filling. It could ignore `spriteCache` while `pooled` is still rising.
 - **Tablet baseline is missing.** Phone and desktop are recorded; add a tablet table when one is measured.
-- **Target device is lower than the measured phone.** The baseline device for this game is a Samsung Galaxy A9+ class tablet (entry level), which has not been measured. Treat the phone numbers as a best case: if the tablet is roughly 2 to 3 times slower (an estimate, not a measurement), the 8 ms of CPU a fresh cave uses on the phone becomes 16 to 24 ms and the T12 (`PIXI.Mesh` lights) no-go above should be re-opened. Re-measure on an A9+ as soon as one is available, and until then fix the LIDAR glow cost first, since it is the largest single cost.
+- **Target device is lower than the measured phone.** The baseline device for this game is a Samsung Galaxy A9+ class tablet (entry level), which has not been measured. Treat the phone numbers as a best case for CPU and a poor proxy for GPU (see the resolution caveat above): if the tablet is roughly 2 to 3 times slower (an estimate, not a measurement), the 8 ms of CPU a fresh cave uses on the phone becomes 16 to 24 ms and the T12 (`PIXI.Mesh` lights) no-go above should be re-opened. Re-measure on an A9+ as soon as one is available, and until then fix the LIDAR glow cost first, since it is the largest single cost.

@@ -291,14 +291,20 @@ export class BloomCrtFilter extends Filter {
             return;
         }
 
-        // A texture with the SAME logical frame but a smaller `resolution` has fewer pixels and the same uv
-        // layout, so the combine can sample it with the input's own texture coordinates.
+        // A texture with a smaller `resolution` has fewer pixels and the same uv layout, so the combine can sample
+        // it with the input's own texture coordinates. Its logical frame is rounded UP to a multiple of the
+        // downscale: PIXI's filter vertex shader maps a quad to clip space with the output frame's logical width
+        // but the viewport is rounded to whole texels, so an odd frame (535 -> 268 texels = 536 logical) is
+        // scaled by 268/535 instead of exactly 1/2 and every later pass samples it slightly off. That error
+        // compounds over the blur passes and drifts up to a few pixels toward the bottom-right on odd canvases.
         const down = this.downscale;
         const res = input.source._resolution / down;
-        const brightTarget = TexturePool.getOptimalTexture(input.frame.width, input.frame.height, res, false);
+        const fw = Math.ceil(input.frame.width / down) * down;
+        const fh = Math.ceil(input.frame.height / down) * down;
+        const brightTarget = TexturePool.getOptimalTexture(fw, fh, res, false);
         this.extract.resources.extractUniforms.uniforms.uDownscale = down;
         this.extract.apply(filterManager, input, brightTarget, true);
-        const bloomTarget = TexturePool.getOptimalTexture(input.frame.width, input.frame.height, res, false);
+        const bloomTarget = TexturePool.getOptimalTexture(fw, fh, res, false);
         this.blur.apply(filterManager, brightTarget, bloomTarget, true);
 
         this.resources.uMapTexture = bloomTarget.source;
@@ -321,9 +327,9 @@ export class BloomCrtFilter extends Filter {
      * screen pixels, so `pixelSize = downscale` keeps them whole texels of the smaller texture: pass kernels
      * with one pass fewer to get about the same glow width (see FiltersConfig.bloom.halfKernels).
      */
-    setBlurResolution(downscale: 1 | 2, kernels: readonly number[]): void {
+    setBlurResolution(downscale: 1 | 2, kernels: readonly number[], pixelSize: number = downscale): void {
         this.downscale = downscale;
-        this.blur.pixelSize = downscale;
+        this.blur.pixelSize = pixelSize;
         this.blur.kernels = [...kernels];
     }
 

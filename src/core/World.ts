@@ -420,9 +420,9 @@ export class World {
 
     private initializePostProcessingFilters() {
         // Bloom + CRT as ONE filter (see BloomCrtFilter): two chained filters cost an extra full-resolution pass
-        const { kernels, halfRes, halfKernels, ...bloomOptions } = FiltersConfig.bloom;
+        const { kernels, halfRes, halfKernels, halfPixelSize, ...bloomOptions } = FiltersConfig.bloom;
         this.postFx = new BloomCrtFilter({ ...bloomOptions, ...FiltersConfig.crt, kernels });
-        if (halfRes) this.postFx.setBlurResolution(2, halfKernels);
+        if (halfRes) this.postFx.setBlurResolution(2, halfKernels, halfPixelSize);
 
         // Apply bloom and CRT to the world (We might not want any of this on UI layer)
         this.worldContainer.filters = [this.postFx];
@@ -450,7 +450,9 @@ export class World {
         // `?perf` Bloom full/half A/B; without `?perf` the config decides (set once at construction)
         if (this.perf) {
             const half = this.perf.bloomHalf;
-            fx.setBlurResolution(half ? 2 : 1, half ? FiltersConfig.bloom.halfKernels : FiltersConfig.bloom.kernels);
+            const { halfKernels, halfPixelSize, kernels } = FiltersConfig.bloom;
+            if (half) fx.setBlurResolution(2, halfKernels, halfPixelSize);
+            else fx.setBlurResolution(1, kernels);
         }
         Object.assign(fx, crtParams);
         this.worldContainer.filters = fx.enabled ? [fx] : [];

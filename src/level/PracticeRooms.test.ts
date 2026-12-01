@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PracticeConfig } from '../config/PracticeConfig';
 import { parseAsciiRoom } from './AsciiRoom';
 import { reachableFrom } from '../testing/caves';
-import { MapUtils } from '../utils/MapUtils';
+import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
 
 describe('parseAsciiRoom', () => {
     it('parses a tiny room', () => {
@@ -60,7 +60,7 @@ describe('practice rooms', () => {
             });
             it('merged edges are closed (even vertex degree)', () => {
                 const degree = new Map<string, number>();
-                for (const { a, b } of MapUtils.createMergedEdgesFromTilemap(map))
+                for (const { a, b } of createMergedEdgesFromTilemap(map))
                     for (const p of [a, b]) degree.set(`${p.x},${p.y}`, (degree.get(`${p.x},${p.y}`) ?? 0) + 1);
                 for (const d of degree.values()) expect(d % 2).toBe(0);
             });

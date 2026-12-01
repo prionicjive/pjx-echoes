@@ -11,7 +11,8 @@ export const FiltersConfig = {
         noise: 0.087,
         noiseSize: 1,
     },
-    // AdvancedBloomFilter: only pixels above `threshold` bloom, so darks stay untouched.
+    // Bloom half of BloomCrtFilter (same maths as pixi-filters' AdvancedBloomFilter): only pixels above
+    // `threshold` bloom, so darks stay untouched.
     // `kernels` (fixed, applied after construction) are the Kawase blur passes: one pass each,
     // sampling 4 diagonal taps at (kernel + 0.5)px. They MUST be contiguous (0,1,2,3...) so the
     // summed offsets form an even lattice. Auto-generated kernels from `blur`/`quality` (e.g.
@@ -27,5 +28,16 @@ export const FiltersConfig = {
         bloomScale: 1,
         brightness: 1,
         kernels: [0, 1, 2, 3],
+        // Half-resolution blur (the shipped path): the extract pass writes a half-size texture and the blur
+        // runs there at a quarter of the pixel cost; the combine upsamples it. The same four passes and the
+        // same offsets in SCREEN pixels (`halfPixelSize` 1) keep the full-resolution footprint and spread, they
+        // just sample it on a coarser grid (sub-texel offsets, which bilinear filtering handles). Measured
+        // against the full-resolution glow this is about 5x closer than three passes at `halfPixelSize` 2
+        // (mean error 0.125 vs 0.65), whose smaller pass count makes the Kawase footprint visibly boxier.
+        // The filter's own `resolution` stays 1 (see the warning above); only its private intermediate
+        // textures are smaller. Set `halfRes` to false to use the full-resolution `kernels` above.
+        halfRes: true,
+        halfKernels: [0, 1, 2, 3],
+        halfPixelSize: 1,
     },
 } as const;

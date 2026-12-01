@@ -31,10 +31,6 @@ export class MapRevealLayer {
         this.container.visible = false;
     }
 
-    isRevealed(): boolean {
-        return this.revealed;
-    }
-
     /** Builds the border geometry and plays the pulse. `originPx` is in world pixels. */
     reveal(loops: readonly ContourLoop[], originPx: Point): void {
         if (this.revealed) return;
@@ -43,7 +39,7 @@ export class MapRevealLayer {
         const C = Config.MapReveal;
         const ppm = Config.PixelsPerMeter;
 
-        // Continuous closed line+arc paths (same helper as the wall rim); round joins fill any seam
+        // Continuous closed paths (same helper as the wall rim); round joins fill any seam
         traceContourLoops(this.steady, loops, ppm);
         this.steady.stroke({ width: C.thickness, color: C.color, alpha: 1, join: 'round', cap: 'round' });
 

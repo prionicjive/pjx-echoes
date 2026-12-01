@@ -38,7 +38,7 @@ export interface InputSnapshot {
 }
 
 /** Key / button bindings. Edit here to remap. Gamepad indices follow the W3C "standard" mapping. */
-export const ActionBindings = {
+const ActionBindings = {
     fireLidar: { keys: [' '], gamepadButtons: [0, 5] }, // Space; A, RB
     cycleSkin: { keys: ['k', 'K'] }, // Temporary live skin preview
     toggleMute: { keys: ['m', 'M'] },

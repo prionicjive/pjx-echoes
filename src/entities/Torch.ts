@@ -47,9 +47,4 @@ export class Torch extends BaseEntity {
         // Play the effect
         this.particleEffect!.play();
     }
-
-    // Optionally, add any unique logic on pickup
-    onPickup() {
-        // TODO Fade out, play effect, etc.
-    }
 }

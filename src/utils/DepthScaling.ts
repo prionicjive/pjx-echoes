@@ -2,7 +2,6 @@ import {
     DepthKeyframe,
     DepthScalingConfig,
     DepthTuning,
-    DrunkardsWalkWithSmoothingOptions,
     ProcGenLevelOptions,
     ProcGenLevelsConfig,
 } from '../config/ProcGenLevelsConfig';
@@ -34,7 +33,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The full-size keyframe: Standard's own values plus the configured full-size counts. */
 function fullSizeKeyframe(): DepthKeyframe {
     const standard = ProcGenLevelsConfig.Standard;
-    const walk = standard.MapGeneration.Options as DrunkardsWalkWithSmoothingOptions;
+    const walk = standard.MapGeneration.Options;
     return {
         depth: DepthScalingConfig.fullSizeDepth,
         size: standard.Dimensions.width,
@@ -83,7 +82,7 @@ export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
     const d = Number.isFinite(depth) ? Math.max(1, Math.floor(depth)) : 1;
     const tuning = interpolateTuning(d);
     const standard = ProcGenLevelsConfig.Standard;
-    const walk = standard.MapGeneration.Options as DrunkardsWalkWithSmoothingOptions;
+    const walk = standard.MapGeneration.Options;
 
     // Keep Standard's proportions: distances scale with the cave size
     const scale = tuning.size / standard.Dimensions.width;

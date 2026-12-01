@@ -21,11 +21,8 @@ export const MovementConfig = {
             minReversalAngleDeg: 100,    // Angle from the last stick direction that counts as "opposite"
         },
     },
-    towardsPoint: true,
-    towardsPointMode: "FORCE" as const, // "IMPULSE" or "FORCE"
     maxSpeed: 7.00,
-    impulseFactor: 1.00,  // Only used when in impulse mode
     pointerReleaseStopDistance: 0.15, // Meters: releasing the pointer this close to the player stops them
-    forceFactorPerSecond: 300.00, // Default as factor of constant force over time
+    forceFactorPerSecond: 300.00, // Steering force tuned at 60 Hz: applied as forceFactorPerSecond / 60 N every frame (movementForce)
     instantlyChangeDirection: true // Change the linear velocity to whatever the pointer direction is
 };

@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
 import { LidarConfig } from '../config/LidarConfig';
 import { CollisionUtils } from '../utils/CollisionUtils';
+import { ColorUtils } from '../utils/ColorUtils';
 import { LightUtils } from '../utils/LightUtils';
 import { Point, Segment } from '../utils/types';
 import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
@@ -209,19 +210,10 @@ export class LidarPulse {
         for (let i = 0; i < stops.length - 1; i++) {
             if (t >= stops[i].t && t <= stops[i + 1].t) {
                 const localT = (t - stops[i].t) / (stops[i + 1].t - stops[i].t);
-                return LidarPulse.lerpColor(stops[i].color, stops[i + 1].color, localT);
+                return ColorUtils.lerp(stops[i].color, stops[i + 1].color, localT);
             }
         }
         return stops[stops.length - 1].color;
-    }
-
-    static lerpColor(a: number, b: number, t: number): number {
-        const ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
-        const br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
-        const r = Math.round(ar + (br - ar) * t);
-        const g = Math.round(ag + (bg - ag) * t);
-        const bv = Math.round(ab + (bb - ab) * t);
-        return (r << 16) | (g << 8) | bv;
     }
 
     // ─── Update ─────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 /**
  * Tunables for the restrained "game feel" juice on gates and pickups.
  * Particle burst looks (counts, colors, speeds, lifetimes) live in ParticleEffectsConfig
- * (GateDissolve / TorchBurst / AntiBurst / SentryBurst); this file holds durations and intensities.
+ * (GateDissolve / TorchBurst / AntiBurst); this file holds durations and intensities.
  * Standalone (no Config import) so the Config barrel can include it without a cycle.
  */
 export const GameFeelConfig = {

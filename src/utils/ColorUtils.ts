@@ -3,17 +3,6 @@ import * as PIXI from 'pixi.js';
 
 export class ColorUtils {
     /**
-     * Converts a hex color number to an RGB object
-     */
-    public static hexToRgb(hex: number): { r: number; g: number; b: number } {
-        return {
-            r: (hex >> 16) & 0xFF,
-            g: (hex >> 8) & 0xFF,
-            b: hex & 0xFF
-        };
-    }
-
-    /**
      * Converts RGB values to a hex number
      */
     public static rgbToHex(r: number, g: number, b: number): number {
@@ -40,56 +29,6 @@ export class ColorUtils {
         hsl.l = Math.max(0, hsl.l - hsl.l * percent);
         const rgb = this.hslToRgb(hsl.h, hsl.s, hsl.l);
         return this.rgbToHex(rgb.r, rgb.g, rgb.b);
-    }
-
-    /**
-     * Adjusts the saturation of a color by a given percentage (-1 to 1)
-     */
-    public static adjustSaturation(hex: number, percent: number): number {
-        const color = new PIXI.Color(hex);
-        const hsl = this.rgbToHsl(color.red * 255, color.green * 255, color.blue * 255);
-        hsl.s = Math.min(1, Math.max(0, hsl.s + hsl.s * percent));
-        const rgb = this.hslToRgb(hsl.h, hsl.s, hsl.l);
-        return this.rgbToHex(rgb.r, rgb.g, rgb.b);
-    }
-
-    /**
-     * Gets a complementary color (180° on the color wheel)
-     */
-    public static getComplementary(hex: number): number {
-        const color = new PIXI.Color(hex);
-        const hsl = this.rgbToHsl(color.red * 255, color.green * 255, color.blue * 255);
-        hsl.h = (hsl.h + 0.5) % 1.0;
-        const rgb = this.hslToRgb(hsl.h, hsl.s, hsl.l);
-        return this.rgbToHex(rgb.r, rgb.g, rgb.b);
-    }
-
-    /**
-     * Gets an analogous color scheme (colors adjacent on the color wheel)
-     */
-    public static getAnalogous(hex: number, spread: number = 0.1): [number, number, number] {
-        const color = new PIXI.Color(hex);
-        const hsl = this.rgbToHsl(color.red * 255, color.green * 255, color.blue * 255);
-        
-        return [
-            this.hslToHex((hsl.h - spread + 1) % 1.0, hsl.s, hsl.l),
-            hex, // Original color
-            this.hslToHex((hsl.h + spread) % 1.0, hsl.s, hsl.l)
-        ];
-    }
-
-    /**
-     * Gets a triadic color scheme (three colors evenly spaced around the color wheel)
-     */
-    public static getTriadic(hex: number): [number, number, number] {
-        const color = new PIXI.Color(hex);
-        const hsl = this.rgbToHsl(color.red * 255, color.green * 255, color.blue * 255);
-        
-        return [
-            hex, // Original color
-            this.hslToHex((hsl.h + 1/3) % 1.0, hsl.s, hsl.l),
-            this.hslToHex((hsl.h + 2/3) % 1.0, hsl.s, hsl.l)
-        ];
     }
 
     /**
@@ -164,6 +103,31 @@ export class ColorUtils {
     }
 
     /**
+     * Linearly interpolates two 0xRRGGBB colors channel by channel (rounded to whole channel values).
+     * `t` is 0 at `a` and 1 at `b`; it is not clamped.
+     */
+    public static lerp(a: number, b: number, t: number): number {
+        const ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
+        const br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
+        const r = Math.round(ar + (br - ar) * t);
+        const g = Math.round(ag + (bg - ag) * t);
+        const bv = Math.round(ab + (bb - ab) * t);
+        return (r << 16) | (g << 8) | bv;
+    }
+
+    /**
+     * Same as `lerp`, but for colors pre-extracted as [0, 1] float RGB tuples (PIXI `toRgbArray()`), the
+     * form hot per-particle code keeps. Interpolates without rounding, then clamps each channel to [0, 1]
+     * and packs once, so it never quantizes the endpoints or allocates.
+     */
+    public static lerpRgb01(a: readonly [number, number, number], b: readonly [number, number, number], t: number): number {
+        const r = Math.round(Math.max(0, Math.min(1, a[0] + (b[0] - a[0]) * t)) * 255);
+        const g = Math.round(Math.max(0, Math.min(1, a[1] + (b[1] - a[1]) * t)) * 255);
+        const bv = Math.round(Math.max(0, Math.min(1, a[2] + (b[2] - a[2]) * t)) * 255);
+        return (r << 16) | (g << 8) | bv;
+    }
+
+    /**
      * Gets a random color with a minimum brightness (0-1)
      */
     public static getRandomColor(minBrightness: number = 0, maxBrightness: number = 1): number {
@@ -173,57 +137,6 @@ export class ColorUtils {
         const hsl = this.rgbToHsl(r, g, b);
         hsl.l = Math.max(minBrightness, Math.min(maxBrightness, hsl.l));
         return this.hslToHex(hsl.h, hsl.s, hsl.l);
-    }
-
-    /**
-     * Gets a random PIXI.Color with a minimum brightness (0-1)
-     */
-    public static getRandomPixiColor(minBrightness: number = 0): PIXI.Color {
-        return this.toPixiColor(this.getRandomColor(minBrightness));
-    }
-
-    /**
-     * Converts a hex color to a PIXI.Color instance
-     */
-    public static toPixiColor(hex: number): PIXI.Color {
-        return new PIXI.Color(hex);
-    }
-
-    /**
-     * Creates a gradient between two colors
-     * @param startColor Starting color (hex)
-     * @param endColor Ending color (hex)
-     * @param steps Number of steps in the gradient
-     * @returns Array of hex colors
-     */
-    public static createGradient(startColor: number, endColor: number, steps: number): number[] {
-        const start = this.hexToRgb(startColor);
-        const end = this.hexToRgb(endColor);
-        const gradient: number[] = [];
-
-        for (let i = 0; i < steps; i++) {
-            const ratio = i / (steps - 1);
-            const r = Math.round(start.r + (end.r - start.r) * ratio);
-            const g = Math.round(start.g + (end.g - start.g) * ratio);
-            const b = Math.round(start.b + (end.b - start.b) * ratio);
-            gradient.push(this.rgbToHex(r, g, b));
-        }
-
-        return gradient;
-    }
-
-    /**
-     * Gets a color with adjusted brightness
-     * @param hex Original color
-     * @param factor Brightness factor (0 = black, 1 = original, >1 = brighter)
-     * @returns New color with adjusted brightness
-     */
-    public static adjustBrightness(hex: number, factor: number): number {
-        const color = this.hexToRgb(hex);
-        color.r = Math.min(255, Math.max(0, color.r * factor));
-        color.g = Math.min(255, Math.max(0, color.g * factor));
-        color.b = Math.min(255, Math.max(0, color.b * factor));
-        return this.rgbToHex(color.r, color.g, color.b);
     }
 
     /**

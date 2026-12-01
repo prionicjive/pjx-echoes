@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LightUtils } from './LightUtils';
-import { CollisionUtils } from './CollisionUtils';
+import { findClosestIntersection } from '../testing/rayReference';
 import type { Segment } from './types';
+import type { Light } from '../light/Light';
 
 const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } }) as Segment;
 const box = (x0: number, y0: number, x1: number, y1: number) => [
@@ -83,7 +84,7 @@ describe('buildLightPolygon', () => {
         expect(LightUtils.getRayDirections(12)).toBe(LightUtils.getRayDirections(12));
     });
 
-    it('matches per-ray CollisionUtils.findClosestIntersection on a cluttered scene', () => {
+    it('matches per-ray findClosestIntersection on a cluttered scene', () => {
         const segs = [...box(0, 0, 20, 20), seg(5, 5, 9, 7), seg(12, 3, 12, 15), seg(3, 12, 14, 18), seg(8, 8, 8, 8)];
         const o = { x: 10, y: 10 };
         const numRays = 90;
@@ -91,9 +92,37 @@ describe('buildLightPolygon', () => {
         const dirs = LightUtils.getRayDirections(numRays);
         for (let i = 0; i < numRays; i++) {
             const ray = { start: o, direction: { x: dirs[i * 2], y: dirs[i * 2 + 1] } };
-            const hit = CollisionUtils.findClosestIntersection(ray, segs, 8).point;
+            const hit = findClosestIntersection(ray, segs, 8).point;
             expect(poly[i].x).toBeCloseTo(hit.x, 4);
             expect(poly[i].y).toBeCloseTo(hit.y, 4);
         }
+    });
+});
+
+describe('isLightOnScreen (world-space culling)', () => {
+    const ppm = 16; // Config.PixelsPerMeter
+    // Visible area in WORLD pixels: camera offset (1600, 1600) plus a 400x300 viewport at zoom 1
+    const bounds = [1600, 1600, 2000, 1900] as const;
+    /** A fading light far from the origin: Light.update() is skipped while fading, so its sprite still holds the
+     *  SCREEN pixels renderLight wrote last frame (here (200, 150)), not world pixels. */
+    const fadingLight = (worldX: number, worldY: number) => ({
+        sprite: { x: 200, y: 150 },
+        radius: 2,
+        getPosition: () => ({ x: worldX, y: worldY }),
+    }) as unknown as Light;
+
+    it('tests the world position, not stale screen-space sprite coordinates', () => {
+        // World (112.5, 109.375) m = (1800, 1750) px: the middle of the view
+        expect(LightUtils.isLightOnScreen(fadingLight(1800 / ppm, 1750 / ppm), ...bounds)).toBe(true);
+    });
+
+    it('still culls a light whose world position is out of view', () => {
+        // Sprite (200, 150) would be "on screen" for bounds starting at 0, but the light is near the origin here
+        expect(LightUtils.isLightOnScreen(fadingLight(200 / ppm, 150 / ppm), ...bounds)).toBe(false);
+    });
+
+    it('keeps the radius margin: a light just outside the edge but reaching in is drawn', () => {
+        expect(LightUtils.isLightOnScreen(fadingLight((2000 + 20) / ppm, 1750 / ppm), ...bounds)).toBe(true);  // 20 px out, r = 32 px
+        expect(LightUtils.isLightOnScreen(fadingLight((2000 + 40) / ppm, 1750 / ppm), ...bounds)).toBe(false); // 40 px out
     });
 });

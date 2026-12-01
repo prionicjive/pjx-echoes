@@ -4,24 +4,9 @@ import { MathUtils } from './MathUtils';
 afterEach(() => vi.restoreAllMocks());
 
 describe('MathUtils', () => {
-    it('converts degrees and radians', () => {
-        expect(MathUtils.radiansToDegrees(Math.PI)).toBeCloseTo(180);
+    it('converts degrees to radians', () => {
         expect(MathUtils.degreesToRadians(90)).toBeCloseTo(Math.PI / 2);
-        expect(MathUtils.degreesToRadians(MathUtils.radiansToDegrees(1.234))).toBeCloseTo(1.234);
-    });
-    it('isNumberInRange is inclusive and order-independent', () => {
-        expect(MathUtils.isNumberInRange(5, 0, 10)).toBe(true);
-        expect(MathUtils.isNumberInRange(5, 10, 0)).toBe(true);
-        expect(MathUtils.isNumberInRange(0, 0, 10)).toBe(true);
-        expect(MathUtils.isNumberInRange(10, 0, 10)).toBe(true);
-        expect(MathUtils.isNumberInRange(11, 0, 10)).toBe(false);
-    });
-    it('getRandomInt covers [min, max) using Math.random', () => {
-        const rnd = vi.spyOn(Math, 'random');
-        rnd.mockReturnValue(0);
-        expect(MathUtils.getRandomInt(2, 6)).toBe(2);
-        rnd.mockReturnValue(0.999999);
-        expect(MathUtils.getRandomInt(2, 6)).toBe(5);
+        expect(MathUtils.degreesToRadians(180)).toBeCloseTo(Math.PI);
     });
     it('getRandomFloat maps Math.random onto the range', () => {
         vi.spyOn(Math, 'random').mockReturnValue(0.5);

@@ -12,6 +12,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     private player: Player | null = null;
     private lightRenderTime: number = 0;
     private raycastTime: number = 0;
+    private lightmapScale = 1;
     private lightUpdateStats: LightUpdateStats = {
         activeLightCount: 0,
         culledLightCount: 0,
@@ -48,6 +49,15 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
 
     detach(): void {
         this.player = null;
+    }
+
+    /**
+     * Lightmap texture size relative to the viewport (1 = full size; the `?perf` overlay cycles 1 / 0.75 / 0.5).
+     * World recreates the texture at that size; lights are drawn at zoom * scale so they still land on the
+     * right pixels. Only the lightmap RenderTexture is affected, never a filter's resolution.
+     */
+    setLightmapScale(scale: number): void {
+        this.lightmapScale = scale;
     }
 
     /** Called by World after resizeTexturesAndGraphicalElements recreates the texture. */
@@ -88,7 +98,8 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
 
         // cameraOffset is the visible area's top-left in world pixels; the visible area spans
         // viewport / scale world pixels. Lights are positioned in (unscaled) world px relative to
-        // that origin, and the container scale maps them onto the viewport-sized lightmap.
+        // that origin, and the container scale maps them onto the lightmap (viewport-sized, or smaller
+        // by lightmapScale: culling bounds below stay in viewport / zoom terms either way).
         const screenBounds = {
             left: cameraOffset.x,
             top: cameraOffset.y,
@@ -96,7 +107,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
             bottom: cameraOffset.y + viewportHeight / scale
         };
 
-        this.tempLightmapContainer.scale.set(scale);
+        this.tempLightmapContainer.scale.set(scale * this.lightmapScale);
         this.tempLightmapContainer.removeChildren();
 
         if (Config.Debug.onlyDisplayInPlayerView && this.player?.light) {

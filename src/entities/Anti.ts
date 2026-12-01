@@ -33,9 +33,4 @@ export class Anti extends BaseEntity {
             containers: options.containers
         });
     }
-
-    // Optionally, add any unique logic on pickup
-    onPickup() {
-        // TODO Fade out, play effect, etc.
-    }
 }

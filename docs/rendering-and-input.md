@@ -8,7 +8,7 @@ Bloom/CRT, camera zoom and gamepad handling.
 - The blur is Kawase with fixed contiguous `kernels` (`[0,1,2,3]`, set in `FiltersConfig`).
   Don't use auto `blur`/`quality` kernels: gappy offsets render as blocky repeating squares around lights.
 - Skins vary bloom `threshold`/`bloomScale`/`enabled` and CRT params/`enabled`.
-- Disabled filters are skipped by PIXI; if both are off the whole pass is skipped.
+- PIXI ignores a filter's `enabled` flag inside a chain (it only skips the pass when every filter is off), so `World.applyFilterPreset` rebuilds `worldContainer.filters` from the enabled filters. A skin with `crt.enabled: false` really has no CRT; no enabled filter means no filter pass.
 - PIXI already clips filter bounds to the viewport, so don't add `filterArea`.
 - Never lower filter `resolution` (see the `CLAUDE.md` Gotchas); the canvas itself is deliberately DPR 1 (see `performance.md`).
 

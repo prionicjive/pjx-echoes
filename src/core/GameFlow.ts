@@ -40,6 +40,12 @@ export type NextLevel =
 
 export type SentryPickupResult = 'ignored' | 'counted' | 'completed';
 
+/** Sentry pickups of the current cave (HUD pips). */
+export interface SentryProgress {
+    collected: number;
+    target: number;
+}
+
 export interface GameFlowOptions {
     /** Number of hand-crafted practice rooms (Config.Practice.rooms.length). */
     practiceRoomCount: number;
@@ -223,7 +229,7 @@ export class GameFlow {
         return this.sentriesCollected >= this.sentryTarget ? 'completed' : 'counted';
     }
 
-    sentryProgress(): { collected: number; target: number } {
+    sentryProgress(): SentryProgress {
         return { collected: this.sentriesCollected, target: this.sentryTarget };
     }
 

@@ -57,10 +57,7 @@ export class Game {
         // Start loading SFX and arm the first-gesture audio unlock (never blocks or throws)
         AudioManager.instance.init();
 
-        // Set up the resize handler
-        window.addEventListener('resize', () => this.handleResize());
-
-        // Create the game world. It builds the opening cave but stays locked (input discarded,
+        // Create the game world (its StageLayers owns the window resize). It builds the opening cave but stays locked (input discarded,
         // physics held) until the intro's Play button calls world.startPlay().
         this.world = new World(this.app, this.overlay);
 
@@ -94,7 +91,7 @@ export class Game {
         // Sentry pips: reset on every new cave, fill on pickups (initial state pulled once here)
         const sentries = this.world.getSentryProgress();
         this.hud.setSentryProgress(sentries.collected, sentries.target);
-        this.world.onSentryProgress((collected, target) => this.hud?.setSentryProgress(collected, target));
+        this.world.onSentryProgress(({ collected, target }) => this.hud?.setSentryProgress(collected, target));
     }
 
     /** "PRACTICE n / 3" while in practice, otherwise "DEPTH N". */
@@ -161,16 +158,6 @@ export class Game {
             this.intro = null;
             this.world?.startPlay();
         });
-    }
-
-    handleResize() {
-        if (!this.app) return;
-        const width = window.innerWidth;
-        const height = window.innerHeight;
-        this.app.renderer.resize(width, height);
-        if (this.world) {
-            this.world.onResize(width, height);
-        }
     }
 
     /**

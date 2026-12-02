@@ -1,51 +1,36 @@
 import * as PIXI from 'pixi.js';
+import type { AudioManager } from '../audio/AudioManager.ts';
 import { Config } from '../config/Config.ts';
 import { Player } from '../entities/Player.ts';
 import { Level } from '../level/Level.ts';
 import { InputManager } from '../input/InputManager.ts';
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
+import type { LightRenderPipeline } from './LightRenderPipeline.ts';
+import type { MaskingSystem } from './MaskingSystem.ts';
 
-interface DebugStats {
-    /** One-line description of the active cave: depth, size, entity counts */
-    caveLine: string;
-    skinName: string;
-    audioLine: string;
-    raycastTime: number;
-    maskUpdateTime: number;
-    lightRenderTime: number;
-    activeLightCount: number;
-    culledLightCount: number;
-    avgSegmentsPerLight: number;
-    maxSegmentsPerLight: number;
-    totalRaySegmentTests: number;
+export interface DebugOverlayOptions {
+    debugText: PIXI.Text;
+    inputManager: InputManager;
+    /** Key 1: re-applies the lights layer visibility (`StageLayers.syncLightsVisibility`, which also respects `?perf` Lights). */
+    syncLightsVisibility(): void;
+    /** Its position is the camera offset shown in the text. */
+    worldContainer: PIXI.Container;
+    lightPipeline: LightRenderPipeline;
+    /** Key 4 (player view mode) clears its masks when switched off. */
+    masking: MaskingSystem;
+    audio: AudioManager;
+    /** One-line description of the active cave: depth, size, entity counts (needs the flow, so World supplies it). */
+    caveLine(): string;
+    /** Name of the active skin. */
+    skinName(): string;
 }
 
+/** Debug keys (`, 1-5) and the PIXI debug text; reads its stats straight from the subsystems it is given. */
 export class DebugOverlay implements LevelBound<Level, Player> {
     private player: Player | null = null;
     private level: Level | null = null;
 
-    private readonly debugText: PIXI.Text;
-    private readonly inputManager: InputManager;
-    private readonly lightsContainer: PIXI.Container;
-    private readonly getWorldOffset: () => { x: number; y: number };
-    private readonly getStats: () => DebugStats;
-    private readonly onPlayerViewToggled: (enabled: boolean) => void;
-
-    constructor(
-        debugText: PIXI.Text,
-        inputManager: InputManager,
-        lightsContainer: PIXI.Container,
-        getWorldOffset: () => { x: number; y: number },
-        getStats: () => DebugStats,
-        onPlayerViewToggled: (enabled: boolean) => void,
-    ) {
-        this.debugText = debugText;
-        this.inputManager = inputManager;
-        this.lightsContainer = lightsContainer;
-        this.getWorldOffset = getWorldOffset;
-        this.getStats = getStats;
-        this.onPlayerViewToggled = onPlayerViewToggled;
-    }
+    constructor(private readonly options: DebugOverlayOptions) {}
 
     attach({ level, player }: LevelSession<Level, Player>): void {
         this.level = level;
@@ -58,18 +43,19 @@ export class DebugOverlay implements LevelBound<Level, Player> {
     }
 
     handleDebugInput(): void {
-        const keys = this.inputManager.getKeysState().keys;
+        const { inputManager, debugText, syncLightsVisibility, masking } = this.options;
+        const keys = inputManager.getKeysState().keys;
 
         // Toggle debug text
         if (keys.get("`")?.justPressed) {
             Config.Debug.showDebugText = !Config.Debug.showDebugText;
-            this.debugText.visible = Config.Debug.showDebugText;
+            debugText.visible = Config.Debug.showDebugText;
         }
 
         // Toggle lights
         if (keys.get("1")?.justPressed) {
             Config.Debug.showLights = !Config.Debug.showLights;
-            this.lightsContainer.visible = Config.Debug.showLights;
+            syncLightsVisibility();
         }
 
         // Toggle the wall rim outline
@@ -92,30 +78,30 @@ export class DebugOverlay implements LevelBound<Level, Player> {
         // Toggle player view mode (entities only visible inside the player's light polygon)
         if (keys.get("4")?.justPressed) {
             Config.Debug.onlyDisplayInPlayerView = !Config.Debug.onlyDisplayInPlayerView;
-            this.onPlayerViewToggled(Config.Debug.onlyDisplayInPlayerView);
+            if (!Config.Debug.onlyDisplayInPlayerView) masking.clearAllMasks();
         }
 
     }
 
     updateDebugText(): void {
-        if (!this.debugText || !this.player || !this.level) return;
+        const { debugText, worldContainer, lightPipeline, masking, audio, caveLine, skinName } = this.options;
+        if (!debugText || !this.player || !this.level) return;
 
-        const offset = this.getWorldOffset();
-        const stats = this.getStats();
+        const ls = lightPipeline.getLightUpdateStats();
 
-        this.debugText.text =
+        debugText.text =
             `FPS: ${Math.round(PIXI.Ticker.shared.FPS)}\n` +
             `Player (World): [${Math.floor(this.player.sprite.x)}, ${Math.floor(this.player.sprite.y)}]\n` +
             `Player (Current Tile): [${Math.floor(this.player.sprite.x / Config.PixelsPerMeter)}, ${Math.floor(this.player.sprite.y / Config.PixelsPerMeter)}]\n` +
-            `Camera Offset: [${Math.floor(offset.x)}, ${Math.floor(offset.y)}]\n` +
-            `${stats.caveLine}\n` +
-            `Skin: ${stats.skinName} (K to cycle)\n` +
-            `${stats.audioLine}\n` +
+            `Camera Offset: [${Math.floor(worldContainer.x)}, ${Math.floor(worldContainer.y)}]\n` +
+            `${caveLine()}\n` +
+            `Skin: ${skinName()} (K to cycle)\n` +
+            `${audio.getDebugLine()}\n` +
             `Seed: ${this.level.getSeed()}\n` +
-            `Raycast Time: ${stats.raycastTime.toFixed(2)}ms\n` +
-            `Mask Update Time: ${stats.maskUpdateTime.toFixed(2)}ms\n` +
-            `Light Render Time: ${stats.lightRenderTime.toFixed(2)}ms\n` +
-            `Lights: ${stats.activeLightCount} (culled ${stats.culledLightCount}) | Avg segs/light: ${stats.avgSegmentsPerLight.toFixed(1)} | Max: ${stats.maxSegmentsPerLight}\n` +
-            `Ray×Seg tests/frame: ${stats.totalRaySegmentTests.toLocaleString()}`;
+            `Raycast Time: ${lightPipeline.getRaycastTime().toFixed(2)}ms\n` +
+            `Mask Update Time: ${masking.getMaskUpdateTime().toFixed(2)}ms\n` +
+            `Light Render Time: ${lightPipeline.getLightRenderTime().toFixed(2)}ms\n` +
+            `Lights: ${ls.activeLightCount} (culled ${ls.culledLightCount}) | Avg segs/light: ${ls.avgSegmentsPerLight.toFixed(1)} | Max: ${ls.maxSegmentsPerLight}\n` +
+            `Ray×Seg tests/frame: ${ls.totalRaySegmentTests.toLocaleString()}`;
     }
 }

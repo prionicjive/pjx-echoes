@@ -209,12 +209,17 @@ describe('scanLidar stretches on hand-built walls', () => {
 describe('scanLidar stretches on real caves (3 caves, every spawn and Sentry)', () => {
     const cases = [...goldenLidarCases(), ...sweepLidarCases()];
 
-    it('sorts stretches by trigger radius, each at least as far as its ends', () => {
+    it('sorts stretches by trigger radius, each at least as far as its ends and never beyond maxRadius', () => {
+        let atReach = 0;
         for (const { label, origin, surface } of cases) {
             const { stretches } = scanLidar(origin.x, origin.y, surface);
             const ranges: number[] = [];
             stretches.forEach((st, i) => {
                 if (i > 0) expect(st.triggerRadius, label).toBeGreaterThanOrEqual(stretches[i - 1].triggerRadius);
+                // Exact: a wall clipped at maxRadius used to get 25.000000000000004 (Math.hypot), which the
+                // wavefront (clamped at maxRadius) never reached, so those stretches were never drawn
+                expect(st.triggerRadius, label).toBeLessThanOrEqual(LidarConfig.maxRadius);
+                if (st.triggerRadius === LidarConfig.maxRadius) atReach++;
                 ranges.length = 0;
                 stretchRanges(surface, st, ranges);
                 for (let r = 0; r < ranges.length; r += 2) {
@@ -223,6 +228,7 @@ describe('scanLidar stretches on real caves (3 caves, every spawn and Sentry)', 
                 }
             });
         }
+        expect(atReach).toBeGreaterThan(0); // the maxRadius clip is exercised on these caves
     });
 
     it('covers every ray hit and nearly all wall a 16x denser scan would hit', () => {

@@ -21,7 +21,7 @@ export class LidarCoverage {
      */
     claim(k: number, from: number, length: number, out: number[]): number {
         const L = this.loopLength[k];
-        if (!(length > COVERAGE_EPS) || !(L > 0)) return 0;
+        if (!Number.isFinite(from) || !Number.isFinite(length) || !(length > COVERAGE_EPS) || !(L > 0)) return 0;
         if (length >= L - COVERAGE_EPS) return this.claimRange(k, 0, L, out);
         let start = ((from % L) + L) % L;
         if (L - start <= COVERAGE_EPS) start = 0; // snap to the loop's start (no ulp-wide seams)
@@ -47,7 +47,7 @@ export class LidarCoverage {
     }
 
     private claimRange(k: number, from: number, to: number, out: number[]): number {
-        if (to - from <= COVERAGE_EPS) return 0;
+        if (!(to - from > COVERAGE_EPS)) return 0; // also refuses NaN
         const iv = this.intervals[k];
         let added = 0;
         // Uncovered parts of [from, to]

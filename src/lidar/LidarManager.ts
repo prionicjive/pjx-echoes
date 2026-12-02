@@ -25,7 +25,8 @@ export class LidarManager {
     private readonly glowLayer = new PIXI.Container();
     private readonly glowChunks: PIXI.Graphics[] = [];
     private readonly packer = new GlowChunkPacker(LidarConfig.glowChunkSegments);
-    private retainedGlows = 0;
+    /** Stroked sub-segments (one stroke each, the unit `glowChunkSegments` and the `?perf` baselines count). */
+    private retainedSegments = 0;
     private retainedPoints = 0;
     /** The current level's walls, and what this level's pulses have revealed of them (retained mode). */
     private surface: LidarSurface | null = null;
@@ -56,6 +57,10 @@ export class LidarManager {
         }
 
         if (surface !== this.surface) {
+            // A new level's walls: glows of another surface must never outlive it (reset() normally did this)
+            this.activeGlows = [];
+            this.edgeGlowGraphics.clear();
+            this.clearRetainedGlows();
             this.surface = surface;
             this.coverage = new LidarCoverage(surface.loopLength);
         }
@@ -130,7 +135,7 @@ export class LidarManager {
             this.glowLayer.addChild(gfx);
         }
         glow.render(this.glowChunks[chunk], Config.PixelsPerMeter);
-        this.retainedGlows++;
+        this.retainedSegments += subSegments;
         this.retainedPoints += glow.points.length;
     }
 
@@ -157,11 +162,15 @@ export class LidarManager {
         container.addChild(this.edgeGlowGraphics);
     }
 
-    /** Live edge-glow segments and their total points, i.e. what `render` strokes each frame (`?perf` overlay). */
+    /** Edge-glow sub-segments (one stroke each) and their points, retained and timed (`?perf` overlay). */
     getDebugCounts(): { glowSegments: number; glowPoints: number } {
+        let glowSegments = this.retainedSegments;
         let glowPoints = this.retainedPoints;
-        for (const glow of this.activeGlows) glowPoints += glow.points.length;
-        return { glowSegments: this.retainedGlows + this.activeGlows.length, glowPoints };
+        for (const glow of this.activeGlows) {
+            glowSegments += glow.points.length - 1;
+            glowPoints += glow.points.length;
+        }
+        return { glowSegments, glowPoints };
     }
 
     /** Clears all active state between levels. Does not destroy the Graphics object. */
@@ -184,7 +193,7 @@ export class LidarManager {
         for (const gfx of this.glowChunks) gfx.destroy();
         this.glowChunks.length = 0;
         this.packer.reset();
-        this.retainedGlows = 0;
+        this.retainedSegments = 0;
         this.retainedPoints = 0;
     }
 

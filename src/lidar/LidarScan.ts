@@ -152,12 +152,15 @@ function walkWall(
         if (turn < -1e-9 * Math.hypot(wx, wy) * Math.hypot(px, py)) break;
 
         // Clip the step at the limit direction and at maxRadius (smallest fraction wins)
+        // A clip always ends the walk, even when its fraction rounds to 1 (else it would go on from the clip point).
         const dx = vx - cx, dy = vy - cy;
         let f = 1;
+        let clipped = false;
         if (!toTarget && (lx !== 0 || ly !== 0) && (lx * py - ly * px) * sigma > 0) {
             const den = lx * dy - ly * dx;
             const fl = den !== 0 ? -(lx * wy - ly * wx) / den : 0;
             f = Math.min(f, Math.max(0, Math.min(1, fl)));
+            clipped = true;
         }
         if (!toTarget && px * px + py * py > maxR * maxR) {
             const a = dx * dx + dy * dy;
@@ -166,12 +169,13 @@ function walkWall(
             const disc = b * b - 4 * a * c;
             const fr = a > 0 && disc >= 0 ? (-b + Math.sqrt(disc)) / (2 * a) : 0;
             f = Math.min(f, Math.max(0, Math.min(1, fr)));
+            clipped = true;
         }
         const nx = cx + dx * f, ny = cy + dy * f;
         length += Math.hypot(nx - cx, ny - cy);
         cx = nx; cy = ny;
         maxDist = Math.max(maxDist, Math.hypot(cx - ox, cy - oy));
-        if (f < 1) break;
+        if (clipped) break;
         if (toTarget) { out.reached = true; break; }
         if (steps >= MAX_WALK_EDGES) break;
         ce = sigma > 0 ? prevEdge(s, ce) : nextEdge(s, ce);
@@ -180,7 +184,8 @@ function walkWall(
     out.x = cx;
     out.y = cy;
     out.length = length;
-    out.maxDist = maxDist;
+    // `Math.hypot` of a point clipped to maxR can come out an ulp above it; triggers never exceed the reach
+    out.maxDist = Math.min(maxR, maxDist);
     return out;
 }
 
@@ -225,7 +230,13 @@ function findStretches(
         walkWall(s, ox, oy, ne, nx, ny, nSigma, -1, 0, 0, dirs[toward * 2], dirs[toward * 2 + 1], maxR, walk);
         record(ne, nx, ny, nSigma, walk);
         if (fe >= 0) {
-            const lx = walk.x - ox, ly = walk.y - oy;
+            // Shadow edge = direction to where the nearer walk stopped (the nearer ray itself if it stopped at the origin)
+            let lx = walk.x - ox, ly = walk.y - oy;
+            if (lx === 0 && ly === 0) {
+                const nearRay = iNear ? i : j;
+                lx = dirs[nearRay * 2];
+                ly = dirs[nearRay * 2 + 1];
+            }
             walkWall(s, ox, oy, fe, fx, fy, -nSigma, -1, 0, 0, lx, ly, maxR, walk);
             record(fe, fx, fy, -nSigma, walk);
         }

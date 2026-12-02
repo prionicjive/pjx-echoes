@@ -121,7 +121,7 @@ export class StageLayers {
         };
     }
 
-    /** After every window resize event (renderer + viewport already resized), and again once the debounced lightmap rebuild lands. */
+    /** After every window resize event (renderer + viewport already resized), and again if the size changed by the time the debounced lightmap rebuild lands. */
     onResized(cb: () => void): Unsubscribe {
         return this.resized.on(cb);
     }
@@ -149,7 +149,7 @@ export class StageLayers {
         if (!this.perf) return;
         switch (toggle) {
             case 'lights':
-                this.lightsContainer.visible = Config.Debug.showLights && this.perf.lightsOn;
+                this.syncLightsVisibility();
                 break;
             case 'layers':
                 this.applyPerfLayers();
@@ -160,6 +160,14 @@ export class StageLayers {
             case 'filters':
                 break; // PostFx
         }
+    }
+
+    /**
+     * Lights layer visible = debug key 1 on AND the `?perf` Lights toggle on. Both switches go through here:
+     * with `?perf` Lights off the lightmap is no longer rendered, so showing it would show a frozen frame.
+     */
+    syncLightsVisibility(): void {
+        this.lightsContainer.visible = Config.Debug.showLights && (this.perf?.lightsOn ?? true);
     }
 
     /** Number of lights drawn last frame (each adds its sprite and mask to the scratch container). */
@@ -186,20 +194,24 @@ export class StageLayers {
         if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
         this.resizeTimer = setTimeout(() => {
             this.resizeTimer = null;
-            // Same order as an undebounced resize: renderer, viewport, lightmap textures, then the camera
-            this.syncViewport();
+            // Renderer, viewport, lightmap textures, then the camera. The camera only re-centres if the window
+            // changed again since the last event (e.g. iOS's late rotation size): a second snap would throw away
+            // the dead-zone follow position and cut off a running shake.
+            const changed = this.syncViewport();
             this.recreateLightmap(this.viewportSize.width, this.viewportSize.height);
-            this.resized.emit();
+            if (changed) this.resized.emit();
         }, RESIZE_DEBOUNCE_MS);
     }
 
-    /** Resizes the renderer to the window (if it differs) and stores the new viewport size in place. */
-    private syncViewport(): void {
+    /** Resizes the renderer to the window (if it differs) and stores the new viewport size in place. Returns whether the size changed. */
+    private syncViewport(): boolean {
         const width = window.innerWidth;
         const height = window.innerHeight;
-        if (this.app.renderer.width !== width || this.app.renderer.height !== height) this.app.renderer.resize(width, height);
+        const changed = this.app.renderer.width !== width || this.app.renderer.height !== height;
+        if (changed) this.app.renderer.resize(width, height);
         this.viewportSize.width = width;
         this.viewportSize.height = height;
+        return changed;
     }
 
     /**
@@ -256,7 +268,7 @@ export class StageLayers {
         this.app.stage.addChild(this.worldContainer); // Added directly to the stage
 
         // We may want lights off to start with
-        this.lightsContainer.visible = Config.Debug.showLights && (this.perf?.lightsOn ?? true);
+        this.syncLightsVisibility();
         this.worldContainer.addChild(this.lightsContainer);
         this.worldContainer.addChild(this.wallsContainer); // Opaque rock over the lightmap; under map reveal, LIDAR and entities
 

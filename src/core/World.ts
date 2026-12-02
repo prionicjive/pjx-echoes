@@ -199,7 +199,7 @@ export class World {
         this.debugOverlay = new DebugOverlay({
             debugText: this.stage.debugText,
             inputManager: this.inputManager,
-            lightsContainer: this.stage.lightsContainer,
+            syncLightsVisibility: () => this.stage.syncLightsVisibility(),
             worldContainer: this.stage.worldContainer,
             lightPipeline: this.lightRenderPipeline,
             masking: this.maskingSystem,

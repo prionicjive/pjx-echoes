@@ -44,21 +44,32 @@ export class TransitionDirector {
         return false;
     }
 
-    /** Level exit (input already locked by the flow): fade in; the swap happens in afterPhysicsStep() once covered. */
+    /**
+     * Level exit (input already locked by the flow): fade in; the swap happens in afterPhysicsStep() once covered.
+     * A failing overlay is logged and the flow still advances: a visible level swap beats a soft-lock behind the cover.
+     */
     private async cover() {
         const { flow, overlay, audio } = this.deps;
-        audio.duckMusic();
-        await overlay.show(transitionCard(flow.nextLevel(), this.deps.currentDepth()));
+        try {
+            audio.duckMusic();
+            await overlay.show(transitionCard(flow.nextLevel(), this.deps.currentDepth()));
+        } catch (err) {
+            console.error('Transition cover failed; continuing the exit', err);
+        }
         flow.coverComplete();
     }
 
-    /** Called after the level swap, while still covered: hold, fade out, unlock. */
+    /** Called after the level swap, while still covered: hold, fade out, unlock (always, even if the overlay fails). */
     private async reveal() {
         const { flow, overlay, audio } = this.deps;
         const T = Config.Transition;
-        await this.wait(T.holdDuration);
-        audio.restoreMusic(); // Music swells back as the next cave fades in
-        await overlay.hide(T.fadeOutDuration);
+        try {
+            await this.wait(T.holdDuration);
+            audio.restoreMusic(); // Music swells back as the next cave fades in
+            await overlay.hide(T.fadeOutDuration);
+        } catch (err) {
+            console.error('Transition reveal failed; unlocking anyway', err);
+        }
         this.deps.onRevealed();
         flow.revealComplete();
     }

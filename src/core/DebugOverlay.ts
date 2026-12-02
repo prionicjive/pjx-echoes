@@ -12,8 +12,8 @@ import { SkinManager } from './SkinManager.ts';
 export interface DebugOverlayOptions {
     debugText: PIXI.Text;
     inputManager: InputManager;
-    /** Key 1 toggles it. */
-    lightsContainer: PIXI.Container;
+    /** Key 1: re-applies the lights layer visibility (`StageLayers.syncLightsVisibility`, which also respects `?perf` Lights). */
+    syncLightsVisibility(): void;
     /** Its position is the camera offset shown in the text. */
     worldContainer: PIXI.Container;
     lightPipeline: LightRenderPipeline;
@@ -42,7 +42,7 @@ export class DebugOverlay implements LevelBound<Level, Player> {
     }
 
     handleDebugInput(): void {
-        const { inputManager, debugText, lightsContainer, masking } = this.options;
+        const { inputManager, debugText, syncLightsVisibility, masking } = this.options;
         const keys = inputManager.getKeysState().keys;
 
         // Toggle debug text
@@ -54,7 +54,7 @@ export class DebugOverlay implements LevelBound<Level, Player> {
         // Toggle lights
         if (keys.get("1")?.justPressed) {
             Config.Debug.showLights = !Config.Debug.showLights;
-            lightsContainer.visible = Config.Debug.showLights;
+            syncLightsVisibility();
         }
 
         // Toggle the wall rim outline

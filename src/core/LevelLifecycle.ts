@@ -2,10 +2,31 @@
  * Ordered attach/detach of everything bound to one level (pure: no PIXI / Planck / DOM).
  *
  * `attach()` runs the steps in list order; `detach()` runs them in reverse, so a step can rely on
- * everything listed before it during attach and is torn down before those steps go away. World owns the
- * list (see `World.buildLevelLifecycle`); the order there is the single source of truth for setup and
- * teardown order.
+ * everything listed before it during attach and is torn down before those steps go away. The order of the
+ * game's level steps is `LEVEL_STEP_ORDER` (pinned by a test); World supplies one attach/detach pair per name
+ * (see `World.buildLevelLifecycle`), so the order lives here and only here.
  */
+
+/**
+ * Attach order of everything World binds to one level (detach runs in reverse):
+ * physics world, then the global per-level effects (lights, map reveal, LIDAR, particles: detach-only sweep),
+ * the stage containers, the level itself, the level-bound subsystems that receive its player, and last the
+ * session (Sentry target). Changing it changes setup/teardown order; `LevelLifecycle.test.ts` pins it.
+ */
+export const LEVEL_STEP_ORDER = [
+    'physics',
+    'levelEffects',
+    'stage',
+    'level',
+    'collisions',
+    'camera',
+    'masking',
+    'lightPipeline',
+    'debugOverlay',
+    'session',
+] as const;
+
+export type LevelStepName = typeof LEVEL_STEP_ORDER[number];
 
 /** The live level and player handed to every level-bound subsystem on attach. */
 export interface LevelSession<L, P> {

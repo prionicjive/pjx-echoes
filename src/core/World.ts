@@ -27,10 +27,13 @@ import { TransitionOverlay } from './TransitionOverlay.ts';
 import gsap from 'gsap';
 import { GameFlow, type SentryProgress } from './GameFlow.ts';
 import { transitionCard, caveDebugLine } from './FlowLabels.ts';
-import { LevelLifecycle, LifecycleStep, LevelBound, LevelSession } from './LevelLifecycle.ts';
+import { LevelLifecycle, LEVEL_STEP_ORDER, type LevelStepName, type LifecycleStep, type LevelBound, type LevelSession } from './LevelLifecycle.ts';
 import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
 import { PerfOverlay, PerfStage, PerfSample, PerfToggle } from '../dev/PerfOverlay.ts';
+
+/** One level step's hooks; the step's name and position come from LEVEL_STEP_ORDER. */
+type StepHooks = Omit<LifecycleStep, 'name'>;
 
 export class World {
     private app: PIXI.Application;
@@ -249,7 +252,8 @@ export class World {
     }
 
     /**
-     * Everything bound to one level, in attach order (detach runs in reverse). Ordering constraints:
+     * One attach/detach pair per `LEVEL_STEP_ORDER` name; the order comes from that constant alone (the
+     * Record type rejects a missing or extra step). Ordering constraints it encodes:
      * - physics before the level (bodies) and stage before the level (containers it builds into);
      * - the level before every level-bound subsystem (they receive its player);
      * - on detach, every subsystem drops its refs (camera also clears its shake) before level.destroy();
@@ -260,16 +264,12 @@ export class World {
      * stage containers, lights / map reveal / LIDAR / particles, physics.
      */
     private buildLevelLifecycle(): LevelLifecycle {
-        const bound: [string, LevelBound<Level, Player>][] = [
-            ['collisions', this.collisionDispatcher],
-            ['camera', this.cameraManager], // attach snaps the camera onto the new player
-            ['masking', this.maskingSystem],
-            ['lightPipeline', this.lightRenderPipeline],
-            ['debugOverlay', this.debugOverlay],
-        ];
-        const steps: LifecycleStep[] = [
-            {
-                name: 'physics',
+        const bind = (system: LevelBound<Level, Player>): StepHooks => ({
+            attach: () => system.attach(this.session()),
+            detach: () => system.detach(),
+        });
+        const hooks: Record<LevelStepName, StepHooks> = {
+            physics: {
                 attach: () => {
                     this.world = new planck.World(new planck.Vec2(0, 0)); // No gravity
                     this.world.on('begin-contact', this.onBeginContactBound);
@@ -283,9 +283,8 @@ export class World {
                     this.physicsManager = null;
                 },
             },
-            {
-                // Global managers with per-level state: nothing to set up, swept after the level is destroyed
-                name: 'levelEffects',
+            // Global managers with per-level state: nothing to set up, swept after the level is destroyed
+            levelEffects: {
                 attach: () => {},
                 detach: () => {
                     LightManager.instance.removeAllLights(); // also kills mid-fade tweens
@@ -294,8 +293,7 @@ export class World {
                     ParticleEffectManager.instance.removeAllEffects(); // recycles pooled bursts
                 },
             },
-            {
-                name: 'stage',
+            stage: {
                 attach: () => {
                     this.setUpContainersInOrder();
                     this.uiContainer.addChild(this.debugText);
@@ -304,8 +302,7 @@ export class World {
                 },
                 detach: () => this.tearDownContainersInOrder(),
             },
-            {
-                name: 'level',
+            level: {
                 attach: () => this.buildLevel(),
                 detach: () => {
                     // Destroys every entity (player included): sprites, lights, effects; bodies are queued
@@ -314,13 +311,12 @@ export class World {
                     this.player = null;
                 },
             },
-            ...bound.map(([name, system]): LifecycleStep => ({
-                name,
-                attach: () => system.attach(this.session()),
-                detach: () => system.detach(),
-            })),
-            {
-                name: 'session',
+            collisions: bind(this.collisionDispatcher),
+            camera: bind(this.cameraManager), // attach snaps the camera onto the new player
+            masking: bind(this.maskingSystem),
+            lightPipeline: bind(this.lightRenderPipeline),
+            debugOverlay: bind(this.debugOverlay),
+            session: {
                 attach: () => {
                     // Sentry target for this cave: configured value, clamped to the Sentries that spawned
                     const room = this.currentPracticeRoom();
@@ -332,8 +328,8 @@ export class World {
                 },
                 detach: () => this.flow.endCave(),
             },
-        ];
-        return new LevelLifecycle(steps);
+        };
+        return new LevelLifecycle(LEVEL_STEP_ORDER.map(name => ({ name, ...hooks[name] })));
     }
 
     private session(): LevelSession<Level, Player> {

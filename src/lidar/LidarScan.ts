@@ -1,69 +1,74 @@
 // Pure LIDAR scan (no PIXI / Planck / DOM). One pulse casts `numRays` fixed-angle rays once, through
-// `SpatialGrid.raycast`, and turns runs of rays that hit the same wall edge into glow segments.
-// `LidarPulse` only times the wavefront and draws the arc; `LidarManager` renders the glows.
+// `SpatialGrid.raycast`, then walks the contour loop between neighbouring hits to find the stretches of wall the
+// pulse reveals (as arc-length intervals per loop, see LidarSurface / LidarCoverage). `LidarPulse` only times the
+// wavefront and draws the arc; `LidarManager` claims coverage and renders the glows.
 import { LidarConfig } from '../config/LidarConfig';
 import { CollisionUtils } from '../utils/CollisionUtils';
 import { lerpColor } from '../utils/ColorMath';
 import { getRayDirections } from '../utils/LightPolygon';
 import type { GridRayHit, LightCollisionData } from '../utils/SpatialGrid';
-import type { Point, Segment } from '../utils/types';
+import { nextEdge, paramOnEdge, prevEdge, traceLoopInterval, type LidarSurface } from './LidarSurface';
 
-/**
- * A glow endpoint. Read-only because neighbouring glows share the endpoint of the ray between them (and every
- * glow on one wall edge shares its normal): changing one in place would move the others too.
- */
+/** A glow vertex: on the wall, with the open-side unit normal there and the pulse's depth colour. Read-only. */
 export interface GlowPoint {
-    readonly position: Readonly<Point>;   // world meters
-    readonly color: number;               // hex color from the ray depth at this point
+    readonly x: number;              // world meters
+    readonly y: number;
+    readonly nx: number;
+    readonly ny: number;
+    readonly color: number;          // hex color from the distance to the pulse origin
 }
 
-/** Outward unit normal of a wall edge (toward the origin side), shared by the glows on that edge. */
-export type GlowNormal = Readonly<{ x: number; y: number }>;
-
-/** One glow: 2 points along a wall, activated once the wavefront reaches `triggerRadius`. */
-interface ScanGlow {
-    readonly points: readonly GlowPoint[];
+/** A stretch of one loop's wall revealed by a pulse once the wavefront reaches `triggerRadius`. */
+export interface ScanStretch {
+    readonly loop: number;
+    /** Arc length where the stretch starts (travel direction); it may run past the loop's end and wrap. */
+    readonly from: number;
+    readonly length: number;
+    /** Farthest point of the stretch from the origin. */
     readonly triggerRadius: number;
-    readonly normal: GlowNormal;
 }
 
 export interface LidarScanResult {
     numRays: number;
     /** Distance along ray i (`maxRadius` when it hit nothing). Ray i points at angle i / numRays * 2π. */
     hitT: Float64Array;
-    /** Index into `collision.segments` of the edge ray i hit, or -1. Contours map it to a piece via `edgePiece`. */
+    /** Index into `collision.segments` of the edge ray i hit, or -1. */
     hitEdge: Int32Array;
-    /** Glows sorted by `triggerRadius` (stable). Points and normals are shared between glows: read-only. */
-    glows: ScanGlow[];
+    /** Revealed stretches sorted by `triggerRadius` (stable). */
+    stretches: ScanStretch[];
 }
 
-/** Half-length (meters) of the glow given to a wall edge that only one ray hit. */
-const SINGLE_RAY_HALF_LENGTH = 0.05;
+/** Longest wall walk (in edges) between two neighbouring rays before giving up on joining them. */
+const MAX_WALK_EDGES = 256;
 
 /**
- * Casts the pulse's rays and builds its glows.
+ * Casts the pulse's rays and finds the wall stretches they reveal.
  *
  * - A hit counts only below `maxRadius` (a wall at exactly `maxRadius` is not tagged). Exact ties go to the
  *   lowest edge index (`SpatialGrid.raycast`; the linear `grid: null` fallback does the same).
- * - Consecutive rays that hit the same edge form a group; each consecutive ray pair in a group becomes one glow
- *   (`triggerRadius` = the farther of the two), and a one-ray group gets a short glow along its edge.
- * - If the first and last groups hit the same edge they are merged (last group's rays first), even when rays
- *   that hit nothing lie between them; that group is emitted first. This matches the original LidarPulse
- *   exactly (pinned by LidarScan.golden.test.ts).
+ * - Every pair of neighbouring rays (including the last and the first) is handled on its own:
+ *   - **Joined:** both rays hit the same loop and the wall between the two hits faces the origin all the way
+ *     (its angle seen from the origin only moves from one ray towards the other). The whole wall between them
+ *     is revealed, however many contour edges it spans: this is what lights curves continuously.
+ *   - **Not joined** (a depth jump, a miss, another loop or wall that turns away): the nearer hit's wall is
+ *     followed towards the other ray until it turns away (its silhouette), reaches the other ray or `maxRadius`;
+ *     the farther hit's wall is followed back only until the angle where the nearer wall stopped (the rest is in
+ *     its shadow). Rays that hit nothing are never bridged.
+ * - Needs `numRays >= 3` to pair rays (each wedge under 180°); with fewer, only `hitT` / `hitEdge` are filled.
  */
 export function scanLidar(
     ox: number,
     oy: number,
-    collision: LightCollisionData,
+    surface: LidarSurface,
     numRays: number = LidarConfig.numRays,
     maxRadius: number = LidarConfig.maxRadius
 ): LidarScanResult {
     const hitT = new Float64Array(numRays);
     const hitEdge = new Int32Array(numRays);
-    castRays(ox, oy, collision, numRays, maxRadius, hitT, hitEdge);
-    const glows = buildGlows(ox, oy, collision.segments, numRays, maxRadius, hitT, hitEdge);
-    glows.sort((a, b) => a.triggerRadius - b.triggerRadius);
-    return { numRays, hitT, hitEdge, glows };
+    castRays(ox, oy, surface.collision, numRays, maxRadius, hitT, hitEdge);
+    const stretches = numRays >= 3 ? findStretches(ox, oy, surface, numRays, maxRadius, hitT, hitEdge) : [];
+    stretches.sort((a, b) => a.triggerRadius - b.triggerRadius);
+    return { numRays, hitT, hitEdge, stretches };
 }
 
 function castRays(
@@ -101,87 +106,156 @@ function castRays(
     }
 }
 
-function buildGlows(
-    ox: number, oy: number, segments: readonly Segment[], numRays: number, maxR: number,
-    hitT: Float64Array, hitEdge: Int32Array
-): ScanGlow[] {
-    const glows: ScanGlow[] = [];
-    if (numRays === 0) return glows;
-    const dirs = getRayDirections(numRays);
+/** Where a wall walk ended and what it covered. */
+interface WalkResult {
+    edge: number;
+    x: number;
+    y: number;
+    /** Arc length walked. */
+    length: number;
+    /** Farthest walked point from the origin. */
+    maxDist: number;
+    /** The walk arrived at the target hit (only when one was given). */
+    reached: boolean;
+}
 
-    // Groups as inclusive ray ranges [start, end] of one edge.
-    const groupStart: number[] = [];
-    const groupEnd: number[] = [];
-    for (let i = 0; i < numRays; i++) {
-        const edge = hitEdge[i];
-        if (edge < 0) continue;
-        const n = groupStart.length;
-        if (n > 0 && groupEnd[n - 1] === i - 1 && hitEdge[i - 1] === edge) groupEnd[n - 1] = i;
-        else { groupStart.push(i); groupEnd.push(i); }
+/**
+ * Walks the wall from (x, y) on edge `e`, turning the view angle in direction `sigma` (+1 = towards higher ray
+ * index; for a wall facing the origin that is against travel order, so +1 walks to previous edges).
+ *
+ * Stops at the target hit (`targetEdge`, (tx, ty)), where the wall turns away from the origin (silhouette),
+ * where it crosses the limit direction (lx, ly) from the origin, at `maxR`, or after MAX_WALK_EDGES.
+ */
+function walkWall(
+    s: LidarSurface, ox: number, oy: number, e: number, x: number, y: number, sigma: number,
+    targetEdge: number, tx: number, ty: number,
+    lx: number, ly: number, maxR: number,
+    out: WalkResult
+): WalkResult {
+    const segs = s.collision.segments;
+    let cx = x, cy = y;
+    let ce = e;
+    let length = 0;
+    let maxDist = Math.hypot(cx - ox, cy - oy);
+    out.reached = false;
+    for (let steps = 0; ; steps++) {
+        const toTarget = ce === targetEdge;
+        let vx: number, vy: number;
+        if (toTarget) { vx = tx; vy = ty; }
+        else if (sigma > 0) { vx = segs[ce].a.x; vy = segs[ce].a.y; }
+        else { vx = segs[ce].b.x; vy = segs[ce].b.y; }
+
+        const wx = cx - ox, wy = cy - oy;
+        const px = vx - ox, py = vy - oy;
+        // Silhouette: the wall turns away from the origin here (angle moves back)
+        const turn = (wx * py - wy * px) * sigma;
+        if (turn < -1e-9 * Math.hypot(wx, wy) * Math.hypot(px, py)) break;
+
+        // Clip the step at the limit direction and at maxRadius (smallest fraction wins)
+        const dx = vx - cx, dy = vy - cy;
+        let f = 1;
+        if (!toTarget && (lx !== 0 || ly !== 0) && (lx * py - ly * px) * sigma > 0) {
+            const den = lx * dy - ly * dx;
+            const fl = den !== 0 ? -(lx * wy - ly * wx) / den : 0;
+            f = Math.min(f, Math.max(0, Math.min(1, fl)));
+        }
+        if (!toTarget && px * px + py * py > maxR * maxR) {
+            const a = dx * dx + dy * dy;
+            const b = 2 * (wx * dx + wy * dy);
+            const c = wx * wx + wy * wy - maxR * maxR;
+            const disc = b * b - 4 * a * c;
+            const fr = a > 0 && disc >= 0 ? (-b + Math.sqrt(disc)) / (2 * a) : 0;
+            f = Math.min(f, Math.max(0, Math.min(1, fr)));
+        }
+        const nx = cx + dx * f, ny = cy + dy * f;
+        length += Math.hypot(nx - cx, ny - cy);
+        cx = nx; cy = ny;
+        maxDist = Math.max(maxDist, Math.hypot(cx - ox, cy - oy));
+        if (f < 1) break;
+        if (toTarget) { out.reached = true; break; }
+        if (steps >= MAX_WALK_EDGES) break;
+        ce = sigma > 0 ? prevEdge(s, ce) : nextEdge(s, ce);
     }
-    let groupCount = groupStart.length;
-    const last = groupCount - 1;
-    const wrap = groupCount >= 2 && hitEdge[groupStart[0]] === hitEdge[groupStart[last]];
-    if (wrap) groupCount--; // the last group is emitted as the head of the first
+    out.edge = ce;
+    out.x = cx;
+    out.y = cy;
+    out.length = length;
+    out.maxDist = maxDist;
+    return out;
+}
 
-    // One GlowPoint per hit ray, shared by the (at most two) glows that end on it.
-    const points: (GlowPoint | undefined)[] = new Array(numRays);
-    const pointAt = (i: number): GlowPoint => points[i] ??= {
-        position: { x: ox + dirs[i * 2] * hitT[i], y: oy + dirs[i * 2 + 1] * hitT[i] },
-        color: sampleLidarGradient(hitT[i] / maxR),
+function findStretches(
+    ox: number, oy: number, s: LidarSurface, numRays: number, maxR: number,
+    hitT: Float64Array, hitEdge: Int32Array
+): ScanStretch[] {
+    const dirs = getRayDirections(numRays);
+    const stretches: ScanStretch[] = [];
+    const walk: WalkResult = { edge: 0, x: 0, y: 0, length: 0, maxDist: 0, reached: false };
+
+    /** Records the walk from (x, y) on edge e as a stretch (sigma +1 walked against travel order). */
+    const record = (e: number, x: number, y: number, sigma: number, r: WalkResult) => {
+        if (r.length <= 0) return;
+        const loop = s.edgeLoop[e];
+        const from = sigma > 0 ? paramOnEdge(s, r.edge, r.x, r.y) : paramOnEdge(s, e, x, y);
+        stretches.push({ loop, from, length: r.length, triggerRadius: r.maxDist });
     };
 
-    for (let g = 0; g < groupCount; g++) {
-        const seg = segments[hitEdge[groupStart[g]]];
-        const normal = outwardNormal(seg, ox, oy);
-        // Ray sequence of this group: for the merged wrap group, the last group's rays then the first's.
-        let prev = -1;
-        const visit = (i: number) => {
-            if (prev >= 0) {
-                glows.push({ points: [pointAt(prev), pointAt(i)], triggerRadius: Math.max(hitT[prev], hitT[i]), normal });
+    for (let i = 0; i < numRays; i++) {
+        const j = i + 1 === numRays ? 0 : i + 1;
+        const ei = hitEdge[i], ej = hitEdge[j];
+        if (ei < 0 && ej < 0) continue;
+        const ax = ox + dirs[i * 2] * hitT[i], ay = oy + dirs[i * 2 + 1] * hitT[i];
+        const bx = ox + dirs[j * 2] * hitT[j], by = oy + dirs[j * 2 + 1] * hitT[j];
+
+        if (ei >= 0 && ej >= 0 && s.edgeLoop[ei] === s.edgeLoop[ej]) {
+            // Limit at ray j: a wall that passes that ray anywhere but at its hit is hidden behind it
+            walkWall(s, ox, oy, ei, ax, ay, +1, ej, bx, by, dirs[j * 2], dirs[j * 2 + 1], maxR, walk);
+            if (walk.reached) {
+                record(ei, ax, ay, +1, walk);
+                continue;
             }
-            prev = i;
-        };
-        if (g === 0 && wrap) for (let i = groupStart[last]; i <= groupEnd[last]; i++) visit(i);
-        for (let i = groupStart[g]; i <= groupEnd[g]; i++) visit(i);
+        }
 
-        const single = !(g === 0 && wrap) && groupStart[g] === groupEnd[g];
-        if (single) pushSingleRayGlow(glows, seg, pointAt(groupStart[g]), hitT[groupStart[g]], normal);
+        // Not joined: the nearer wall runs to its silhouette, the farther one only out of that wall's shadow
+        const iNear = ej < 0 || (ei >= 0 && hitT[i] <= hitT[j]);
+        const [ne, nx, ny, nSigma, fe, fx, fy] = iNear
+            ? [ei, ax, ay, +1, ej, bx, by]
+            : [ej, bx, by, -1, ei, ax, ay];
+        const toward = iNear ? j : i;
+        walkWall(s, ox, oy, ne, nx, ny, nSigma, -1, 0, 0, dirs[toward * 2], dirs[toward * 2 + 1], maxR, walk);
+        record(ne, nx, ny, nSigma, walk);
+        if (fe >= 0) {
+            const lx = walk.x - ox, ly = walk.y - oy;
+            walkWall(s, ox, oy, fe, fx, fy, -nSigma, -1, 0, 0, lx, ly, maxR, walk);
+            record(fe, fx, fy, -nSigma, walk);
+        }
     }
-    return glows;
+    return stretches;
 }
 
-/** A wall edge hit by one ray only: a short glow along the edge, centred on the hit. */
-function pushSingleRayGlow(glows: ScanGlow[], seg: Segment, hit: GlowPoint, t: number, normal: GlowNormal): void {
-    const sdx = seg.b.x - seg.a.x;
-    const sdy = seg.b.y - seg.a.y;
-    const sLen = Math.sqrt(sdx * sdx + sdy * sdy);
-    if (sLen <= 0) return;
-    const nx = (sdx / sLen) * SINGLE_RAY_HALF_LENGTH;
-    const ny = (sdy / sLen) * SINGLE_RAY_HALF_LENGTH;
-    const { x, y } = hit.position;
-    glows.push({
-        points: [
-            { position: { x: x - nx, y: y - ny }, color: hit.color },
-            { position: { x: x + nx, y: y + ny }, color: hit.color },
-        ],
-        triggerRadius: t,
-        normal,
-    });
+/**
+ * Glow polyline for arc lengths `from`..`to` of loop k (no wrap), coloured by distance from the pulse origin.
+ * Curves come out as their chords (never PIXI arcs).
+ */
+export function traceGlow(
+    s: LidarSurface, k: number, from: number, to: number, ox: number, oy: number,
+    maxRadius: number = LidarConfig.maxRadius
+): GlowPoint[] {
+    return traceLoopInterval(s, k, from, to).map(p => ({
+        x: p.x, y: p.y, nx: p.nx, ny: p.ny,
+        color: sampleLidarGradient(Math.hypot(p.x - ox, p.y - oy) / maxRadius),
+    }));
 }
 
-/** Unit normal of the edge, flipped to the side of (ox, oy) (open space, where the stroke is pushed). */
-function outwardNormal(seg: Segment, ox: number, oy: number): GlowNormal {
-    const sdx = seg.b.x - seg.a.x;
-    const sdy = seg.b.y - seg.a.y;
-    const sLen = Math.sqrt(sdx * sdx + sdy * sdy);
-    if (sLen === 0) return { x: 0, y: -1 };
-    const n1x = -sdy / sLen;
-    const n1y = sdx / sLen;
-    const midX = (seg.a.x + seg.b.x) / 2;
-    const midY = (seg.a.y + seg.b.y) / 2;
-    const dot = n1x * (ox - midX) + n1y * (oy - midY);
-    return dot >= 0 ? { x: n1x, y: n1y } : { x: -n1x, y: -n1y };
+/** Splits a stretch that may wrap past its loop's end into [from, to] pairs (no wrap) appended to `out`. */
+export function stretchRanges(s: LidarSurface, st: ScanStretch, out: number[]): number {
+    const L = s.loopLength[st.loop];
+    if (!(L > 0) || !(st.length > 0)) return 0;
+    const from = ((st.from % L) + L) % L;
+    const len = Math.min(st.length, L);
+    if (from + len <= L) { out.push(from, from + len); return 1; }
+    out.push(from, L, 0, from + len - L);
+    return 2;
 }
 
 /** LIDAR color at depth ratio `t` (0 = origin, 1 = max radius) from `LidarConfig.colorGradient`. */

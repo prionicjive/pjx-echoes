@@ -1,15 +1,12 @@
-// Test-only LIDAR fixtures: the golden caves/origins and a bit-exact glow summary.
+// Test-only LIDAR fixtures: the golden caves/origins and a quantized stretch summary.
+import { buildLidarSurface, type LidarSurface } from '../lidar/LidarSurface';
 import { createLightCollisionData, type LightCollisionData } from '../utils/SpatialGrid';
 import type { Point } from '../utils/types';
 import { buildCave } from './caves';
 
-export interface GlowLike {
-    points: readonly { position: Point; color: number }[];
-    triggerRadius: number;
-    normal: { x: number; y: number };
-}
+export interface StretchLike { loop: number; from: number; length: number; triggerRadius: number }
 
-export interface LidarCase { label: string; origin: Point; collision: LightCollisionData }
+export interface LidarCase { label: string; origin: Point; collision: LightCollisionData; surface: LidarSurface }
 
 const GOLDEN_CAVES = [
     { seed: 'lidar-golden-1', depth: 1 },
@@ -17,16 +14,17 @@ const GOLDEN_CAVES = [
     { seed: 'bench-depth-6', depth: 6 },
 ];
 
-const collisionCache = new Map<string, LightCollisionData>();
+const surfaceCache = new Map<string, LidarSurface>();
 
-/** The cave's collision data built the way `LevelBlueprint` + `Level` do (rounded contour edges + grid). */
-function caveCollision(seed: string, depth: number): LightCollisionData {
+/** The cave's LIDAR surface built the way `LevelBlueprint` + `Level` do (rounded contour edges + grid). */
+function caveSurface(seed: string, depth: number): LidarSurface {
     const key = `${seed}@${depth}`;
-    let data = collisionCache.get(key);
-    if (!data) {
-        collisionCache.set(key, data = createLightCollisionData(buildCave(seed, depth).contours.edges));
+    let surface = surfaceCache.get(key);
+    if (!surface) {
+        const { contours } = buildCave(seed, depth);
+        surfaceCache.set(key, surface = buildLidarSurface(contours, createLightCollisionData(contours.edges)));
     }
-    return data;
+    return surface;
 }
 
 const tileCentre = (p: Point): Point => ({ x: p.x + 0.5, y: p.y + 0.5 });
@@ -35,10 +33,10 @@ const tileCentre = (p: Point): Point => ({ x: p.x + 0.5, y: p.y + 0.5 });
 export function goldenLidarCases(): LidarCase[] {
     return GOLDEN_CAVES.flatMap(({ seed, depth }) => {
         const { skeleton } = buildCave(seed, depth);
-        const collision = caveCollision(seed, depth);
+        const surface = caveSurface(seed, depth);
         const s = skeleton.sentryPositions;
         const origins: [string, Point][] = [['spawn', skeleton.playerSpawnPosition], ['sentry0', s[0]], ['sentryN', s[s.length - 1]]];
-        return origins.map(([name, p]) => ({ label: `${seed}@${depth} ${name}`, origin: tileCentre(p), collision }));
+        return origins.map(([name, p]) => ({ label: `${seed}@${depth} ${name}`, origin: tileCentre(p), collision: surface.collision, surface }));
     });
 }
 
@@ -46,9 +44,9 @@ export function goldenLidarCases(): LidarCase[] {
 export function sweepLidarCases(): LidarCase[] {
     return GOLDEN_CAVES.flatMap(({ seed, depth }) => {
         const { skeleton } = buildCave(seed, depth);
-        const collision = caveCollision(seed, depth);
+        const surface = caveSurface(seed, depth);
         return [skeleton.playerSpawnPosition, ...skeleton.sentryPositions]
-            .map((p, i) => ({ label: `${seed}@${depth} #${i}`, origin: tileCentre(p), collision }));
+            .map((p, i) => ({ label: `${seed}@${depth} #${i}`, origin: tileCentre(p), collision: surface.collision, surface }));
     });
 }
 
@@ -60,16 +58,19 @@ function hashFloats(values: number[]): string {
     return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-/** Counts, trigger range and raw-bit hashes of a glow list (order-sensitive). */
-export function summarizeGlows(glows: readonly GlowLike[], hitRays: number) {
-    const triggers = glows.map(g => g.triggerRadius);
+/** Rounds to 1e-9 so a 1-ulp libm difference between Node versions cannot change a hash. */
+const q = (v: number) => Math.round(v * 1e9) / 1e9;
+
+/** Counts, trigger range and quantized hashes of a stretch list (order-sensitive). */
+export function summarizeStretches(stretches: readonly StretchLike[], hitRays: number) {
+    const triggers = stretches.map(st => q(st.triggerRadius));
     return {
-        glows: glows.length,
+        stretches: stretches.length,
         hitRays,
+        totalLength: q(stretches.reduce((sum, st) => sum + st.length, 0)),
         triggerMin: Math.min(...triggers),
         triggerMax: Math.max(...triggers),
         triggerHash: hashFloats(triggers),
-        endpointHash: hashFloats(glows.flatMap(g => g.points.flatMap(p => [p.position.x, p.position.y]))),
-        colorNormalHash: hashFloats(glows.flatMap(g => [...g.points.map(p => p.color), g.normal.x, g.normal.y])),
+        stretchHash: hashFloats(stretches.flatMap(st => [st.loop, q(st.from), q(st.length)])),
     };
 }

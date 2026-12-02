@@ -2,20 +2,19 @@ import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
 import { LidarConfig } from '../config/LidarConfig';
 import { getRayDirections } from '../utils/LightPolygon';
-import type { LightCollisionData } from '../utils/SpatialGrid';
 import { Point } from '../utils/types';
-import { EdgeGlowSegment } from './EdgeGlowSegment';
-import { findOpenArcRuns, sampleLidarGradient, scanLidar } from './LidarScan';
+import { findOpenArcRuns, sampleLidarGradient, scanLidar, type ScanStretch } from './LidarScan';
+import type { LidarSurface } from './LidarSurface';
 
 type LidarPhase = 'expanding' | 'fading' | 'dead';
 
 /**
  * One LIDAR pulse. The scan runs once, at construction (pure `scanLidar`); after that this class only times
- * the expanding wavefront, activates glows as it passes them and draws the arc. No per-frame allocation.
+ * the expanding wavefront, activates wall stretches as it passes them and draws the arc. No per-frame allocation.
  */
 export class LidarPulse {
-    private readonly originX: number;
-    private readonly originY: number;
+    readonly originX: number;
+    readonly originY: number;
 
     private currentRadius: number = 0;
     private phase: LidarPhase = 'expanding';
@@ -27,24 +26,24 @@ export class LidarPulse {
     /** Scratch for `findOpenArcRuns` ([start, length] pairs). */
     private readonly arcRuns: Int32Array;
 
-    /** Every glow, sorted by triggerRadius; [0, activated) are active, [drained, activated) not yet handed out. */
-    private readonly glows: EdgeGlowSegment[];
+    /** Every stretch, sorted by triggerRadius; [0, activated) are active, [drained, activated) not yet handed out. */
+    private readonly stretches: readonly ScanStretch[];
     private activated = 0;
     private drained = 0;
 
     private readonly arcGraphics: PIXI.Graphics;
 
-    constructor(origin: Point, collision: LightCollisionData) {
+    constructor(origin: Point, surface: LidarSurface) {
         this.originX = origin.x;
         this.originY = origin.y;
         this.arcGraphics = new PIXI.Graphics();
         this.arcGraphics.blendMode = 'add';
 
-        const scan = scanLidar(origin.x, origin.y, collision);
+        const scan = scanLidar(origin.x, origin.y, surface);
         this.hitT = scan.hitT;
         this.dirs = getRayDirections(scan.numRays);
         this.arcRuns = new Int32Array(scan.numRays + 2);
-        this.glows = scan.glows.map(g => new EdgeGlowSegment(g.points, g.triggerRadius, g.normal));
+        this.stretches = scan.stretches;
     }
 
     // ─── Update ─────────────────────────────────────────────────────────
@@ -59,9 +58,9 @@ export class LidarPulse {
                 this.phase = 'fading';
             }
 
-            // Activate pending glows whose triggerRadius <= currentRadius
-            while (this.activated < this.glows.length &&
-                   this.glows[this.activated].triggerRadius <= this.currentRadius) {
+            // Activate pending stretches whose triggerRadius <= currentRadius
+            while (this.activated < this.stretches.length &&
+                   this.stretches[this.activated].triggerRadius <= this.currentRadius) {
                 this.activated++;
             }
         }
@@ -80,9 +79,9 @@ export class LidarPulse {
         }
     }
 
-    /** Appends the glows activated since the last drain to `out` (caller-owned). */
-    drainNewGlows(out: EdgeGlowSegment[]): void {
-        while (this.drained < this.activated) out.push(this.glows[this.drained++]);
+    /** Appends the stretches activated since the last drain to `out` (caller-owned). */
+    drainNewStretches(out: ScanStretch[]): void {
+        while (this.drained < this.activated) out.push(this.stretches[this.drained++]);
     }
 
     // ─── Arc rendering ──────────────────────────────────────────────────

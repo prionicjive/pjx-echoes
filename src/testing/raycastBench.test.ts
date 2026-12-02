@@ -7,9 +7,9 @@
 // plus rays/ms for single closest-hit rays (LIDAR-shaped 25 m, feeler-shaped 3 m):
 //   gather + linear = gatherNearbySegments + raySegmentT over the result (the original LidarPulse scan)
 //   grid.raycast    = SpatialGrid.raycast cell walk with early exit
-// plus ms per LIDAR pulse scan (360 rays to 25 m + glow grouping):
-//   original  = legacyLidarScan (frozen copy of the pre-LidarScan LidarPulse constructor)
-//   LidarScan = scanLidar (grid.raycast + edge-index grouping)
+// plus ms per LIDAR pulse scan (360 rays to 25 m + turning hits into glows / stretches):
+//   original  = legacyLidarScan (frozen copy of the pre-LidarScan LidarPulse constructor, same-edge glows)
+//   LidarScan = scanLidar (grid.raycast + contour walk between neighbouring hits)
 // Desktop Node numbers: use for relative comparison, not absolute tablet timings.
 import { describe, expect, it } from 'vitest';
 import { buildCave } from './caves';
@@ -22,6 +22,7 @@ import { CollisionUtils } from '../utils/CollisionUtils';
 import { createLightCollisionData, gatherNearbySegments, type GridRayHit, type LightCollisionData } from '../utils/SpatialGrid';
 import { isLightInView } from '../light/LightCulling';
 import { scanLidar } from '../lidar/LidarScan';
+import { buildLidarSurface } from '../lidar/LidarSurface';
 import { legacyLidarScan } from './lidarReference';
 import type { Point, Segment } from '../utils/types';
 
@@ -41,7 +42,8 @@ function legacyPolygon(point: Point, segments: Segment[], numRays: number, radiu
 
 describe.skipIf(!process.env.BENCH)('raycast benchmark (Depth 6)', () => {
     const { map, edges: blocky, skeleton } = buildCave(SEED, DEPTH);
-    const rounded = buildCaveContours(map, { tileSize: 1, ...Config.Contour }).edges;
+    const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
+    const rounded = contours.edges;
     const lights = [
         { cfg: LightsConfig.PlayerLight, pos: skeleton.playerSpawnPosition },
         ...skeleton.sentryPositions.map(pos => ({ cfg: LightsConfig.SentryLight, pos })),
@@ -155,9 +157,10 @@ Depth ${DEPTH}: ${origins.length} origins x ${NUM_RAYS} rays, ${rounded.length} 
 
     it('reports ms per LIDAR pulse scan (original vs LidarScan)', () => {
         const data = createLightCollisionData(rounded);
+        const surface = buildLidarSurface(contours, data);
         const origins = [skeleton.playerSpawnPosition, ...skeleton.sentryPositions].map(p => ({ x: p.x + 0.5, y: p.y + 0.5 }));
         const legacy = (o: Point) => legacyLidarScan(o, data).glows.length;
-        const fast = (o: Point) => scanLidar(o.x, o.y, data).glows.length;
+        const fast = (o: Point) => scanLidar(o.x, o.y, surface).stretches.length;
         function time(fn: (o: Point) => number) {
             for (let k = 0; k < 3; k++) for (const o of origins) fn(o); // warm-up
             const reps = 10;
@@ -175,9 +178,8 @@ Depth ${DEPTH}: ${origins.length} origins x ${NUM_RAYS} rays, ${rounded.length} 
             if (r === 0 || ra.msPerPulse < a.msPerPulse) a = ra;
             if (r === 0 || rb.msPerPulse < b.msPerPulse) b = rb;
         }
-        expect(b.glowsPerPulse).toBe(a.glowsPerPulse);
-        rows.push({ label: 'original (gather + linear, segKey)', msPerPulse: +a.msPerPulse.toFixed(3), glowsPerPulse: a.glowsPerPulse });
-        rows.push({ label: 'LidarScan (grid.raycast, edge index)', msPerPulse: +b.msPerPulse.toFixed(3), glowsPerPulse: b.glowsPerPulse });
+        rows.push({ label: 'original (gather + linear, segKey; glows)', msPerPulse: +a.msPerPulse.toFixed(3), glowsPerPulse: a.glowsPerPulse });
+        rows.push({ label: 'LidarScan (grid.raycast, contour walk; stretches)', msPerPulse: +b.msPerPulse.toFixed(3), glowsPerPulse: b.glowsPerPulse });
         console.log(`
 Depth ${DEPTH}: ${origins.length} origins, ${rounded.length} rounded segs, best of ${rounds} interleaved rounds; speedup ${(a.msPerPulse / b.msPerPulse).toFixed(1)}x`);
         console.table(rows);

@@ -11,27 +11,23 @@ import * as PIXI from 'pixi.js';
 import * as planck from 'planck';
 import { Config } from '../config/Config';
 import { EntityType, BodyType } from '../entities/types';
-import { Anti } from '../entities/Anti';
 import { BaseEntity, EntityUserData } from '../entities/BaseEntity';
-import { Exit } from '../entities/Exit';
 import { Player } from '../entities/Player';
-import { Sentry } from '../entities/Sentry';
-import { Torch } from '../entities/Torch';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
-import { Point } from '../utils/types';
 import { LevelContext } from './LevelContext';
 import { LevelSkeleton } from './LevelSkeleton';
 import { Gate } from '../entities/Gate';
-import { Switch } from '../entities/Switch';
 import { PerfOverlay, BuildPhase } from '../dev/PerfOverlay';
 import { PhysicsManager } from '../physics/PhysicsManager';
-import { ExitGroup } from './ExitGroup';
 import { LidarManager } from '../lidar/LidarManager';
 import type { ContourGeometry } from '../utils/CaveContourUtils';
 import { LightCollisionData, createLightCollisionData } from '../utils/SpatialGrid';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { ColorUtils } from '../utils/ColorUtils';
 import { CaveWallRenderer } from './CaveWallRenderer';
+import { EntityRegistry } from './EntityRegistry';
+import { spawnListFromSkeleton } from './EntitySpawn';
+import { spawnEntity, type SpawnEnv } from './EntityFactories';
 
 export interface LevelOptions {
     physicsWorld: planck.World;
@@ -54,18 +50,15 @@ export interface LevelContainers {
 
 /**
  * Creates, updates and destroys everything a level owns: the physics contour body, the wall renderer,
- * the player and every entity, plus the exit/gate/switch groups that tie them together.
+ * the player and every entity. Entities live in one `EntityRegistry` and are spawned from the skeleton's
+ * descriptor list through the factory table (`EntityFactories`); exit groups are tied together by `groupId`.
  */
 export class Level implements LevelContext {
     private lidarManager: LidarManager;
-    private player: Player | null;
-    private exits: Exit[];
-    private exitGroups: Map<number, { exit: Exit; gates: Gate[]; switchEntity: Switch | null }> = new Map();
-    private gates: Gate[];
-    private switches: Switch[];
-    private torches: Torch[];
-    private antiEntities: Anti[];
-    private sentries: Sentry[];
+    private readonly player: Player;
+    private readonly registry = new EntityRegistry<BaseEntity>(entity => entity.body?.getPosition());
+    /** Reused by onSwitchPressed (no allocation per press). */
+    private readonly groupScratch: BaseEntity[] = [];
     private contours: ContourGeometry;
     private lightCollision: LightCollisionData;
     private edgesBody: planck.Body | null = null;
@@ -76,7 +69,7 @@ export class Level implements LevelContext {
     private physicsManager: PhysicsManager;
     private containers: LevelContainers;
     private seed: string;
-    private initialSentryCount = 0;
+    private readonly initialSentryCount: number;
 
     constructor(
         options: LevelOptions
@@ -97,15 +90,6 @@ export class Level implements LevelContext {
         // Store the dimensions of the level
         this.dimensions = {...options.entitiesOptions.dimensions};
 
-        // Store references to the various level entities
-        this.player = null;
-        this.exits = [];
-        this.gates = [];
-        this.switches = [];
-        this.torches = [];
-        this.antiEntities = [];
-        this.sentries = [];
-
         // Create the edges collision data
         this.edgesBody = this.createLevelEdges(options.physicsWorld);
         PerfOverlay.current?.markBuild(BuildPhase.Physics); // light collision grid + physics chain body
@@ -115,33 +99,21 @@ export class Level implements LevelContext {
 
         this.applyDebugGeometryVisibility();
 
-        // Create the exit groups
-        this.createExitGroups(
-            [...options.entitiesOptions.exitGroups], 
-            this.containers
-        );
-        
-        // Create the other various entities
-        this.torches = this.createTorches(
-            [...options.entitiesOptions.torchPositions], 
-            this.containers);
-
-        this.antiEntities = this.createAntiEntities(
-            [...options.entitiesOptions.antiPositions], 
-            this.containers
-        );
-        
-        this.sentries = this.createSentries(
-            [...options.entitiesOptions.sentryPositions], 
-            this.containers
-        );
-        this.initialSentryCount = this.sentries.length;
-
-        // Lastly, create the player
-        this.player = this.createPlayer(
-            {...options.entitiesOptions.playerSpawnPosition},
-            this.containers
-        ); 
+        // Spawn every entity in skeleton order (exit groups, torches, antis, Sentries, player last = on top)
+        const env: SpawnEnv = {
+            ctx: this,
+            containers: this.containers,
+            fireLidar: (origin) => this.lidarManager.fire(origin, this.getLightCollision()),
+        };
+        let player: Player | null = null;
+        for (const spawn of spawnListFromSkeleton(options.entitiesOptions)) {
+            const entity = spawnEntity(spawn, env);
+            this.registry.add(entity);
+            if (entity instanceof Player) player = entity;
+        }
+        if (!player) throw new Error('Level: the skeleton spawned no player');
+        this.player = player;
+        this.initialSentryCount = this.registry.count(EntityType.Sentry);
         PerfOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
 
@@ -196,174 +168,43 @@ export class Level implements LevelContext {
         return g;
     }
 
-    private createPlayer(
-        spawnPoint: Point,
-        containers: LevelContainers
-    ): Player {
-        const entity = new Player({
-            spawnPoint: {...spawnPoint},
-            containers: {
-                containerForEntity: containers.entitiesContainer,
-                containerForParticleEffects: containers.preEntitiesContainer
-            },
-            levelContext: this,
-            onFireLidar: (origin) => this.lidarManager.fire(origin, this.getLightCollision()),
-        });
-
-        return entity;
-    }
-
-    private createExitGroups(exitGroups: ExitGroup[], containers: LevelContainers) {
-        // Create exit groups
-        exitGroups.forEach(group => {
-            // Create exit
-            const exit = new Exit({
-                spawnPoint: {...group.exitPosition},
-                containers: { containerForEntity: containers.entitiesContainer },
-                levelContext: this,
-                groupId: group.id
-            });
-            
-            // Create gates
-            const gates = group.gatesPositions.map(gatePos => {
-                const gate = new Gate({
-                    spawnPoint: {...gatePos},
-                    containers: { containerForEntity: containers.entitiesContainer },
-                    levelContext: this,
-                    color: group.color, // Pass color to gate
-                    groupId: group.id
-                });
-                
-                return gate;
-            });
-            
-            // Create switch
-            const switchEntity = !group.switchPosition ? null : new Switch({
-                spawnPoint: {...group.switchPosition},
-                containers: { 
-                    containerForEntity: containers.entitiesContainer,
-                    containerForParticleEffects: containers.preEntitiesContainer 
-                },
-                levelContext: this,
-                color: group.color, // Pass color to switch
-                groupId: group.id
-            });
-            
-            // Store the entities to the proper slots of the exit group
-            this.exitGroups.set(group.id, {
-                exit,
-                gates,
-                switchEntity: switchEntity
-            });
-            
-            // Add the entities to the corresponding lists
-            this.exits.push(exit);
-            this.gates.push(...gates);
-            if (switchEntity) this.switches.push(switchEntity);
-        });
-    }
-
-    private createTorches(
-        positions: Point[], 
-        containers: LevelContainers, 
-    ): Torch[] {
-        const torches: Torch[] = [];
-        
-        for (const position of positions) {
-            const entity = new Torch({
-                spawnPoint: {...position},
-                containers: { 
-                    containerForEntity: containers.entitiesContainer,
-                    containerForParticleEffects: containers.preEntitiesContainer
-                },
-                levelContext: this
-            });
-
-            torches.push(entity);
+    /**
+     * Updates all entities in the level (e.g., for animation or effects). Allocation-free.
+     */
+    update(deltaTime: number) {
+        const all = this.registry.all();
+        for (let i = 0; i < all.length; i++) {
+            all[i].update(deltaTime);
         }
-
-        return torches;
-    }
-
-    private createAntiEntities(
-        positions: Point[], 
-        containers: LevelContainers, 
-    ) {
-        const antiEntities: Anti[] = [];
-        
-        for (const position of positions) {
-            const anti = new Anti({
-                spawnPoint: {...position},
-                containers: { containerForEntity: containers.entitiesContainer },
-                levelContext: this
-            });
-
-            antiEntities.push(anti);
-        }
-
-        return antiEntities;
-    }
-
-    private createSentries(
-        positions: Point[], 
-        containers: LevelContainers, 
-    ) {
-        const sentries: Sentry[] = [];
-        
-        for (const position of positions) {
-            const initialVelocity = PhysicsUtils.randomUnitVector().mul(Config.Sentry.maxSpeed);
-            const sentry = new Sentry({
-                spawnPoint: {...position}, 
-                containers: {
-                    containerForEntity: containers.entitiesContainer,
-                    containerForParticleEffects: containers.postEntitiesContainer,
-                },
-                initialVelocity,
-                levelContext: this
-            });
-
-            sentries.push(sentry);
-        }
-
-        return sentries;
     }
 
     /**
-     * Updates all entities in the level (e.g., for animation or effects).
+     * Opens an exit group: gently removes its switch and dissolves its gates. The entities leave the
+     * registry synchronously, so a repeat press (a duplicate contact in the same step) finds nothing.
+     * @returns true when this press opened the group, false when it was already open.
      */
-    update(deltaTime: number) {
-        // Combine all entities into a single array
-        const allEntities = [
-            this.player!,
-            ...this.torches, 
-            ...this.antiEntities, 
-            ...this.exits,
-            ...this.gates,
-            ...this.switches,
-            ...this.sentries
-        ];
-        
-        // Update each entity
-        allEntities.forEach((entity) => {
-            entity.update(deltaTime);
-        });
-    }
+    onSwitchPressed(groupId: number): boolean {
+        const scratch = this.groupScratch;
+        scratch.length = 0;
+        const switches = this.registry.ofType(EntityType.Switch);
+        for (let i = 0; i < switches.length; i++) if (switches[i].groupId === groupId) scratch.push(switches[i]);
+        const gates = this.registry.ofType(EntityType.Gate);
+        for (let i = 0; i < gates.length; i++) if (gates[i].groupId === groupId) scratch.push(gates[i]);
+        if (scratch.length === 0) return false;
 
-    onSwitchPressed(groupId: number) {
-        const exitGroup = this.exitGroups.get(groupId);
-        if (!exitGroup) return;
-
-        // Remove the group first to prevent re-triggering before entities are fully destroyed
-        this.exitGroups.delete(groupId);
-
-        // Gently destroy the switch
-        if (exitGroup.switchEntity) this.gentlyDestroyEntity(exitGroup.switchEntity);
-
-        // Instantly remove gates, dissolving each tile into particles of the pair's color (no screenshake)
-        for (const gate of exitGroup.gates) {
-            this.spawnGateDissolve(gate);
-            this.destroyEntity(gate);
+        // Collected first because removal splices the live buckets
+        for (const entity of scratch) {
+            if (entity instanceof Gate) {
+                // Instantly remove gates, dissolving each tile into particles of the pair's color (no screenshake)
+                this.spawnGateDissolve(entity);
+                this.destroyEntity(entity);
+            } else {
+                // Gently destroy the switch
+                this.gentlyDestroyEntity(entity);
+            }
         }
+        scratch.length = 0;
+        return true;
     }
 
     private spawnGateDissolve(gate: Gate) {
@@ -381,37 +222,13 @@ export class Level implements LevelContext {
     gentlyDestroyEntity(entity: BaseEntity) {
         // Gently remove the entity
         entity.gentlyDestroy(this.physicsManager);
-        this.removeEntity(entity);
+        this.registry.remove(entity);
     }
 
     destroyEntity(entity: BaseEntity) {
         // Instantly remove the entity
         entity.destroy(this.physicsManager);
-        this.removeEntity(entity);
-    }
-
-    private removeEntity(entity: BaseEntity) {
-        // Now, remove the entity from the correct array
-        switch (entity.type) {
-            case EntityType.Torch:
-                this.torches = this.torches.filter((torch) => torch !== entity as Torch);
-                break;
-            case EntityType.Anti:
-                this.antiEntities = this.antiEntities.filter((anti) => anti !== entity as Anti);
-                break;
-            case EntityType.Exit:
-                this.exits = this.exits.filter((exit) => exit !== entity as Exit);
-                break;
-            case EntityType.Gate:
-                this.gates = this.gates.filter((gate) => gate !== entity as Gate);
-                break;
-            case EntityType.Switch:
-                this.switches = this.switches.filter((switchEntity) => switchEntity !== entity as Switch);
-                break;    
-            case EntityType.Sentry:
-                this.sentries = this.sentries.filter((sentry) => sentry !== entity as Sentry);
-                break;
-        }
+        this.registry.remove(entity);
     }
 
     destroy() {
@@ -431,45 +248,16 @@ export class Level implements LevelContext {
             this.contourGraphics = null;
         }
 
-        // Destroy all entities
-        this.player?.destroy(this.physicsManager);
-
-        this.torches.forEach((torch) => {
-            torch.destroy(this.physicsManager);
-        });
-        this.torches = [];
-
-        this.antiEntities.forEach((anti) => {
-            anti.destroy(this.physicsManager);
-        });
-        this.antiEntities = [];
-
-        this.exits.forEach((exit) => {
-            exit.destroy(this.physicsManager);
-        });
-        this.exits = [];
-
-        this.gates.forEach((gate) => {
-            gate.destroy(this.physicsManager);
-        });
-        this.gates = [];
-
-        this.switches.forEach((switchEntity) => {
-            switchEntity.destroy(this.physicsManager);
-        });
-        this.switches = [];
-
-        this.sentries.forEach((sentry) => {
-            sentry.destroy(this.physicsManager);
-        });
-        this.sentries = [];
-
-        // Vanquish the exit groups
-        this.exitGroups = new Map();
+        // Destroy all entities (player included): sprites, lights, effects; bodies are queued
+        const all = this.registry.all();
+        for (let i = 0; i < all.length; i++) {
+            all[i].destroy(this.physicsManager);
+        }
+        this.registry.clear();
     }
 
     getPlayer(): Player {
-        return this.player!;
+        return this.player;
     }
 
     /** Number of Sentries this cave spawned with (drives the HUD pips / map-reveal target). */
@@ -479,7 +267,7 @@ export class Level implements LevelContext {
 
     /** True while the sentry is still live in this level (false once collected/destroyed). */
     hasSentry(entity: BaseEntity): boolean {
-        return this.sentries.includes(entity as Sentry);
+        return entity.type === EntityType.Sentry && this.registry.has(entity);
     }
 
     getSeed(): string {

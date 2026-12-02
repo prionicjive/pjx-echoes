@@ -1,4 +1,4 @@
-// Hand-crafted practice rooms (see GameFlow.practiceIndex / LevelUtils.createLevelFromAscii) and the
+// Hand-crafted practice rooms (see GameFlow.practiceIndex / LevelBlueprint.buildAsciiBlueprint) and the
 // copy for the practice HUD label, transition cards and the Room 1 LIDAR hint.
 //
 // Legend:  # wall   . floor   P player spawn   T torch   A anti   S sentry
@@ -80,7 +80,7 @@ export const PracticeConfig = {
     /** Subtitle on the card that hands off from Room 3 into normal procedural play. */
     handoffSubtitle: 'Now, go deeper.',
 
-    /** Gate + switch colour (index into ColorUtils.getDistinctColors(): blue). */
+    /** Gate + switch colour (index into ColorMath `distinctColors()`: blue). */
     gateColorIndex: 2,
 
     /** Room 1 LIDAR cue. Touch (coarse pointer) vs keyboard/gamepad copy; fades out on the first pulse. */

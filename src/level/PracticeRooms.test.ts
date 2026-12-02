@@ -3,6 +3,7 @@ import { PracticeConfig } from '../config/PracticeConfig';
 import { parseAsciiRoom } from './AsciiRoom';
 import { reachableFrom } from '../testing/caves';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
+import { TileKind, isSolid } from '../utils/TileKind';
 
 describe('parseAsciiRoom', () => {
     it('parses a tiny room', () => {
@@ -13,8 +14,9 @@ describe('parseAsciiRoom', () => {
         expect(skeleton.exitGroups).toEqual([{
             id: 0, exitPosition: { x: 3, y: 2 }, gatesPositions: [{ x: 3, y: 1 }], switchPosition: { x: 2, y: 1 }, color: 0xff0000,
         }]);
-        expect(map[0]).toEqual([1, 1, 1, 1, 1]);
-        expect(map[1]).toEqual([1, 0, 0, 0, 1]);
+        const [W, O] = [TileKind.Wall, TileKind.Open];
+        expect(map[0]).toEqual([W, W, W, W, W]);
+        expect(map[1]).toEqual([W, O, O, O, W]);
     });
     it('rejects ragged rows, unknown tiles, missing spawn, and gates without a switch', () => {
         expect(() => parseAsciiRoom(['###', '#P#', '##'], 0)).toThrow(/row 2/);
@@ -39,8 +41,8 @@ describe('practice rooms', () => {
             it('is rectangular and fully enclosed by walls', () => {
                 const { width, height } = skeleton.dimensions;
                 expect(room.rows.every(r => r.length === width)).toBe(true);
-                for (let x = 0; x < width; x++) { expect(map[0][x]).toBe(1); expect(map[height - 1][x]).toBe(1); }
-                for (let y = 0; y < height; y++) { expect(map[y][0]).toBe(1); expect(map[y][width - 1]).toBe(1); }
+                for (let x = 0; x < width; x++) { expect(isSolid(map[0][x])).toBe(true); expect(isSolid(map[height - 1][x])).toBe(true); }
+                for (let y = 0; y < height; y++) { expect(isSolid(map[y][0])).toBe(true); expect(isSolid(map[y][width - 1])).toBe(true); }
             });
             it('has one spawn on an open tile, and exactly one exit group', () => {
                 expect(room.rows.join('').split('P')).toHaveLength(2);

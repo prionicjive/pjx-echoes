@@ -2,7 +2,7 @@
 /**
  * One playable level: turns a LevelSkeleton (entity positions) and ContourGeometry (cave walls) into the
  * physics chain body, light/LIDAR collision data, rounded wall renderer and every entity, and destroys
- * all of it again. Map generation lives in LevelUtils / MapUtils, not here.
+ * all of it again. Generation lives in LevelBlueprint / MapUtils and LevelFactory builds Levels, not here.
  *
  * @module Level
  */

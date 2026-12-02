@@ -1,10 +1,10 @@
-// Test-only helpers: build a procedural cave exactly the way LevelUtils.createProcGenLevel does, minus PIXI/physics.
+// Test-only helpers: build caves through the real pure builders (level/LevelBlueprint), so tests and the game
+// share one generation pipeline. Only the blocky reference `edges` are test-specific.
+import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint';
+import { isSolid, type TileMap } from '../utils/TileKind';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
-import { MapUtils } from '../utils/MapUtils';
-import { createMergedEdgesFromTilemap } from './blockyEdges';
-import { LevelUtils } from '../utils/LevelUtils';
-import { RandomGenerator } from '../utils/RandomGenerator';
 import type { Point } from '../utils/types';
+import { createMergedEdgesFromTilemap } from './blockyEdges';
 
 const cache = new Map<string, ReturnType<typeof buildCaveUncached>>();
 
@@ -16,28 +16,27 @@ export function buildCave(seed: string, depth: number) {
     return cave;
 }
 
+/** The depth-scaled procgen blueprint plus the blocky reference `edges` (testing/blockyEdges). */
 export function buildCaveUncached(seed: string, depth: number) {
-    const { options } = resolveProcGenForDepth(depth);
-    const rng = new RandomGenerator(seed);
-    const walk = options.MapGeneration.Options;
-    const { map, openSpaces } = MapUtils.generateFromDrunkardsWalkWithSmoothing(
-        options.Dimensions.width, options.Dimensions.height,
-        walk.percentOpen, walk.maxWalkers, walk.walkerLifetime, walk.smoothingSteps, rng,
-    );
-    const edges = createMergedEdgesFromTilemap(map);
-    const skeleton = LevelUtils.createLevelSkeletonFromProcGenMap(map, openSpaces, options, rng);
-    return { map, edges, skeleton };
+    const blueprint = buildProcGenBlueprint(resolveProcGenForDepth(depth).options, seed);
+    return { ...blueprint, edges: createMergedEdgesFromTilemap(blueprint.map) };
+}
+
+/** Practice room `index` (0-based): the same `buildPracticeBlueprint` call World makes. */
+export function buildPracticeRoom(index: number) {
+    return buildPracticeBlueprint(index);
 }
 
 /** Flood fill over open tiles (gates/switches/exits are all open tiles). */
-export function reachableFrom(map: number[][], start: Point): Set<string> {
+export function reachableFrom(map: TileMap, start: Point): Set<string> {
     const seen = new Set<string>([`${start.x},${start.y}`]);
     const stack = [start];
     while (stack.length) {
         const { x, y } = stack.pop()!;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
             const nx = x + dx, ny = y + dy;
-            if (map[ny]?.[nx] !== 0) continue;
+            const tile = map[ny]?.[nx];
+            if (tile === undefined || isSolid(tile)) continue;
             const key = `${nx},${ny}`;
             if (seen.has(key)) continue;
             seen.add(key);

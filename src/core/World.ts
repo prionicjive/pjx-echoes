@@ -9,7 +9,8 @@ import { InputManager } from '../input/InputManager.ts';
 import { Level } from '../level/Level.ts';
 import { LightManager } from '../light/LightManager.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
-import { LevelUtils } from '../utils/LevelUtils.ts';
+import { LevelFactory } from '../level/LevelFactory.ts';
+import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint.ts';
 import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager.ts';
@@ -338,39 +339,32 @@ export class World {
 
     /** Builds the practice room or the depth-scaled procedural cave the flow points at. */
     private buildLevel() {
-        this.perf?.beginBuild(); // LevelUtils / Level add their phase marks; endBuild closes it below
-        const containers = {
-            levelGeometryContainer: this.levelGeometryContainer,
-            wallsContainer: this.wallsContainer,
-            preEntitiesContainer: this.preEntitiesContainer,
-            entitiesContainer: this.entitiesContainer,
-            postEntitiesContainer: this.postEntitiesContainer
+        this.perf?.beginBuild(); // the blueprint builders (via LevelFactory.markPhase) and Level add phase marks; endBuild closes it below
+        const deps = {
+            physicsWorld: this.world!,
+            physicsManager: this.physicsManager!,
+            containers: {
+                levelGeometryContainer: this.levelGeometryContainer,
+                wallsContainer: this.wallsContainer,
+                preEntitiesContainer: this.preEntitiesContainer,
+                entitiesContainer: this.entitiesContainer,
+                postEntitiesContainer: this.postEntitiesContainer
+            },
+            lidarManager: this.lidarManager,
         };
         const practiceRoom = this.currentPracticeRoom();
         this.caveSummary = null;
         if (practiceRoom) {
             // Hand-crafted room: same Level pipeline, but never recorded as the last seed
-            this.level = LevelUtils.createLevelFromAscii(
-                this.world!,
-                this.physicsManager!,
-                containers,
-                practiceRoom.rows,
-                this.lidarManager,
-                `practice-${this.flow.practiceIndex! + 1}`
-            );
+            const blueprint = buildPracticeBlueprint(this.flow.practiceIndex!, LevelFactory.markPhase);
+            this.level = LevelFactory.create(blueprint, deps);
         } else {
             // Create a procedurally generated level, scaled to the current depth
             const resolved = resolveProcGenForDepth(this.currentDepth());
             this.caveSummary = resolved.summary;
             this.depthSentryTarget = resolved.sentryTarget;
-            this.level = LevelUtils.createProcGenLevel(
-                this.world!,
-                this.physicsManager!,
-                containers,
-                resolved.options,
-                this.lidarManager,
-                this.flow.takeSeedOverride() ?? undefined
-            );
+            const blueprint = buildProcGenBlueprint(resolved.options, this.flow.takeSeedOverride() ?? undefined, LevelFactory.markPhase);
+            this.level = LevelFactory.create(blueprint, deps);
 
             // Remember the seed of the level being played
             SkinManager.instance.setLastSeed(this.level.getSeed());

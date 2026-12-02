@@ -5,10 +5,6 @@ import { hexToRgb } from '../testing/colorHelpers';
 afterEach(() => vi.restoreAllMocks());
 
 describe('ColorUtils', () => {
-    it('rgbToHex packs channels', () => {
-        expect(ColorUtils.rgbToHex(255, 128, 64)).toBe(0xff8040);
-        expect(ColorUtils.rgbToHex(...(Object.values(hexToRgb(0x123456)) as [number, number, number]))).toBe(0x123456);
-    });
     it('lighten moves toward white, darken toward black; extremes are fixed points', () => {
         expect(ColorUtils.lighten(0x448aff, 1)).toBe(0xffffff);
         expect(ColorUtils.darken(0x448aff, 1)).toBe(0x000000);
@@ -16,17 +12,6 @@ describe('ColorUtils', () => {
         const lum = (c: number) => { const { r, g, b } = hexToRgb(c); return r + g + b; };
         expect(lum(ColorUtils.lighten(0x448aff, 0.3))).toBeGreaterThan(lum(0x448aff));
         expect(lum(ColorUtils.darken(0x448aff, 0.3))).toBeLessThan(lum(0x448aff));
-    });
-    it('getDistinctColors returns 16 fresh arrays', () => {
-        const a = ColorUtils.getDistinctColors();
-        expect(a).toHaveLength(16);
-        a.pop();
-        expect(ColorUtils.getDistinctColors()).toHaveLength(16);
-    });
-    it('getRandomColor respects brightness bounds (mocked RNG)', () => {
-        vi.spyOn(Math, 'random').mockReturnValue(0);
-        expect(ColorUtils.getRandomColor(0, 0.5)).toBe(0);
-        expect(ColorUtils.getRandomColor(1, 1)).toBe(0xffffff);
     });
 
     describe('lerp', () => {

@@ -2,6 +2,7 @@ import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { buildCave, buildCaveUncached, reachableFrom } from '../testing/caves';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
 import type { Segment } from './types';
+import type { TileMap } from './TileKind';
 
 beforeAll(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -259,7 +260,7 @@ describe('merged wall edges', () => {
     }
 
     it('a single open tile in a wall box yields a closed 4-edge square', () => {
-        const map = [[1, 1, 1], [1, 0, 1], [1, 1, 1]];
+        const map: TileMap = [[1, 1, 1], [1, 0, 1], [1, 1, 1]];
         expect(withoutKnownDegenerates(createMergedEdgesFromTilemap(map), map)).toHaveLength(4);
     });
 

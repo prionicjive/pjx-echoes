@@ -1,13 +1,14 @@
 import type { LevelSkeleton } from './LevelSkeleton';
 import type { Point } from '../utils/types';
+import { TileKind, type TileMap } from '../utils/TileKind';
 
 /**
  * Parses hand-crafted ASCII rows (see PracticeConfig for the legend) into a tile map and a LevelSkeleton.
  * Pure (no PIXI/physics), so rooms can be validated in tests. `exitColor` tints the single exit group.
  */
-export function parseAsciiRoom(rows: readonly string[], exitColor: number): { map: number[][]; skeleton: LevelSkeleton } {
+export function parseAsciiRoom(rows: readonly string[], exitColor: number): { map: TileMap; skeleton: LevelSkeleton } {
     const width = rows[0]?.length ?? 0;
-    const map: number[][] = [];
+    const map: TileMap = [];
     const skeleton: LevelSkeleton = {
         dimensions: { width, height: rows.length },
         playerSpawnPosition: { x: 0, y: 0 },
@@ -28,7 +29,7 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
         for (let x = 0; x < width; x++) {
             const point = { x, y };
             const ch = row[x];
-            map[y].push(ch === '#' ? 1 : 0);
+            map[y].push(ch === '#' ? TileKind.Wall : TileKind.Open);
             switch (ch) {
                 case '#': break; // walls live in `map` only
                 case 'P': spawn = point; break;

@@ -1,8 +1,9 @@
 // Blocky (tile-aligned, run-merged) wall edges. The game now builds rounded contours (CaveContourUtils);
 // this older geometry survives only as a reference for tests and test helpers (docs/performance.md).
 import type { Segment } from '../utils/types';
+import { isSolid, type TileMap } from '../utils/TileKind';
 
-function createMergedHorizontalEdgesFromTilemap(tileMap: number[][], tileSize = 1) {
+function createMergedHorizontalEdgesFromTilemap(tileMap: TileMap, tileSize = 1) {
     const edgeSegments: Segment[] = [];
 
     const height = tileMap.length;
@@ -12,8 +13,9 @@ function createMergedHorizontalEdgesFromTilemap(tileMap: number[][], tileSize = 
         let startX = null; // Tracks where a horizontal edge run begins
 
         for (let x = 0; x <= width; x++) {
-            const wall = x < width && tileMap[y][x];          // current tile is a wall
-            const isAboveOpen = y > 0 ? !tileMap[y - 1][x] : false; // tile above is open space
+            const wall = x < width && isSolid(tileMap[y][x]);          // current tile is a wall
+            const above = y > 0 ? tileMap[y - 1][x] : undefined;
+            const isAboveOpen = y > 0 ? (above === undefined || !isSolid(above)) : false; // tile above is open (past the right edge counts as open)
 
             // A horizontal edge exists between rows when one side is wall and the other is open.
             // We start a run when both are the same (wall==wall or open==open) meaning we just
@@ -44,7 +46,7 @@ function createMergedHorizontalEdgesFromTilemap(tileMap: number[][], tileSize = 
     return edgeSegments;
 }
 
-function createMergedVerticalEdgesFromTilemap(tileMap: number[][], tileSize = 1) {
+function createMergedVerticalEdgesFromTilemap(tileMap: TileMap, tileSize = 1) {
     const edgeSegments: Segment[] = [];
 
     const height = tileMap.length;
@@ -54,8 +56,9 @@ function createMergedVerticalEdgesFromTilemap(tileMap: number[][], tileSize = 1)
         let startY = null; // Tracks where a vertical edge run begins
 
         for (let y = 0; y <= height; y++) {
-            const wall = y < height && tileMap[y][x];                   // current tile is a wall
-            const isLeftOpen = x > 0 ? !tileMap[y]?.[x - 1] : false;  // tile to the left is open space
+            const wall = y < height && isSolid(tileMap[y][x]);          // current tile is a wall
+            const left = x > 0 ? tileMap[y]?.[x - 1] : undefined;
+            const isLeftOpen = x > 0 ? (left === undefined || !isSolid(left)) : false; // tile to the left is open (past the bottom row counts as open)
 
             // Same state-machine logic as horizontal, rotated 90°.
             // A vertical edge exists on the left face of a wall tile when the tile to its left is open.
@@ -80,7 +83,7 @@ function createMergedVerticalEdgesFromTilemap(tileMap: number[][], tileSize = 1)
     return edgeSegments;
 }
 
-export function createMergedEdgesFromTilemap(tileMap: number[][], tileSize = 1) {
+export function createMergedEdgesFromTilemap(tileMap: TileMap, tileSize = 1) {
     const horizontalEdges = createMergedHorizontalEdgesFromTilemap(tileMap, tileSize);
     const verticalEdges = createMergedVerticalEdgesFromTilemap(tileMap, tileSize);
     return [...horizontalEdges, ...verticalEdges];

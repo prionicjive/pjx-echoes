@@ -6,6 +6,7 @@ import { buildCave } from '../testing/caves';
 import { buildCaveContours, type ContourOptions } from './CaveContourUtils';
 import type { Point, Segment } from './types';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
+import { TileKind, isSolid, type TileMap } from './TileKind';
 
 beforeAll(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -18,7 +19,7 @@ const BLOCKY: ContourOptions = { tileSize: 1, cornerRadius: 0, chordsPerQuarter:
 const SWEEP_SEEDS = Array.from({ length: 6 }, (_, i) => `sweep-${i}`);
 
 /** Parses '#' = wall, '.' = open rows into a grid. */
-const g = (...rows: string[]) => rows.map(r => [...r].map(c => (c === '#' ? 1 : 0)));
+const g = (...rows: string[]): TileMap => rows.map(r => [...r].map(c => (c === '#' ? TileKind.Wall : TileKind.Open)));
 
 const k = (p: Point) => `${p.x.toFixed(6)},${p.y.toFixed(6)}`;
 
@@ -30,7 +31,7 @@ function segmentsIntersectProperly(s: Segment, t: Segment): boolean {
 }
 
 /** Core invariants every contour set must satisfy. */
-function assertInvariants(grid: number[][], opts: ContourOptions, label: string) {
+function assertInvariants(grid: TileMap, opts: ContourOptions, label: string) {
     const geo = buildCaveContours(grid, opts);
     const { edges } = geo;
 
@@ -66,7 +67,7 @@ function assertInvariants(grid: number[][], opts: ContourOptions, label: string)
     const h = grid.length, w = grid[0].length;
     const wallAt = (x: number, y: number) => {
         const tx = Math.floor(x / opts.tileSize), ty = Math.floor(y / opts.tileSize);
-        return tx < 0 || ty < 0 || tx >= w || ty >= h || grid[ty][tx] === 1;
+        return tx < 0 || ty < 0 || tx >= w || ty >= h || isSolid(grid[ty][tx]);
     };
     for (const e of edges) {
         if (e.a.x !== e.b.x && e.a.y !== e.b.y) continue; // arc chords cut across their tile; only straight spans map to the grid
@@ -87,7 +88,7 @@ function assertNoSelfIntersections(edges: Segment[], label: string) {
 }
 
 describe('hand-crafted grids', () => {
-    const cases: Record<string, number[][]> = {
+    const cases: Record<string, TileMap> = {
         'single room': g('#####', '#...#', '#...#', '#...#', '#####'),
         'pillar': g('#####', '#...#', '#.#.#', '#...#', '#####'),
         'L-bend': g('#####', '#.###', '#.###', '#...#', '#####'),

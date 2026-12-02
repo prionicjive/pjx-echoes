@@ -70,8 +70,11 @@ export class TransitionDirector {
         } catch (err) {
             console.error('Transition reveal failed; unlocking anyway', err);
         }
-        this.deps.onRevealed();
-        flow.revealComplete();
+        try {
+            this.deps.onRevealed();
+        } finally {
+            flow.revealComplete(); // Unlock even if onRevealed throws (its error still surfaces)
+        }
     }
 
     private wait(seconds: number): Promise<void> {

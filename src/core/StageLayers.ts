@@ -10,6 +10,8 @@ import { Emitter, type Unsubscribe } from './Emitter.ts';
  * size, which also catches the late final size iOS reports after a rotation.
  */
 const RESIZE_DEBOUNCE_MS = 150;
+/** Max wait for the lightmap rebuild during a continuous resize (desktop drag), so a newly exposed edge gets lit while dragging. */
+const RESIZE_MAX_WAIT_MS = 150;
 
 /** A recreated lightmap texture and the `?perf` lightmap scale it was built at (1 in normal play). */
 export interface LightmapChange {
@@ -56,6 +58,8 @@ export class StageLayers {
     private readonly resized = new Emitter();
     private readonly lightmapChanged = new Emitter<LightmapChange>();
     private resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    /** When the oldest resize not yet covered by a lightmap rebuild happened (null = none pending). */
+    private resizePendingSince: number | null = null;
 
     constructor(private readonly app: PIXI.Application, private readonly perf: PerfOverlay | null) {
         const width = window.innerWidth;
@@ -121,7 +125,7 @@ export class StageLayers {
         };
     }
 
-    /** After every window resize event (renderer + viewport already resized), and again if the size changed by the time the debounced lightmap rebuild lands. */
+    /** Whenever a window resize changed the size (renderer + viewport already resized): on the event itself, or when the debounced lightmap rebuild finds a late size. */
     onResized(cb: () => void): Unsubscribe {
         return this.resized.on(cb);
     }
@@ -184,16 +188,26 @@ export class StageLayers {
 
     /**
      * Every resize event: the renderer and viewport follow the window at once (cheap; the canvas never sits
-     * off-centre under the pointer) and the camera re-centres. Only the lightmap texture rebuild is debounced:
-     * until it lands, the old texture and sprite keep their size at the top-left, so lights stay aligned with
-     * the world and only a newly exposed edge is briefly unlit.
+     * off-centre under the pointer) and, if the size changed, the camera re-centres (an unchanged size keeps
+     * the dead-zone follow position and any running shake). Only the lightmap texture rebuild is debounced,
+     * with a max wait so a long drag still rebuilds every RESIZE_MAX_WAIT_MS: until it lands, the old texture
+     * and sprite keep their size at the top-left, so lights stay aligned with the world and only a newly
+     * exposed edge is briefly unlit.
      */
     private onWindowResize(): void {
-        this.syncViewport();
-        this.resized.emit();
+        if (this.syncViewport()) this.resized.emit();
+
+        const now = performance.now();
+        this.resizePendingSince ??= now;
+        if (now - this.resizePendingSince >= RESIZE_MAX_WAIT_MS) {
+            this.recreateLightmap(this.viewportSize.width, this.viewportSize.height);
+            this.resizePendingSince = now; // The trailing rebuild below still follows the last event
+        }
+
         if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
         this.resizeTimer = setTimeout(() => {
             this.resizeTimer = null;
+            this.resizePendingSince = null;
             // Renderer, viewport, lightmap textures, then the camera. The camera only re-centres if the window
             // changed again since the last event (e.g. iOS's late rotation size): a second snap would throw away
             // the dead-zone follow position and cut off a running shake.

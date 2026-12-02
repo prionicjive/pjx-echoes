@@ -21,10 +21,10 @@ import { LightRenderPipeline } from './LightRenderPipeline.ts';
 import { CollisionDispatcher } from './CollisionDispatcher.ts';
 import { SkinManager } from './SkinManager.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
-import { TransitionOverlay } from './TransitionOverlay.ts';
-import gsap from 'gsap';
+import type { TransitionOverlay } from './TransitionOverlay.ts';
+import { TransitionDirector } from './TransitionDirector.ts';
 import { GameFlow, type SentryProgress } from './GameFlow.ts';
-import { transitionCard, caveDebugLine } from './FlowLabels.ts';
+import { caveDebugLine } from './FlowLabels.ts';
 import { LevelLifecycle, LEVEL_STEP_ORDER, type LevelStepName, type LifecycleStep, type LevelBound, type LevelSession } from './LevelLifecycle.ts';
 import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
@@ -83,7 +83,8 @@ export class World {
         practiceRoomCount: Config.Practice.rooms.length,
         seedOverride: new URLSearchParams(window.location.search).get('seed'),
     });
-    private overlay: TransitionOverlay;
+    // Level-exit transition: overlay + music sequencing on top of the flow
+    private readonly transitions: TransitionDirector;
     private readonly lidarFired = new Emitter();
     private readonly inputLockChanged = new Emitter<boolean>(); // HUD visibility
 
@@ -109,7 +110,6 @@ export class World {
 
     constructor(app: PIXI.Application, overlay: TransitionOverlay) {
         this.app = app;
-        this.overlay = overlay;
 
         // import.meta.env.DEV is false in production builds, so the leak check is compiled out there
         this.leakCheck = import.meta.env.DEV && LeakCheck.isRequested()
@@ -210,6 +210,18 @@ export class World {
             },
             (enabled: boolean) => { if (!enabled) this.maskingSystem.clearAllMasks(); },
         );
+
+        this.transitions = new TransitionDirector({
+            flow: this.flow,
+            overlay,
+            audio: this.levelServices.audio,
+            currentDepth: () => this.currentDepth(),
+            swapLevel: () => {
+                this.perf?.skipFrame();
+                this.reset();
+            },
+            onRevealed: () => this.inputManager.clearState(),
+        });
 
         // Lastly, build the opening cave. Input stays locked (and physics held) behind the intro until startPlay()
         this.lifecycle = this.buildLevelLifecycle();
@@ -422,27 +434,6 @@ export class World {
         return SkinManager.instance.getLevelsCompleted() + 1;
     }
 
-    /** Level exit (input already locked by the flow): fade in; the swap happens in update() once covered. */
-    private async beginTransition() {
-        AudioManager.instance.duckMusic();
-        await this.overlay.show(transitionCard(this.flow.nextLevel(), this.currentDepth()));
-        this.flow.coverComplete();
-    }
-
-    /** Called after the level swap, while still covered: hold, fade out, unlock. */
-    private async finishTransition() {
-        const T = Config.Transition;
-        await this.wait(T.holdDuration);
-        AudioManager.instance.restoreMusic(); // Music swells back as the next cave fades in
-        await this.overlay.hide(T.fadeOutDuration);
-        this.inputManager.clearState();
-        this.flow.revealComplete();
-    }
-
-    private wait(seconds: number): Promise<void> {
-        return new Promise(resolve => { gsap.delayedCall(seconds, resolve); });
-    }
-
     /**
      * Level reset: detaches everything bound to the current level (reverse lifecycle order) and builds the
      * level the flow points at. The dev leak check samples in between, when nothing level-owned exists.
@@ -476,17 +467,9 @@ export class World {
         this.physicsManager?.update();
         if (!this.flow.isPhysicsHeld()) this.world!.step(deltaTime);
 
-        // An exit contact from inside the step starts the transition (must happen after world.step)
-        if (this.flow.beginExitTransition()) void this.beginTransition();
-
-        // Overlay is fully opaque: swap the level out of sight. takeSwap() advances practice first
-        // (next room, or hand off to normal procedural play after the last one).
-        if (this.flow.takeSwap()) {
-            perf?.skipFrame();
-            this.reset();
-            void this.finishTransition();
-            return;
-        }
+        // Exit transition (must run after world.step): starts the cover on a fresh exit; once covered it swaps
+        // the level (old one gone, so skip the rest of this frame)
+        if (this.transitions.afterPhysicsStep()) return;
         perf?.lap(PerfStage.Physics);
     
         // Update level 

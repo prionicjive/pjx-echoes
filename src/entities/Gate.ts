@@ -26,17 +26,11 @@ export class Gate extends BaseEntity {
             type: EntityType.Gate,
             sprite,
             body,
-            containers: options.containers
+            containers: options.containers,
+            groupId: options.groupId
         });
 
         this.color = options.color;
-
-        // Set user data for the body in a self-referential way
-        body.setUserData({ 
-            type: EntityType.Gate,
-            entity: this,
-            groupId: options.groupId
-        });
     }
 
 }

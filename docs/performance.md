@@ -106,7 +106,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - PIXI `textures` / `gfxCtx` / `spriteCache`: private PIXI fields, `n/a` if renamed.
   - `lights` / `effects`: must be 0.
   - `pooled` bursts: grow to their caps by design.
-- It warns when a metric rises across 5 resets in a row; `window.__echoesLeak()` prints a snapshot.
+- It warns when a metric rises across 5 resets in a row; `window.__echoesLeak()` prints a snapshot. `spriteCache` is only judged once `pooled` has levelled off over the same window (each pooled burst keeps its particle sprites in PIXI's sprite cache), so pool warm-up no longer trips it.
 - Built only behind `import.meta.env.DEV`, so it is absent from production bundles.
 
 ## Perf overlay (`?perf`)
@@ -284,6 +284,6 @@ What this says:
 
 - **Filter `enabled` (fixed).** PIXI applies every filter in a chain regardless of `enabled` and only skips the pass when all are off, so until the fix the Bloom-only / CRT-only toggles did nothing and skins with `crt.enabled: false` still rendered CRT. `World.applyFilterPreset` now builds the chain from the enabled filters, and Ember and High-Bloom Solar explicitly enable the default CRT in `SkinsConfig` so their look is unchanged. The phone's Bloom / CRT deltas were re-measured after the fix (table above).
 - **Map-reveal artifacts on phones (fixed).** Lines fanned out from the world origin (top-left of a small room) during the Sentry map reveal on one Android phone, never on desktop or iPad. Root cause: stroking a PIXI arc path puts NaN vertices into the stroke geometry (measured 264 in practice room 3, about 14,400 at Depth 6). Desktop and iPad GPUs drop those triangles; that phone's GPU drew them. `traceContourLoops` now emits arcs as chords (8 per quarter), so the stroke geometry has zero non-finite values. Confirmed on the phone: gone.
-- **Leak-check false positive during warm-up.** The drift warning fired once at reset 5 while the particle pools were still filling. It could ignore `spriteCache` while `pooled` is still rising.
+- **Leak-check false positive during warm-up (fixed).** The drift warning fired at reset 5 (and 6) while the particle pools were still filling. `findDriftingMetrics` now takes a `drivenBy` map, and `LeakCheck` skips `spriteCache` while `pooled` rose over the same window.
 - **iPad baseline is partial.** Fresh Depth 6, Depth 1 with glows, the Bloom / CRT / Lights toggles, the layer and blur probes and the half-resolution bloom A/B are recorded (above). Still missing: a reveal reading with live timings.
 - **Floor device is an iPad 7th generation** (A10 Fusion, iPadOS WebKit, 810x954 canvas at DPR 1, about 0.77 Mpx, 2.3 times the phone's pixel count). The goal there is smooth and consistent rather than a locked 60 fps, with as much visual fidelity as possible: no blurry compromises such as a 0.5x lightmap unless nothing else works. The earlier Galaxy A9+ assumption is superseded; the phone is a best case for CPU and a poor proxy for GPU load (see the resolution caveat above).

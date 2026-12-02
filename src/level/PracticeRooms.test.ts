@@ -3,7 +3,7 @@ import { PracticeConfig } from '../config/PracticeConfig';
 import { parseAsciiRoom } from './AsciiRoom';
 import { reachableFrom } from '../testing/caves';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
-import { TileKind, isSolid } from './TileKind';
+import { TileKind, isSolid } from '../utils/TileKind';
 
 describe('parseAsciiRoom', () => {
     it('parses a tiny room', () => {

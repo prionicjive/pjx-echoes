@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { distinctColors, hslToRgb, randomColor, rgbToHex, rgbToHsl } from './ColorMath';
+import { hexToRgb } from '../testing/colorHelpers';
 
 afterEach(() => vi.restoreAllMocks());
 
 describe('ColorMath palette + HSL', () => {
+    it('rgbToHex packs channels', () => {
+        expect(rgbToHex(255, 128, 64)).toBe(0xff8040);
+        expect(rgbToHex(...(Object.values(hexToRgb(0x123456)) as [number, number, number]))).toBe(0x123456);
+    });
     it('distinctColors returns 16 fresh arrays', () => {
         const a = distinctColors();
         expect(a).toHaveLength(16);

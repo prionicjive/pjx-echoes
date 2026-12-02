@@ -1,9 +1,7 @@
 // Test-only helpers: build caves through the real pure builders (level/LevelBlueprint), so tests and the game
 // share one generation pipeline. Only the blocky reference `edges` are test-specific.
-import { PracticeConfig } from '../config/PracticeConfig';
-import { buildAsciiBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint';
-import { isSolid, type TileMap } from '../level/TileKind';
-import { distinctColors } from '../utils/ColorMath';
+import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint';
+import { isSolid, type TileMap } from '../utils/TileKind';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import type { Point } from '../utils/types';
 import { createMergedEdgesFromTilemap } from './blockyEdges';
@@ -24,9 +22,9 @@ export function buildCaveUncached(seed: string, depth: number) {
     return { ...blueprint, edges: createMergedEdgesFromTilemap(blueprint.map) };
 }
 
-/** Practice room `index` (0-based) built the way the game builds it (production gate colour and seed label). */
+/** Practice room `index` (0-based): the same `buildPracticeBlueprint` call World makes. */
 export function buildPracticeRoom(index: number) {
-    return buildAsciiBlueprint(PracticeConfig.rooms[index].rows, distinctColors()[PracticeConfig.gateColorIndex], `practice-${index + 1}`);
+    return buildPracticeBlueprint(index);
 }
 
 /** Flood fill over open tiles (gates/switches/exits are all open tiles). */

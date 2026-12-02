@@ -6,7 +6,7 @@ import { buildCave } from '../testing/caves';
 import { buildCaveContours, type ContourOptions } from './CaveContourUtils';
 import type { Point, Segment } from './types';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
-import { TileKind, isSolid, type TileMap } from '../level/TileKind';
+import { TileKind, isSolid, type TileMap } from './TileKind';
 
 beforeAll(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});

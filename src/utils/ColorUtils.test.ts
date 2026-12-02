@@ -5,10 +5,6 @@ import { hexToRgb } from '../testing/colorHelpers';
 afterEach(() => vi.restoreAllMocks());
 
 describe('ColorUtils', () => {
-    it('rgbToHex packs channels', () => {
-        expect(ColorUtils.rgbToHex(255, 128, 64)).toBe(0xff8040);
-        expect(ColorUtils.rgbToHex(...(Object.values(hexToRgb(0x123456)) as [number, number, number]))).toBe(0x123456);
-    });
     it('lighten moves toward white, darken toward black; extremes are fixed points', () => {
         expect(ColorUtils.lighten(0x448aff, 1)).toBe(0xffffff);
         expect(ColorUtils.darken(0x448aff, 1)).toBe(0x000000);

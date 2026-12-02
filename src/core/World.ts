@@ -10,8 +10,7 @@ import { Level } from '../level/Level.ts';
 import { LightManager } from '../light/LightManager.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
 import { LevelFactory } from '../level/LevelFactory.ts';
-import { buildAsciiBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint.ts';
-import { distinctColors } from '../utils/ColorMath.ts';
+import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint.ts';
 import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager.ts';
@@ -357,12 +356,7 @@ export class World {
         this.caveSummary = null;
         if (practiceRoom) {
             // Hand-crafted room: same Level pipeline, but never recorded as the last seed
-            const blueprint = buildAsciiBlueprint(
-                practiceRoom.rows,
-                distinctColors()[Config.Practice.gateColorIndex],
-                `practice-${this.flow.practiceIndex! + 1}`,
-                LevelFactory.markPhase
-            );
+            const blueprint = buildPracticeBlueprint(this.flow.practiceIndex!, LevelFactory.markPhase);
             this.level = LevelFactory.create(blueprint, deps);
         } else {
             // Create a procedurally generated level, scaled to the current depth
@@ -370,7 +364,6 @@ export class World {
             this.caveSummary = resolved.summary;
             this.depthSentryTarget = resolved.sentryTarget;
             const blueprint = buildProcGenBlueprint(resolved.options, this.flow.takeSeedOverride() ?? undefined, LevelFactory.markPhase);
-            if (Config.Debug.showDebugText) console.log("Generated level with seed: " + blueprint.seed);
             this.level = LevelFactory.create(blueprint, deps);
 
             // Remember the seed of the level being played

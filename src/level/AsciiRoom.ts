@@ -1,6 +1,6 @@
 import type { LevelSkeleton } from './LevelSkeleton';
 import type { Point } from '../utils/types';
-import { TileKind, type TileMap } from './TileKind';
+import { TileKind, type TileMap } from '../utils/TileKind';
 
 /**
  * Parses hand-crafted ASCII rows (see PracticeConfig for the legend) into a tile map and a LevelSkeleton.

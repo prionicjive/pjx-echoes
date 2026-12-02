@@ -1,7 +1,7 @@
 // Blocky (tile-aligned, run-merged) wall edges. The game now builds rounded contours (CaveContourUtils);
 // this older geometry survives only as a reference for tests and test helpers (docs/performance.md).
 import type { Segment } from '../utils/types';
-import { isSolid, type TileMap } from '../level/TileKind';
+import { isSolid, type TileMap } from '../utils/TileKind';
 
 function createMergedHorizontalEdgesFromTilemap(tileMap: TileMap, tileSize = 1) {
     const edgeSegments: Segment[] = [];
@@ -14,7 +14,8 @@ function createMergedHorizontalEdgesFromTilemap(tileMap: TileMap, tileSize = 1) 
 
         for (let x = 0; x <= width; x++) {
             const wall = x < width && isSolid(tileMap[y][x]);          // current tile is a wall
-            const isAboveOpen = y > 0 ? !isSolid(tileMap[y - 1][x]) : false; // tile above is open space
+            const above = y > 0 ? tileMap[y - 1][x] : undefined;
+            const isAboveOpen = y > 0 ? (above === undefined || !isSolid(above)) : false; // tile above is open (past the right edge counts as open)
 
             // A horizontal edge exists between rows when one side is wall and the other is open.
             // We start a run when both are the same (wall==wall or open==open) meaning we just

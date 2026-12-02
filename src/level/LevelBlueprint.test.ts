@@ -4,8 +4,9 @@ import { PracticeConfig } from '../config/PracticeConfig';
 import { buildCaveContours } from '../utils/CaveContourUtils';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { parseAsciiRoom } from './AsciiRoom';
-import { buildAsciiBlueprint, buildProcGenBlueprint, type BlueprintPhase, type LevelBlueprint } from './LevelBlueprint';
-import { isSolid } from './TileKind';
+import { buildAsciiBlueprint, buildPracticeBlueprint, buildProcGenBlueprint, type BlueprintPhase, type LevelBlueprint } from './LevelBlueprint';
+import { distinctColors } from '../utils/ColorMath';
+import { isSolid } from '../utils/TileKind';
 
 beforeAll(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -70,6 +71,20 @@ describe('buildProcGenBlueprint', () => {
         const phases: BlueprintPhase[] = [];
         buildProcGenBlueprint(options, 'bp-phases', p => phases.push(p));
         expect(phases).toEqual(['map', 'contours', 'map']);
+    });
+});
+
+describe('buildPracticeBlueprint', () => {
+    it('uses the configured gate colour and the 1-based practice-N seed', () => {
+        PracticeConfig.rooms.forEach((room, i) => {
+            const phases: BlueprintPhase[] = [];
+            expect(buildPracticeBlueprint(i, p => phases.push(p)))
+                .toEqual(buildAsciiBlueprint(room.rows, distinctColors()[PracticeConfig.gateColorIndex], `practice-${i + 1}`));
+            expect(phases).toEqual(['map', 'contours']);
+        });
+    });
+    it('throws for a room that does not exist', () => {
+        expect(() => buildPracticeBlueprint(PracticeConfig.rooms.length)).toThrow(/No practice room/);
     });
 });
 

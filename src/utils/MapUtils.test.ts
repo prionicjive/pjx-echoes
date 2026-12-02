@@ -2,7 +2,7 @@ import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { buildCave, buildCaveUncached, reachableFrom } from '../testing/caves';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
 import type { Segment } from './types';
-import type { TileMap } from '../level/TileKind';
+import type { TileMap } from './TileKind';
 
 beforeAll(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});

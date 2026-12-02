@@ -4,13 +4,6 @@ import { hslToRgb, lerpColor, rgbToHex, rgbToHsl } from './ColorMath';
 
 export class ColorUtils {
     /**
-     * Converts RGB values to a hex number
-     */
-    public static rgbToHex(r: number, g: number, b: number): number {
-        return rgbToHex(r, g, b);
-    }
-
-    /**
      * Lightens a color by a given percentage (0-1)
      */
     public static lighten(hex: number, percent: number): number {

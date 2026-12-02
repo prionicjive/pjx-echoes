@@ -16,13 +16,16 @@ import type { Point } from '../utils/types';
 import { parseAsciiRoom } from './AsciiRoom';
 import type { ExitGroup } from './ExitGroup';
 import type { LevelSkeleton } from './LevelSkeleton';
-import { isSolid, type TileMap } from './TileKind';
+import { isSolid, type TileMap } from '../utils/TileKind';
 
 export interface LevelBlueprint {
     /** The seed the cave was generated from (`practice-N` for Practice rooms). */
     readonly seed: string;
     readonly map: TileMap;
-    /** Every reachable non-solid tile as `"x,y"`, BEFORE placement (procgen: flood-fill order; ASCII: row-major). */
+    /**
+     * Non-solid tiles as `"x,y"`, BEFORE placement. Procgen: every open tile, all reachable (map gen walls off
+     * the rest), in flood-fill order. ASCII: every non-solid tile in row-major order, NOT checked for reachability.
+     */
     readonly openSpaces: readonly string[];
     readonly skeleton: LevelSkeleton;
     readonly contours: ContourGeometry;
@@ -40,6 +43,8 @@ const buildContours = (map: TileMap) => buildCaveContours(map, { tileSize: 1, ..
  */
 export function buildProcGenBlueprint(options: ProcGenLevelOptions, seed?: string, onPhase?: PhaseHook): LevelBlueprint {
     const rng = new RandomGenerator(seed ?? options.seed);
+    // Logged before generating so the seed of a cave that throws (e.g. no spawn tile) can still be reproduced
+    if (Config.Debug.showDebugText) console.log("Generating level with seed: " + rng.seed);
     const walk = options.MapGeneration.Options;
     const { map, openSpaces } = MapUtils.generateFromDrunkardsWalkWithSmoothing(
         options.Dimensions.width,
@@ -76,6 +81,16 @@ export function buildAsciiBlueprint(rows: readonly string[], exitColor: number, 
     onPhase?.('contours');
 
     return { seed, map, openSpaces, skeleton, contours };
+}
+
+/**
+ * Practice room `index` (0-based, `Config.Practice.rooms`) exactly as the game builds it: gate/switch colour
+ * `distinctColors()[Config.Practice.gateColorIndex]`, seed label `practice-N` (1-based).
+ */
+export function buildPracticeBlueprint(index: number, onPhase?: PhaseHook): LevelBlueprint {
+    const room = Config.Practice.rooms[index];
+    if (!room) throw new Error(`No practice room ${index}`);
+    return buildAsciiBlueprint(room.rows, distinctColors()[Config.Practice.gateColorIndex], `practice-${index + 1}`, onPhase);
 }
 
 // ---------------------------------------------------------------------------

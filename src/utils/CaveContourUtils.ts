@@ -6,7 +6,7 @@
 // Saddles (two diagonal walls) turn LEFT, which keeps the walls connected and every loop simple.
 
 import type { Point as Pt, Segment } from './types';
-import { isSolid, type TileMap } from '../level/TileKind';
+import { isSolid, type TileMap } from './TileKind';
 
 /** Where a piece sits: its loop (index into `loops`) and its tessellated edges `edges[edgeStart .. edgeStart + edgeCount)`. */
 interface PieceIndex { loop: number; edgeStart: number; edgeCount: number }

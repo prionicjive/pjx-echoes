@@ -1,6 +1,6 @@
 import { Point } from "../utils/types";
 import { RandomGenerator } from './RandomGenerator';
-import { TileKind, isSolid, type TileMap } from '../level/TileKind';
+import { TileKind, isSolid, type TileMap } from './TileKind';
 
 // MapUtils.ts
 /**

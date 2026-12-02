@@ -1,5 +1,5 @@
-// Color helpers that only tests use (production keeps its colors in ColorUtils).
-import { ColorUtils } from '../utils/ColorUtils';
+// Color helpers that only tests use (production keeps its colors in ColorUtils / ColorMath).
+import { rgbToHex } from '../utils/ColorMath';
 
 /**
  * Converts a hex color number to an RGB object
@@ -29,7 +29,7 @@ export function createGradient(startColor: number, endColor: number, steps: numb
         const r = Math.round(start.r + (end.r - start.r) * ratio);
         const g = Math.round(start.g + (end.g - start.g) * ratio);
         const b = Math.round(start.b + (end.b - start.b) * ratio);
-        gradient.push(ColorUtils.rgbToHex(r, g, b));
+        gradient.push(rgbToHex(r, g, b));
     }
 
     return gradient;
@@ -46,5 +46,5 @@ export function adjustBrightness(hex: number, factor: number): number {
     color.r = Math.min(255, Math.max(0, color.r * factor));
     color.g = Math.min(255, Math.max(0, color.g * factor));
     color.b = Math.min(255, Math.max(0, color.b * factor));
-    return ColorUtils.rgbToHex(color.r, color.g, color.b);
+    return rgbToHex(color.r, color.g, color.b);
 }

@@ -9,7 +9,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 - The canvas therefore renders at devicePixelRatio 1 on every device, by design.
 - Do not "fix" this by adding `resolution: devicePixelRatio` or `autoDensity: true`.
   It is a deliberate choice: higher density scales the fill cost of the lightmap and the bloom/CRT filter chain, and changes the tuned look.
-- Related rule: never lower `resolution` on a world filter (see `CLAUDE.md` Gotchas).
+- Related rule: never lower `resolution` on a world filter (why: the Bloom/CRT section of `rendering-and-input.md`). `configInvariants.test.ts` enforces both rules.
 - The particle previewer (`particleEffectPreviewer/`) uses the same init.
 
 ## Raycast pipeline internals
@@ -32,7 +32,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - A hit exactly at the radius doesn't count (`t < closest`), unlike `raycast` (`t <= maxT`). Don't unify them; that moves shadow edges.
 - LIDAR scan (pure `lidar/LidarScan`, `scanLidar()`, once per pulse):
   - One `SpatialGrid.raycast` per ray (360 rays to 25 m, `getRayDirections` table, one reused hit object). A hit counts only when `t < maxRadius`: the original scan ignored a wall exactly at reach, and `raycast` alone would accept it.
-  - Hits are stored per ray (`hitT`, `hitEdge`). Each neighbouring ray pair then walks the contour loop between its hits (at most 256 edges, see the LIDAR section in rendering-and-input.md), so the result is a list of arc-length stretches per loop, not per-edge glows.
+  - Hits are stored per ray (`hitT`, `hitEdge`). Each neighbouring ray pair then walks the contour loop between its hits (at most 256 edges per walk; which walls are joined: the LIDAR section in rendering-and-input.md), so the result is a list of arc-length stretches per loop, not per-edge glows.
   - Exact ties: `raycast` keeps the lowest edge index, the original linear scan kept the first edge in grid-query cell order. They can only disagree for a ray passing exactly through a joint (both edges at a bit-identical `t`, same hit point). The ray parity test (`LidarScan.test.ts`, against the frozen original in `src/testing/lidarReference.ts`) covers 42 origins (spawn + every Sentry of Depths 1, 3, 6): 0 ties, `hitT` bit-identical, arc runs equal. `LidarScan.golden.test.ts` pins the stretches on 3 caves x 3 origins, rounded to 1 µm and hashed in sorted order: a few-ulp Math.hypot difference between Node versions reorders stretches with exactly equal triggers (symmetric walls around a tile-centre origin), which a raw or order-sensitive hash would flag.
   - Quality checks on the same 42 origins (`LidarScan.test.ts`): the stretches cover 99.5% to 100% of the wall a 16x denser scan hits (the old same-edge glows: 69% to 93%), and 0.06% of the drawn length is hidden from the origin (old: 1.2%). The hidden part is walls behind a corner narrower than the 1° ray spacing, which neither neighbouring ray sees.
   - Retained glow count is bounded by the cave: `LidarCoverage` only hands out wall that no earlier pulse revealed. Depth 6, 21 origins fired 3 times: 7,185 sub-segments after the first round and no more after that; the old scan added about 285 per pulse indefinitely (17,928 after 63 pulses).

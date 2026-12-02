@@ -14,7 +14,7 @@ Bloom/CRT, camera zoom, gamepad handling and the LIDAR pipeline (contour walk, c
 - Skins vary bloom `threshold`/`bloomScale`/`enabled` and CRT params/`enabled`.
 - PIXI ignores a filter's `enabled` flag inside a chain (it only skips the pass when every filter is off), so `PostFx.applySkin` rebuilds `worldContainer.filters` from the enabled filters. A skin with `crt.enabled: false` really has no CRT; no enabled filter means no filter pass.
 - PIXI already clips filter bounds to the viewport, so don't add `filterArea`.
-- Never lower filter `resolution` (see the `CLAUDE.md` Gotchas); the canvas itself is deliberately DPR 1 (see `performance.md`).
+- Never lower filter `resolution`: PIXI renders the whole `worldContainer.filters` chain at the *minimum* `resolution` of its filters (even disabled ones), so a lower value softens the entire world and makes it shimmer when the camera moves (`configInvariants.test.ts` enforces 1). CRT `noise` is added to every pixel including black, so it stays low (0.087) to keep darks crisp. The canvas itself is deliberately DPR 1 (see `performance.md`).
 
 ## Camera zoom
 

@@ -7,7 +7,8 @@ name: Generate OG image
 #   1. Pushes made with GITHUB_TOKEN never trigger new workflow runs.
 #   2. paths-ignore skips pushes that only touch public/og-image.png (or docs).
 #   3. The job is skipped when the actor is github-actions[bot].
-# Note: the bot commit deliberately has no "[skip ci]" so Vercel still deploys it.
+# Note: the image commit deliberately has no "[skip ci]" so Vercel still deploys it.
+# It is authored as the repo owner (not github-actions[bot]) so Vercel Hobby deploys it on a private repo.
 
 on:
   push:
@@ -61,8 +62,8 @@ jobs:
             echo "og-image.png unchanged; nothing to commit."
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "Taylor White"
+          git config user.email "213633+prionicjive@users.noreply.github.com"
           git add public/og-image.png
           git commit -m "chore: update og-image.png"
           git pull --rebase origin main

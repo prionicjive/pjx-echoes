@@ -59,8 +59,8 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 ## Contributing
 
-Pull requests, suggestions, and feedback are welcome! Feel free to open an issue or PR.
+This is a proprietary project and is not open for outside contributions. Pull requests are not being accepted. Bug reports and feedback are welcome as issues.
 
 ## License
 
-[MIT License](LICENSE)
+All rights reserved. Copyright (c) 2025-2026 Taylor White. No permission is granted to copy, modify, redistribute, or sell the source code or assets without explicit written permission from the copyright holder. See [LICENSE](LICENSE).

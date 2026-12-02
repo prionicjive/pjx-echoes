@@ -53,14 +53,14 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
 
     /**
      * Lightmap texture size relative to the viewport (1 = full size; the `?perf` overlay cycles 1 / 0.75 / 0.5).
-     * World recreates the texture at that size; lights are drawn at zoom * scale so they still land on the
+     * StageLayers recreates the texture at that size; lights are drawn at zoom * scale so they still land on the
      * right pixels. Only the lightmap RenderTexture is affected, never a filter's resolution.
      */
     setLightmapScale(scale: number): void {
         this.lightmapScale = scale;
     }
 
-    /** Called by World after resizeTexturesAndGraphicalElements recreates the texture. */
+    /** Called (via StageLayers.onLightmapChanged) whenever the lightmap texture is recreated. */
     setLightmapTexture(texture: PIXI.RenderTexture): void {
         this.lightmapTexture = texture;
     }

@@ -39,7 +39,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - It shows `DEPTH N` top-left and Mute + Title/Skins buttons top-right, padded by `env(safe-area-inset-*)`.
   Copy lives in `Config.Hud`.
 - It owns no state:
-  - `Game` shows/hides it from `World.onInputLockChanged` (fed by `GameFlow`'s lock listener, which fires only when the lock flips).
+  - `Game` shows/hides it from `World.onInputLockChanged` (an `Emitter` fed by `GameFlow`'s lock listener, which fires only when the lock flips).
   - It is visible only while input is unlocked, so never over the intro/transitions or at boot (this keeps `generate:og` clean).
   - `Game` refreshes the depth while it is hidden.
 - The container is `pointer-events: none`; only the buttons accept input.
@@ -117,10 +117,10 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   1. `requestExit()` from the exit contact (inside `world.step()`): `playing → exitPending`.
      It returns `true` once per exit, so the level is recorded and the SFX played only then.
      Further exit contacts and Sentry pickups are ignored (`acceptsGameplayEvents()` is false).
-  2. After `world.step()`, `beginExitTransition()`: `exitPending → covering`; the overlay fades in with `FlowLabels.transitionCard`.
+  2. After `world.step()`, `TransitionDirector.afterPhysicsStep()` calls `beginExitTransition()`: `exitPending → covering`; music ducks and the overlay fades in with `FlowLabels.transitionCard`.
   3. The overlay is opaque: `coverComplete()`: `covering → covered`.
   4. Still inside `update()`, `takeSwap()`: `covered → revealing`.
-     It advances practice, returns the level to build, and `World` rebuilds the level via `reset()`.
-  5. `World` holds, fades out, runs `InputManager.clearState()`, then `revealComplete()`: `revealing → playing` unlocks input.
+     It advances practice, returns the level to build, and the director has `World` rebuild the level via `reset()` (that frame ends early).
+  5. `TransitionDirector` holds, restores the music, fades out, runs `InputManager.clearState()`, then `revealComplete()`: `revealing → playing` unlocks input.
 - Input is discarded (edge flags drained) for the whole sequence, because `isInputLocked()` is true outside `playing`.
 - Depth shown is `levelsCompleted + 1`.

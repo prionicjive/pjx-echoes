@@ -30,6 +30,6 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
 - Wiring stays out of entities.
   - LIDAR: `LidarManager.onFired` (set in `World`, fires only when a pulse really starts).
   - Pickups/switch/bump: `CollisionDispatcher`.
-  - Exit + ducking: `World`.
+  - Exit SFX: `World` (exit contact). Ducking / restore around the transition: `TransitionDirector`.
 - Wall bumps use `|v · contact normal|` at begin-contact (pre-solve velocity), plus `bumpMinImpactSpeed` and a per-sound `minIntervalMs`.
 - The debug overlay (`` ` ``) shows audio/music state and any missing SFX.

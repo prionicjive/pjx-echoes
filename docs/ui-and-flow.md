@@ -61,7 +61,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - Storage failures fall back to memory silently.
   - Saved skin ids that no longer exist fall back to the default.
 - `Player` reads the active skin at construction, so level resets keep the look.
-- Live changes flow `SkinManager.setSkin` → `World.applySkin` → `Player.applySkin` + `World.applyFilterPreset`.
+- Live changes flow `SkinManager.setSkin` → `World.applySkin` → `Player.applySkin` + `PostFx.applySkin`.
 - Skins are picked on the intro screen; **K** (`ActionBindings.cycleSkin`, temporary preview control) still cycles them in gameplay.
 - **Skin color rule:** skins recolor only the player.
   - Keep each skin's ball / light start / trail start at roughly CIELAB ΔE ≥ 30 (or a clear hue gap) from every entity color.

@@ -1,5 +1,3 @@
-import { BloomCrtFilter } from './BloomCrtFilter.ts';
-import { FiltersConfig } from '../config/FiltersConfig';
 import type { SkinPreset } from '../config/SkinsConfig';
 import * as PIXI from 'pixi.js';
 import planck from 'planck';
@@ -31,6 +29,7 @@ import { LevelLifecycle, LEVEL_STEP_ORDER, type LevelStepName, type LifecycleSte
 import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
 import { StageLayers } from './StageLayers.ts';
+import { PostFx } from './PostFx.ts';
 import { PerfOverlay, PerfStage, PerfSample, PerfToggle } from '../dev/PerfOverlay.ts';
 
 /** One level step's hooks; the step's name and position come from LEVEL_STEP_ORDER. */
@@ -55,7 +54,8 @@ export class World {
     // PIXI stage: containers, render order, lightmap texture/sprite, masks, debug text, debounced resize
     private readonly stage: StageLayers;
 
-    private postFx!: BloomCrtFilter;
+    // Bloom + CRT filter, skin filter look and the `?perf` filter toggles
+    private readonly postFx: PostFx;
     
     // Subsystems
     private collisionDispatcher!: CollisionDispatcher;
@@ -121,7 +121,6 @@ export class World {
 
         // Created before the filters and the first level so their toggles and build marks are seen
         this.perf = PerfOverlay.create(app, () => this.perfSample(), toggle => this.onPerfToggle(toggle));
-        if (this.perf) this.perf.bloomHalf = FiltersConfig.bloom.halfRes;
 
         // Input lock flips (intro, exits, menu) drive the HUD
         this.flow.onInputLockChanged(locked => this.inputLockChanged.emit(locked));
@@ -181,8 +180,8 @@ export class World {
         this.stage.onResized(() => this.cameraManager.instantlyCenterCamera());
 
         // Create post-processing and apply the saved skin's filter look
-        this.initializePostProcessingFilters();
-        this.applyFilterPreset(SkinManager.instance.getActiveSkin());
+        this.postFx = new PostFx(this.stage.worldContainer, this.perf);
+        this.postFx.applySkin(SkinManager.instance.getActiveSkin());
 
         // Live skin changes (preview key, future cosmetics UI) restyle the player and filters in place
         SkinManager.instance.onSkinChanged(skin => this.applySkin(skin));
@@ -335,49 +334,9 @@ export class World {
         this.perf?.endBuild();
     }
 
-    private initializePostProcessingFilters() {
-        // Bloom + CRT as ONE filter (see BloomCrtFilter): two chained filters cost an extra full-resolution pass
-        const { kernels, halfRes, halfKernels, halfPixelSize, ...bloomOptions } = FiltersConfig.bloom;
-        this.postFx = new BloomCrtFilter({ ...bloomOptions, ...FiltersConfig.crt, kernels });
-        if (halfRes) this.postFx.setBlurResolution(2, halfKernels, halfPixelSize);
-
-        // Apply bloom and CRT to the world (We might not want any of this on UI layer)
-        this.stage.worldContainer.filters = [this.postFx];
-    }
-
-    /**
-     * Applies a skin's post-processing look. Only live-mutable properties are touched:
-     * bloom kernels are fixed at construction (see FiltersConfig).
-     * PIXI ignores a filter's `enabled` flag inside a chain (it only skips the pass when every filter is
-     * off), so the chain itself holds only enabled filters. No enabled filter = no filter pass.
-     */
-    private applyFilterPreset(skin: SkinPreset) {
-        const { bloom, crt } = skin;
-        const { enabled, ...crtParams } = crt;
-        // `?perf` A/B toggles override the skin, so cycling skins can't silently undo them
-        const bloomOn = bloom.enabled && (this.perf?.bloomOn ?? true);
-        const crtOn = enabled && (this.perf?.crtOn ?? true);
-
-        const fx = this.postFx;
-        fx.bloomEnabled = bloomOn;
-        fx.crtEnabled = crtOn;
-        fx.enabled = bloomOn || crtOn;
-        fx.threshold = bloom.threshold;
-        fx.bloomScale = bloom.bloomScale;
-        // `?perf` Bloom full/half A/B; without `?perf` the config decides (set once at construction)
-        if (this.perf) {
-            const half = this.perf.bloomHalf;
-            const { halfKernels, halfPixelSize, kernels } = FiltersConfig.bloom;
-            if (half) fx.setBlurResolution(2, halfKernels, halfPixelSize);
-            else fx.setBlurResolution(1, kernels);
-        }
-        Object.assign(fx, crtParams);
-        this.stage.worldContainer.filters = fx.enabled ? [fx] : [];
-    }
-
     private applySkin(skin: SkinPreset) {
         this.player?.applySkin(skin);
-        this.applyFilterPreset(skin);
+        this.postFx.applySkin(skin);
     }
 
     /**
@@ -572,7 +531,7 @@ export class World {
         perf?.lap(PerfStage.LidarRender);
 
         // Re-seed the CRT noise every frame
-        if (this.postFx.crtEnabled) this.postFx.seed = Math.random();
+        this.postFx.reseedNoise();
 
         // Update debug text
         if (Config.Debug.showDebugText) {
@@ -623,7 +582,7 @@ export class World {
         if (!this.perf) return;
         switch (toggle) {
             case 'filters':
-                this.applyFilterPreset(SkinManager.instance.getActiveSkin());
+                this.postFx.applySkin(SkinManager.instance.getActiveSkin());
                 break;
             default:
                 this.stage.applyPerfToggle(toggle); // lights / layers / lightmap scale, applied immediately

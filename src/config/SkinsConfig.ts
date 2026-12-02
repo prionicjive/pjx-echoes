@@ -49,7 +49,7 @@ export interface SkinPreset {
 // player: never change entity/pickup colors to make room for a skin.
 
 // The default CRT look (Cool Cyan uses the same). Ember and Solar opt in explicitly: before the filter-chain
-// fix (World.applyFilterPreset) their `enabled: false` was silently ignored and they rendered exactly this.
+// fix (now PostFx.applySkin) their `enabled: false` was silently ignored and they rendered exactly this.
 const CRT_DEFAULT: CrtPreset = { ...FiltersConfig.crt, enabled: true };
 
 const CyanSkin: SkinPreset = {

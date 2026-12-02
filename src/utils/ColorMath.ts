@@ -92,7 +92,10 @@ export function randomColor(minBrightness: number = 0, maxBrightness: number = 1
     return hslToHex(hsl.h, hsl.s, hsl.l);
 }
 
-/** 16 hand-picked, visually distinct exit/gate colors. Returns a fresh array (callers splice it). */
+/**
+ * 16 hand-picked, visually distinct exit/gate colors (all different; length 16 is part of the RNG contract:
+ * placement draws `rng.nextInt(palette.length)`). Returns a fresh array (callers splice it).
+ */
 export function distinctColors(): number[] {
     return [
         0xFF5252, // Red
@@ -106,7 +109,7 @@ export function distinctColors(): number[] {
         0xE91E63, // Pink
         0x9C27B0, // Purple
         0x3D5AFE, // Indigo
-        0x00B8D4, // Light Blue
+        0xFF96D2, // Orchid (was a duplicate of Cyan 0x00B8D4; picked for CIELAB ΔE >= 44 from every palette, entity and skin color)
         0x1DE9B6, // Teal 200
         0x76FF03, // Lime
         0xFFC400, // Amber

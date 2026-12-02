@@ -54,13 +54,7 @@ export class Switch extends BaseEntity {
             body,
             light,
             particleEffect,
-            containers: options.containers
-        });
-
-        // Set user data for the body in a self-referential way
-        body.setUserData({ 
-            type: EntityType.Switch,
-            entity: this,
+            containers: options.containers,
             groupId: options.groupId
         });
 

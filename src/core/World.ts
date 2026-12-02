@@ -10,6 +10,7 @@ import { Level } from '../level/Level.ts';
 import { LightManager } from '../light/LightManager.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
 import { LevelFactory } from '../level/LevelFactory.ts';
+import type { LevelServices } from '../level/LevelContext.ts';
 import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint.ts';
 import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
@@ -116,6 +117,13 @@ export class World {
     // Dev-only (`?leakcheck`): GSAP / PIXI counts sampled between level detach and attach
     private readonly leakCheck: LeakCheck | null;
 
+    // Global managers exposed to level code through LevelContext.services
+    private readonly levelServices: LevelServices = {
+        lights: LightManager.instance,
+        particles: ParticleEffectManager.instance,
+        audio: AudioManager.instance,
+    };
+
     // `?perf` profiling overlay (docs/performance.md): null in normal play, where it costs one null check per stage
     private readonly perf: PerfOverlay | null;
 
@@ -149,20 +157,20 @@ export class World {
         this.initializeContainers();
 
         // Initialize collision dispatcher (depends on preEntitiesContainer from initializeContainers)
-        this.collisionDispatcher = new CollisionDispatcher(
-            this.preEntitiesContainer,
+        this.collisionDispatcher = new CollisionDispatcher({
+            preEntitiesContainer: this.preEntitiesContainer,
+            postEntitiesContainer: this.postEntitiesContainer,
             // Exit contact: counted once (repeat contacts and contacts mid-transition are refused by the flow);
             // the transition itself starts after world.step()
-            () => {
+            onExitReached: () => {
                 if (!this.flow.requestExit()) return;
                 if (this.flow.practiceIndex === null) SkinManager.instance.recordLevelCompleted();
                 AudioManager.instance.playSfx('exit');
             },
-            this.postEntitiesContainer,
-            () => this.onSentryCollected(),
+            onSentryCollected: () => this.onSentryCollected(),
             // Anti sting: a micro-shake, but never while a transition is covering the cave
-            () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); }
-        );
+            onAntiCollected: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
+        });
 
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
         this.lidarManager.onFired = () => {
@@ -351,6 +359,7 @@ export class World {
                 postEntitiesContainer: this.postEntitiesContainer
             },
             lidarManager: this.lidarManager,
+            services: this.levelServices,
         };
         const practiceRoom = this.currentPracticeRoom();
         this.caveSummary = null;

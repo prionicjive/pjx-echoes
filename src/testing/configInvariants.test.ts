@@ -1,6 +1,5 @@
 // Config-invariant guardrails: rules that CLAUDE.md / docs state in prose, pinned mechanically.
-// Pure Node. EntitiesConfig pulls in pixi.js at runtime (via ParticleEffectsConfig), so collision
-// masks are read from its source text with the TS AST instead of importing it.
+// Pure Node. Collision masks are read from source with the TS AST (testing/collisionMasks).
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { AudioConfig } from '../config/AudioConfig';
@@ -9,7 +8,8 @@ import { FiltersConfig } from '../config/FiltersConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
-import { findSourceByName, listSourceFiles, parseFile, rel } from './sourceGraph';
+import { collisionFixtures } from './collisionMasks';
+import { listSourceFiles, parseFile, rel } from './sourceGraph';
 
 describe('filters', () => {
     it('no config sets a filter resolution other than 1', () => {
@@ -144,81 +144,6 @@ describe('skin colors stay distinct from entity colors', () => {
 
 // ---- collision mask symmetry --------------------------------------------------------------------
 
-interface Fixture { name: string; category: number; mask: number }
-
-/** `a | b | c` of `...categoryX` property accesses -> bit values resolved from Config.Physics.Collision. */
-function bitsOf(expr: ts.Expression | undefined, label: string): number {
-    if (!expr) throw new Error(`${label}: missing filter bits`);
-    const collision = Config.Physics.Collision as Record<string, number>;
-    let bits = 0;
-    const visit = (n: ts.Node) => {
-        if (ts.isPropertyAccessExpression(n) && n.name.text.startsWith('category')) {
-            const value = collision[n.name.text];
-            if (typeof value !== 'number') throw new Error(`${label}: unknown collision category ${n.name.text}`);
-            bits |= value;
-            return;
-        }
-        ts.forEachChild(n, visit);
-    };
-    visit(expr);
-    return bits;
-}
-
-const initializerOf = (obj: ts.ObjectLiteralExpression, key: string): ts.Expression | undefined =>
-    obj.properties.find((p): p is ts.PropertyAssignment =>
-        ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === key)?.initializer;
-
-function entityFixtures(): Fixture[] {
-    const sf = parseFile(findSourceByName('EntitiesConfig'));
-    const fixtures: Fixture[] = [];
-    const visit = (node: ts.Node) => {
-        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'EntitiesConfig'
-            && node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
-            for (const prop of node.initializer.properties) {
-                if (!ts.isPropertyAssignment(prop) || !ts.isObjectLiteralExpression(prop.initializer)) continue;
-                const body = initializerOf(prop.initializer, 'body');
-                const fixture = body && ts.isObjectLiteralExpression(body) ? initializerOf(body, 'fixture') : undefined;
-                if (!fixture || !ts.isObjectLiteralExpression(fixture)) continue;
-                const name = prop.name.getText(sf);
-                fixtures.push({
-                    name,
-                    category: bitsOf(initializerOf(fixture, 'filterCategoryBits'), name),
-                    mask: bitsOf(initializerOf(fixture, 'filterMaskBits'), name),
-                });
-            }
-        }
-        ts.forEachChild(node, visit);
-    };
-    visit(sf);
-    return fixtures;
-}
-
-/** The cave wall fixture lives in Level.createLevelEdges, not in EntitiesConfig. */
-function wallFixture(): Fixture {
-    const sf = parseFile(findSourceByName('Level'));
-    let found: Fixture | null = null;
-    const visit = (node: ts.Node) => {
-        if (ts.isMethodDeclaration(node) && node.name.getText(sf) === 'createLevelEdges') {
-            const inner = (n: ts.Node) => {
-                if (ts.isObjectLiteralExpression(n) && initializerOf(n, 'filterCategoryBits')) {
-                    found = {
-                        name: 'Wall (Level.createLevelEdges)',
-                        category: bitsOf(initializerOf(n, 'filterCategoryBits'), 'Wall'),
-                        mask: bitsOf(initializerOf(n, 'filterMaskBits'), 'Wall'),
-                    };
-                    return;
-                }
-                ts.forEachChild(n, inner);
-            };
-            inner(node);
-        }
-        ts.forEachChild(node, visit);
-    };
-    visit(sf);
-    if (!found) throw new Error('Wall fixture (Level.createLevelEdges) not found; update this guardrail if it moved');
-    return found;
-}
-
 describe('collision masks', () => {
     const categories = Object.entries(Config.Physics.Collision as Record<string, number>).filter(([k]) => k.startsWith('category'));
 
@@ -231,7 +156,7 @@ describe('collision masks', () => {
         }
     });
 
-    const fixtures = [...entityFixtures(), wallFixture()];
+    const fixtures = collisionFixtures();
 
     it('finds the expected fixtures (guards against a silently empty parse)', () => {
         const names = fixtures.map(f => f.name);

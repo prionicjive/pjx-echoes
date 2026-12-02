@@ -12,6 +12,7 @@ const PURE_MODULES = [
     'CaveContourUtils', 'WallRegions', 'ContourPath', 'SpatialGrid', 'LightCulling', 'GameFlow',
     'GlowChunkPacker', 'LevelLifecycle', 'FlowLabels', 'DepthScaling', 'ActionMapping', 'AsciiRoom', 'leakStats', 'rollingStats',
     'movementForce', 'AnimationSlot', 'LightPolygon', 'LidarScan', 'ColorMath', 'LevelBlueprint', 'TileKind', 'MapUtils',
+    'EntityRegistry', 'EntitySpawn', 'ContactRouting',
 ];
 
 /** Packages that need a renderer, a physics engine, an audio device or the DOM. */

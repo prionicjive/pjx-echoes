@@ -31,12 +31,7 @@ export class Exit extends BaseEntity {
             sprite,
             body,
             light,
-            containers: options.containers
-        });
-
-        body.setUserData({ 
-            type: EntityType.Exit, 
-            entity: this,
+            containers: options.containers,
             groupId: options.groupId
         });
     }

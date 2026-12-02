@@ -1,6 +1,7 @@
 {
   "name": "pjx-echoes",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.2.0-beta",
   "type": "module",
   "scripts": {

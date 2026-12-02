@@ -60,8 +60,8 @@ export function buildProcGenBlueprint(options: ProcGenLevelOptions, seed?: strin
     const contours = buildContours(map);
     onPhase?.('contours');
 
-    // Placement splices the tiles it uses, so it works on a copy and the blueprint keeps the full list
-    const skeleton = createSkeleton(map, [...openSpaces], options, rng);
+    // Placement consumes tiles from its own parsed pool, so the blueprint keeps the full pre-placement list
+    const skeleton = createSkeleton(map, openSpaces, options, rng);
     onPhase?.('map'); // placement counts with map generation
 
     return { seed: rng.seed, map, openSpaces, skeleton, contours };
@@ -97,24 +97,60 @@ export function buildPracticeBlueprint(index: number, onPhase?: PhaseHook): Leve
 // Placement (procgen). Every helper below consumes `rng`; keep the call order.
 // ---------------------------------------------------------------------------
 
-function createSkeleton(map: TileMap, openSpaces: string[], levelOptions: ProcGenLevelOptions, rng: RandomGenerator): LevelSkeleton {
+/**
+ * The open tiles placement draws from, parsed once. `tiles` keeps the `openSpaces` order exactly, because every
+ * random pick is an index into it (`rng.nextInt(length)`); `keys` mirrors it for O(1) membership.
+ * Tiles are never mutated, so picks may be handed out as-is.
+ */
+class OpenTilePool {
+    readonly tiles: Point[];
+    private readonly keys: Set<string>;
+
+    constructor(openSpaces: readonly string[]) {
+        this.tiles = openSpaces.map(space => {
+            const [x, y] = space.split(',').map(Number);
+            return { x, y };
+        });
+        this.keys = new Set(openSpaces);
+    }
+
+    get size(): number { return this.tiles.length; }
+
+    has(point: Point): boolean { return this.keys.has(`${point.x},${point.y}`); }
+
+    /** Removes the tile at `point` if it is still open; no-op otherwise. */
+    remove(point: Point): void {
+        if (!this.keys.delete(`${point.x},${point.y}`)) return;
+        this.tiles.splice(this.tiles.findIndex(t => t.x === point.x && t.y === point.y), 1);
+    }
+
+    /** Removes and returns the tile at `index`, or undefined past the end. */
+    takeAt(index: number): Point | undefined {
+        const tile = this.tiles.splice(index, 1)[0];
+        if (tile) this.keys.delete(`${tile.x},${tile.y}`);
+        return tile;
+    }
+}
+
+function createSkeleton(map: TileMap, openSpaces: readonly string[], levelOptions: ProcGenLevelOptions, rng: RandomGenerator): LevelSkeleton {
     const dimensions = {
         width: map[0].length,
         height: map.length
     };
+    const pool = new OpenTilePool(openSpaces);
 
-    const playerSpawnPosition = spliceRandomValidPoint(openSpaces, rng);
+    const playerSpawnPosition = spliceRandomValidPoint(pool, rng);
 
     if (!playerSpawnPosition) {
         throw new Error("Failed to create player spawn position - Pack up your bags and go home, there's nothing to be done here!");
     }
 
-    // Placement order matters: exits (+ gates) consume openSpaces first, then switches,
+    // Placement order matters: exits (+ gates) consume the pool first, then switches,
     // then collectibles. Each step constrains the next.
-    const exitGroups = createExitGroups(openSpaces, playerSpawnPosition, levelOptions, rng);
-    const torchPositions = createEntityPositions(openSpaces, levelOptions.torchChance, rng, levelOptions.torchCount);
-    const antiPositions = createEntityPositions(openSpaces, levelOptions.antiChance, rng, levelOptions.antiCount);
-    const sentryPositions = createEntityPositions(openSpaces, levelOptions.sentryChance, rng, levelOptions.sentryCount);
+    const exitGroups = createExitGroups(pool, playerSpawnPosition, levelOptions, rng);
+    const torchPositions = createEntityPositions(pool, levelOptions.torchChance, rng, levelOptions.torchCount);
+    const antiPositions = createEntityPositions(pool, levelOptions.antiChance, rng, levelOptions.antiCount);
+    const sentryPositions = createEntityPositions(pool, levelOptions.sentryChance, rng, levelOptions.sentryCount);
 
     return {
         dimensions,
@@ -127,14 +163,14 @@ function createSkeleton(map: TileMap, openSpaces: string[], levelOptions: ProcGe
 }
 
 /**
- * Places `exactCount` entities when given, otherwise `Math.ceil(openSpaces.length * chance)`,
- * splicing each chosen tile. Stops early if the cave runs out of open tiles.
+ * Places `exactCount` entities when given, otherwise `Math.ceil(pool.size * chance)`,
+ * taking each chosen tile. Stops early if the cave runs out of open tiles.
  */
-function createEntityPositions(openSpaces: string[], chance: number, rng: RandomGenerator, exactCount?: number): Point[] {
+function createEntityPositions(pool: OpenTilePool, chance: number, rng: RandomGenerator, exactCount?: number): Point[] {
     const positions: Point[] = [];
-    const count = exactCount ?? Math.ceil(openSpaces.length * chance);
+    const count = exactCount ?? Math.ceil(pool.size * chance);
     for (let i = 0; i < count; i++) {
-        const pos = spliceRandomValidPoint(openSpaces, rng);
+        const pos = spliceRandomValidPoint(pool, rng);
         if (!pos) break;
         positions.push(pos);
     }
@@ -143,10 +179,10 @@ function createEntityPositions(openSpaces: string[], chance: number, rng: Random
 
 /**
  * Places all exits, their surrounding gate rings, and a paired switch for each exit.
- * Mutates openSpaces in place — consumed tiles are no longer available for later placements.
+ * Consumes tiles from `pool`; they are no longer available for later placements.
  */
 function createExitGroups(
-    openSpaces: string[],
+    pool: OpenTilePool,
     playerSpawnPoint: Point,
     levelOptions: ProcGenLevelOptions,
     rng: RandomGenerator
@@ -155,12 +191,6 @@ function createExitGroups(
     const exitPositions: Point[] = [];
     const allGatedAreas: Point[] = [];
     const palette = distinctColors();
-
-    // Remove a tile from the available pool so nothing else spawns on it.
-    const removePoint = (point: Point) => {
-        const index = openSpaces.indexOf(`${point.x},${point.y}`);
-        if (index !== -1) openSpaces.splice(index, 1);
-    };
 
     const isTooClose = (point: Point, points: Point[], minDistance: number): boolean =>
         points.some(p => Math.hypot(p.x - point.x, p.y - point.y) < minDistance);
@@ -175,19 +205,19 @@ function createExitGroups(
     // Returns the gate positions that were successfully placed.
     const setupGatedAreaAroundExit = (exitPos: Point, radius: number): Point[] => {
         const positions: Point[] = [];
-        removePoint(exitPos);
+        pool.remove(exitPos);
 
         for (let y = -radius; y <= radius; y++) {
             for (let x = -radius; x <= radius; x++) {
                 if (x === 0 && y === 0) continue;
                 const pos = { x: exitPos.x + x, y: exitPos.y + y };
                 if (Math.abs(x) === radius || Math.abs(y) === radius) {
-                    if (openSpaces.includes(`${pos.x},${pos.y}`)) {
-                        removePoint(pos);
+                    if (pool.has(pos)) {
+                        pool.remove(pos);
                         positions.push(pos);
                     }
                 } else {
-                    removePoint(pos);
+                    pool.remove(pos);
                 }
             }
         }
@@ -201,13 +231,13 @@ function createExitGroups(
     const exitData: Array<{ exitPos: Point; gatePositions: Point[] }> = [];
 
     for (let i = 0; i < levelOptions.numExits; i++) {
-        if (openSpaces.length === 0) break;
+        if (pool.size === 0) break;
 
         let exitPos: Point | null = null;
 
         for (let attempt = 0; attempt < levelOptions.exitPlacementRetries; attempt++) {
             const candidate = getRandomValidPointWithMinDistance(
-                openSpaces,
+                pool,
                 playerSpawnPoint,
                 levelOptions.minDistanceBetweenPlayerSpawnAndExit,
                 rng
@@ -222,7 +252,7 @@ function createExitGroups(
 
         if (!exitPos) {
             console.warn(`[LevelGen] Exit ${i}: placement fell back to unconstrained (distance constraints unmet)`);
-            exitPos = spliceRandomValidPoint(openSpaces, rng);
+            exitPos = spliceRandomValidPoint(pool, rng);
         }
 
         if (!exitPos) break;
@@ -242,7 +272,7 @@ function createExitGroups(
 
         for (let attempt = 0; attempt < levelOptions.switchPlacementRetries; attempt++) {
             const candidate = getRandomValidPointWithMinDistance(
-                openSpaces,
+                pool,
                 exitPos,
                 levelOptions.minDistanceBetweenSwitchAndExit,
                 rng
@@ -251,7 +281,7 @@ function createExitGroups(
 
             if (!isInGatedArea(candidate)) {
                 switchPos = candidate;
-                removePoint(switchPos);
+                pool.remove(switchPos);
                 break;
             }
         }
@@ -260,17 +290,13 @@ function createExitGroups(
             console.warn(`[LevelGen] Switch for exit ${i}: placement fell back to unconstrained (gated-area constraint unmet)`);
 
             // Try any space outside gated areas before giving up on constraints entirely
-            const validSpaces = openSpaces.filter(space => {
-                const [x, y] = space.split(',').map(Number);
-                return !isInGatedArea({ x, y });
-            });
+            const validSpaces = pool.tiles.filter(tile => !isInGatedArea(tile));
 
             if (validSpaces.length > 0) {
-                const [x, y] = validSpaces[rng.nextInt(validSpaces.length)].split(',').map(Number);
-                switchPos = { x, y };
-                removePoint(switchPos);
+                switchPos = validSpaces[rng.nextInt(validSpaces.length)];
+                pool.remove(switchPos);
             } else {
-                switchPos = spliceRandomValidPoint(openSpaces, rng);
+                switchPos = spliceRandomValidPoint(pool, rng);
             }
         }
 
@@ -291,29 +317,34 @@ function createExitGroups(
     return exitGroups;
 }
 
-function spliceRandomValidPoint(validSpaces: string[], rng: RandomGenerator): Point | null {
-    const randomIndex = rng.nextInt(validSpaces.length);
-    const validSpace = validSpaces.splice(randomIndex, 1)[0];
-    if (!validSpace) return null;
-    const [validX, validY]: string[] = validSpace.split(",");
-    return { x: Number(validX), y: Number(validY) };
+/** Takes a uniformly random tile out of the pool. Always draws once from `rng`, even when the pool is empty. */
+function spliceRandomValidPoint(pool: OpenTilePool, rng: RandomGenerator): Point | null {
+    return pool.takeAt(rng.nextInt(pool.size)) ?? null;
 }
 
+/**
+ * A uniformly random tile at least `minDistance` from `startPoint` (any tile if none is that far), left in the
+ * pool. Draws exactly once from `rng`, like the original filter-then-index version, and picks the same tile:
+ * the k-th far tile in pool order. Counts then walks instead of allocating the filtered list each attempt.
+ */
 function getRandomValidPointWithMinDistance(
-    validSpaces: string[],
+    pool: OpenTilePool,
     startPoint: Point,
     minDistance: number,
     rng: RandomGenerator
 ): Point | null {
-    const farSpaces = validSpaces.filter((space) => {
-        const [x, y] = space.split(',').map(Number);
-        return Math.sqrt((x - startPoint.x) ** 2 + (y - startPoint.y) ** 2) >= minDistance;
-    });
+    const tiles = pool.tiles;
+    // Math.sqrt kept (not a squared compare) so boundary tiles classify exactly as before
+    const isFar = (t: Point) => Math.sqrt((t.x - startPoint.x) ** 2 + (t.y - startPoint.y) ** 2) >= minDistance;
 
-    const pool = farSpaces.length > 0 ? farSpaces : validSpaces;
-    const validSpace = pool[rng.nextInt(pool.length)];
-    if (!validSpace) return null;
+    let farCount = 0;
+    for (const t of tiles) if (isFar(t)) farCount++;
 
-    const [x, y] = validSpace.split(',').map(Number);
-    return { x, y };
+    if (farCount === 0) return tiles[rng.nextInt(tiles.length)] ?? null;
+
+    let k = rng.nextInt(farCount);
+    for (const t of tiles) {
+        if (isFar(t) && k-- === 0) return t;
+    }
+    return null; // unreachable: k < farCount
 }

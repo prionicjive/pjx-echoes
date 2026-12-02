@@ -1,0 +1,87 @@
+# Architecture
+
+Game loop, `World` and its collaborators, level build and lifecycle, entities and contacts, input, lighting, contours and the wall renderer.
+Linked from `CLAUDE.md`, which keeps the short map and the extension checklists; this is the detail behind them.
+
+## Game loop
+
+`World.update`: debug input (`DebugOverlay`) → player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`) → player view mask (`MaskingSystem`) → LIDAR render → post-processing (`PostFx`) → debug text.
+
+## World and its collaborators (`core/`)
+
+`World` keeps the loop, input routing, level build wiring and lifecycle coordination, and delegates the rest:
+
+- `StageLayers`: every container and the render order, the lightmap `RenderTexture` + sprite, masks, debug text, window resize (renderer resized per event; lightmap rebuilt at once when the viewport grows, debounced on shrink), and the `?perf` Lights / Layer / Lightmap-scale toggles.
+- `PostFx`: the single `BloomCrtFilter`, the skin filter look, the `?perf` Bloom / CRT / half-full toggles (rendering-and-input.md).
+- `TransitionDirector`: the exit sequence on `GameFlow` + `TransitionOverlay`, the card, music ducking (ui-and-flow.md).
+- `SentryReward`: pickup count → HUD progress, map reveal (gameplay-systems.md).
+- `WorldPerfProbe`: the `?perf` counters (performance.md).
+
+Events with more than one possible subscriber use the pure `Emitter<T>` (`on()` returns an unsubscribe; safe to unsubscribe during emit). `World.onLidarFired` / `onInputLockChanged` / `onSentryProgress` are backed by it.
+
+### Container hierarchy
+
+`StageLayers.setUpContainersInOrder()` defines render order. `lightsContainer` is offset to counteract camera movement (viewport-aligned). `wallsContainer` sits **above `lightsContainer`** (below map reveal, LIDAR and entities), so the opaque rock fill clips the lightmap exactly at the physics contour. `entityContainerGroup` wraps the pre/main/post entity layers for unified player-view masking.
+
+## Level build
+
+Two halves.
+
+- *What the cave is* (pure, `level/LevelBlueprint`): a `ProcGenLevelsConfig` preset is resolved per depth by `DepthScaling.resolveProcGenForDepth`, then `LevelBlueprint.buildProcGenBlueprint(options, seed?, onPhase?)` runs `RandomGenerator` (seeded) → map gen (`MapUtils`: Drunkard's Walk + cellular-automata smoothing) → `CaveContourUtils.buildCaveContours` → placement into a `LevelSkeleton`.
+- Practice rooms: `LevelBlueprint.buildPracticeBlueprint(index, onPhase?)` (gate colour + `practice-N` seed) → `LevelBlueprint.buildAsciiBlueprint(rows, exitColor, seed, onPhase?)`, which parses ASCII (`AsciiRoom`).
+- Both return `{ seed, map, openSpaces, skeleton, contours }` (`openSpaces` = open tiles before placement; reachable for procgen, unchecked for ASCII).
+- *Making it live* (PIXI/Planck): `LevelFactory.create(blueprint, deps)` → `Level`, which creates all entities. `World.buildLevel()` passes `LevelFactory.markPhase` as `onPhase` for the `?perf` build buckets.
+- Tests build caves through the same blueprint functions (`src/testing/caves.ts`); `blueprintGolden.test.ts` pins map, open tiles, skeleton and contours for Depths 1-7 + the Practice rooms.
+- A cave grid is a `TileMap` of `TileKind` (`utils/TileKind`, pure). Every wall/open *check* goes through `isSolid()`; map gen still *writes* plain `TileKind.Wall` / `TileKind.Open` (smoothing, tunnel carving and `MapUtils.ensureConnectivity` rewrite tiles), so a new kind must be stamped after map gen or those passes taught to keep it.
+
+## Session flow
+
+`core/GameFlow` (pure, tested) owns one `phase` (`boot` → `playing` ⇄ `menu`; exit: `playing → exitPending → covering → covered → revealing → playing`). Wrong-phase calls return `false` and change nothing. It also owns the practice index, the cave's Sentry count and the one-shot `?seed=` override. `acceptsGameplayEvents()` gates exits, Sentry pickups and the Anti shake; `isInputLocked()` / `isPhysicsHeld()` drive input and `world.step()`. Card/debug text: `core/FlowLabels`. Details: ui-and-flow.md.
+
+## Level attach / detach (`core/LevelLifecycle`)
+
+- The step order is the exported `LEVEL_STEP_ORDER` (pinned in `LevelLifecycle.test.ts`). World's `buildLevelLifecycle()` supplies one attach/detach pair per name as a `Record<LevelStepName, …>`, so tsc rejects a missing or extra step. Attach runs forward, detach in reverse; `rebuild()` = reset.
+- Order: `physics` → `levelEffects` (detach only: lights, map reveal, LIDAR, effects swept) → `stage` (containers, debug text, lightmap sprite) → `level` → the `LevelBound` subsystems `collisions`, `camera`, `masking`, `lightPipeline`, `debugOverlay` → `session` (Sentry target via `SentryReward.beginCave`/`endCave` → `flow.beginCave`/`endCave`).
+- Teardown order: subsystems drop their refs before entities die, `level.destroy()` runs before the light/particle sweep, physics flushes queued bodies last.
+- A new per-level subsystem implements `LevelBound`, gets a name in `LEVEL_STEP_ORDER` (update its test) and a hook in World.
+
+### Teardown rules
+
+- `Light.destroy()` is idempotent, kills every tween it owns (including the gentle-removal fade) and destroys mask + sprite (never the shared gradient texture).
+- `BaseEntity` destroy/gentlyDestroy is idempotent and destroys its sprite (PIXI 8 caches per sprite until `destroyed`), keeping the spritesheet texture.
+- `gentlyDestroy()` fades lights/particles before cleanup; `destroy()` is immediate. Both defer physics body removal.
+- Anything a level creates must be destroyed, not only removed via `removeChildren()`. `Level.destroy()` calls `wallRenderer.destroy()`; anything new the wall layer creates must be destroyed there too.
+
+## Entities and contacts
+
+- `Level` keeps every entity (player included) in one `EntityRegistry` (pure, `level/EntityRegistry`: insertion-ordered list + per-type index, stable removal, allocation-free `near()`). `Level.update()` is an index loop over the registry; removal is `registry.remove`.
+- The skeleton becomes `{ type, position, props }` descriptors via the pure `spawnListFromSkeleton()` (creation order = sprite z-order: exit groups, torches, antis, Sentries, player last), each built by `spawnEntity()` through `ENTITY_FACTORIES`.
+- Exit groups are tied together only by `BaseEntity.groupId` (also in body userData); `Level.onSwitchPressed(groupId)` removes the group synchronously and returns whether it opened.
+- Contacts: `CollisionDispatcher.handleContact` asks the pure `routeContact()` (`core/ContactRouting`, a two-level Map built once from `CONTACT_RULES`, allocation-free) for the handler and passes both bodies' userData in rule order.
+- **`LevelContext`** (what entities and systems get): `getLightCollision`, `getPhysicsWorld`, `raycastWalls(origin, direction, maxT, out?)`, `getPlayerPosition()` (live, don't keep), `entitiesNear(center, radius, out, type?)` and `services` (`lights`, `particles`, `audio`, injected by World). New code takes managers from `services`, not `LightManager.instance` and friends (those singletons remain as global registries that entities register with in their constructor/destroy).
+- **Config-driven creation:** `EntitiesConfig.ts` maps each `EntityType` to a preset (sprite, body, collision mask, light, particle effect) consumed by `BaseEntity.buildSprite()/centerOf()/buildBody()`. New light/particle kinds: `light/types.ts` + `LightsConfig`, `particles/types.ts` + `ParticleEffectsConfig`.
+- **Config barrel:** `Config.ts` assembles the domain configs (`CameraConfig`, `PhysicsConfig`, etc.) into `Config.X`. Code imports `{ Config }`; a subsystem needing one domain may import its file directly.
+
+## Input → intent
+
+`InputManager` collects raw device state (mouse, touch, keyboard, Gamepad API) into an `InputSnapshot`. `ActionMapping.resolvePlayerActions()` turns it into a device-independent `PlayerActions` (`moveVector`, `attractorScreenPos`, `swipeVelocityPx`, `fireLidar`, ...); bindings live in `ActionBindings`. `World.updateFromInput` hands them to `Player.handleInput()` after the `flow.isInputLocked()` guard. All movement funnels through `applyDirectionalForce(direction, intensity)`, which applies a constant `movementForce` per frame (never scaled by dt: `world.step(dt)` already integrates it, so acceleration matches at 30-144 Hz; no fixed timestep). Player never knows the device. Gamepad, zoom and focus-loss details: rendering-and-input.md.
+
+LIDAR firing (Space, double-tap, gamepad A/RB) is the pattern for abilities with side effects: `Player` calls its `onFireLidar(origin)` callback, wired in the `Player` factory via `SpawnEnv.fireLidar` to `LidarManager.fire`, so Player doesn't import LidarManager.
+
+## Lighting
+
+Each light raycasts against the contour edge segments to build a visibility polygon. `DynamicLight` (player/Sentry) rebuilds every frame (culled off-screen; keep `Light.cullExempt` on the player light); `StaticLight` computes once (dirty flag). All lights render via `LightRenderPipeline` to an offscreen additive `RenderTexture`. GSAP drives flicker/colour on the `tweenables` proxy. Polygon math is pure (`LightPolygon`); `LightUtils` is the PIXI render side. Lights take `LightCollisionData` (`{ segments, grid }`), the LIDAR a `LidarSurface` that wraps it, never a bare `Segment[]`; never keep `light.getPolygon()` across frames. Internals and benchmarks: performance.md.
+
+## LIDAR
+
+`Level` builds a pure `LidarSurface` once. Each pulse runs the pure `scanLidar()` once (`SpatialGrid.raycast`, then a walk along the contour loop between neighbouring hits), producing arc-length stretches; the pure `LidarWavefront` times them; `LidarCoverage` keeps only never-revealed wall (first colour wins); `traceGlow` strokes them once into retained `GlowChunkPacker` chunks, all destroyed in `LidarManager.reset()`. Full pipeline: rendering-and-input.md; scan internals and numbers: performance.md.
+
+## Cave contours
+
+`utils/CaveContourUtils.buildCaveContours(grid, {tileSize, cornerRadius, chordsPerQuarter})` is pure and returns `{ loops, edges, pieces, edgePiece, stats }`: closed `loops` (`pieces` of `line`/`arc` + tessellated `vertices`) and `edges`, plain `Segment`s (`{a, b}` points, no Planck, read-only) fed straight to `createLightCollisionData`. `pieces[edgePiece[e]]` maps an edge index (e.g. a `SpatialGrid.raycast` hit) back to its piece, which carries `loop`, `edgeStart`, `edgeCount`. Only tests read `edgePiece` and the pieces' `loop` / `edgeStart` / `edgeCount`: the LIDAR walks `loops` / `edges` by arc length instead. They are kept for AI wall feelers (#53); whether to keep them is open, so don't move them to `src/testing/` without deciding.
+
+Wall is always on the right of travel (y-down); out-of-bounds counts as wall. Tuned via `Config.Contour`. `Level` uses the contours for **physics** (`PhysicsUtils.createChainsBodyFromLoops`), **lights**, **LIDAR**, the **wall renderer** and the **Sentry map reveal** (`traceContourLoops(getContourLoops())`). Debug keys: `5` contour wireframe, `2` wall rim (`Level.applyDebugGeometryVisibility()`).
+
+## Rounded wall renderer
+
+`level/CaveWallRenderer` draws one static `PIXI.Graphics` per level into `wallsContainer` (see Container hierarchy). Fill comes from the pure `level/WallRegions.buildWallRegions`; the rim Graphics strokes the true `pieces`, built lazily. `Config.WallRender.fillColor` stays `0x000000` to keep pure-black darks. History: performance.md.

@@ -39,7 +39,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - It shows `DEPTH N` top-left and Mute + Title/Skins buttons top-right, padded by `env(safe-area-inset-*)`.
   Copy lives in `Config.Hud`.
 - It owns no state:
-  - `Game` shows/hides it from `World.onInputLockChanged` (fed by `GameFlow`'s lock listener, which fires only when the lock flips).
+  - `Game` shows/hides it from `World.onInputLockChanged` (an `Emitter` fed by `GameFlow`'s lock listener, which fires only when the lock flips).
   - It is visible only while input is unlocked, so never over the intro/transitions or at boot (this keeps `generate:og` clean).
   - `Game` refreshes the depth while it is hidden.
 - The container is `pointer-events: none`; only the buttons accept input.
@@ -61,7 +61,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - Storage failures fall back to memory silently.
   - Saved skin ids that no longer exist fall back to the default.
 - `Player` reads the active skin at construction, so level resets keep the look.
-- Live changes flow `SkinManager.setSkin` → `World.applySkin` → `Player.applySkin` + `World.applyFilterPreset`.
+- Live changes flow `SkinManager.setSkin` → `World.applySkin` → `Player.applySkin` + `PostFx.applySkin`.
 - Skins are picked on the intro screen; **K** (`ActionBindings.cycleSkin`, temporary preview control) still cycles them in gameplay.
 - **Skin color rule:** skins recolor only the player.
   - Keep each skin's ball / light start / trail start at roughly CIELAB ΔE ≥ 30 (or a clear hue gap) from every entity color.
@@ -74,8 +74,9 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - `PracticeConfig` (`Config.Practice`) defines three hand-crafted rooms as ASCII grids.
   - Legend: `#` wall, `.` floor, `P` spawn, `T` torch, `A` anti, `S` sentry, `s` switch, `G` gate, `E` exit.
   - Rows are equal width and the room is fully walled.
-- `LevelUtils.createLevelFromAscii` parses a room (via `AsciiRoom`) into the same `LevelSkeleton`.
-  - It builds the same rounded cave contours as procgen, then calls the shared private `LevelUtils.buildLevel`.
+- `LevelBlueprint.buildPracticeBlueprint` (called by `World` and the tests) runs `LevelBlueprint.buildAsciiBlueprint`, which parses a room (via `AsciiRoom`) into the same `LevelSkeleton`.
+  - It builds the same rounded cave contours as procgen; `World` then hands the blueprint to the shared `LevelFactory.create`.
+  - The blueprint's seed is the label `practice-N` (never recorded as the last seed); the gate/switch colour is `Config.Practice.gateColorIndex` into ColorMath `distinctColors()`.
   - So physics/lighting/LIDAR/zoom/skins/map reveal are identical.
 - `ExitGroup.switchPosition` is optional: Room 1's exit has no switch/gates; a room with gates needs `s`.
 - The practice index lives in `GameFlow` (`flow.practiceIndex`, `null` = normal play); `World` reads it when building the level.
@@ -116,10 +117,10 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   1. `requestExit()` from the exit contact (inside `world.step()`): `playing → exitPending`.
      It returns `true` once per exit, so the level is recorded and the SFX played only then.
      Further exit contacts and Sentry pickups are ignored (`acceptsGameplayEvents()` is false).
-  2. After `world.step()`, `beginExitTransition()`: `exitPending → covering`; the overlay fades in with `FlowLabels.transitionCard`.
+  2. After `world.step()`, `TransitionDirector.afterPhysicsStep()` calls `beginExitTransition()`: `exitPending → covering`; music ducks and the overlay fades in with `FlowLabels.transitionCard`.
   3. The overlay is opaque: `coverComplete()`: `covering → covered`.
   4. Still inside `update()`, `takeSwap()`: `covered → revealing`.
-     It advances practice, returns the level to build, and `World` rebuilds the level via `reset()`.
-  5. `World` holds, fades out, runs `InputManager.clearState()`, then `revealComplete()`: `revealing → playing` unlocks input.
+     It advances practice, returns the level to build, and the director has `World` rebuild the level via `reset()` (that frame ends early).
+  5. `TransitionDirector` holds, restores the music, fades out, runs `InputManager.clearState()`, then `revealComplete()`: `revealing → playing` unlocks input.
 - Input is discarded (edge flags drained) for the whole sequence, because `isInputLocked()` is true outside `playing`.
 - Depth shown is `levelsCompleted + 1`.

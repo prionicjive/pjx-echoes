@@ -11,8 +11,8 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Procedural caves:** seeded maze generation (Drunkard's Walk with cellular-automata smoothing) with smooth, rounded cave walls, so any level is reproducible
 - **Progressive depths:** caves start small and grow with each depth until they reach full size (Depth 6)
 - **Dynamic lighting:** raycasted occlusion against the rounded wall contours, so you only see what your light reaches
-- **LIDAR pulse:** ping from the player to reveal and glow nearby edges
-- **Physics movement:** force/impulse-based control via mouse, touch (swipe/flick), keyboard, or gamepad
+- **LIDAR pulse:** ping from the player and the wave traces every wall it reaches, following curves continuously; revealed walls keep the colour of the first pulse that found them
+- **Physics movement:** force-based control via mouse, touch (swipe/flick), keyboard, or gamepad, tuned to feel the same at 30-144 Hz
 - **Zoom:** pinch or scroll to zoom from 0.6x to 2.0x
 - **Progression:** find a switch to open gates and unlock the exit, then descend to the next depth
 - **Practice mode:** a short 3-room tutorial sequence that teaches movement, LIDAR, switches, and Sentries
@@ -25,9 +25,21 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Installable PWA:** add it to your home screen and play offline
 - **Debug mode:** toggle with `` ` `` for stats; keys `1`-`5` toggle lights, wall rim, collision markers, player-view mode, and contour wireframe
 
+## Performance & stability
+
+- **One-pass bloom + CRT** with the bloom blur at half resolution: same look, about 20% faster frames on an iPad 7th gen
+- **Retained LIDAR glow:** revealed walls are drawn once instead of every frame, so phones stay at 60 fps no matter how many pulses you fire
+- **Fast raycasts:** a spatial grid plus off-screen light culling keep lighting and LIDAR scans cheap in full-size caves
+- **Mobile fixes:** no more stray lines during the map reveal on some Android phones; held keys and drags release cleanly on focus loss
+- **`?perf` overlay:** add `?perf` to the URL on any device for live frame timings and A/B toggles
+
+## Architecture
+
+Cave generation, session flow, raycasting, the LIDAR scan and input mapping are pure TypeScript modules with Vitest coverage and golden pins, kept apart from the PIXI/Planck/GSAP runtime. Guardrail tests check module purity, config invariants, collision tables and that the docs only name code that exists. See [CLAUDE.md](CLAUDE.md) and [docs/](docs/architecture.md).
+
 ## Getting Started
 
-**Prerequisites:** [Node.js](https://nodejs.org/) (v18 or higher recommended) and npm.
+**Prerequisites:** [Node.js](https://nodejs.org/) 22 (22.12 or newer; CI uses 22) and npm.
 
 ```sh
 git clone https://github.com/prionicjive/pjx-echoes.git
@@ -38,11 +50,10 @@ npm run dev
 
 Open http://localhost:5173. To play on another device on your network (e.g. a phone), use `npm run dev -- --host`.
 
-To build for production: `npm run build`.
+To build for production: `npm run build`. Before opening a PR, run `npm run check` (types, tests, unused-code check, build).
 
 ## Roadmap (v0.3)
 
-- Contour-aware LIDAR overhaul
 - Special cave surfaces (new tile types)
 - Active Echo Trail powers
 

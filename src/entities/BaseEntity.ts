@@ -25,6 +25,8 @@ export interface BaseEntityOptions {
     light?: Light;
     particleEffect?: ParticleEffect;
     containers: EntityContainers;
+    /** Exit group (exit, its gates and switch); written into the body's userData for contact routing. */
+    groupId?: number;
 }
 
 export interface EntityUserData {
@@ -42,9 +44,12 @@ export abstract class BaseEntity {
     public light?: Light; // Can be DynamicLight or StaticLight
     public particleEffect?: ParticleEffect;
     public containers: EntityContainers;
+    /** Exit group this entity belongs to (Exit / Gate / Switch), undefined otherwise. */
+    public readonly groupId?: number;
 
     constructor(options: BaseEntityOptions) {
         this.type = options.type;
+        this.groupId = options.groupId;
         this.id = EntityUtils.generateRandomId(this.type);
         this.sprite = options.sprite;
         this.containers = options.containers;
@@ -60,7 +65,8 @@ export abstract class BaseEntity {
             this.body.setUserData({
                 type: this.type,
                 entity: this,
-                body: this.body
+                body: this.body,
+                groupId: options.groupId
             } as EntityUserData);
         }
 

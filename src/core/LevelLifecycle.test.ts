@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LevelLifecycle, LifecycleStep } from './LevelLifecycle';
+import { LEVEL_STEP_ORDER, LevelLifecycle, LifecycleStep } from './LevelLifecycle';
 
 function recordingSteps(names: string[], log: string[]): LifecycleStep[] {
     return names.map(name => ({
@@ -82,5 +82,47 @@ describe('LevelLifecycle', () => {
         lc.attach();
         lc.detach();
         expect(lc.order()).toEqual([]);
+    });
+});
+
+// World builds its lifecycle from LEVEL_STEP_ORDER (one hook pair per name, Record-typed), so pinning the
+// constant pins the real setup / teardown order. Changing it on purpose: update this test and the
+// ordering notes on World.buildLevelLifecycle together.
+describe('LEVEL_STEP_ORDER', () => {
+    const order: readonly string[] = LEVEL_STEP_ORDER;
+    const at = (name: string) => order.indexOf(name);
+    const BOUND_SUBSYSTEMS = ['collisions', 'camera', 'masking', 'lightPipeline', 'debugOverlay'];
+
+    it('is pinned exactly', () => {
+        expect(LEVEL_STEP_ORDER).toEqual([
+            'physics', 'levelEffects', 'stage', 'level',
+            'collisions', 'camera', 'masking', 'lightPipeline', 'debugOverlay',
+            'session',
+        ]);
+    });
+
+    it('physics attaches first (detaches last) and session attaches last (detaches first)', () => {
+        expect(order[0]).toBe('physics');
+        expect(order[order.length - 1]).toBe('session');
+    });
+
+    it('physics, the levelEffects sweep and the stage all precede the level', () => {
+        for (const name of ['physics', 'levelEffects', 'stage']) expect(at(name)).toBeLessThan(at('level'));
+    });
+
+    it('every level-bound subsystem comes after the level (it receives its player) and before the session', () => {
+        for (const name of BOUND_SUBSYSTEMS) {
+            expect(at(name), name).toBeGreaterThan(at('level'));
+            expect(at(name), name).toBeLessThan(at('session'));
+        }
+    });
+
+    it('builds a valid lifecycle that reports the same order and detaches in reverse', () => {
+        const log: string[] = [];
+        const lc = new LevelLifecycle(recordingSteps([...order], log));
+        expect(lc.order()).toEqual(order);
+        lc.attach();
+        lc.detach();
+        expect(log).toEqual([...order.map(n => `+${n}`), ...[...order].reverse().map(n => `-${n}`)]);
     });
 });

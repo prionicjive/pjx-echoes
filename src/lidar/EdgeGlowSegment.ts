@@ -1,23 +1,15 @@
 import * as PIXI from 'pixi.js';
 import { LidarConfig } from '../config/LidarConfig';
 import { ColorUtils } from '../utils/ColorUtils';
-import { Point } from '../utils/types';
-
-export interface GlowPoint {
-    position: Point;   // world meters
-    color: number;     // hex color based on ray depth at this point
-}
+import type { GlowPoint } from './LidarScan';
 
 export class EdgeGlowSegment {
-    readonly points: GlowPoint[];
-    readonly triggerRadius: number;
-    readonly normal: { x: number; y: number }; // outward unit normal (toward open space)
+    /** Polyline along the wall (chords on curves), each point with its open-side normal. */
+    readonly points: readonly GlowPoint[];
     age: number = 0;
 
-    constructor(points: GlowPoint[], triggerRadius: number, normal: { x: number; y: number }) {
+    constructor(points: readonly GlowPoint[]) {
         this.points = points;
-        this.triggerRadius = triggerRadius;
-        this.normal = normal;
     }
 
     update(dt: number): void {
@@ -61,19 +53,17 @@ export class EdgeGlowSegment {
         const alpha = this.getAlpha();
         if (alpha <= 0) return;
 
-        // Shift outward by half the stroke width so the line sits on the wall
-        // face rather than inset into the tile
+        // Shift toward open space by half the stroke width so the line sits on the wall
+        // face rather than inset into the rock
         const offsetPx = LidarConfig.glowThickness * 0.5;
-        const ox = this.normal.x * offsetPx;
-        const oy = this.normal.y * offsetPx;
 
         for (let i = 0; i < this.points.length - 1; i++) {
             const a = this.points[i];
             const b = this.points[i + 1];
             const color = ColorUtils.lerp(a.color, b.color, 0.5);
 
-            gfx.moveTo(a.position.x * ppm + ox, a.position.y * ppm + oy);
-            gfx.lineTo(b.position.x * ppm + ox, b.position.y * ppm + oy);
+            gfx.moveTo(a.x * ppm + a.nx * offsetPx, a.y * ppm + a.ny * offsetPx);
+            gfx.lineTo(b.x * ppm + b.nx * offsetPx, b.y * ppm + b.ny * offsetPx);
             gfx.stroke({
                 width: LidarConfig.glowThickness,
                 color: color,

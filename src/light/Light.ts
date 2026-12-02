@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { SpriteUtils } from '../utils/SpriteUtils';
 import { Config } from '../config/Config';
 import { GraphicsUtils } from '../utils/GraphicsUtils';
-import { LightUtils } from '../utils/LightUtils';
+import { buildLightPolygon } from '../utils/LightPolygon';
 import { Point, Segment } from '../utils/types';
 import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
 import { ViewBounds, isLightInView } from './LightCulling';
@@ -200,7 +200,7 @@ export class Light {
             { minX: pos.x - r, maxX: pos.x + r, minY: pos.y - r, maxY: pos.y + r },
             this.nearby
         );
-        this.polygonCount = LightUtils.buildLightPolygon(
+        this.polygonCount = buildLightPolygon(
             pos.x, pos.y, this.nearby, count, this.options.numRays, r, this.polygon
         );
         this.isDirty = true;

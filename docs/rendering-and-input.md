@@ -1,6 +1,6 @@
 # Rendering, camera & input
 
-Bloom/CRT, camera zoom and gamepad handling.
+Bloom/CRT, camera zoom, gamepad handling and the LIDAR pipeline (contour walk, coverage).
 
 ## Bloom/CRT presets
 
@@ -12,9 +12,9 @@ Bloom/CRT, camera zoom and gamepad handling.
 - The blur is Kawase with fixed contiguous `kernels` (`[0,1,2,3]`, set in `FiltersConfig`).
   Don't use auto `blur`/`quality` kernels: gappy offsets render as blocky repeating squares around lights.
 - Skins vary bloom `threshold`/`bloomScale`/`enabled` and CRT params/`enabled`.
-- PIXI ignores a filter's `enabled` flag inside a chain (it only skips the pass when every filter is off), so `World.applyFilterPreset` rebuilds `worldContainer.filters` from the enabled filters. A skin with `crt.enabled: false` really has no CRT; no enabled filter means no filter pass.
+- PIXI ignores a filter's `enabled` flag inside a chain (it only skips the pass when every filter is off), so `PostFx.applySkin` rebuilds `worldContainer.filters` from the enabled filters. A skin with `crt.enabled: false` really has no CRT; no enabled filter means no filter pass.
 - PIXI already clips filter bounds to the viewport, so don't add `filterArea`.
-- Never lower filter `resolution` (see the `CLAUDE.md` Gotchas); the canvas itself is deliberately DPR 1 (see `performance.md`).
+- Never lower filter `resolution`: PIXI renders the whole `worldContainer.filters` chain at the *minimum* `resolution` of its filters (even disabled ones), so a lower value softens the entire world and makes it shimmer when the camera moves (`configInvariants.test.ts` enforces 1). CRT `noise` is added to every pixel including black, so it stays low (0.087) to keep darks crisp. The canvas itself is deliberately DPR 1 (see `performance.md`).
 
 ## Camera zoom
 
@@ -55,3 +55,16 @@ Bloom/CRT, camera zoom and gamepad handling.
   - `InputManager.isStickSnapBack` opens a short window (`Gamepad.SnapBack` in `MovementConfig`) after a rapid drop toward center.
   - During it, opposite-direction readings below `maxMagnitude` are zeroed; a stronger push or window expiry resumes input.
   - Its state is reset in `clearState()`.
+
+## LIDAR
+
+- **Pipeline.** `Level` builds a `LidarSurface` once (`lidar/LidarSurface`: the contour edges with their loop, neighbours and arc-length position, sharing the level's collision data). `LidarManager.fire()` creates a `LidarPulse`, whose constructor runs the pure scan once: `scanLidar()` (`lidar/LidarScan.ts`) casts 360 rays through `SpatialGrid.raycast`, keeps per-ray `hitT` / `hitEdge`, and turns the hits into **stretches**: arc-length intervals of one loop, sorted by trigger radius. The pulse's pure `LidarWavefront` then expands the radius and hands stretches to the manager as it passes them (`drainNewStretches`); when it reaches `maxRadius` every remaining stretch is due, so a trigger an ulp past the reach can't be dropped (triggers are also clamped to `maxRadius` in the scan). The pulse itself only draws the arc over the rays still open (`findOpenArcRuns()`). Scan internals, quality numbers and benchmarks: `performance.md`.
+- **Which wall a pulse reveals.** Each pair of neighbouring rays (including the last and the first) is handled on its own:
+  - *Joined:* both rays hit the same loop, and the wall between the hits faces the origin all the way (seen from the origin, its angle only moves from one ray towards the other) and does not cross the second ray before its hit. All of that wall is revealed, however many contour edges it spans. This is what lights curves continuously: arc chords are ~0.16 m, shorter than the ray spacing beyond ~9 m, so grouping hits by edge index (the old scan) left most of a curve as isolated dashes.
+  - *Not joined* (a depth jump, a ray that hit nothing, another loop, a wall that turns away): the nearer hit's wall is followed towards the other ray until it turns away (its silhouette), reaches the other ray's direction or `maxRadius`; the farther hit's wall is followed back only until the direction where the nearer wall stopped, since the rest is in its shadow.
+  - Rays that hit nothing are never bridged; a wall exactly at `maxRadius` is not tagged. A single hit is followed both ways to its silhouettes (no fixed-size dash).
+  - Known limit: a corner narrower than the 1° ray spacing that pokes between two rays that both hit the wall behind it is not seen, so that wall is drawn through its shadow (0.06% of the drawn length on the test caves).
+- **Coverage, first colour wins.** With `LidarConfig.glowDuration` 0 (shipped), `LidarManager` claims each stretch in a `LidarCoverage` (sorted, merged arc-length intervals per loop) and strokes only the parts no earlier pulse revealed, once, into retained chunks (`GlowChunkPacker`). So a stretch of wall keeps the depth colour of the first pulse that revealed it, firing again from the same place draws nothing, and the glow count is bounded by the cave's walls instead of growing with every pulse. Coverage is cleared in `LidarManager.reset()` (and rebuilt when a pulse fires on a new surface). With a positive `glowDuration` every stretch becomes its own fading glow and there is no coverage.
+- **Drawing.** `traceGlow()` turns an interval into a polyline along the loop's vertices (curves as chords, never stroked PIXI arcs; CLAUDE.md gotcha), each point coloured by its distance from the pulse origin and pushed half a stroke width toward open space along the wall normal (averaged at vertices). `EdgeGlowSegment` strokes it one sub-segment at a time.
+- **Pinned.** `LidarScan.golden.test.ts` pins the stretches of 3 caves x 3 origins (rounded to 1 µm, order within exact trigger ties ignored, so Node 22 and 25 agree); update it only for an intended change. The rays themselves still match the pre-#54 scan bit for bit (`LidarScan.test.ts`).
+- **Not done here:** the Sentry map reveal still strokes every loop on its own path (`MapRevealLayer`); it could reuse the same loops and coverage if the two should ever merge.

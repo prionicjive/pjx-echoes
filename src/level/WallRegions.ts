@@ -5,7 +5,7 @@
 // encloses an ISLAND of rock. Wall regions are: the padded map rect minus every depth-0 loop, plus each
 // odd-depth loop minus its direct children (floor pockets inside the island).
 
-import type { Pt } from '../utils/CaveContourUtils';
+import type { Point as Pt } from '../utils/types';
 
 export interface WallRegion {
     outer: Pt[];

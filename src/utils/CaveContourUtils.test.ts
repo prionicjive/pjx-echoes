@@ -3,9 +3,10 @@ import { PracticeConfig } from '../config/PracticeConfig';
 import { ContourConfig } from '../config/ContourConfig';
 import { parseAsciiRoom } from '../level/AsciiRoom';
 import { buildCave } from '../testing/caves';
-import { buildCaveContours, type ContourOptions, type PlainSegment, type Pt } from './CaveContourUtils';
-import { toPlanckSegments } from './ContourAdapters';
+import { buildCaveContours, type ContourOptions } from './CaveContourUtils';
+import type { Point, Segment } from './types';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
+import { TileKind, isSolid, type TileMap } from './TileKind';
 
 beforeAll(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -18,19 +19,19 @@ const BLOCKY: ContourOptions = { tileSize: 1, cornerRadius: 0, chordsPerQuarter:
 const SWEEP_SEEDS = Array.from({ length: 6 }, (_, i) => `sweep-${i}`);
 
 /** Parses '#' = wall, '.' = open rows into a grid. */
-const g = (...rows: string[]) => rows.map(r => [...r].map(c => (c === '#' ? 1 : 0)));
+const g = (...rows: string[]): TileMap => rows.map(r => [...r].map(c => (c === '#' ? TileKind.Wall : TileKind.Open)));
 
-const k = (p: Pt) => `${p.x.toFixed(6)},${p.y.toFixed(6)}`;
+const k = (p: Point) => `${p.x.toFixed(6)},${p.y.toFixed(6)}`;
 
-function segmentsIntersectProperly(s: PlainSegment, t: PlainSegment): boolean {
-    const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+function segmentsIntersectProperly(s: Segment, t: Segment): boolean {
+    const cross = (o: Point, a: Point, b: Point) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
     const d1 = cross(t.a, t.b, s.a), d2 = cross(t.a, t.b, s.b), d3 = cross(s.a, s.b, t.a), d4 = cross(s.a, s.b, t.b);
     const e = 1e-9;
     return ((d1 > e && d2 < -e) || (d1 < -e && d2 > e)) && ((d3 > e && d4 < -e) || (d3 < -e && d4 > e));
 }
 
 /** Core invariants every contour set must satisfy. */
-function assertInvariants(grid: number[][], opts: ContourOptions, label: string) {
+function assertInvariants(grid: TileMap, opts: ContourOptions, label: string) {
     const geo = buildCaveContours(grid, opts);
     const { edges } = geo;
 
@@ -66,7 +67,7 @@ function assertInvariants(grid: number[][], opts: ContourOptions, label: string)
     const h = grid.length, w = grid[0].length;
     const wallAt = (x: number, y: number) => {
         const tx = Math.floor(x / opts.tileSize), ty = Math.floor(y / opts.tileSize);
-        return tx < 0 || ty < 0 || tx >= w || ty >= h || grid[ty][tx] === 1;
+        return tx < 0 || ty < 0 || tx >= w || ty >= h || isSolid(grid[ty][tx]);
     };
     for (const e of edges) {
         if (e.a.x !== e.b.x && e.a.y !== e.b.y) continue; // arc chords cut across their tile; only straight spans map to the grid
@@ -80,14 +81,14 @@ function assertInvariants(grid: number[][], opts: ContourOptions, label: string)
     return geo;
 }
 
-function assertNoSelfIntersections(edges: PlainSegment[], label: string) {
+function assertNoSelfIntersections(edges: Segment[], label: string) {
     for (let i = 0; i < edges.length; i++)
         for (let j = i + 1; j < edges.length; j++)
             if (segmentsIntersectProperly(edges[i], edges[j])) throw new Error(`${label}: edges ${i} and ${j} cross`);
 }
 
 describe('hand-crafted grids', () => {
-    const cases: Record<string, number[][]> = {
+    const cases: Record<string, TileMap> = {
         'single room': g('#####', '#...#', '#...#', '#...#', '#####'),
         'pillar': g('#####', '#...#', '#.#.#', '#...#', '#####'),
         'L-bend': g('#####', '#.###', '#.###', '#...#', '#####'),
@@ -176,12 +177,51 @@ describe('hand-crafted grids', () => {
         expect(buildCaveContours(cases['pillar'], OPTS)).toEqual(buildCaveContours(cases['pillar'], OPTS));
     });
 
-    it('toPlanckSegments preserves coordinates', () => {
-        const geo = buildCaveContours(cases['dead end'], OPTS);
-        const segs = toPlanckSegments(geo.edges);
-        expect(segs).toHaveLength(geo.edges.length);
-        expect(segs[0].a.x).toBe(geo.edges[0].a.x);
-        expect(segs[0].b.y).toBe(geo.edges[0].b.y);
+    describe('edge -> piece mapping', () => {
+        /** Every edge maps back to the piece that tessellates it, and lies on that piece. */
+        function assertRoundTrip(geo: ReturnType<typeof buildCaveContours>) {
+            expect(geo.edgePiece).toHaveLength(geo.edges.length);
+            expect(geo.pieces).toHaveLength(geo.stats.lineCount + geo.stats.arcCount);
+            expect(geo.pieces).toEqual(geo.loops.flatMap(l => l.pieces));
+            let next = 0;
+            geo.pieces.forEach((p, k) => {
+                expect(geo.loops[p.loop].pieces).toContain(p);
+                expect(p.edgeStart).toBe(next); // contiguous, in piece order, tiling [0, edges.length)
+                expect(p.edgeCount).toBeGreaterThanOrEqual(1);
+                next += p.edgeCount;
+                const edges = geo.edges.slice(p.edgeStart, p.edgeStart + p.edgeCount);
+                for (let e = p.edgeStart; e < p.edgeStart + p.edgeCount; e++) expect(geo.edgePiece[e]).toBe(k);
+                expect(edges[0].a).toBe(p.a);
+                expect(edges[edges.length - 1].b).toBe(p.b);
+                if (p.kind === 'line') {
+                    expect(edges).toHaveLength(1);
+                    return;
+                }
+                const sweep = p.endAngle - p.startAngle;
+                for (const q of edges.flatMap(s => [s.a, s.b])) {
+                    expect(Math.abs(Math.hypot(q.x - p.center.x, q.y - p.center.y) - p.radius)).toBeLessThan(1e-9);
+                    let d = Math.atan2(q.y - p.center.y, q.x - p.center.x) - p.startAngle;
+                    d = Math.atan2(Math.sin(d), Math.cos(d)); // (-pi, pi]
+                    const along = d * Math.sign(sweep);
+                    expect(along).toBeGreaterThanOrEqual(-1e-9);
+                    expect(along).toBeLessThanOrEqual(Math.abs(sweep) + 1e-9);
+                }
+            });
+            expect(next).toBe(geo.edges.length);
+        }
+
+        it.each(Object.keys(cases))('round-trips on %s', name => {
+            assertRoundTrip(buildCaveContours(cases[name], OPTS));
+        });
+
+        it('round-trips with blocky corners (no arcs)', () => {
+            assertRoundTrip(buildCaveContours(cases['pillar'], { ...OPTS, cornerRadius: 0 }));
+        });
+
+        it.each([1, 3, 6])('round-trips on a Depth %i cave', depth => {
+            const { map } = buildCave(`edge-piece-${depth}`, depth);
+            assertRoundTrip(buildCaveContours(map, { tileSize: 1, ...ContourConfig }));
+        });
     });
 });
 

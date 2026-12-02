@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SpatialGrid, createLightCollisionData, gatherNearbySegments } from './SpatialGrid';
 import type { Segment } from './types';
 
-const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } }) as Segment;
+const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } });
 
 function randomSegments(n: number, size: number, maxLen: number, seed = 42): Segment[] {
     let s = seed;
@@ -31,6 +31,20 @@ describe('SpatialGrid', () => {
             const expected = bruteForce(segs, bounds);
             expect(n).toBe(expected.length);
             expect(new Set(out.slice(0, n))).toEqual(new Set(expected));
+        }
+    });
+
+    it('queryIndices returns the indices of exactly what query returns, in the same order', () => {
+        const idx: number[] = [];
+        const out: Segment[] = [];
+        for (let i = 0; i < 100; i++) {
+            const cx = (i * 41) % 100, cy = (i * 29) % 100, r = 1 + (i % 11);
+            const bounds = { minX: cx - r, maxX: cx + r, minY: cy - r, maxY: cy + r };
+            const n = grid.queryIndices(bounds, idx);
+            expect(grid.query(bounds, out)).toBe(n);
+            expect(idx.slice(0, n).map(k => segs[k])).toEqual(out.slice(0, n));
+            expect(new Set(idx.slice(0, n)).size).toBe(n);
+            expect(n).toBe(bruteForce(segs, bounds).length);
         }
     });
 

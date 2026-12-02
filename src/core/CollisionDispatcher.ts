@@ -3,34 +3,95 @@ import * as PIXI from 'pixi.js';
 import { AudioManager } from '../audio/AudioManager.ts';
 import { Config } from '../config/Config.ts';
 import { BaseEntity, EntityUserData } from '../entities/BaseEntity.ts';
-import { EntityType, BodyType } from '../entities/types.ts';
 import { Player } from '../entities/Player.ts';
 import { Level } from '../level/Level.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
+import { buildContactTable, routeContact, type ContactHandlerName } from './ContactRouting.ts';
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
+export interface CollisionDispatcherOptions {
+    /** Debug edge-impact markers. */
+    preEntitiesContainer: PIXI.Container;
+    /** Pickup bursts. */
+    postEntitiesContainer: PIXI.Container;
+    /** Player touched an exit; World decides (via GameFlow) whether it counts. */
+    onExitReached(): void;
+    /** A Sentry was picked up for the first time. */
+    onSentryCollected(): void;
+    /** An Anti was picked up. */
+    onAntiCollected(): void;
+}
+
+/** Receives the two bodies' userData in the rule's declared order (see CONTACT_RULES). */
+type ContactHandler = (first: EntityUserData, second: EntityUserData, contact: planck.Contact) => void;
+
+/**
+ * Routes Planck begin-contacts through the pure `routeContact()` table (`ContactRouting.CONTACT_RULES`)
+ * to one handler per body-type pair.
+ */
 export class CollisionDispatcher implements LevelBound<Level, Player> {
     private player: Player | null = null;
     private level: Level | null = null;
 
-    private readonly preEntitiesContainer: PIXI.Container;
-    private readonly postEntitiesContainer: PIXI.Container;
-    private readonly onExitReached: () => void;
-    private readonly onSentryCollected: () => void;
-    private readonly onAntiCollected: () => void;
+    private readonly options: CollisionDispatcherOptions;
+    private readonly table = buildContactTable();
 
-    constructor(
-        preEntitiesContainer: PIXI.Container,
-        onExitReached: () => void,
-        postEntitiesContainer: PIXI.Container,
-        onSentryCollected: () => void = () => {},
-        onAntiCollected: () => void = () => {}
-    ) {
-        this.preEntitiesContainer = preEntitiesContainer;
-        this.postEntitiesContainer = postEntitiesContainer;
-        this.onAntiCollected = onAntiCollected;
-        this.onExitReached = onExitReached;
-        this.onSentryCollected = onSentryCollected;
+    /** One handler per rule target; a missing one fails tsc. */
+    private readonly handlers: { readonly [K in ContactHandlerName]: ContactHandler } = {
+        exitReached: () => {
+            // World decides (via GameFlow) whether this contact counts; repeats are ignored there
+            this.options.onExitReached();
+        },
+        playerHitWall: (_player, _wall, contact) => {
+            this.playBump(contact);
+            if (Config.Debug.showCollisionMarkers) {
+                this.spawnEdgeImpactParticles(contact);
+            }
+        },
+        sentryHitWall: (_sentry, _wall, contact) => {
+            if (Config.Debug.showCollisionMarkers) {
+                this.spawnEdgeImpactParticles(contact);
+            }
+        },
+        sentryPickup: (_player, sentry, contact) => {
+            if (sentry.entity) {
+                // Dedupe: a repeat contact before removal must not count the same sentry twice
+                const firstPickup = this.level!.hasSentry(sentry.entity);
+                AudioManager.instance.playSfx('sentry');
+                this.player!.onPickup(sentry.type);
+                this.level!.gentlyDestroyEntity(sentry.entity);
+                if (firstPickup) this.options.onSentryCollected();
+            }
+            // Disable contact to prevent sentry from physically reacting with the player
+            contact.setEnabled(false);
+        },
+        torchPickup: (_player, torch) => {
+            if (torch.entity) {
+                AudioManager.instance.playSfx('torch');
+                this.player!.onPickup(torch.type);
+                this.playPickupBurst('TorchBurst', torch.entity);
+                this.level!.gentlyDestroyEntity(torch.entity);
+            }
+        },
+        antiPickup: (_player, anti) => {
+            if (anti.entity) {
+                AudioManager.instance.playSfx('anti');
+                this.player!.onPickup(anti.type);
+                this.playPickupBurst('AntiBurst', anti.entity);
+                this.options.onAntiCollected();
+                this.level!.gentlyDestroyEntity(anti.entity);
+            }
+        },
+        switchPressed: (_player, switchData) => {
+            if (switchData.entity && switchData.groupId !== undefined && switchData.groupId >= 0) {
+                // The group leaves the level synchronously, so a duplicate contact plays nothing
+                if (this.level!.onSwitchPressed(switchData.groupId)) AudioManager.instance.playSfx('switch');
+            }
+        },
+    };
+
+    constructor(options: CollisionDispatcherOptions) {
+        this.options = options;
     }
 
     attach({ level, player }: LevelSession<Level, Player>): void {
@@ -43,87 +104,17 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         this.level = null;
     }
 
-    /**
-     * Handles collision events from Planck.js, such as the player reaching an exit tile
-     * or interacting with walls.
-     */
+    /** Planck begin-contact: looks the body-type pair up in the routing table and runs its handler. */
     handleContact(contact: planck.Contact): void {
-        const aData: EntityUserData = contact.getFixtureA().getBody().getUserData() as EntityUserData;
-        const bData: EntityUserData = contact.getFixtureB().getBody().getUserData() as EntityUserData;
+        const aData = contact.getFixtureA().getBody().getUserData() as EntityUserData | null;
+        const bData = contact.getFixtureB().getBody().getUserData() as EntityUserData | null;
+        if (!aData || !bData) return;
 
-        if (
-            (aData.type === EntityType.Player && bData.type === EntityType.Exit) ||
-            (aData.type === EntityType.Exit && bData.type === EntityType.Player)
-        ) {
-            // World decides (via GameFlow) whether this contact counts; repeats are ignored there
-            this.onExitReached();
-        } else if (
-            (aData.type === EntityType.Player && bData.type === BodyType.Edges) ||
-            (aData.type === BodyType.Edges && bData.type === EntityType.Player)
-        ) {
-            this.playBump(contact);
-            if (Config.Debug.showCollisionMarkers) {
-                this.spawnEdgeImpactParticles(contact);
-            }
-        } else if (
-            (aData.type === EntityType.Sentry && bData.type === BodyType.Edges) ||
-            (aData.type === BodyType.Edges && bData.type === EntityType.Sentry)
-        ) {
-            if (Config.Debug.showCollisionMarkers) {
-                this.spawnEdgeImpactParticles(contact);
-            }
-        } else if (
-            (aData.type === EntityType.Player && bData.type === EntityType.Sentry) ||
-            (aData.type === EntityType.Sentry && bData.type === EntityType.Player)
-        ) {
-            const sentryData: EntityUserData = aData?.type === EntityType.Sentry ? aData : bData;
-            if (sentryData.entity) {
-                // Dedupe: a repeat contact before removal must not count the same sentry twice
-                const firstPickup = this.level!.hasSentry(sentryData.entity);
-                AudioManager.instance.playSfx('sentry');
-                this.player!.onPickup(sentryData.type);
-                this.level!.gentlyDestroyEntity(sentryData.entity);
-                if (firstPickup) this.onSentryCollected();
-            }
-            // Disable contact to prevent sentry from physically reacting with the player
-            contact.setEnabled(false);
-        } else if (
-            (aData.type === EntityType.Player && bData.type === EntityType.Torch) ||
-            (aData.type === EntityType.Torch && bData.type === EntityType.Player)
-        ) {
-            const torchEntity: EntityUserData = aData?.type === EntityType.Torch ? aData : bData;
-            if (torchEntity.entity) {
-                AudioManager.instance.playSfx('torch');
-                this.player!.onPickup(torchEntity.type);
-                this.playPickupBurst('TorchBurst', torchEntity.entity);
-                this.level!.gentlyDestroyEntity(torchEntity.entity);
-            }
-        } else if (
-            (aData.type === EntityType.Sentry && bData.type === EntityType.Sentry)
-        ) {
-            // TODO Handle a sentry hitting another sentry
-        } else if (
-            (aData.type === EntityType.Player && bData.type === EntityType.Anti) ||
-            (aData.type === EntityType.Anti && bData.type === EntityType.Player)
-        ) {
-            const antiEntity: EntityUserData = aData?.type === EntityType.Anti ? aData : bData;
-            if (antiEntity.entity) {
-                AudioManager.instance.playSfx('anti');
-                this.player!.onPickup(antiEntity.type);
-                this.playPickupBurst('AntiBurst', antiEntity.entity);
-                this.onAntiCollected();
-                this.level!.gentlyDestroyEntity(antiEntity.entity);
-            }
-        } else if (
-            (aData.type === EntityType.Player && bData.type === EntityType.Switch) ||
-            (aData.type === EntityType.Switch && bData.type === EntityType.Player)
-        ) {
-            const switchEntity: EntityUserData = aData?.type === EntityType.Switch ? aData : bData;
-            if (switchEntity.entity && switchEntity.groupId !== undefined && switchEntity.groupId >= 0) {
-                AudioManager.instance.playSfx('switch');
-                this.level!.onSwitchPressed(switchEntity.groupId);
-            }
-        }
+        const route = routeContact(this.table, aData.type, bData.type);
+        if (!route || route.handler === 'ignore') return;
+
+        if (route.swapped) this.handlers[route.handler](bData, aData, contact);
+        else this.handlers[route.handler](aData, bData, contact);
     }
 
     /** One-shot burst centered on the pickup's physics body (still alive here; destruction is deferred). */
@@ -131,7 +122,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         const pos = entity.body?.getPosition();
         if (!pos) return;
         ParticleEffectManager.instance.playBurst(
-            this.postEntitiesContainer,
+            this.options.postEntitiesContainer,
             type,
             { x: pos.x * Config.PixelsPerMeter, y: pos.y * Config.PixelsPerMeter }
         );
@@ -163,7 +154,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         for (let i = 0; i < manifold.pointCount; i++) {
             const point = worldManifold.points[i];
             ParticleEffectManager.instance.playEffect(
-                this.preEntitiesContainer,
+                this.options.preEntitiesContainer,
                 "EdgeImpact",
                 {
                     x: point.x * Config.PixelsPerMeter,

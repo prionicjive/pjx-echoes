@@ -1,5 +1,6 @@
 import { UPDATE_PRIORITY } from 'pixi.js';
 import type * as PIXI from 'pixi.js';
+import { FiltersConfig } from '../config/FiltersConfig.ts';
 import { RollingStats } from './rollingStats';
 
 /**
@@ -15,7 +16,7 @@ import { RollingStats } from './rollingStats';
  * records the time since the previous lap. Percentiles are computed only by the 4 Hz refresh. The panel is
  * plain DOM (never `PIXI.Text`, which would re-rasterize and skew WebGL timings).
  *
- * This module has no top-level `window`/`document` access: `Level` and `LevelUtils` import it and plain-Node
+ * This module has no top-level `window`/`document` access: `Level` and `LevelFactory` import it and plain-Node
  * tests import those.
  */
 
@@ -29,7 +30,7 @@ const STAGE_COUNT = 15;
 /** Level-build buckets (`markBuild`). Map generation and entity placement share the first one. */
 export const BuildPhase = { Map: 0, Contours: 1, Physics: 2, Visuals: 3 } as const;
 
-/** Low-rate counters World reads off the live game objects when the overlay refreshes (4 Hz). */
+/** Low-rate counters `sampleWorldPerf` (core/WorldPerfProbe) reads off the live game objects when the overlay refreshes (4 Hz). */
 export interface PerfSample {
     lightsTotal: number;
     lightsCulled: number;
@@ -49,7 +50,7 @@ export interface PerfSample {
     debugTextOn: boolean;
 }
 
-/** What a toggle changed, so World can re-apply just that part. */
+/** What a toggle changed, so World can re-apply just that part ('filters' -> PostFx, the rest -> StageLayers). */
 export type PerfToggle = 'filters' | 'lights' | 'lightmap' | 'layers';
 
 const LIGHTMAP_SCALES = [1, 0.75, 0.5];
@@ -102,15 +103,15 @@ export class PerfOverlay {
         return PerfOverlay.current;
     }
 
-    // A/B toggles, read by World. All on / 1x is the unmodified game.
+    // A/B toggles, read by StageLayers / PostFx / World. All on / 1x is the unmodified game.
     bloomOn = true;
     crtOn = true;
     lightsOn = true;
     lightmapScale = 1;
     /** Which layer is hidden for the GPU-cost probe ('all' = nothing hidden). `lightmap` is only the composite sprite; `entities` includes particles. */
     hiddenLayer: PerfLayer = 'all';
-    /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. World sets the initial value from FiltersConfig. */
-    bloomHalf = true;
+    /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. Starts at the shipped config, so the button label is right from the first draw. */
+    bloomHalf: boolean = FiltersConfig.bloom.halfRes;
 
     private readonly stats: RollingStats[];
     private lastFrameStart = 0;
@@ -205,7 +206,7 @@ export class PerfOverlay {
         this.drawCalls = 0;
     }
 
-    // ---- level build / reset (World, LevelUtils, Level) ------------------------------------------------
+    // ---- level build / reset (World, LevelFactory, Level) ---------------------------------------------
 
     beginBuild(): void {
         this.building = true;

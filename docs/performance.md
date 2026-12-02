@@ -9,21 +9,34 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 - The canvas therefore renders at devicePixelRatio 1 on every device, by design.
 - Do not "fix" this by adding `resolution: devicePixelRatio` or `autoDensity: true`.
   It is a deliberate choice: higher density scales the fill cost of the lightmap and the bloom/CRT filter chain, and changes the tuned look.
-- Related rule: never lower `resolution` on a world filter (see `CLAUDE.md` Gotchas).
+- Related rule: never lower `resolution` on a world filter (why: the Bloom/CRT section of `rendering-and-input.md`). `configInvariants.test.ts` enforces both rules.
 - The particle previewer (`particleEffectPreviewer/`) uses the same init.
 
 ## Raycast pipeline internals
 
-- Lights and LIDAR take a `LightCollisionData` (`{ segments, grid }`) from `Level.getLightCollision()` / `LevelContext`, never a bare `Segment[]`.
+- Lights take a `LightCollisionData` (`{ segments, grid }`) from `Level.getLightCollision()` / `LevelContext`, never a bare `Segment[]`. The LIDAR takes a `LidarSurface` (`lidar/LidarSurface`), which wraps that same collision data with the loop topology (`Level` builds it once).
+- `Segment` is plain `{ a: Point; b: Point }` (no Planck). `Level` hands `contours.edges` to `createLightCollisionData` as-is (no copy), so segments share point objects with the contour pieces: read-only.
 - `utils/SpatialGrid` is a pure uniform grid:
-  - 4 m cells, CSR layout, `Int32Array` stamp dedup, exact-AABB result.
+  - 4 m cells, CSR layout, endpoints packed in a `Float64Array`, `Int32Array` stamp dedup, exact-AABB result.
   - No per-query allocation; built once per level.
+  - `queryIndices(bounds, out: number[])` writes segment indices; `query(bounds, out: Segment[])` maps those to segments (same set and order).
+  - `raycast(ox, oy, dx, dy, maxT, out?)` returns the closest hit `{ t, index }` or null. Unit direction, the same hit test as `CollisionUtils.raySegmentT` (inlined, ~1.9x faster than calling it; `t` is bit-identical), `t <= maxT`, exact ties go to the lowest index. Pass `out` for allocation-free loops.
+  - It walks cells along the ray (DDA, boundaries recomputed from the origin) and stops once the best hit is closer than the next cell boundary by more than `RAY_EPS`. Where the ray crosses a cell corner it also scans both side cells: walls sit exactly on cell boundaries and a corner point belongs to the higher-index cell, which a plain DDA can skip. Origins outside the grid are clipped in.
+  - Parity: `SpatialGrid.raycast.test.ts` fires 10,000 seeded rays per cave (Depths 1, 3, 6, plus other cell sizes and blocky geometry) against `bruteForceRaycast` and requires the same index and `t`.
 - `gatherNearbySegments(data, bounds, scratchArray)` fills a per-light scratch array and returns the count.
   `grid: null` falls back to a linear filter (used for benchmarking).
-- `LightUtils.buildLightPolygon(ox, oy, segs, count, numRays, radius, out: Float32Array)`:
-  - Writes a radial vertex fan `[x0,y0,x1,y1,...]` (ascending fixed angles, cached cos/sin table) into the light's own buffer.
+- `buildLightPolygon(ox, oy, segs, count, numRays, radius, out: Float32Array)` (pure `utils/LightPolygon`; the PIXI side stays in `LightUtils`):
+  - Writes a radial vertex fan `[x0,y0,x1,y1,...]` (ascending fixed angles, `getRayDirections` cos/sin table) into the light's own buffer.
   - Read it with `light.getPolygon()` -> `{ buffer, count }`; never keep it across frames.
-  - Its inner ray/segment test is an inlined copy of `CollisionUtils.raySegmentT` (calling it was ~1.7x slower; parity is tested).
+  - Its inner ray/segment test is an inlined variant of `CollisionUtils.raySegmentT` (calling it was ~1.7x slower). Not bit-identical: it multiplies by `1/cross`; tests check it against `findClosestIntersection` to 1e-4.
+  - A hit exactly at the radius doesn't count (`t < closest`), unlike `raycast` (`t <= maxT`). Don't unify them; that moves shadow edges.
+- LIDAR scan (pure `lidar/LidarScan`, `scanLidar()`, once per pulse):
+  - One `SpatialGrid.raycast` per ray (360 rays to 25 m, `getRayDirections` table, one reused hit object). A hit counts only when `t < maxRadius`: the original scan ignored a wall exactly at reach, and `raycast` alone would accept it.
+  - Hits are stored per ray (`hitT`, `hitEdge`). Each neighbouring ray pair then walks the contour loop between its hits (at most 256 edges per walk; which walls are joined: the LIDAR section in rendering-and-input.md), so the result is a list of arc-length stretches per loop, not per-edge glows.
+  - Exact ties: `raycast` keeps the lowest edge index, the original linear scan kept the first edge in grid-query cell order. They can only disagree for a ray passing exactly through a joint (both edges at a bit-identical `t`, same hit point). The ray parity test (`LidarScan.test.ts`, against the frozen original in `src/testing/lidarReference.ts`) covers 42 origins (spawn + every Sentry of Depths 1, 3, 6): 0 ties, `hitT` bit-identical, arc runs equal. `LidarScan.golden.test.ts` pins the stretches on 3 caves x 3 origins, rounded to 1 µm and hashed in sorted order: a few-ulp Math.hypot difference between Node versions reorders stretches with exactly equal triggers (symmetric walls around a tile-centre origin), which a raw or order-sensitive hash would flag.
+  - Quality checks on the same 42 origins (`LidarScan.test.ts`): the stretches cover 99.5% to 100% of the wall a 16x denser scan hits (the old same-edge glows: 69% to 93%), and 0.06% of the drawn length is hidden from the origin (old: 1.2%). The hidden part is walls behind a corner narrower than the 1° ray spacing, which neither neighbouring ray sees.
+  - Retained glow count is bounded by the cave: `LidarCoverage` only hands out wall that no earlier pulse revealed. Depth 6, 21 origins fired 3 times: 7,185 sub-segments after the first round and no more after that; the old scan added about 285 per pulse indefinitely (17,928 after 63 pulses).
+  - `LidarPulse` keeps only timing and the arc: no per-frame arrays (`findOpenArcRuns()` writes into a per-pulse `Int32Array`; arc vertices come from the same cos/sin table).
 - **Culling:**
   - `LightManager.update(view)` passes the visible world rect in meters (`viewBoundsFromPixels`, viewport / zoom, so it holds at 0.6x-2.0x).
   - `DynamicLight.update` skips the raycast when its current-radius circle (+1 m) misses the view (`light.culled`; the debug line shows the count).
@@ -47,14 +60,28 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 | Rounded + grid + culling, 2.0x zoom | 0.32 |
 
 - With culling, 6-9 of the 21 lights raycast per frame.
+- Plain `Segment` objects (2026-12, interleaved A/B, five rounds, machine in a slower power state than the table above): every row 10-20% faster than the old Planck `Vec2` copies, e.g. rounded + grid 1.43 -> 1.18 ms, culled @1.0x 0.33 -> 0.27 ms.
+- Single closest-hit rays, same file (`rays/ms` test), Depth 6, 21 origins x 360 rays:
+
+| Ray length | gather + linear `raySegmentT` | `SpatialGrid.raycast` |
+|---|---|---|
+| 25 m (LIDAR) | ~28 rays/ms | ~2,000 rays/ms |
+| 3 m (feeler) | ~2,050 rays/ms | ~4,500 rays/ms |
 - Takeaways:
   - The 4.4x segment growth is what costs time.
   - The grid trims the nearby-segment search (~30%).
   - Culling is the biggest win.
 - The earlier conclusion "a spatial index is not worth it" applied to blocky caves (~1.2k segments) and no longer holds.
-- LIDAR on rounded edges:
-  - ~4.6 ms per pulse construction (vs ~1.1 ms blocky), 43 glow groups vs 9.
-  - A one-off cost on the fire frame; watch it on slow tablets.
+- LIDAR pulse scan, same file (`ms per LIDAR pulse scan` test): Depth 6, 21 origins, best of 5 interleaved rounds, two runs (2026-12-01), plus the contour walk (2026-12-02, one run):
+
+| Scan | ms / pulse |
+|---|---|
+| Original (gather ±25 m + linear `raySegmentT`, string-keyed grouping) | 5.1 / 11.3 |
+| `scanLidar()` (`SpatialGrid.raycast`, edge-index grouping; #54) | 0.16 / 0.24 |
+| `scanLidar()` (`SpatialGrid.raycast`, contour walk, ~340 stretches) | 0.13 |
+
+- That is 32x to 46x. The original's absolute time swings with the machine's power state (the earlier note said ~4.6 ms per pulse on rounded edges, ~1.1 ms blocky; the rays/ms rows above matched in both runs), so read the ratio.
+- Tracing and stroking the stretches happens as the wavefront reaches them (a few per frame), not on the fire frame. None of this is measured on a tablet yet.
 - Sentry map reveal strokes the full contour tessellation (~5.8k segments at Depth 6) once.
   Not benchmarked on a tablet; check there if a hitch shows.
 
@@ -82,7 +109,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - PIXI `textures` / `gfxCtx` / `spriteCache`: private PIXI fields, `n/a` if renamed.
   - `lights` / `effects`: must be 0.
   - `pooled` bursts: grow to their caps by design.
-- It warns when a metric rises across 5 resets in a row; `window.__echoesLeak()` prints a snapshot.
+- It warns when a metric rises across 5 resets in a row; `window.__echoesLeak()` prints a snapshot. `spriteCache` is only judged once `pooled` has levelled off over the same window (each pooled burst keeps its particle sprites in PIXI's sprite cache), so pool warm-up no longer trips it.
 - Built only behind `import.meta.env.DEV`, so it is absent from production bundles.
 
 ## Perf overlay (`?perf`)
@@ -99,12 +126,13 @@ Measurement only: it changes nothing about how the game runs. Open `/?perf` on a
 - **Jank line.** Share of frames in the window over 17.5, 25 and 34 ms (`RollingStats.fractionAbove`). On a 60 Hz display a frame takes one refresh (16.7 ms) or two (33 ms), so a frame time near 20 ms flips between smooth and choppy; p50 and p95 hide that, the share over 25 ms shows it (aim for under about 5%).
 - **Counters.** Lights drawn / culled / total, LIDAR glow segments and points, particle sprites alive vs preallocated, active and pooled effects, entity count.
 - **Level build.** Last build total and its buckets (`map+place`, `contours`, `physics`, `visuals`), plus the last full detach + attach (`reset`). Windows are cleared after each build, so percentiles describe the new cave.
+  - Placement (the `place` half of `map+place`) works on a pool parsed once from `openSpaces` (`LevelBlueprint`), not on the `"x,y"` strings. On a desktop Mac (Node, 40 seeds) Depth 6 placement went from 6.7 ms median / 12.4 ms max to 2.7 / 3.6 ms, with RNG draws and every tile choice unchanged (`Placement.golden.test.ts` pins the fallback paths).
 - **A/B toggles.**
   - `Bloom` / `CRT`: switch that half of the merged `BloomCrtFilter` off (bloom off skips its extract and blur passes); skin cycling cannot undo them. With both off the whole filter pass is skipped. Filter `resolution` stays 1.
   - `Lights`: skips the light update and lightmap render entirely and hides the lightmap sprite.
   - `Bloom half` / `Bloom full`: the bloom blur at half resolution (shipped, `FiltersConfig.bloom.halfRes`) against full resolution, for same-session A/B on a device.
   - `Layer: all` / `Layer: -lightmap` / `-walls` / `-entities` / `-lidar`: hides one layer at a time (`entities` includes particles) to see where the GPU time goes; each tap moves to the next layer.
-  - `Lightmap 1.00x -> 0.75x -> 0.50x`: the lightmap `RenderTexture` is recreated at that fraction of the viewport (via `World.onResize`'s own path, so window resizes keep it) and `LightRenderPipeline.setLightmapScale()` draws the lights at zoom * scale; the sprite stays viewport-sized and is upscaled. At 1.00x nothing differs from normal play.
+  - `Lightmap 1.00x -> 0.75x -> 0.50x`: the lightmap `RenderTexture` is recreated at that fraction of the viewport (via the same `StageLayers.recreateLightmap()` path as a window resize, so resizes keep it; the toggle itself applies immediately) and `LightRenderPipeline.setLightmapScale()` draws the lights at zoom * scale; the sprite stays viewport-sized and is upscaled. At 1.00x nothing differs from normal play.
 - **Recording a baseline.** Use Depth 6, debug text off, and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
 - The always-on clock reads inside `LightRenderPipeline` and `MaskingSystem` (raycast, lightmap render, mask time) predate the overlay and are reused, not duplicated.
 
@@ -257,8 +285,8 @@ What this says:
 
 ### Known issues found while measuring
 
-- **Filter `enabled` (fixed).** PIXI applies every filter in a chain regardless of `enabled` and only skips the pass when all are off, so until the fix the Bloom-only / CRT-only toggles did nothing and skins with `crt.enabled: false` still rendered CRT. `World.applyFilterPreset` now builds the chain from the enabled filters, and Ember and High-Bloom Solar explicitly enable the default CRT in `SkinsConfig` so their look is unchanged. The phone's Bloom / CRT deltas were re-measured after the fix (table above).
+- **Filter `enabled` (fixed).** PIXI applies every filter in a chain regardless of `enabled` and only skips the pass when all are off, so until the fix the Bloom-only / CRT-only toggles did nothing and skins with `crt.enabled: false` still rendered CRT. `PostFx.applySkin` (originally in World) now builds the chain from the enabled filters, and Ember and High-Bloom Solar explicitly enable the default CRT in `SkinsConfig` so their look is unchanged. The phone's Bloom / CRT deltas were re-measured after the fix (table above).
 - **Map-reveal artifacts on phones (fixed).** Lines fanned out from the world origin (top-left of a small room) during the Sentry map reveal on one Android phone, never on desktop or iPad. Root cause: stroking a PIXI arc path puts NaN vertices into the stroke geometry (measured 264 in practice room 3, about 14,400 at Depth 6). Desktop and iPad GPUs drop those triangles; that phone's GPU drew them. `traceContourLoops` now emits arcs as chords (8 per quarter), so the stroke geometry has zero non-finite values. Confirmed on the phone: gone.
-- **Leak-check false positive during warm-up.** The drift warning fired once at reset 5 while the particle pools were still filling. It could ignore `spriteCache` while `pooled` is still rising.
+- **Leak-check false positive during warm-up (fixed).** The drift warning fired at reset 5 (and 6) while the particle pools were still filling. `findDriftingMetrics` now takes a `drivenBy` map, and `LeakCheck` skips `spriteCache` while `pooled` rose over the same window.
 - **iPad baseline is partial.** Fresh Depth 6, Depth 1 with glows, the Bloom / CRT / Lights toggles, the layer and blur probes and the half-resolution bloom A/B are recorded (above). Still missing: a reveal reading with live timings.
 - **Floor device is an iPad 7th generation** (A10 Fusion, iPadOS WebKit, 810x954 canvas at DPR 1, about 0.77 Mpx, 2.3 times the phone's pixel count). The goal there is smooth and consistent rather than a locked 60 fps, with as much visual fidelity as possible: no blurry compromises such as a 0.5x lightmap unless nothing else works. The earlier Galaxy A9+ assumption is superseded; the phone is a best case for CPU and a poor proxy for GPU load (see the resolution caveat above).

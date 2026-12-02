@@ -15,7 +15,7 @@ Depth scaling, Sentry map reveal and game-feel juice.
   - Every depth ≥ `fullSizeDepth` is identical, so deep runs never grow past the caps.
   - Spawn/exit/switch distances keep Standard's ratios to the cave size.
 - It returns `{ options, sentryTarget, summary }`.
-  - `LevelUtils.createProcGenLevel` takes the resolved `ProcGenLevelOptions` (no tuning numbers in it).
+  - `LevelBlueprint.buildProcGenBlueprint` takes the resolved `ProcGenLevelOptions` (no tuning numbers in it).
   - The optional `torchCount`/`antiCount`/`sentryCount` replace the density `*Chance` fields.
 - **Light budget:** player + 2 per exit group + torches + antis + sentries ≤ `maxTotalLights`.
   Sentries (dynamic lights) are trimmed first.
@@ -33,9 +33,9 @@ Depth scaling, Sentry map reveal and game-feel juice.
 - The per-cave count lives in `GameFlow`, never persisted:
   - `beginCave(target)` resets it when a level attaches (lifecycle `session` step); `endCave()` clears it on detach.
   - `CollisionDispatcher`'s `onSentryCollected` fires only for first-time pickups (deduped via `Level.hasSentry`).
-  - `World` calls `flow.recordSentryPickup()`, which returns `'ignored'`, `'counted'` or `'completed'` (once per cave).
+  - `SentryReward.onPickup` calls `flow.recordSentryPickup()`, which returns `'ignored'`, `'counted'` or `'completed'` (once per cave).
   - It ignores pickups outside normal play (`acceptsGameplayEvents()`), with no target, or past the target.
-- `World` exposes `onSentryProgress(cb)` / `getSentryProgress()`.
+- `World` exposes `onSentryProgress(cb)` (an `Emitter` subscription with a `{ collected, target }` payload; returns an unsubscribe) / `getSentryProgress()`, both backed by `SentryReward`.
   `Game` forwards progress to `HudOverlay.setSentryProgress` (pips under `DEPTH N`; `debugTextOffsetY` is 84 to clear them).
 - On `'completed'`, `MapRevealLayer.reveal` strokes the cave once with `traceContourLoops(level.getContourLoops(), …)`.
   - The input is the rounded contour tessellation: about 5x the old blocky segment count, ~5.8k segments at Depth 6.

@@ -14,7 +14,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 
 ## Raycast pipeline internals
 
-- Lights and LIDAR take a `LightCollisionData` (`{ segments, grid }`) from `Level.getLightCollision()` / `LevelContext`, never a bare `Segment[]`.
+- Lights take a `LightCollisionData` (`{ segments, grid }`) from `Level.getLightCollision()` / `LevelContext`, never a bare `Segment[]`. The LIDAR takes a `LidarSurface` (`lidar/LidarSurface`), which wraps that same collision data with the loop topology (`Level` builds it once).
 - `Segment` is plain `{ a: Point; b: Point }` (no Planck). `Level` hands `contours.edges` to `createLightCollisionData` as-is (no copy), so segments share point objects with the contour pieces: read-only.
 - `utils/SpatialGrid` is a pure uniform grid:
   - 4 m cells, CSR layout, endpoints packed in a `Float64Array`, `Int32Array` stamp dedup, exact-AABB result.
@@ -32,8 +32,10 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - A hit exactly at the radius doesn't count (`t < closest`), unlike `raycast` (`t <= maxT`). Don't unify them; that moves shadow edges.
 - LIDAR scan (pure `lidar/LidarScan`, `scanLidar()`, once per pulse):
   - One `SpatialGrid.raycast` per ray (360 rays to 25 m, `getRayDirections` table, one reused hit object). A hit counts only when `t < maxRadius`: the original scan ignored a wall exactly at reach, and `raycast` alone would accept it.
-  - Consecutive hits are grouped by edge index (an `Int32Array` per ray), not by float-coordinate string keys. The per-ray `hitT` / `hitEdge` arrays are also what the arc and the planned contour overhaul read.
-  - Exact ties: `raycast` keeps the lowest edge index, the original linear scan kept the first edge in grid-query cell order. They can only disagree for a ray passing exactly through a joint (both edges at a bit-identical `t`, same hit point). The parity test (`LidarScan.test.ts`, against the frozen original in `src/testing/lidarReference.ts`) covers 42 origins (spawn + every Sentry of Depths 1, 3, 6): 0 ties, `hitT` bit-identical, glows deep-equal. `LidarScan.golden.test.ts` pins 3 caves x 3 origins (counts, trigger range, raw-bit hashes).
+  - Hits are stored per ray (`hitT`, `hitEdge`). Each neighbouring ray pair then walks the contour loop between its hits (at most 256 edges, see the LIDAR section in rendering-and-input.md), so the result is a list of arc-length stretches per loop, not per-edge glows.
+  - Exact ties: `raycast` keeps the lowest edge index, the original linear scan kept the first edge in grid-query cell order. They can only disagree for a ray passing exactly through a joint (both edges at a bit-identical `t`, same hit point). The ray parity test (`LidarScan.test.ts`, against the frozen original in `src/testing/lidarReference.ts`) covers 42 origins (spawn + every Sentry of Depths 1, 3, 6): 0 ties, `hitT` bit-identical, arc runs equal. `LidarScan.golden.test.ts` pins the stretches on 3 caves x 3 origins, with floats rounded to 1e-9 so Node versions can't disagree by an ulp.
+  - Quality checks on the same 42 origins (`LidarScan.test.ts`): the stretches cover 99.5% to 100% of the wall a 16x denser scan hits (the old same-edge glows: 69% to 93%), and 0.06% of the drawn length is hidden from the origin (old: 1.2%). The hidden part is walls behind a corner narrower than the 1° ray spacing, which neither neighbouring ray sees.
+  - Retained glow count is bounded by the cave: `LidarCoverage` only hands out wall that no earlier pulse revealed. Depth 6, 21 origins fired 3 times: 7,185 sub-segments after the first round and no more after that; the old scan added about 285 per pulse indefinitely (17,928 after 63 pulses).
   - `LidarPulse` keeps only timing and the arc: no per-frame arrays (`findOpenArcRuns()` writes into a per-pulse `Int32Array`; arc vertices come from the same cos/sin table).
 - **Culling:**
   - `LightManager.update(view)` passes the visible world rect in meters (`viewBoundsFromPixels`, viewport / zoom, so it holds at 0.6x-2.0x).
@@ -70,15 +72,16 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - The grid trims the nearby-segment search (~30%).
   - Culling is the biggest win.
 - The earlier conclusion "a spatial index is not worth it" applied to blocky caves (~1.2k segments) and no longer holds.
-- LIDAR pulse scan, same file (`ms per LIDAR pulse scan` test): Depth 6, 21 origins, about 285 glows per pulse, best of 5 interleaved rounds, two runs (2026-12-01):
+- LIDAR pulse scan, same file (`ms per LIDAR pulse scan` test): Depth 6, 21 origins, best of 5 interleaved rounds, two runs (2026-12-01), plus the contour walk (2026-12-02, one run):
 
 | Scan | ms / pulse |
 |---|---|
 | Original (gather ±25 m + linear `raySegmentT`, string-keyed grouping) | 5.1 / 11.3 |
-| `scanLidar()` (`SpatialGrid.raycast`, edge-index grouping) | 0.16 / 0.24 |
+| `scanLidar()` (`SpatialGrid.raycast`, edge-index grouping; #54) | 0.16 / 0.24 |
+| `scanLidar()` (`SpatialGrid.raycast`, contour walk, ~340 stretches) | 0.13 |
 
 - That is 32x to 46x. The original's absolute time swings with the machine's power state (the earlier note said ~4.6 ms per pulse on rounded edges, ~1.1 ms blocky; the rays/ms rows above matched in both runs), so read the ratio.
-- What is left on the fire frame besides the scan (creating the pulse's ~285 glow objects) was not timed separately, and nothing here is measured on a tablet yet.
+- Tracing and stroking the stretches happens as the wavefront reaches them (a few per frame), not on the fire frame. None of this is measured on a tablet yet.
 - Sentry map reveal strokes the full contour tessellation (~5.8k segments at Depth 6) once.
   Not benchmarked on a tablet; check there if a hitch shows.
 

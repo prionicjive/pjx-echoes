@@ -7,6 +7,8 @@ name: Generate OG image
 #   1. Pushes made with GITHUB_TOKEN never trigger new workflow runs.
 #   2. paths-ignore skips pushes that only touch public/og-image.png (or docs).
 #   3. The job is skipped when the actor is github-actions[bot].
+# Manual runs can tick "force" to pass --force: small changes (e.g. a skin label) stay under the
+# script's 0.25% pixel threshold and would otherwise keep the stale image.
 # Note: the image commit deliberately has no "[skip ci]" so Vercel still deploys it.
 # It is authored as the repo owner (not github-actions[bot]) so Vercel Hobby deploys it on a private repo.
 
@@ -17,6 +19,11 @@ on:
       - 'public/og-image.png'
       - '**.md'
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Overwrite the committed image even if under the pixel-change threshold (small text/label changes)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -46,7 +53,7 @@ jobs:
         run: npx playwright-core install --with-deps chromium
 
       - name: Generate OG image
-        run: npm run generate:og
+        run: npm run generate:og -- ${{ inputs.force && '--force' || '' }}
 
       - name: Upload debug screenshot on failure
         if: failure()

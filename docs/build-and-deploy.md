@@ -41,6 +41,7 @@ Service worker/offline behaviour and the generated link-preview image.
 - If you rename those intro/cover hooks or change intro timings, update the script's wait.
 - It fails on page errors/WebGL errors or a black/wrong-size image (writing `og-debug.png`, gitignored).
 - It keeps the committed PNG unless ≥0.25% of pixels changed (`pixelmatch`; CRT noise/flicker alone is ~0.01%).
+  - Small text changes (a skin label is ~0.08%) stay under that threshold. After one, run the workflow manually (Actions → Generate OG image → Run workflow) with **force** ticked, which passes `--force`.
 - The workflow commits only when the PNG changed, with **no `[skip ci]`**.
   Vercel honors it and would skip deploying the new image.
 - Loop protection is `GITHUB_TOKEN` pushes + `paths-ignore` + a `github-actions[bot]` actor guard.

@@ -94,7 +94,7 @@ export class Game {
         // Sentry pips: reset on every new cave, fill on pickups (initial state pulled once here)
         const sentries = this.world.getSentryProgress();
         this.hud.setSentryProgress(sentries.collected, sentries.target);
-        this.world.onSentryProgress((collected, target) => this.hud?.setSentryProgress(collected, target));
+        this.world.onSentryProgress(({ collected, target }) => this.hud?.setSentryProgress(collected, target));
     }
 
     /** "PRACTICE n / 3" while in practice, otherwise "DEPTH N". */

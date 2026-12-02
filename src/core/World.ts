@@ -25,9 +25,10 @@ import { SkinManager } from './SkinManager.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
 import { TransitionOverlay } from './TransitionOverlay.ts';
 import gsap from 'gsap';
-import { GameFlow } from './GameFlow.ts';
+import { GameFlow, type SentryProgress } from './GameFlow.ts';
 import { transitionCard, caveDebugLine } from './FlowLabels.ts';
 import { LevelLifecycle, LifecycleStep, LevelBound, LevelSession } from './LevelLifecycle.ts';
+import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
 import { PerfOverlay, PerfStage, PerfSample, PerfToggle } from '../dev/PerfOverlay.ts';
 
@@ -90,7 +91,7 @@ export class World {
     private depthSentryTarget = 0; // Depth-scaled target for the current procedural cave
     // Resolved depth-scaling summary of the current procedural cave (null in practice rooms), for the debug overlay
     private caveSummary: DepthSummary | null = null;
-    private sentryListener: ((collected: number, target: number) => void) | null = null;
+    private readonly sentryProgress = new Emitter<SentryProgress>();
 
     // Debug text
     private debugText!: PIXI.Text;
@@ -108,8 +109,8 @@ export class World {
         seedOverride: new URLSearchParams(window.location.search).get('seed'),
     });
     private overlay: TransitionOverlay;
-    private lidarListener: (() => void) | null = null;
-    private inputLockListener: ((locked: boolean) => void) | null = null; // HUD visibility
+    private readonly lidarFired = new Emitter();
+    private readonly inputLockChanged = new Emitter<boolean>(); // HUD visibility
 
     // Ordered attach/detach of everything bound to one level (see buildLevelLifecycle)
     private lifecycle!: LevelLifecycle;
@@ -148,7 +149,7 @@ export class World {
         if (this.perf) this.perf.bloomHalf = FiltersConfig.bloom.halfRes;
 
         // Input lock flips (intro, exits, menu) drive the HUD
-        this.flow.onInputLockChanged(locked => this.inputLockListener?.(locked));
+        this.flow.onInputLockChanged(locked => this.inputLockChanged.emit(locked));
 
         // Initialize input manager
         this.inputManager = new InputManager(app.canvas);
@@ -175,7 +176,7 @@ export class World {
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
         this.lidarManager.onFired = () => {
             AudioManager.instance.playSfx('lidar');
-            this.lidarListener?.();
+            this.lidarFired.emit();
         };
 
         // Initialize masking system (depends on Graphics/Container objects from initializeContainers)
@@ -327,8 +328,7 @@ export class World {
                         room ? room.sentryTarget : this.depthSentryTarget,
                         this.level!.getInitialSentryCount()
                     ));
-                    const { collected, target } = this.flow.sentryProgress();
-                    this.sentryListener?.(collected, target);
+                    this.sentryProgress.emit(this.flow.sentryProgress());
                 },
                 detach: () => this.flow.endCave(),
             },
@@ -508,8 +508,8 @@ export class World {
     }
 
     /** Subscribe to LIDAR pulses actually starting (used to retire the Room 1 hint). */
-    onLidarFired(cb: () => void) {
-        this.lidarListener = cb;
+    onLidarFired(cb: () => void): Unsubscribe {
+        return this.lidarFired.on(cb);
     }
 
     /** Current practice room as { index (0-based), total }, or null in normal play. */
@@ -533,16 +533,16 @@ export class World {
     }
 
     /** Subscribe to input lock/unlock (drives HUD visibility). Fires on every change. */
-    onInputLockChanged(cb: (locked: boolean) => void) {
-        this.inputLockListener = cb;
+    onInputLockChanged(cb: (locked: boolean) => void): Unsubscribe {
+        return this.inputLockChanged.on(cb);
     }
 
     /** Subscribe to Sentry progress (HUD pips). Fires on every pickup and on every new cave. */
-    onSentryProgress(cb: (collected: number, target: number) => void) {
-        this.sentryListener = cb;
+    onSentryProgress(cb: (progress: SentryProgress) => void): Unsubscribe {
+        return this.sentryProgress.on(cb);
     }
 
-    getSentryProgress(): { collected: number; target: number } {
+    getSentryProgress(): SentryProgress {
         return this.flow.sentryProgress();
     }
 
@@ -551,8 +551,7 @@ export class World {
         const result = this.flow.recordSentryPickup();
         if (result === 'ignored') return;
 
-        const { collected, target } = this.flow.sentryProgress();
-        this.sentryListener?.(collected, target);
+        this.sentryProgress.emit(this.flow.sentryProgress());
 
         if (result === 'completed') this.triggerMapReveal();
     }

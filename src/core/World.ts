@@ -150,7 +150,7 @@ export class World {
             onExitReached: () => {
                 if (!this.flow.requestExit()) return;
                 if (this.flow.practiceIndex === null) SkinManager.instance.recordLevelCompleted();
-                AudioManager.instance.playSfx('exit');
+                this.levelServices.audio.playSfx('exit');
             },
             onSentryCollected: () => this.sentries.onPickup(this.level, this.player),
             // Anti sting: a micro-shake, but never while a transition is covering the cave
@@ -159,7 +159,7 @@ export class World {
 
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
         this.lidarManager.onFired = () => {
-            AudioManager.instance.playSfx('lidar');
+            this.levelServices.audio.playSfx('lidar');
             this.lidarFired.emit();
         };
 
@@ -429,7 +429,7 @@ export class World {
 
         // Poll gamepad first so edge-triggered button state is fresh for this frame
         this.inputManager.pollGamepad();
-        if (this.inputManager.anyGamepadButtonJustPressed()) AudioManager.instance.nudge();
+        if (this.inputManager.anyGamepadButtonJustPressed()) this.levelServices.audio.nudge();
 
         // Handle debugging input
         this.debugOverlay.handleDebugInput();
@@ -513,7 +513,7 @@ export class World {
 
         // Global controls work even while a transition is running
         if (actions.toggleMute) {
-            AudioManager.instance.toggleMute();
+            this.levelServices.audio.toggleMute();
         }
 
         // Discard all other input during transitions (and drain edge flags so nothing buffers)

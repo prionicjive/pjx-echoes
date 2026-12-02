@@ -149,20 +149,20 @@ export class World {
         this.initializeContainers();
 
         // Initialize collision dispatcher (depends on preEntitiesContainer from initializeContainers)
-        this.collisionDispatcher = new CollisionDispatcher(
-            this.preEntitiesContainer,
+        this.collisionDispatcher = new CollisionDispatcher({
+            preEntitiesContainer: this.preEntitiesContainer,
+            postEntitiesContainer: this.postEntitiesContainer,
             // Exit contact: counted once (repeat contacts and contacts mid-transition are refused by the flow);
             // the transition itself starts after world.step()
-            () => {
+            onExitReached: () => {
                 if (!this.flow.requestExit()) return;
                 if (this.flow.practiceIndex === null) SkinManager.instance.recordLevelCompleted();
                 AudioManager.instance.playSfx('exit');
             },
-            this.postEntitiesContainer,
-            () => this.onSentryCollected(),
+            onSentryCollected: () => this.onSentryCollected(),
             // Anti sting: a micro-shake, but never while a transition is covering the cave
-            () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); }
-        );
+            onAntiCollected: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
+        });
 
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
         this.lidarManager.onFired = () => {

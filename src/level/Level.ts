@@ -14,14 +14,15 @@ import { EntityType, BodyType } from '../entities/types';
 import { BaseEntity, EntityUserData } from '../entities/BaseEntity';
 import { Player } from '../entities/Player';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
-import { LevelContext } from './LevelContext';
+import type { Point } from '../utils/types';
+import type { LevelContext, LevelServices } from './LevelContext';
 import { LevelSkeleton } from './LevelSkeleton';
 import { Gate } from '../entities/Gate';
 import { PerfOverlay, BuildPhase } from '../dev/PerfOverlay';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager';
 import type { ContourGeometry } from '../utils/CaveContourUtils';
-import { LightCollisionData, createLightCollisionData } from '../utils/SpatialGrid';
+import { GridRayHit, LightCollisionData, SpatialGrid, createLightCollisionData } from '../utils/SpatialGrid';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { ColorUtils } from '../utils/ColorUtils';
 import { CaveWallRenderer } from './CaveWallRenderer';
@@ -38,6 +39,7 @@ export interface LevelOptions {
     entitiesOptions: LevelSkeleton;
     seed: string;
     lidarManager: LidarManager;
+    services: LevelServices;
 }
 
 export interface LevelContainers {
@@ -55,12 +57,15 @@ export interface LevelContainers {
  */
 export class Level implements LevelContext {
     private lidarManager: LidarManager;
+    readonly services: LevelServices;
     private readonly player: Player;
     private readonly registry = new EntityRegistry<BaseEntity>(entity => entity.body?.getPosition());
     /** Reused by onSwitchPressed (no allocation per press). */
     private readonly groupScratch: BaseEntity[] = [];
     private contours: ContourGeometry;
     private lightCollision: LightCollisionData;
+    /** `lightCollision.grid`, always built for a level (backs raycastWalls). */
+    private readonly wallGrid: SpatialGrid;
     private edgesBody: planck.Body | null = null;
     private wallRenderer: CaveWallRenderer | null = null;
     private contourGraphics: PIXI.Graphics | null = null;
@@ -77,9 +82,12 @@ export class Level implements LevelContext {
         // Store LevelContext related things
         this.contours = options.contours;
         this.lightCollision = createLightCollisionData(options.contours.edges);
+        if (!this.lightCollision.grid) throw new Error('Level: light collision data has no spatial grid');
+        this.wallGrid = this.lightCollision.grid;
         this.physicsWorld = options.physicsWorld;
         this.physicsManager = options.physicsManager;
         this.lidarManager = options.lidarManager;
+        this.services = options.services;
 
         // Store the seed
         this.seed = options.seed;
@@ -293,5 +301,17 @@ export class Level implements LevelContext {
     
     getPhysicsWorld(): planck.World {
         return this.physicsWorld;
+    }
+
+    raycastWalls(origin: Readonly<Point>, direction: Readonly<Point>, maxT: number, out?: GridRayHit): GridRayHit | null {
+        return this.wallGrid.raycast(origin.x, origin.y, direction.x, direction.y, maxT, out);
+    }
+
+    getPlayerPosition(): Readonly<Point> {
+        return this.player.body!.getPosition();
+    }
+
+    entitiesNear(center: Readonly<Point>, radius: number, out: BaseEntity[], type?: EntityType): BaseEntity[] {
+        return this.registry.near(center, radius, out, type);
     }
 }

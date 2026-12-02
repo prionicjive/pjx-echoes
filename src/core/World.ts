@@ -10,6 +10,7 @@ import { Level } from '../level/Level.ts';
 import { LightManager } from '../light/LightManager.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
 import { LevelFactory } from '../level/LevelFactory.ts';
+import type { LevelServices } from '../level/LevelContext.ts';
 import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint.ts';
 import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
@@ -115,6 +116,13 @@ export class World {
 
     // Dev-only (`?leakcheck`): GSAP / PIXI counts sampled between level detach and attach
     private readonly leakCheck: LeakCheck | null;
+
+    // Global managers exposed to level code through LevelContext.services
+    private readonly levelServices: LevelServices = {
+        lights: LightManager.instance,
+        particles: ParticleEffectManager.instance,
+        audio: AudioManager.instance,
+    };
 
     // `?perf` profiling overlay (docs/performance.md): null in normal play, where it costs one null check per stage
     private readonly perf: PerfOverlay | null;
@@ -351,6 +359,7 @@ export class World {
                 postEntitiesContainer: this.postEntitiesContainer
             },
             lidarManager: this.lidarManager,
+            services: this.levelServices,
         };
         const practiceRoom = this.currentPracticeRoom();
         this.caveSummary = null;

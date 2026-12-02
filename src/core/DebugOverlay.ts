@@ -7,7 +7,6 @@ import { InputManager } from '../input/InputManager.ts';
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 import type { LightRenderPipeline } from './LightRenderPipeline.ts';
 import type { MaskingSystem } from './MaskingSystem.ts';
-import { SkinManager } from './SkinManager.ts';
 
 export interface DebugOverlayOptions {
     debugText: PIXI.Text;
@@ -22,6 +21,8 @@ export interface DebugOverlayOptions {
     audio: AudioManager;
     /** One-line description of the active cave: depth, size, entity counts (needs the flow, so World supplies it). */
     caveLine(): string;
+    /** Name of the active skin. */
+    skinName(): string;
 }
 
 /** Debug keys (`, 1-5) and the PIXI debug text; reads its stats straight from the subsystems it is given. */
@@ -83,7 +84,7 @@ export class DebugOverlay implements LevelBound<Level, Player> {
     }
 
     updateDebugText(): void {
-        const { debugText, worldContainer, lightPipeline, masking, audio, caveLine } = this.options;
+        const { debugText, worldContainer, lightPipeline, masking, audio, caveLine, skinName } = this.options;
         if (!debugText || !this.player || !this.level) return;
 
         const ls = lightPipeline.getLightUpdateStats();
@@ -94,7 +95,7 @@ export class DebugOverlay implements LevelBound<Level, Player> {
             `Player (Current Tile): [${Math.floor(this.player.sprite.x / Config.PixelsPerMeter)}, ${Math.floor(this.player.sprite.y / Config.PixelsPerMeter)}]\n` +
             `Camera Offset: [${Math.floor(worldContainer.x)}, ${Math.floor(worldContainer.y)}]\n` +
             `${caveLine()}\n` +
-            `Skin: ${SkinManager.instance.getActiveSkin().name} (K to cycle)\n` +
+            `Skin: ${skinName()} (K to cycle)\n` +
             `${audio.getDebugLine()}\n` +
             `Seed: ${this.level.getSeed()}\n` +
             `Raycast Time: ${lightPipeline.getRaycastTime().toFixed(2)}ms\n` +

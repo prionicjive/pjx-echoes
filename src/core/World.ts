@@ -205,6 +205,7 @@ export class World {
             masking: this.maskingSystem,
             audio: this.levelServices.audio,
             caveLine: () => caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
+            skinName: () => SkinManager.instance.getActiveSkin().name,
         });
 
         this.transitions = new TransitionDirector({

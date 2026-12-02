@@ -58,6 +58,8 @@ export class StageLayers {
     private readonly resized = new Emitter();
     private readonly lightmapChanged = new Emitter<LightmapChange>();
     private resizeTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Viewport size the current lightmap was built for (a resize rebuild at that same size is skipped). */
+    private lightmapBuiltFor: { width: number; height: number };
     /** When the oldest resize not yet covered by a lightmap rebuild happened (null = none pending). */
     private resizePendingSince: number | null = null;
 
@@ -71,6 +73,7 @@ export class StageLayers {
         // Set up basic lightmap-related things
         // This doesn't get added to the world, it is just used for rendering lights to a texture
         this._lightmapTexture = PIXI.RenderTexture.create({ width: width, height: height });
+        this.lightmapBuiltFor = { width, height };
 
         this.lightmapSprite = new PIXI.Sprite(this._lightmapTexture);
         this.lightmapSprite.blendMode = 'add'; // Additive blending for highly saturated lights
@@ -200,7 +203,7 @@ export class StageLayers {
         const now = performance.now();
         this.resizePendingSince ??= now;
         if (now - this.resizePendingSince >= RESIZE_MAX_WAIT_MS) {
-            this.recreateLightmap(this.viewportSize.width, this.viewportSize.height);
+            this.rebuildLightmapIfStale();
             this.resizePendingSince = now; // The trailing rebuild below still follows the last event
         }
 
@@ -212,9 +215,16 @@ export class StageLayers {
             // changed again since the last event (e.g. iOS's late rotation size): a second snap would throw away
             // the dead-zone follow position and cut off a running shake.
             const changed = this.syncViewport();
-            this.recreateLightmap(this.viewportSize.width, this.viewportSize.height);
+            this.rebuildLightmapIfStale();
             if (changed) this.resized.emit();
         }, RESIZE_DEBOUNCE_MS);
+    }
+
+    /** Resize path only: recreates the lightmap unless it was already built for the current viewport size. */
+    private rebuildLightmapIfStale(): void {
+        const { width, height } = this.viewportSize;
+        if (this.lightmapBuiltFor.width === width && this.lightmapBuiltFor.height === height) return;
+        this.recreateLightmap(width, height);
     }
 
     /** Resizes the renderer to the window (if it differs) and stores the new viewport size in place. Returns whether the size changed. */
@@ -242,6 +252,8 @@ export class StageLayers {
         this._lightmapTexture.destroy(true);
         this._lightmapTexture = PIXI.RenderTexture.create({ width: texWidth, height: texHeight });
         this.lightmapSprite.texture = this._lightmapTexture;
+        this.lightmapBuiltFor.width = width;
+        this.lightmapBuiltFor.height = height;
         this.lightmapSprite.width = width;
         this.lightmapSprite.height = height;
         this.lightmapSprite.anchor.set(0, 0); // Ensure anchor is top-left

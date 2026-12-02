@@ -69,6 +69,7 @@ export class TransitionDirector {
             await overlay.hide(T.fadeOutDuration);
         } catch (err) {
             console.error('Transition reveal failed; unlocking anyway', err);
+            audio.restoreMusic(); // Never leave the music ducked (a second call after a successful one just re-fades to full)
         }
         try {
             this.deps.onRevealed();

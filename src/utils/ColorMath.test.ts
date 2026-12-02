@@ -15,6 +15,10 @@ describe('ColorMath palette + HSL', () => {
         a.pop();
         expect(distinctColors()).toHaveLength(16);
     });
+    it('distinctColors has no duplicates (a repeat lets two exit groups share a color)', () => {
+        const colors = distinctColors();
+        expect(new Set(colors).size).toBe(colors.length);
+    });
     it('randomColor respects brightness bounds (mocked RNG)', () => {
         vi.spyOn(Math, 'random').mockReturnValue(0);
         expect(randomColor(0, 0.5)).toBe(0);

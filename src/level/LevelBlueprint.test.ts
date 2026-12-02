@@ -67,6 +67,14 @@ describe('buildProcGenBlueprint', () => {
         expect(bp.skeleton.dimensions).toEqual({ width: bp.map[0].length, height: bp.map.length });
     });
 
+    // Each of these caves gave two exit groups the same color while distinctColors() listed 0x00B8D4 twice
+    it.each([['scan-18', 5], ['scan-22', 5], ['scan-25', 6], ['scan-47', 6], ['scan-54', 4]] as const)(
+        'exit groups get distinct colors (%s depth %i)', (seed, depth) => {
+            const colors = buildProcGenBlueprint(resolveProcGenForDepth(depth).options, seed).skeleton.exitGroups.map(g => g.color);
+            expect(colors.length).toBeGreaterThan(1);
+            expect(new Set(colors).size).toBe(colors.length);
+        });
+
     it('reports phases map -> contours -> map (placement), matching the ?perf buckets', () => {
         const phases: BlueprintPhase[] = [];
         buildProcGenBlueprint(options, 'bp-phases', p => phases.push(p));

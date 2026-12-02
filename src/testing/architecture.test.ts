@@ -11,7 +11,7 @@ import {
 const PURE_MODULES = [
     'CaveContourUtils', 'WallRegions', 'ContourPath', 'SpatialGrid', 'LightCulling', 'GameFlow',
     'GlowChunkPacker', 'LevelLifecycle', 'FlowLabels', 'DepthScaling', 'ActionMapping', 'AsciiRoom', 'leakStats', 'rollingStats',
-    'movementForce', 'AnimationSlot', 'LightPolygon', 'LidarScan', 'ColorMath', 'LevelBlueprint', 'TileKind', 'MapUtils',
+    'movementForce', 'AnimationSlot', 'LightPolygon', 'LidarScan', 'LidarSurface', 'LidarCoverage', 'LidarWavefront', 'ColorMath', 'LevelBlueprint', 'TileKind', 'MapUtils',
     'EntityRegistry', 'EntitySpawn', 'ContactRouting', 'Emitter',
 ];
 

@@ -21,6 +21,7 @@ import { Gate } from '../entities/Gate';
 import { PerfOverlay, BuildPhase } from '../dev/PerfOverlay';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager';
+import { buildLidarSurface, type LidarSurface } from '../lidar/LidarSurface';
 import type { ContourGeometry } from '../utils/CaveContourUtils';
 import { GridRayHit, LightCollisionData, SpatialGrid, createLightCollisionData } from '../utils/SpatialGrid';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager';
@@ -64,6 +65,8 @@ export class Level implements LevelContext {
     private readonly groupScratch: BaseEntity[] = [];
     private contours: ContourGeometry;
     private lightCollision: LightCollisionData;
+    /** The contour loops as the LIDAR walks them (shares `lightCollision`). */
+    private lidarSurface: LidarSurface;
     /** `lightCollision.grid`, always built for a level (backs raycastWalls). */
     private readonly wallGrid: SpatialGrid;
     private edgesBody: planck.Body | null = null;
@@ -84,6 +87,7 @@ export class Level implements LevelContext {
         this.lightCollision = createLightCollisionData(options.contours.edges);
         if (!this.lightCollision.grid) throw new Error('Level: light collision data has no spatial grid');
         this.wallGrid = this.lightCollision.grid;
+        this.lidarSurface = buildLidarSurface(options.contours, this.lightCollision);
         this.physicsWorld = options.physicsWorld;
         this.physicsManager = options.physicsManager;
         this.lidarManager = options.lidarManager;
@@ -111,7 +115,7 @@ export class Level implements LevelContext {
         const env: SpawnEnv = {
             ctx: this,
             containers: this.containers,
-            fireLidar: (origin) => this.lidarManager.fire(origin, this.getLightCollision()),
+            fireLidar: (origin) => this.lidarManager.fire(origin, this.lidarSurface),
         };
         let player: Player | null = null;
         for (const spawn of spawnListFromSkeleton(options.entitiesOptions)) {

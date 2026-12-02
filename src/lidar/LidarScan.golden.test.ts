@@ -1,100 +1,93 @@
-// Golden pin of the LIDAR scan output (glow count, hit rays, trigger radii, endpoints, colors, normals) on
-// 3 caves x 3 origins. Hashes are over the raw Float64 bits, so a 1-ulp or ordering change fails.
-// Pinned from the original LidarPulse scan (src/testing/lidarReference.ts) before LidarScan replaced it.
+// Golden pin of the LIDAR scan output (stretch count, hit rays, trigger radii, loop arc-length intervals) on
+// 3 caves x 3 origins. Floats are rounded to 1 µm before hashing (summarizeStretches refuses a value within 1e-11 m
+// of a rounding boundary), so a few-ulp `Math.hypot` difference between Node versions cannot fail it, while any
+// real change to the rays or the contour walk does. The hash ignores order within exact trigger ties, which a 1-ulp
+// difference reorders (that is what failed #64's first CI run on Node 22).
 // If the scan changes on purpose, review the diff and run `npx vitest run -u`.
 import { describe, expect, it } from 'vitest';
-import { goldenLidarCases, summarizeGlows } from '../testing/lidarCases';
+import { goldenLidarCases, summarizeStretches } from '../testing/lidarCases';
 import { scanLidar } from './LidarScan';
 
 describe('LIDAR scan golden pin (3 caves x 3 origins)', () => {
-    it('matches the pinned glow output', () => {
-        const out: Record<string, ReturnType<typeof summarizeGlows>> = {};
-        for (const { label, origin, collision } of goldenLidarCases()) {
-            const { hitEdge, glows } = scanLidar(origin.x, origin.y, collision);
-            out[label] = summarizeGlows(glows, hitEdge.filter(e => e >= 0).length);
+    it('matches the pinned stretch output', () => {
+        const out: Record<string, ReturnType<typeof summarizeStretches>> = {};
+        for (const { label, origin, surface } of goldenLidarCases()) {
+            const { hitEdge, stretches } = scanLidar(origin.x, origin.y, surface);
+            out[label] = summarizeStretches(stretches, hitEdge.filter(e => e >= 0).length);
         }
         expect(out).toMatchInlineSnapshot(`
           {
             "bench-depth-6@6 sentry0": {
-              "colorNormalHash": "85bc4d65",
-              "endpointHash": "4cb460c1",
-              "glows": 259,
               "hitRays": 292,
-              "triggerHash": "1541b262",
-              "triggerMax": 24.384912486609597,
-              "triggerMin": 2.5003808201097693,
+              "stretchHash": "f3005b90",
+              "stretches": 315,
+              "totalLength": "87.413198",
+              "triggerMax": "25.000000",
+              "triggerMin": "2.500381",
             },
             "bench-depth-6@6 sentryN": {
-              "colorNormalHash": "a82c2c8f",
-              "endpointHash": "e739eac9",
-              "glows": 270,
               "hitRays": 297,
-              "triggerHash": "088c803d",
-              "triggerMax": 24.683990723741786,
-              "triggerMin": 5.500837804241493,
+              "stretchHash": "e5864339",
+              "stretches": 316,
+              "totalLength": "88.424759",
+              "triggerMax": "25.000000",
+              "triggerMin": "5.500838",
             },
             "bench-depth-6@6 spawn": {
-              "colorNormalHash": "ad33e064",
-              "endpointHash": "fbc712f3",
-              "glows": 290,
               "hitRays": 320,
-              "triggerHash": "6ff3eeed",
-              "triggerMax": 23.964384989315104,
-              "triggerMin": 0.8759665374623853,
+              "stretchHash": "7779a8a7",
+              "stretches": 332,
+              "totalLength": "51.359060",
+              "triggerMax": "24.272535",
+              "triggerMin": "0.875967",
             },
             "lidar-golden-1@1 sentry0": {
-              "colorNormalHash": "6479fdff",
-              "endpointHash": "843a7551",
-              "glows": 292,
               "hitRays": 340,
-              "triggerHash": "dc26d776",
-              "triggerMax": 24.85408600788676,
-              "triggerMin": 2.5003808201097693,
+              "stretchHash": "c3980b40",
+              "stretches": 354,
+              "totalLength": "65.742793",
+              "triggerMax": "24.975189",
+              "triggerMin": "2.500381",
             },
             "lidar-golden-1@1 sentryN": {
-              "colorNormalHash": "58bebf80",
-              "endpointHash": "a51c7cf4",
-              "glows": 312,
               "hitRays": 360,
-              "triggerHash": "5d0d2b8a",
-              "triggerMax": 21.75408965460334,
-              "triggerMin": 2.5003808201097693,
+              "stretchHash": "8e0a932b",
+              "stretches": 370,
+              "totalLength": "56.714170",
+              "triggerMax": "22.040949",
+              "triggerMin": "2.500381",
             },
             "lidar-golden-1@1 spawn": {
-              "colorNormalHash": "7b30a6f4",
-              "endpointHash": "f29935aa",
-              "glows": 332,
               "hitRays": 353,
-              "triggerHash": "c1f36247",
-              "triggerMax": 22.353708248111744,
-              "triggerMin": 0.5000761640219539,
+              "stretchHash": "cbae0664",
+              "stretches": 363,
+              "totalLength": "38.026943",
+              "triggerMax": "22.361632",
+              "triggerMin": "0.500076",
             },
             "lidar-golden-3@3 sentry0": {
-              "colorNormalHash": "8ce62217",
-              "endpointHash": "7921a89d",
-              "glows": 278,
               "hitRays": 318,
-              "triggerHash": "1d0be566",
-              "triggerMax": 24.845116623101234,
-              "triggerMin": 1.7073624812975057,
+              "stretchHash": "ce089464",
+              "stretches": 334,
+              "totalLength": "51.915784",
+              "triggerMax": "25.000000",
+              "triggerMin": "1.707362",
             },
             "lidar-golden-3@3 sentryN": {
-              "colorNormalHash": "1d98228b",
-              "endpointHash": "16de5c13",
-              "glows": 294,
               "hitRays": 337,
-              "triggerHash": "1b0cfcf0",
-              "triggerMax": 24.809663422859316,
-              "triggerMin": 5.578872997731346,
+              "stretchHash": "e7479031",
+              "stretches": 360,
+              "totalLength": "92.420466",
+              "triggerMax": "25.000000",
+              "triggerMin": "5.578873",
             },
             "lidar-golden-3@3 spawn": {
-              "colorNormalHash": "7ae1ecf1",
-              "endpointHash": "f1fde9a6",
-              "glows": 310,
               "hitRays": 344,
-              "triggerHash": "81e9aade",
-              "triggerMax": 23.351884896308974,
-              "triggerMin": 2.645884553497454,
+              "stretchHash": "150a914d",
+              "stretches": 357,
+              "totalLength": "77.653782",
+              "triggerMax": "23.718842",
+              "triggerMin": "2.644868",
             },
           }
         `);

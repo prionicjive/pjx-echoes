@@ -5,13 +5,10 @@ import type { LevelContainers } from '../level/Level.ts';
 import { Emitter, type Unsubscribe } from './Emitter.ts';
 
 /**
- * Trailing debounce for the lightmap rebuild after window resizes (the renderer itself resizes on every event, so
- * the canvas always fills the window and pointer coordinates stay canvas pixels). The rebuild re-reads the window
- * size, which also catches the late final size iOS reports after a rotation.
+ * Trailing re-check after the last window resize event: re-reads the window size (catching a final size that
+ * arrives within this window without its own event) and lets a shrunk lightmap catch up. Growth never waits.
  */
 const RESIZE_DEBOUNCE_MS = 150;
-/** Max wait for the lightmap rebuild during a continuous resize (desktop drag), so a newly exposed edge gets lit while dragging. */
-const RESIZE_MAX_WAIT_MS = 150;
 
 /** A recreated lightmap texture and the `?perf` lightmap scale it was built at (1 in normal play). */
 export interface LightmapChange {
@@ -21,7 +18,7 @@ export interface LightmapChange {
 
 /**
  * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the player-view
- * mask Graphics, the debug text, the window resize (lightmap rebuild debounced) and the `?perf` Layer / Lights / Lightmap-scale
+ * mask Graphics, the debug text, the window resize (lightmap rebuild debounced on shrink) and the `?perf` Layer / Lights / Lightmap-scale
  * toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
  * step) only add them to and remove them from the stage.
  */
@@ -60,8 +57,6 @@ export class StageLayers {
     private resizeTimer: ReturnType<typeof setTimeout> | null = null;
     /** Viewport size the current lightmap was built for (a resize rebuild at that same size is skipped). */
     private lightmapBuiltFor: { width: number; height: number };
-    /** When the oldest resize not yet covered by a lightmap rebuild happened (null = none pending). */
-    private resizePendingSince: number | null = null;
 
     constructor(private readonly app: PIXI.Application, private readonly perf: PerfOverlay | null) {
         const width = window.innerWidth;
@@ -192,25 +187,20 @@ export class StageLayers {
     /**
      * Every resize event: the renderer and viewport follow the window at once (cheap; the canvas never sits
      * off-centre under the pointer) and, if the size changed, the camera re-centres (an unchanged size keeps
-     * the dead-zone follow position and any running shake). Only the lightmap texture rebuild is debounced,
-     * with a max wait so a long drag still rebuilds every RESIZE_MAX_WAIT_MS: until it lands, the old texture
-     * and sprite keep their size at the top-left, so lights stay aligned with the world and only a newly
-     * exposed edge is briefly unlit.
+     * the dead-zone follow position and any running shake). The lightmap is rebuilt at once when the viewport
+     * outgrows it (otherwise the newly exposed area, e.g. most of the screen after a rotation, would go unlit);
+     * a shrink is left to the debounced rebuild, since a larger texture anchored top-left still covers the
+     * screen with lights aligned to the world.
      */
     private onWindowResize(): void {
-        if (this.syncViewport()) this.resized.emit();
-
-        const now = performance.now();
-        this.resizePendingSince ??= now;
-        if (now - this.resizePendingSince >= RESIZE_MAX_WAIT_MS) {
-            this.rebuildLightmapIfStale();
-            this.resizePendingSince = now; // The trailing rebuild below still follows the last event
-        }
+        const changed = this.syncViewport();
+        const { width, height } = this.viewportSize;
+        if (width > this.lightmapBuiltFor.width || height > this.lightmapBuiltFor.height) this.recreateLightmap(width, height);
+        if (changed) this.resized.emit();
 
         if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
         this.resizeTimer = setTimeout(() => {
             this.resizeTimer = null;
-            this.resizePendingSince = null;
             // Renderer, viewport, lightmap textures, then the camera. The camera only re-centres if the window
             // changed again since the last event (e.g. iOS's late rotation size): a second snap would throw away
             // the dead-zone follow position and cut off a running shake.

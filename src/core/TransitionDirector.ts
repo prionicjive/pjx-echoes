@@ -64,17 +64,17 @@ export class TransitionDirector {
         const { flow, overlay, audio } = this.deps;
         const T = Config.Transition;
         try {
-            await this.wait(T.holdDuration);
-            audio.restoreMusic(); // Music swells back as the next cave fades in
-            await overlay.hide(T.fadeOutDuration);
-        } catch (err) {
-            console.error('Transition reveal failed; unlocking anyway', err);
-            audio.restoreMusic(); // Never leave the music ducked (a second call after a successful one just re-fades to full)
-        }
-        try {
+            try {
+                await this.wait(T.holdDuration);
+                audio.restoreMusic(); // Music swells back as the next cave fades in
+                await overlay.hide(T.fadeOutDuration);
+            } catch (err) {
+                console.error('Transition reveal failed; unlocking anyway', err);
+                audio.restoreMusic(); // Never leave the music ducked (a second call after a successful one just re-fades to full)
+            }
             this.deps.onRevealed();
         } finally {
-            flow.revealComplete(); // Unlock even if onRevealed throws (its error still surfaces)
+            flow.revealComplete(); // Always unlock, whatever threw above (the error still surfaces)
         }
     }
 

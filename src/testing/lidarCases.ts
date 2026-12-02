@@ -58,19 +58,38 @@ function hashFloats(values: number[]): string {
     return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-/** Rounds to 1e-9 so a 1-ulp libm difference between Node versions cannot change a hash. */
-const q = (v: number) => Math.round(v * 1e9) / 1e9;
+/** Pinned floats are rounded to this many meters (1 µm). */
+const QUANTUM = 1e-6;
 
-/** Counts, trigger range and quantized hashes of a stretch list (order-sensitive). */
+/**
+ * `v` in whole QUANTUM units. V8 versions differ by a few ulps in `Math.hypot` etc. (up to ~1e-12 m after a long
+ * walk on an 800 m loop), so a value within 1e-11 m of a rounding boundary could round either way on another Node:
+ * refuse it instead of pinning a coin flip. If this throws after an intended change, pick another QUANTUM (or
+ * origin) rather than shrinking the margin.
+ */
+function q(v: number): number {
+    const units = v / QUANTUM;
+    const frac = units - Math.floor(units);
+    if (Math.abs(frac - 0.5) < 1e-5) throw new Error(`golden value ${v} is within 1e-11 m of a rounding boundary`);
+    return Math.round(units);
+}
+
+/**
+ * Counts, trigger range and a hash of a stretch list, rounded to 1 µm. Order-insensitive on purpose: stretches
+ * with exactly equal triggers (symmetric walls around a tile-centre origin) are reordered by a 1-ulp difference
+ * between Node versions, and the order within a tie never matters (they activate on the same frame). That the
+ * list is sorted by trigger is tested in LidarScan.test.ts.
+ */
 export function summarizeStretches(stretches: readonly StretchLike[], hitRays: number) {
-    const triggers = stretches.map(st => q(st.triggerRadius));
+    const rows = stretches.map(st => [q(st.triggerRadius), st.loop, q(st.from), q(st.length)]);
+    rows.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]);
+    const um = (units: number) => (units * QUANTUM).toFixed(6);
     return {
         stretches: stretches.length,
         hitRays,
-        totalLength: q(stretches.reduce((sum, st) => sum + st.length, 0)),
-        triggerMin: Math.min(...triggers),
-        triggerMax: Math.max(...triggers),
-        triggerHash: hashFloats(triggers),
-        stretchHash: hashFloats(stretches.flatMap(st => [st.loop, q(st.from), q(st.length)])),
+        totalLength: um(q(stretches.reduce((sum, st) => sum + st.length, 0))),
+        triggerMin: um(rows.length ? rows[0][0] : 0),
+        triggerMax: um(rows.length ? rows[rows.length - 1][0] : 0),
+        stretchHash: hashFloats(rows.flat()),
     };
 }

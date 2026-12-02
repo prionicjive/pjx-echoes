@@ -13,7 +13,6 @@ import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlu
 import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager.ts';
-import { MapRevealLayer } from '../lidar/MapRevealLayer.ts';
 import { DebugOverlay } from './DebugOverlay.ts';
 import { MaskingSystem } from './MaskingSystem.ts';
 import { CameraManager } from './CameraManager.ts';
@@ -27,24 +26,31 @@ import { GameFlow, type SentryProgress } from './GameFlow.ts';
 import { caveDebugLine } from './FlowLabels.ts';
 import { LevelLifecycle, LEVEL_STEP_ORDER, type LevelStepName, type LifecycleStep, type LevelBound, type LevelSession } from './LevelLifecycle.ts';
 import { Emitter, type Unsubscribe } from './Emitter.ts';
-import { LeakCheck } from '../dev/LeakCheck.ts';
 import { StageLayers } from './StageLayers.ts';
 import { PostFx } from './PostFx.ts';
-import { PerfOverlay, PerfStage, PerfSample, PerfToggle } from '../dev/PerfOverlay.ts';
+import { SentryReward } from './SentryReward.ts';
+import { sampleWorldPerf } from './WorldPerfProbe.ts';
+import { LeakCheck } from '../dev/LeakCheck.ts';
+import { PerfOverlay, PerfStage, PerfToggle } from '../dev/PerfOverlay.ts';
 
 /** One level step's hooks; the step's name and position come from LEVEL_STEP_ORDER. */
 type StepHooks = Omit<LifecycleStep, 'name'>;
 
+/**
+ * The game loop, input routing, level build wiring and level attach/detach coordination. Everything else is
+ * delegated: the PIXI stage + resize (StageLayers), Bloom/CRT (PostFx), exit transitions
+ * (TransitionDirector), the Sentry reward (SentryReward) and session state (GameFlow).
+ */
 export class World {
     private app: PIXI.Application;
-    
+
     // Physics related
     private physicsManager: PhysicsManager | null = null;
     private world: planck.World | null = null;
 
     // Input related
     private inputManager: InputManager;
-    
+
     // The player
     private player: Player | null = null;
 
@@ -56,7 +62,7 @@ export class World {
 
     // Bloom + CRT filter, skin filter look and the `?perf` filter toggles
     private readonly postFx: PostFx;
-    
+
     // Subsystems
     private collisionDispatcher!: CollisionDispatcher;
     private cameraManager!: CameraManager;
@@ -67,13 +73,11 @@ export class World {
     // LIDAR
     private lidarManager: LidarManager = new LidarManager();
 
-    // Sentry-collection reward (HUD pips + glowy-borders-only map reveal). Per cave, never persisted;
-    // the count itself lives in GameFlow.
-    private readonly mapRevealLayer: MapRevealLayer;
+    // Sentry-collection reward (HUD pips + glowy-borders-only map reveal); the count itself lives in GameFlow
+    private readonly sentries: SentryReward;
     private depthSentryTarget = 0; // Depth-scaled target for the current procedural cave
     // Resolved depth-scaling summary of the current procedural cave (null in practice rooms), for the debug overlay
     private caveSummary: DepthSummary | null = null;
-    private readonly sentryProgress = new Emitter<SentryProgress>();
 
     // Session / flow state (intro hold, play, exit transitions, menu, practice progression, Sentry count,
     // one-shot `?seed=` override): pure and unit-tested. The physics step only runs while the intro is
@@ -119,8 +123,13 @@ export class World {
             })
             : null;
 
-        // Created before the filters and the first level so their toggles and build marks are seen
-        this.perf = PerfOverlay.create(app, () => this.perfSample(), toggle => this.onPerfToggle(toggle));
+        // Created before the filters and the first level so their toggles and build marks are seen.
+        // The sample callback only runs from the overlay's 4 Hz interval, after construction.
+        this.perf = PerfOverlay.create(app, () => sampleWorldPerf({
+            perf: this.perf!, stage: this.stage, lightPipeline: this.lightRenderPipeline, lidar: this.lidarManager,
+            camera: this.cameraManager, particles: this.levelServices.particles,
+            practice: this.flow.practiceProgress(), depth: this.currentDepth(), seed: this.level?.getSeed() ?? '',
+        }), toggle => this.onPerfToggle(toggle));
 
         // Input lock flips (intro, exits, menu) drive the HUD
         this.flow.onInputLockChanged(locked => this.inputLockChanged.emit(locked));
@@ -130,7 +139,7 @@ export class World {
 
         // Every PIXI container, the lightmap texture/sprite and the debounced resize listener
         this.stage = new StageLayers(app, this.perf);
-        this.mapRevealLayer = new MapRevealLayer(this.stage.mapRevealContainer);
+        this.sentries = new SentryReward(this.flow, this.stage.mapRevealContainer, this.levelServices.audio);
 
         // Collision dispatcher: needs the entity containers, so it is built after StageLayers
         this.collisionDispatcher = new CollisionDispatcher({
@@ -143,7 +152,7 @@ export class World {
                 if (this.flow.practiceIndex === null) SkinManager.instance.recordLevelCompleted();
                 AudioManager.instance.playSfx('exit');
             },
-            onSentryCollected: () => this.onSentryCollected(),
+            onSentryCollected: () => this.sentries.onPickup(this.level, this.player),
             // Anti sting: a micro-shake, but never while a transition is covering the cave
             onAntiCollected: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
         });
@@ -186,30 +195,17 @@ export class World {
         // Live skin changes (preview key, future cosmetics UI) restyle the player and filters in place
         SkinManager.instance.onSkinChanged(skin => this.applySkin(skin));
 
-        // Initialize debug overlay (depends on debugText, inputManager, lidarManager)
-        this.debugOverlay = new DebugOverlay(
-            this.stage.debugText,
-            this.inputManager,
-            this.stage.lightsContainer,
-            () => ({ x: this.stage.worldContainer.x, y: this.stage.worldContainer.y }),
-            () => {
-                const ls = this.lightRenderPipeline.getLightUpdateStats();
-                return {
-                    caveLine: caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
-                    skinName: SkinManager.instance.getActiveSkin().name,
-                    audioLine: AudioManager.instance.getDebugLine(),
-                    raycastTime: this.lightRenderPipeline.getRaycastTime(),
-                    maskUpdateTime: this.maskingSystem.getMaskUpdateTime(),
-                    lightRenderTime: this.lightRenderPipeline.getLightRenderTime(),
-                    activeLightCount: ls.activeLightCount,
-                    culledLightCount: ls.culledLightCount,
-                    avgSegmentsPerLight: ls.avgSegmentsPerLight,
-                    maxSegmentsPerLight: ls.maxSegmentsPerLight,
-                    totalRaySegmentTests: ls.totalRaySegmentTests,
-                };
-            },
-            (enabled: boolean) => { if (!enabled) this.maskingSystem.clearAllMasks(); },
-        );
+        // Debug keys + debug text (reads its stats from the subsystems it is given)
+        this.debugOverlay = new DebugOverlay({
+            debugText: this.stage.debugText,
+            inputManager: this.inputManager,
+            lightsContainer: this.stage.lightsContainer,
+            worldContainer: this.stage.worldContainer,
+            lightPipeline: this.lightRenderPipeline,
+            masking: this.maskingSystem,
+            audio: this.levelServices.audio,
+            caveLine: () => caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
+        });
 
         this.transitions = new TransitionDirector({
             flow: this.flow,
@@ -265,7 +261,7 @@ export class World {
                 attach: () => {},
                 detach: () => {
                     LightManager.instance.removeAllLights(); // also kills mid-fade tweens
-                    this.mapRevealLayer.clear(); // kills its timeline
+                    this.sentries.clearReveal(); // kills the map reveal's timeline
                     this.lidarManager.reset(); // keeps the shared glow Graphics
                     ParticleEffectManager.instance.removeAllEffects(); // recycles pooled bursts
                 },
@@ -292,13 +288,9 @@ export class World {
                 attach: () => {
                     // Sentry target for this cave: configured value, clamped to the Sentries that spawned
                     const room = this.currentPracticeRoom();
-                    this.flow.beginCave(Math.min(
-                        room ? room.sentryTarget : this.depthSentryTarget,
-                        this.level!.getInitialSentryCount()
-                    ));
-                    this.sentryProgress.emit(this.flow.sentryProgress());
+                    this.sentries.beginCave(room ? room.sentryTarget : this.depthSentryTarget, this.level!.getInitialSentryCount());
                 },
-                detach: () => this.flow.endCave(),
+                detach: () => this.sentries.endCave(),
             },
         };
         return new LevelLifecycle(LEVEL_STEP_ORDER.map(name => ({ name, ...hooks[name] })));
@@ -404,29 +396,11 @@ export class World {
 
     /** Subscribe to Sentry progress (HUD pips). Fires on every pickup and on every new cave. */
     onSentryProgress(cb: (progress: SentryProgress) => void): Unsubscribe {
-        return this.sentryProgress.on(cb);
+        return this.sentries.onProgress(cb);
     }
 
     getSentryProgress(): SentryProgress {
-        return this.flow.sentryProgress();
-    }
-
-    private onSentryCollected() {
-        // Same guards as exit contacts: nothing counts while a transition is pending/running
-        const result = this.flow.recordSentryPickup();
-        if (result === 'ignored') return;
-
-        this.sentryProgress.emit(this.flow.sentryProgress());
-
-        if (result === 'completed') this.triggerMapReveal();
-    }
-
-    private triggerMapReveal() {
-        if (!this.level || !this.player?.body) return;
-        const pos = this.player.body.getPosition();
-        const ppm = Config.PixelsPerMeter;
-        this.mapRevealLayer.reveal(this.level.getContourLoops(), { x: pos.x * ppm, y: pos.y * ppm });
-        AudioManager.instance.playSfx('mapReveal');
+        return this.sentries.progress();
     }
 
     /** Depth of the cave being entered (levels completed so far + 1). */
@@ -448,7 +422,7 @@ export class World {
      * Called every frame. Steps physics, updates entities, and handles camera movement.
      * @param {number} deltaTime - Time since the last frame, in seconds.
      */
-    update(deltaTime: number) { 
+    update(deltaTime: number) {
         const perf = this.perf; // null in normal play: every `perf?.` below is a single null check
         perf?.beginFrame();
 
@@ -471,8 +445,8 @@ export class World {
         // the level (old one gone, so skip the rest of this frame)
         if (this.transitions.afterPhysicsStep()) return;
         perf?.lap(PerfStage.Physics);
-    
-        // Update level 
+
+        // Update level
         // (For player, dynamic entities, static entities with effect, dynamic geometry, etc)
         this.level!.update(deltaTime);
         perf?.lap(PerfStage.Level);
@@ -491,10 +465,11 @@ export class World {
 
         // Update and render the lights (`?perf` can switch them off entirely to measure their cost)
         if (!perf || perf.lightsOn) {
+            const viewport = this.stage.viewport();
             this.lightRenderPipeline.updateAndRenderLights(
                 this.cameraManager.getCameraOffset(),
-                this.stage.viewport().width,
-                this.stage.viewport().height,
+                viewport.width,
+                viewport.height,
                 this.cameraManager.getScale()
             );
         }
@@ -532,7 +507,7 @@ export class World {
             x: playerWorldPos.x * scale + levelPosition.x,
             y: playerWorldPos.y * scale + levelPosition.y
         };
-    
+
         const actions = this.inputManager.getActions();
 
         // Global controls work even while a transition is running
@@ -560,44 +535,10 @@ export class World {
         this.inputManager.update();
     }
 
-    /** A `?perf` overlay toggle changed: re-apply just that part of the game. */
+    /** A `?perf` overlay toggle changed: re-apply just that part of the game (immediately, never debounced). */
     private onPerfToggle(toggle: PerfToggle) {
         if (!this.perf) return;
-        switch (toggle) {
-            case 'filters':
-                this.postFx.applySkin(SkinManager.instance.getActiveSkin());
-                break;
-            default:
-                this.stage.applyPerfToggle(toggle); // lights / layers / lightmap scale, applied immediately
-                break;
-        }
-    }
-
-    /** Low-rate counters for the `?perf` overlay (4 Hz): reads live objects, never per-frame work. */
-    private perfSample(): PerfSample {
-        const lights = this.lightRenderPipeline.getLightUpdateStats();
-        const lidar = this.lidarManager.getDebugCounts();
-        const particles = ParticleEffectManager.instance.getParticleCounts();
-        const effects = ParticleEffectManager.instance.getDebugCounts();
-        const practice = this.flow.practiceProgress();
-        const seed = this.level?.getSeed() ?? '';
-        return {
-            lightsTotal: lights.activeLightCount,
-            lightsCulled: lights.culledLightCount,
-            // Each drawn light adds its sprite and mask to the scratch container
-            lightsDrawn: this.perf?.lightsOn ? this.stage.drawnLightCount() : 0,
-            glowSegments: lidar.glowSegments,
-            glowPoints: lidar.glowPoints,
-            particlesAlive: particles.alive,
-            particlesCapacity: particles.capacity,
-            effectsActive: effects.active,
-            effectsPooled: effects.pooled,
-            entities: this.stage.entityCount(),
-            zoom: this.cameraManager.getScale(),
-            viewWidth: this.stage.viewport().width,
-            viewHeight: this.stage.viewport().height,
-            levelLabel: `${practice ? `practice ${practice.index + 1}` : `depth ${this.currentDepth()}`} ${seed.slice(0, 12)}`,
-            debugTextOn: Config.Debug.showDebugText,
-        };
+        if (toggle === 'filters') this.postFx.applySkin(SkinManager.instance.getActiveSkin());
+        else this.stage.applyPerfToggle(toggle); // lights / layers / lightmap scale
     }
 }

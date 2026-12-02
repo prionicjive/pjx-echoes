@@ -57,7 +57,7 @@ export class World {
     // The level (with all its entities)
     private level: Level | null = null;
 
-    // PIXI stage: containers, render order, lightmap texture/sprite, masks, debug text, debounced resize
+    // PIXI stage: containers, render order, lightmap texture/sprite, masks, debug text, window resize
     private readonly stage: StageLayers;
 
     // Bloom + CRT filter, skin filter look and the `?perf` filter toggles
@@ -137,7 +137,7 @@ export class World {
         // Initialize input manager
         this.inputManager = new InputManager(app.canvas);
 
-        // Every PIXI container, the lightmap texture/sprite and the debounced resize listener
+        // Every PIXI container, the lightmap texture/sprite and the window resize listener
         this.stage = new StageLayers(app, this.perf);
         this.sentries = new SentryReward(this.flow, this.stage.mapRevealContainer, this.levelServices.audio);
 

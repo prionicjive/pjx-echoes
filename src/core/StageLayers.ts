@@ -4,7 +4,11 @@ import type { PerfOverlay, PerfToggle } from '../dev/PerfOverlay.ts';
 import type { LevelContainers } from '../level/Level.ts';
 import { Emitter, type Unsubscribe } from './Emitter.ts';
 
-/** Trailing debounce for window resizes: one renderer + lightmap rebuild after the last event (catches the late final size iOS reports after a rotation). */
+/**
+ * Trailing debounce for the lightmap rebuild after window resizes (the renderer itself resizes on every event, so
+ * the canvas always fills the window and pointer coordinates stay canvas pixels). The rebuild re-reads the window
+ * size, which also catches the late final size iOS reports after a rotation.
+ */
 const RESIZE_DEBOUNCE_MS = 150;
 
 /** A recreated lightmap texture and the `?perf` lightmap scale it was built at (1 in normal play). */
@@ -15,7 +19,7 @@ export interface LightmapChange {
 
 /**
  * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the player-view
- * mask Graphics, the debug text, the debounced window resize and the `?perf` Layer / Lights / Lightmap-scale
+ * mask Graphics, the debug text, the window resize (lightmap rebuild debounced) and the `?perf` Layer / Lights / Lightmap-scale
  * toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
  * step) only add them to and remove them from the stage.
  */
@@ -93,7 +97,7 @@ export class StageLayers {
         this.debugText.position.set(10, Config.Hud.debugTextOffsetY);
 
         // Lives for the page, like the World that owns this
-        window.addEventListener('resize', () => this.scheduleResize());
+        window.addEventListener('resize', () => this.onWindowResize());
     }
 
     /** The current lightmap texture (replaced on every resize and `?perf` lightmap-scale change). */
@@ -117,7 +121,7 @@ export class StageLayers {
         };
     }
 
-    /** After a (debounced) window resize, once the renderer and lightmap match the new size. */
+    /** After every window resize event (renderer + viewport already resized), and again once the debounced lightmap rebuild lands. */
     onResized(cb: () => void): Unsubscribe {
         return this.resized.on(cb);
     }
@@ -170,24 +174,32 @@ export class StageLayers {
             + this.postEntitiesContainer.children.length;
     }
 
-    private scheduleResize(): void {
+    /**
+     * Every resize event: the renderer and viewport follow the window at once (cheap; the canvas never sits
+     * off-centre under the pointer) and the camera re-centres. Only the lightmap texture rebuild is debounced:
+     * until it lands, the old texture and sprite keep their size at the top-left, so lights stay aligned with
+     * the world and only a newly exposed edge is briefly unlit.
+     */
+    private onWindowResize(): void {
+        this.syncViewport();
+        this.resized.emit();
         if (this.resizeTimer !== null) clearTimeout(this.resizeTimer);
         this.resizeTimer = setTimeout(() => {
             this.resizeTimer = null;
-            this.applyResize(window.innerWidth, window.innerHeight);
+            // Same order as an undebounced resize: renderer, viewport, lightmap textures, then the camera
+            this.syncViewport();
+            this.recreateLightmap(this.viewportSize.width, this.viewportSize.height);
+            this.resized.emit();
         }, RESIZE_DEBOUNCE_MS);
     }
 
-    /**
-     * Resizes the renderer, stores the new viewport size, recreates the lightmap render texture and resizes the
-     * lightmap sprite and transparent background rect to match; `resized` listeners then snap the camera back.
-     */
-    private applyResize(width: number, height: number): void {
-        this.app.renderer.resize(width, height);
+    /** Resizes the renderer to the window (if it differs) and stores the new viewport size in place. */
+    private syncViewport(): void {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        if (this.app.renderer.width !== width || this.app.renderer.height !== height) this.app.renderer.resize(width, height);
         this.viewportSize.width = width;
         this.viewportSize.height = height;
-        this.recreateLightmap(width, height);
-        this.resized.emit();
     }
 
     /**

@@ -1,5 +1,6 @@
 import { UPDATE_PRIORITY } from 'pixi.js';
 import type * as PIXI from 'pixi.js';
+import { FiltersConfig } from '../config/FiltersConfig.ts';
 import { RollingStats } from './rollingStats';
 
 /**
@@ -109,8 +110,8 @@ export class PerfOverlay {
     lightmapScale = 1;
     /** Which layer is hidden for the GPU-cost probe ('all' = nothing hidden). `lightmap` is only the composite sprite; `entities` includes particles. */
     hiddenLayer: PerfLayer = 'all';
-    /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. PostFx sets the initial value from FiltersConfig. */
-    bloomHalf = true;
+    /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. Starts at the shipped config, so the button label is right from the first draw. */
+    bloomHalf: boolean = FiltersConfig.bloom.halfRes;
 
     private readonly stats: RollingStats[];
     private lastFrameStart = 0;

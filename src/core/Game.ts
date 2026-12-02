@@ -57,7 +57,7 @@ export class Game {
         // Start loading SFX and arm the first-gesture audio unlock (never blocks or throws)
         AudioManager.instance.init();
 
-        // Create the game world (its StageLayers owns the debounced window resize). It builds the opening cave but stays locked (input discarded,
+        // Create the game world (its StageLayers owns the window resize). It builds the opening cave but stays locked (input discarded,
         // physics held) until the intro's Play button calls world.startPlay().
         this.world = new World(this.app, this.overlay);
 

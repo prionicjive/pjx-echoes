@@ -14,8 +14,6 @@ export class PostFx {
     private readonly fx: BloomCrtFilter;
 
     constructor(private readonly target: PIXI.Container, private readonly perf: PerfOverlay | null) {
-        if (perf) perf.bloomHalf = FiltersConfig.bloom.halfRes;
-
         // Bloom + CRT as ONE filter (see BloomCrtFilter): two chained filters cost an extra full-resolution pass
         const { kernels, halfRes, halfKernels, halfPixelSize, ...bloomOptions } = FiltersConfig.bloom;
         this.fx = new BloomCrtFilter({ ...bloomOptions, ...FiltersConfig.crt, kernels });

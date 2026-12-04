@@ -277,7 +277,10 @@ export class InputManager {
     }
 
     private onKeyUp(e: KeyboardEvent) {
-        this.keysState.keys.set(e.key, { isDown: false, justPressed: false, justReleased: true });
+        // A tap shorter than one frame (keydown and keyup before the next poll) keeps its justPressed edge, so
+        // a quick Esc / Space / M press is never lost
+        const pendingPress = this.keysState.keys.get(e.key)?.justPressed ?? false;
+        this.keysState.keys.set(e.key, { isDown: false, justPressed: pendingPress, justReleased: true });
     }
 
     /** Call at the start of each frame (before reading input). Diffs button state against the previous poll. */

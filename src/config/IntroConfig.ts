@@ -17,7 +17,15 @@ export const IntroConfig = {
     skipPracticeLabel: 'Skip practice',
     /** Play label when re-opened mid-practice; the room number is appended ("Resume — Practice 2 / 3"). */
     resumePracticeLabel: 'Resume — Practice',
-    keyboardHint: 'Press Enter or Space',
+
+    /** Gamepad menu navigation (see input/MenuPad): stick thresholds are after the input deadzone, 0..1. */
+    nav: {
+        stickEngage: 0.5,
+        stickRelease: 0.3,
+        /** Held direction: first repeat after this long, then every `repeatIntervalMs`. */
+        repeatDelayMs: 380,
+        repeatIntervalMs: 140,
+    },
 
     muteLabel: 'Mute sound',
     unmuteLabel: 'Unmute sound',

@@ -65,6 +65,8 @@ export class AudioManager {
     private gestureSeen = false;
     /** Music stays off until the game asks for it (Play on the intro screen); see enableMusic(). */
     private musicAllowed = false;
+    /** A gamepad-nudged `resume()` is still in flight (see nudge()). */
+    private nudgePending = false;
 
     private readonly muteListeners = new Set<(muted: boolean) => void>();
 
@@ -326,12 +328,37 @@ export class AudioManager {
     // ---- Gesture unlock / lifecycle ------------------------------------------------------
 
     /**
-     * Gamepad buttons are not a user activation in most browsers, so this only nudges (tries to
-     * resume and start music, which succeeds when the browser allows it). A real tap, click or
-     * key press is still what unlocks audio, and that always retries.
+     * Gamepad buttons are not a user activation in most browsers, so this only nudges: it tries to
+     * resume the context. If the browser allowed that (it counts the pad press as an activation),
+     * audio counts as unlocked and the music may start. Otherwise nothing happens and nothing throws:
+     * a real tap, click or key press is still what unlocks audio, and that always retries.
      */
     nudge(): void {
-        this.resumeContext();
+        if (this.gestureSeen) {
+            this.resumeContext();
+            this.startMusic();
+            return;
+        }
+        // Pure-gamepad boot: promote only once the context really runs (a suspended one stays silent)
+        try {
+            const ctx = Howler.ctx;
+            if (!ctx || ctx.state === 'running') {
+                if (ctx) this.promoteGesture();
+                return;
+            }
+            if (this.nudgePending) return; // One attempt at a time: each rejected resume() logs a browser warning
+            this.nudgePending = true;
+            void ctx.resume().then(() => {
+                if (ctx.state === 'running') this.promoteGesture();
+            }).catch(() => {}).finally(() => { this.nudgePending = false; });
+        } catch {
+            // Never let audio take the game down.
+        }
+    }
+
+    /** The browser let a gamepad press unlock audio: treat it like a gesture so music can start. */
+    private promoteGesture(): void {
+        this.gestureSeen = true;
         this.startMusic();
     }
 

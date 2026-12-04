@@ -108,6 +108,22 @@ describe('other actions', () => {
         const b = resolvePlayerActions(snapshot());
         expect(b.cycleSkin || b.toggleMute || b.zoomReset).toBe(false);
     });
+    it('pause fires on an Escape or gamepad Start press only, never while held', () => {
+        const padState = (over: { justPressed?: boolean[]; isDown?: boolean[] }) =>
+            ({ connected: true, leftStick: { x: 0, y: 0 }, isDown: [], justPressed: [], buttonValues: [], ...over });
+        const start = (flags: Record<number, boolean>) => {
+            const arr: boolean[] = [];
+            for (const [i, v] of Object.entries(flags)) arr[Number(i)] = v;
+            return arr;
+        };
+        expect(resolvePlayerActions(snapshot()).pause).toBe(false);
+        expect(resolvePlayerActions(snapshot({ keysPressed: ['Escape'] })).pause).toBe(true);
+        expect(resolvePlayerActions(snapshot({ keysDown: ['Escape'] })).pause).toBe(false); // held (key repeat)
+        expect(resolvePlayerActions(snapshot({ gamepad: padState({ justPressed: start({ 9: true }) }) })).pause).toBe(true);
+        expect(resolvePlayerActions(snapshot({ gamepad: padState({ isDown: start({ 9: true }) }) })).pause).toBe(false); // held
+        // B and the other face buttons never pause
+        expect(resolvePlayerActions(snapshot({ gamepad: padState({ justPressed: start({ 1: true }) }) })).pause).toBe(false);
+    });
     it('zoomRate is signed, summed across devices, and clamped to -1..1', () => {
         expect(resolvePlayerActions(snapshot({ keysDown: ['='] })).zoomRate).toBe(1);
         expect(resolvePlayerActions(snapshot({ keysDown: ['-'] })).zoomRate).toBe(-1);

@@ -56,6 +56,15 @@ Bloom/CRT, camera zoom, gamepad handling and the LIDAR pipeline (contour walk, c
   - During it, opposite-direction readings below `maxMagnitude` are zeroed; a stronger push or window expiry resumes input.
   - Its state is reset in `clearState()`.
 
+- **Menu mode:** while the intro / pause menu is open `World.update` keeps polling the pad (`pollMenuInput`) and feeds `MenuPad` (`input/MenuPad`), which emits `MenuIntent`s.
+  - D-pad (12-15) and the Left Stick share one direction channel. The stick is quantised to its dominant axis with hysteresis (`Config.Intro.nav`: engage 0.5, release 0.3).
+    A first move is immediate, then it repeats after `repeatDelayMs` every `repeatIntervalMs`.
+  - A (0) confirms, B (1) goes back, Start (9) is `start`; all fire once per press.
+  - **`MenuPad.arm()` runs on the frame the menu opens**, with whatever is held at that moment as its baseline. The Start press that paused the game is still down a frame later and would otherwise count as a new press and resume at once. Held buttons and a tilted stick must return to neutral first. `InputManager.clearState()` keeps the button baseline, so it never synthesises an edge either.
+  - In play, Start is `ActionBindings.pause` (with Esc).
+- **Audio on a pure-gamepad boot:** `AudioManager.nudge()` only resumes the context. It counts the press as a gesture (so music can start) once the context is really running; otherwise nothing happens and nothing throws, and the first click / key unlocks audio as before.
+- **Quick taps:** a key that goes down and up within one frame keeps its `justPressed` edge (`InputManager`), so a short Esc / Space / M tap is not lost.
+
 ## LIDAR
 
 - **Pipeline.** `Level` builds a `LidarSurface` once (`lidar/LidarSurface`: the contour edges with their loop, neighbours and arc-length position, sharing the level's collision data). `LidarManager.fire()` creates a `LidarPulse`, whose constructor runs the pure scan once: `scanLidar()` (`lidar/LidarScan.ts`) casts 360 rays through `SpatialGrid.raycast`, keeps per-ray `hitT` / `hitEdge`, and turns the hits into **stretches**: arc-length intervals of one loop, sorted by trigger radius. The pulse's pure `LidarWavefront` then expands the radius and hands stretches to the manager as it passes them (`drainNewStretches`); when it reaches `maxRadius` every remaining stretch is due, so a trigger an ulp past the reach can't be dropped (triggers are also clamped to `maxRadius` in the scan). The pulse itself only draws the arc over the rays still open (`findOpenArcRuns()`). Scan internals, quality numbers and benchmarks: `performance.md`.

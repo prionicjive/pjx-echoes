@@ -5,6 +5,7 @@ import type { SkinPreset } from '../config/SkinsConfig';
 import { SkinManager } from './SkinManager';
 import { AudioManager } from '../audio/AudioManager';
 import { AnimationSlot } from './AnimationSlot';
+import { decideIntroAction, intentForKey, isNavDir, moveFocus, type MenuIntent, type NavDir } from '../input/MenuNav';
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
@@ -15,8 +16,6 @@ export const ICON_SOUND_ON =
 export const ICON_SOUND_OFF =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/>' +
     '<path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-
-const ARROW_STEPS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 function el<K extends keyof HTMLElementTagNameMap>(
     tag: K, className: string, text?: string
@@ -46,8 +45,12 @@ export interface IntroOptions {
  * synchronously inside the user gesture (required for iOS/Safari audio), and the owner then
  * calls dismiss() and unlocks gameplay.
  *
- * Keyboard: Enter/Space starts the game from anywhere on the screen, except when the Mute
- * button has focus (there they activate it). Arrow keys move between skin cards.
+ * Keyboard / gamepad: a virtual cursor walks every control (Play, the secondary pill, the skin cards, Mute) by
+ * geometry (`moveFocus`). Arrows / WASD / D-pad / stick move it, Enter / Space / A press the highlighted item
+ * (on a card: select that skin), and Esc / B / Start resume a mid-cave menu (Start also plays from the boot screen).
+ * Keys arrive through this class's own window listener, the gamepad through `handleIntent()` (World polls it).
+ * The cursor ring is hidden until the first keyboard / gamepad move and again after any pointer press, so the boot
+ * screen has no ring and nothing is focused until a nav input. Mouse and touch go through the plain click handlers.
  */
 export class IntroOverlay {
     private readonly root: HTMLDivElement;
@@ -59,6 +62,12 @@ export class IntroOverlay {
     private readonly cards = new Map<string, HTMLButtonElement>();
     private readonly presets: readonly SkinPreset[] = Config.Skins.presets;
 
+    private readonly resume: boolean;
+    /** Interactive controls in reading order: Play, the secondary pill, the skin cards, Mute. */
+    private readonly navItems: HTMLElement[];
+    private cursor = 0; // Index into navItems; Play by default so Enter / Start behave as they always did
+    private navVisible = false;
+    private pointerLast = false; // The latest input was a mouse / touch press (so focus changes are not cursor moves)
     private started = false;
     private readonly anim = new AnimationSlot();
     private unsubscribeMute: (() => void) | null = null;
@@ -69,6 +78,7 @@ export class IntroOverlay {
      */
     constructor(depth: number, private readonly onPlay: () => void, options: IntroOptions = {}) {
         const { resume = false } = options;
+        this.resume = resume;
         const C = Config.Intro;
 
         this.root = el('div', 'echoes-intro');
@@ -112,25 +122,34 @@ export class IntroOverlay {
             actions.append(this.secondaryBtn);
         }
 
-        const hint = el('p', 'echoes-intro__hint echoes-intro__item', C.keyboardHint);
-
         this.muteBtn = el('button', 'echoes-intro__mute echoes-intro__item');
         this.muteBtn.type = 'button';
         this.muteBtn.addEventListener('click', () => {
             if (!this.started) AudioManager.instance.toggleMute();
         });
 
-        panel.append(this.titleEl, tagline, skinsWrap, actions, hint);
+        panel.append(this.titleEl, tagline, skinsWrap, actions);
         this.root.append(panel, this.muteBtn);
         document.body.appendChild(this.root);
 
-        this.items = [this.titleEl, tagline, skinsWrap, actions, hint, this.muteBtn];
+        this.items = [this.titleEl, tagline, skinsWrap, actions, this.muteBtn];
+        this.navItems = [
+            this.playBtn,
+            ...(this.secondaryBtn ? [this.secondaryBtn] : []),
+            ...this.cards.values(),
+            this.muteBtn,
+        ];
 
         this.syncSelection();
         this.renderMute(AudioManager.instance.isMuted());
         // Stays in sync with the M key and persisted state
         this.unsubscribeMute = AudioManager.instance.onMuteChanged(muted => this.renderMute(muted));
         window.addEventListener('keydown', this.onKeyDown);
+        window.addEventListener('keyup', this.onKeyUp);
+        // A pointer press hides the cursor ring and puts the cursor back on Play (hover never touches it)
+        this.root.addEventListener('pointerdown', this.onPointerDown);
+        // Tab moves the cursor too, so the ring and Enter always agree with the focused control
+        this.root.addEventListener('focusin', this.onFocusIn);
     }
 
     /** Fades the content in (call once fonts are loaded). Resolves when done or superseded (e.g. by dismiss). */
@@ -194,11 +213,10 @@ export class IntroOverlay {
     }
 
     /** Persists the skin (SkinManager) and previews it live: World restyles the player and filters. */
-    private select(id: string, focus = false) {
+    private select(id: string) {
         if (this.started) return;
         SkinManager.instance.setSkin(id);
         this.syncSelection();
-        if (focus) this.cards.get(id)?.focus();
     }
 
     /** Reflects the active skin in the radio state, roving tabindex, and title/Play accent color. */
@@ -239,30 +257,101 @@ export class IntroOverlay {
         return true;
     }
 
-    private readonly onKeyDown = (e: KeyboardEvent) => {
-        const target = e.target as HTMLElement | null;
+    // ---- Keyboard / gamepad cursor ---------------------------------------------------------
 
-        if (e.key === 'Enter' || e.key === ' ') {
-            // Mute and the secondary button keep native Enter/Space activation; everywhere else starts the game
-            // (including when a skin card has focus after clicking it).
-            if (target === this.muteBtn || (this.secondaryBtn && target === this.secondaryBtn)) return;
-            e.preventDefault(); // Also stops a focused button's own click from firing
-            if (!e.repeat) this.play();
+    /**
+     * One entry point for keyboard and gamepad intents. Moves shift the cursor (the first one only reveals the
+     * ring where it already is); confirm presses the highlighted control through its normal click handler;
+     * back / Start take the Play path where `decideIntroAction` allows it.
+     */
+    handleIntent(intent: MenuIntent) {
+        this.pointerLast = false;
+        const action = decideIntroAction(intent, { resume: this.resume, started: this.started });
+        if (action === 'move' && isNavDir(intent)) this.moveCursor(intent);
+        else if (action === 'activate') this.activateTarget().click();
+        else if (action === 'play') this.play();
+    }
+
+    /**
+     * What Enter / Space / A presses: the cursor's control. Exception: right after a mouse / touch press on Mute or
+     * the secondary pill (the cursor is back on Play and hidden) the focused one keeps native key activation, as before.
+     */
+    private activateTarget(): HTMLElement {
+        const focused = document.activeElement;
+        if (!this.navVisible && focused && (focused === this.muteBtn || focused === this.secondaryBtn)) {
+            return focused as HTMLElement;
+        }
+        return this.navItems[this.cursor];
+    }
+
+    private moveCursor(dir: NavDir) {
+        if (!this.navVisible) {
+            this.setCursor(this.cursor);
             return;
         }
+        const rects = this.navItems.map(item => {
+            const r = item.getBoundingClientRect();
+            return { x: r.left, y: r.top, w: r.width, h: r.height };
+        });
+        const next = moveFocus(rects, this.cursor, dir);
+        if (next !== null) this.setCursor(next);
+    }
 
-        const step = ARROW_STEPS[e.key];
-        const card = target?.closest?.('.echoes-skin');
-        if (step !== undefined && card && !this.started) {
-            e.preventDefault();
-            const index = this.presets.findIndex(p => p.id === (card as HTMLElement).dataset.skinId);
-            const next = this.presets[(index + step + this.presets.length) % this.presets.length];
-            this.select(next.id, true);
+    /** Highlights `index` (and gives it DOM focus so assistive tech follows). */
+    private setCursor(index: number) {
+        this.navItems[this.cursor].removeAttribute('data-nav-cursor');
+        this.cursor = index;
+        const item = this.navItems[index];
+        this.navVisible = true;
+        this.root.classList.add('echoes-intro--nav');
+        item.setAttribute('data-nav-cursor', '');
+        item.focus({ preventScroll: true });
+        item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+
+    private hideCursor() {
+        this.navItems[this.cursor].removeAttribute('data-nav-cursor');
+        this.cursor = 0;
+        this.navVisible = false;
+        this.root.classList.remove('echoes-intro--nav');
+    }
+
+    private readonly onPointerDown = () => {
+        this.pointerLast = true;
+        this.hideCursor();
+    };
+
+    private readonly onFocusIn = (e: FocusEvent) => {
+        if (this.pointerLast) return; // A mouse / touch press focuses what it hits; that is not a cursor move
+        const index = this.navItems.indexOf(e.target as HTMLElement);
+        if (index < 0 || (index === this.cursor && this.navVisible)) return;
+        this.navItems[this.cursor].removeAttribute('data-nav-cursor');
+        this.cursor = index;
+        this.navVisible = true;
+        this.root.classList.add('echoes-intro--nav');
+        this.navItems[index].setAttribute('data-nav-cursor', '');
+    };
+
+    private readonly onKeyDown = (e: KeyboardEvent) => {
+        this.pointerLast = false;
+        const intent = intentForKey(e);
+        if (!intent) {
+            // A held Enter / Space on a focused button would otherwise click it over and over
+            if (e.key === 'Enter' || e.key === ' ') e.preventDefault();
+            return;
         }
+        e.preventDefault(); // Also stops a focused button's own click from firing (we press it ourselves)
+        this.handleIntent(intent);
+    };
+
+    /** Space clicks a focused button on keyup in some browsers; the keydown already handled it. */
+    private readonly onKeyUp = (e: KeyboardEvent) => {
+        if (e.key === ' ') e.preventDefault();
     };
 
     private teardownListeners() {
         window.removeEventListener('keydown', this.onKeyDown);
+        window.removeEventListener('keyup', this.onKeyUp);
         this.unsubscribeMute?.();
         this.unsubscribeMute = null;
     }

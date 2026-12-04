@@ -4,6 +4,8 @@ import planck from 'planck';
 import { Config } from '../config/Config.ts';
 import { Player } from '../entities/Player.ts';
 import { InputManager } from '../input/InputManager.ts';
+import { MenuPad } from '../input/MenuPad.ts';
+import type { MenuIntent } from '../input/MenuNav.ts';
 import { Level } from '../level/Level.ts';
 import { LightManager } from '../light/LightManager.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
@@ -91,6 +93,10 @@ export class World {
     private readonly transitions: TransitionDirector;
     private readonly lidarFired = new Emitter();
     private readonly inputLockChanged = new Emitter<boolean>(); // HUD visibility
+    private readonly pauseRequested = new Emitter();            // Esc / Start during play
+    private readonly menuIntent = new Emitter<MenuIntent>();    // Gamepad menu input while the intro is open
+    private readonly menuPad = new MenuPad(Config.Intro.nav);
+    private menuOpen = false; // The intro was open last frame (MenuPad is re-armed on every open)
 
     // Ordered attach/detach of everything bound to one level (see buildLevelLifecycle)
     private lifecycle!: LevelLifecycle;
@@ -365,6 +371,16 @@ export class World {
         return true;
     }
 
+    /** Subscribe to the pause shortcut (Esc / gamepad Start) pressed during normal play. */
+    onPauseRequested(cb: () => void): Unsubscribe {
+        return this.pauseRequested.on(cb);
+    }
+
+    /** Subscribe to gamepad menu input (moves, A / B / Start) while the intro or pause menu is open. */
+    onMenuIntent(cb: (intent: MenuIntent) => void): Unsubscribe {
+        return this.menuIntent.on(cb);
+    }
+
     /** Subscribe to LIDAR pulses actually starting (used to retire the Room 1 hint). */
     onLidarFired(cb: () => void): Unsubscribe {
         return this.lidarFired.on(cb);
@@ -430,6 +446,7 @@ export class World {
         // Poll gamepad first so edge-triggered button state is fresh for this frame
         this.inputManager.pollGamepad();
         if (this.inputManager.anyGamepadButtonJustPressed()) this.levelServices.audio.nudge();
+        this.pollMenuInput();
 
         // Handle debugging input
         this.debugOverlay.handleDebugInput();
@@ -498,6 +515,22 @@ export class World {
         }
     }
 
+    /**
+     * While the intro / pause menu is open (boot or menu), turns the gamepad into menu intents for the overlay.
+     * `MenuPad` is armed on the frame the menu opens so a button still held from the press that opened it
+     * (Start) or a tilted stick cannot act until it is released.
+     */
+    private pollMenuInput() {
+        if (!this.flow.isPhysicsHeld()) {
+            this.menuOpen = false;
+            return;
+        }
+        const pad = this.inputManager.getGamepadState();
+        if (!this.menuOpen) this.menuPad.arm(pad);
+        this.menuOpen = true;
+        for (const intent of this.menuPad.update(pad, performance.now())) this.menuIntent.emit(intent);
+    }
+
     private updateFromInput(deltaTime: number) {
         if (!this.player || !this.player.sprite) return;
 
@@ -518,6 +551,13 @@ export class World {
 
         // Discard all other input during transitions (and drain edge flags so nothing buffers)
         if (this.flow.isInputLocked()) {
+            this.inputManager.update();
+            return;
+        }
+
+        // Esc / Start: the owner opens the pause menu (same path as the HUD Title button). Nothing else acts this frame.
+        if (actions.pause) {
+            this.pauseRequested.emit();
             this.inputManager.update();
             return;
         }

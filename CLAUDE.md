@@ -31,7 +31,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 - **Session state** lives in pure `GameFlow` (phases, practice index, Sentry count), never in World.
 - **Lifecycle:** `LEVEL_STEP_ORDER` in `core/LevelLifecycle`; per-level subsystems implement `LevelBound`.
 - **Entities:** one `EntityRegistry` per `Level`, built from `spawnListFromSkeleton()` via `ENTITY_FACTORIES`; contacts route through `CONTACT_RULES` / `routeContact()`; entities get a `LevelContext` and take managers from its `services`.
-- **Input:** `InputManager` → `InputSnapshot` → `ActionMapping.resolvePlayerActions()` → `PlayerActions` → `Player.handleInput()`. Movement is a constant force per frame (not dt-scaled; refresh-rate independent).
+- **Input:** `InputManager` → `InputSnapshot` → `ActionMapping.resolvePlayerActions()` → `PlayerActions` → `Player.handleInput()`. Movement is a constant force per frame (not dt-scaled; refresh-rate independent). Esc / Start = `PlayerActions.pause`; while the intro is open the pad goes `MenuPad` → `MenuIntent` → `IntroOverlay`, with spatial focus from pure `MenuNav` (docs/ui-and-flow.md).
 - **Lights:** visibility polygons via `SpatialGrid.raycast` / pure `LightPolygon` into a lightmap `RenderTexture`; keep `Light.cullExempt` on the player light and never keep `light.getPolygon()` across frames. **LIDAR:** pure `scanLidar()` contour walk → `LidarCoverage` → retained `GlowChunkPacker` chunks (docs/rendering-and-input.md).
 
 ## Extending (v0.3)
@@ -54,6 +54,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 - **Teardown:** anything a level creates must be destroyed, not only removed via `removeChildren()`; destroys are idempotent (docs/architecture.md).
 - **Particle pool cap:** `ParticleEffectManager.playEffect()` can return `null`; handle it.
 - **`edgePiece`** (`buildCaveContours`) is read only by tests: kept for AI wall feelers (#53), decision open; don't move it to `src/testing/`.
+- **Intro focus:** never focus a control on boot or add the `echoes-intro--nav` class before a keyboard/gamepad nav input (the OG capture would get a ring); `MenuPad.arm()` must run when the menu opens (a held Start would resume instantly).
 - **Depth 1 tuning** changes the OG screenshot (docs/build-and-deploy.md).
 - **Game feel:** only negative Anti hits shake, never gate unlocks (docs/gameplay-systems.md).
 

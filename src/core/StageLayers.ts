@@ -190,11 +190,6 @@ export class StageLayers {
         this.mapRevealContainer.renderable = this.debug.showMapReveal;
     }
 
-    /** Number of lights drawn last frame (each adds its sprite and mask to the scratch container). */
-    drawnLightCount(): number {
-        return Math.floor(this.tempLightmapContainer.children.length / 2);
-    }
-
     /** Display objects across the three entity layers. */
     entityCount(): number {
         return this.preEntitiesContainer.children.length

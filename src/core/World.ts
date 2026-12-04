@@ -189,11 +189,6 @@ export class World {
             this.lidarFired.emit();
         };
 
-        // Hardcore Mode: soft player-view mask on the entity layers, following the persisted setting
-        this.maskingSystem = new MaskingSystem(this.stage.entityContainerGroup, this.stage.lightmapSprite);
-        this.maskingSystem.setEnabled(this.modeSettings.hardcore);
-        this.modeSettings.onChange(({ hardcore }) => this.maskingSystem.setEnabled(hardcore));
-
         // Camera manager (moves the world container, keeps the lights container viewport-aligned)
         this.cameraManager = new CameraManager(this.stage.worldContainer, this.stage.lightsContainer, () => this.stage.viewport());
 
@@ -206,6 +201,15 @@ export class World {
             this.stage.playerLightPolygonMask,
             this.modeSettings,
         );
+        // Hardcore Mode: soft player-view mask on the entity layers, following the persisted setting
+        this.maskingSystem = new MaskingSystem(
+            this.stage.entityContainerGroup,
+            this.stage.lightmapSprite,
+            () => this.lightRenderPipeline.getHardcorePeak(),
+        );
+        this.maskingSystem.setEnabled(this.modeSettings.hardcore);
+        this.modeSettings.onChange(({ hardcore }) => this.maskingSystem.setEnabled(hardcore));
+
         // Resize / `?perf` lightmap scale recreate the texture; a window resize then snaps the camera back onto the player
         this.stage.onLightmapChanged(({ texture, scale }) => {
             this.lightRenderPipeline.setLightmapScale(scale);
@@ -514,6 +518,9 @@ export class World {
                 viewport.height,
                 this.cameraManager.getScale()
             );
+        } else if (this.modeSettings.hardcore) {
+            // `?perf` Lights off: Hardcore's entity filter must not read the last lit frame (it would stay put on screen)
+            this.lightRenderPipeline.clearLightmap();
         }
         perf?.lap(PerfStage.Lights);
         if (perf && perf.lightsOn) {

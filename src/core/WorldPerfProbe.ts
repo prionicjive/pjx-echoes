@@ -30,7 +30,7 @@ export function sampleWorldPerf(s: WorldPerfSources): PerfSample {
     return {
         lightsTotal: lights.activeLightCount,
         lightsCulled: lights.culledLightCount,
-        lightsDrawn: s.perf.lightsOn ? s.stage.drawnLightCount() : 0,
+        lightsDrawn: s.perf.lightsOn ? s.lightPipeline.getDrawnLightCount() : 0,
         glowSegments: lidar.glowSegments,
         glowPoints: lidar.glowPoints,
         particlesAlive: particles.alive,

@@ -1,13 +1,13 @@
 /**
  * Hardcore Mode (`ModeSettings.hardcore`, `?debug` key 4): entities are faded by the player-view lightmap
- * through `LightFalloffFilter`. The filter reads the lightmap's brightest channel (skin-independent) and maps it
- * with `smoothstep(maskFadeStart, maskFadeEnd, lum)`.
- *
- * The player light peaks at 0.6 (gradient texture) x alpha 0.5..0.9 (flicker) = 0.30..0.54 at its centre and
- * falls off linearly to 0 at its radius, so `maskFadeEnd` stays well below the lowest flicker dip: the player
- * orb and its surroundings stay fully opaque, and only the outer rim of the light fades.
+ * through `LightFalloffFilter`: `smoothstep(maskFadeStart, maskFadeEnd, lum / peak)`, where `lum` is the
+ * lightmap's brightest channel (skin-independent) and `peak` the player light's current centre brightness
+ * (`HardcoreMask.lightmapPeak`). Both edges are fractions of that peak, so they hold at any flicker alpha,
+ * spawn alpha or Anti sting dip. The player gradient is linear (1 at the centre, 0 at the radius): with these
+ * values entities are fully opaque out to 60% of the radius and fade out over the last 40% (pinned in
+ * `HardcoreMask.test.ts`).
  */
 export const HardcoreConfig = Object.freeze({
-    maskFadeStart: 0.015,
-    maskFadeEnd: 0.12,
+    maskFadeStart: 0.03,
+    maskFadeEnd: 0.4,
 });

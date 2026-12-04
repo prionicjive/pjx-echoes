@@ -1,4 +1,5 @@
 import * as PIXI from 'pixi.js';
+import { LIGHT_GRADIENT_PEAK } from '../core/HardcoreMask.ts';
 
 export class GraphicsUtils {
     static gradientLightTexture: PIXI.Texture;
@@ -22,7 +23,7 @@ export class GraphicsUtils {
             size / 2, size / 2, size / 2
         );
     
-        gradient.addColorStop(0, 'rgba(255, 255, 255, 0.6)');
+        gradient.addColorStop(0, `rgba(255, 255, 255, ${LIGHT_GRADIENT_PEAK})`); // 0.6: Hardcore Mode normalises by it
         gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
     
         ctx.fillStyle = gradient;

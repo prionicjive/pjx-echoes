@@ -9,27 +9,23 @@ import { LightFalloffFilter } from './LightFalloffFilter.ts';
  */
 export class MaskingSystem {
     private filter: LightFalloffFilter | null = null;
-    private enabled = false;
 
     constructor(
         private readonly entityContainerGroup: PIXI.Container,
         private readonly lightmapSprite: PIXI.Sprite,
+        /** The player light's current lightmap peak (`LightRenderPipeline.getHardcorePeak`). */
+        private readonly peak: () => number,
     ) {}
 
     /** On a Hardcore Mode change (and once at start). The filter is built on first use and kept for the page. */
     setEnabled(on: boolean): void {
-        this.enabled = on;
         if (!on) {
             // Never enabled: leave the group untouched. Otherwise an empty list removes PIXI's filter effect
             // from the group entirely (no extra render pass)
             if (this.filter) this.entityContainerGroup.filters = [];
             return;
         }
-        this.filter ??= new LightFalloffFilter(this.lightmapSprite);
+        this.filter ??= new LightFalloffFilter(this.lightmapSprite, this.peak);
         this.entityContainerGroup.filters = this.filter;
-    }
-
-    isEnabled(): boolean {
-        return this.enabled;
     }
 }

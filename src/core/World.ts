@@ -31,6 +31,8 @@ import { LevelLifecycle, LEVEL_STEP_ORDER, type LevelStepName, type LifecycleSte
 import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { StageLayers } from './StageLayers.ts';
 import { PostFx } from './PostFx.ts';
+import { SafeStorage } from '../storage/SafeStorage.ts';
+import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
 import { SentryReward } from './SentryReward.ts';
 import { sampleWorldPerf } from './WorldPerfProbe.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
@@ -60,7 +62,7 @@ export class World {
     // The level (with all its entities)
     private level: Level | null = null;
 
-    // PIXI stage: containers, render order, lightmap texture/sprite, masks, debug text, window resize
+    // PIXI stage: containers, render order, lightmap texture/sprite, debug text, window resize
     private readonly stage: StageLayers;
 
     // Bloom + CRT filter, skin filter look and the `?perf` filter toggles
@@ -69,11 +71,16 @@ export class World {
     // Subsystems
     private collisionDispatcher!: CollisionDispatcher;
     private cameraManager!: CameraManager;
-    private maskingSystem!: MaskingSystem;
+    private readonly maskingSystem: MaskingSystem;
     private lightRenderPipeline!: LightRenderPipeline;
     // `?debug` only: null in normal play, where no debug key does anything and no debug text exists (docs/performance.md)
     private debugOverlay: DebugOverlay | null = null;
     private readonly debug: DebugFlags;
+
+    /** Persisted modes (Hardcore Mode): the Settings / Modifiers drawer binds here; `?debug` key 4 toggles it too. */
+    readonly modeSettings = new ModeSettings(
+        new SafeStorage(MODE_SETTINGS_KEY, DEFAULT_MODE_SETTINGS, sanitizeModeSettings),
+    );
 
     // LIDAR
     private lidarManager: LidarManager = new LidarManager();
@@ -182,13 +189,10 @@ export class World {
             this.lidarFired.emit();
         };
 
-        // Masking system (player-view mask Graphics and the entity container group live in StageLayers)
-        this.maskingSystem = new MaskingSystem(
-            this.stage.playerViewMask,
-            this.stage.playerLightPolygonMask,
-            this.stage.entityContainerGroup,
-            this.debug,
-        );
+        // Hardcore Mode: soft player-view mask on the entity layers, following the persisted setting
+        this.maskingSystem = new MaskingSystem(this.stage.entityContainerGroup, this.stage.lightmapSprite);
+        this.maskingSystem.setEnabled(this.modeSettings.hardcore);
+        this.modeSettings.onChange(({ hardcore }) => this.maskingSystem.setEnabled(hardcore));
 
         // Camera manager (moves the world container, keeps the lights container viewport-aligned)
         this.cameraManager = new CameraManager(this.stage.worldContainer, this.stage.lightsContainer, () => this.stage.viewport());
@@ -200,7 +204,7 @@ export class World {
             this.stage.lightmapTexture,
             this.stage.transparentBgRect,
             this.stage.playerLightPolygonMask,
-            this.debug,
+            this.modeSettings,
         );
         // Resize / `?perf` lightmap scale recreate the texture; a window resize then snaps the camera back onto the player
         this.stage.onLightmapChanged(({ texture, scale }) => {
@@ -228,7 +232,7 @@ export class World {
             syncMapRevealVisibility: () => this.stage.syncMapRevealVisibility(),
             worldContainer: this.stage.worldContainer,
             lightPipeline: this.lightRenderPipeline,
-            masking: this.maskingSystem,
+            modeSettings: this.modeSettings,
             audio: this.levelServices.audio,
             caveLine: () => caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
             skinName: () => SkinManager.instance.getActiveSkin().name,
@@ -260,7 +264,7 @@ export class World {
      *   level.destroy() runs before the lights/particles sweep (entity effects destroyed, pooled bursts
      *   recycled, mid-fade lights destroyed with their fade tweens) and before physics.destroy() flushes
      *   the bodies it queued.
-     * Resulting teardown: session, debug overlay, light pipeline, masking, camera, collisions, level,
+     * Resulting teardown: session, debug overlay, light pipeline, camera, collisions, level,
      * stage containers, lights / map reveal / LIDAR / particles, physics.
      */
     private buildLevelLifecycle(): LevelLifecycle {
@@ -308,7 +312,6 @@ export class World {
             },
             collisions: bind(this.collisionDispatcher),
             camera: bind(this.cameraManager), // attach snaps the camera onto the new player
-            masking: bind(this.maskingSystem),
             lightPipeline: bind(this.lightRenderPipeline),
             debugOverlay: this.debugOverlay ? bind(this.debugOverlay) : { attach: () => {}, detach: () => {} },
             session: {
@@ -518,10 +521,6 @@ export class World {
             perf.record(PerfStage.Raycast, this.lightRenderPipeline.getRaycastTime());
             perf.record(PerfStage.LightRender, this.lightRenderPipeline.getLightRenderTime());
         }
-
-        // Apply/clear the player-view mask on entity containers (must run after lights update the polygon)
-        this.maskingSystem.updatePlayerViewMask();
-        perf?.lap(PerfStage.Masking);
 
         // Render LIDAR (uses camera offset, same as lights)
         this.lidarManager.render(this.stage.lidarContainer);

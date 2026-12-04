@@ -48,7 +48,7 @@ export class Player extends BaseEntity {
             options.levelContext.getLightCollision(),
             { ...EntitiesConfig.Player.light!, startColor: skin.lightStart, endColor: skin.lightEnd }
         );
-        light.cullExempt = true; // Player polygon feeds MaskingSystem / player-view mode: never skip its raycast
+        light.cullExempt = true; // Player polygon feeds the Hardcore Mode lightmap / LightFalloffFilter: never skip its raycast
 
         // Create the particle effect (trail colors come from the active skin)
         const baseEffect = EntitiesConfig.Player.particleEffect!;

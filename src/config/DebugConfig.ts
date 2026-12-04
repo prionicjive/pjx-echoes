@@ -8,6 +8,6 @@ export const DebugConfig = Object.freeze({
     showCollisionMarkers: false, // Key 3
     showContourWireframe: false, // Key 5
     showLights: true, // Key 1
-    onlyDisplayInPlayerView: false, // Key 4
+    // Key 4 is not a debug flag: it toggles the persisted Hardcore Mode (`ModeSettings`)
     showMapReveal: true, // Key 6: hides the Sentry map-reveal layer (via `renderable`, so reveal()/clear() cannot undo it)
 });

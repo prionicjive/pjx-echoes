@@ -5,7 +5,7 @@ Linked from `CLAUDE.md`, which keeps the short map and the extension checklists;
 
 ## Game loop
 
-`World.update`: debug input (`DebugOverlay`, `?debug` only) → player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`) → player view mask (`MaskingSystem`) → LIDAR render → post-processing (`PostFx`) → debug text.
+`World.update`: debug input (`DebugOverlay`, `?debug` only) → player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`; Hardcore Mode's entity filter needs no per-frame step) → LIDAR render → post-processing (`PostFx`) → debug text.
 
 ## World and its collaborators (`core/`)
 
@@ -21,7 +21,7 @@ Events with more than one possible subscriber use the pure `Emitter<T>` (`on()` 
 
 ### Container hierarchy
 
-`StageLayers.setUpContainersInOrder()` defines render order. `lightsContainer` is offset to counteract camera movement (viewport-aligned). `wallsContainer` sits **above `lightsContainer`** (below map reveal, LIDAR and entities), so the opaque rock fill clips the lightmap exactly at the physics contour. `entityContainerGroup` wraps the pre/main/post entity layers for unified player-view masking.
+`StageLayers.setUpContainersInOrder()` defines render order. `lightsContainer` is offset to counteract camera movement (viewport-aligned). `wallsContainer` sits **above `lightsContainer`** (below map reveal, LIDAR and entities), so the opaque rock fill clips the lightmap exactly at the physics contour. `entityContainerGroup` wraps the pre/main/post entity layers so Hardcore Mode's `LightFalloffFilter` (via `MaskingSystem`) fades them as one.
 
 ## Level build
 
@@ -41,7 +41,7 @@ Two halves.
 ## Level attach / detach (`core/LevelLifecycle`)
 
 - The step order is the exported `LEVEL_STEP_ORDER` (pinned in `LevelLifecycle.test.ts`). World's `buildLevelLifecycle()` supplies one attach/detach pair per name as a `Record<LevelStepName, …>`, so tsc rejects a missing or extra step. Attach runs forward, detach in reverse; `rebuild()` = reset.
-- Order: `physics` → `levelEffects` (detach only: lights, map reveal, LIDAR, effects swept) → `stage` (containers, debug text, lightmap sprite) → `level` → the `LevelBound` subsystems `collisions`, `camera`, `masking`, `lightPipeline`, `debugOverlay` (a no-op pair without `?debug`) → `session` (Sentry target via `SentryReward.beginCave`/`endCave` → `flow.beginCave`/`endCave`).
+- Order: `physics` → `levelEffects` (detach only: lights, map reveal, LIDAR, effects swept) → `stage` (containers, debug text, lightmap sprite) → `level` → the `LevelBound` subsystems `collisions`, `camera`, `lightPipeline`, `debugOverlay` (a no-op pair without `?debug`) → `session` (Sentry target via `SentryReward.beginCave`/`endCave` → `flow.beginCave`/`endCave`).
 - Teardown order: subsystems drop their refs before entities die, `level.destroy()` runs before the light/particle sweep, physics flushes queued bodies last.
 - A new per-level subsystem implements `LevelBound`, gets a name in `LEVEL_STEP_ORDER` (update its test) and a hook in World.
 

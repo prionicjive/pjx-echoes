@@ -13,6 +13,7 @@ import { PracticeConfig } from './PracticeConfig';
 import { GameFeelConfig } from './GameFeelConfig';
 import { ContourConfig } from './ContourConfig';
 import { WallRenderConfig } from './WallRenderConfig';
+import { HardcoreConfig } from './HardcoreConfig';
 
 export const Config = {
     PixelsPerMeter: 16, // How many pixels represent one physics meter
@@ -32,6 +33,7 @@ export const Config = {
     GameFeel: GameFeelConfig,
     Contour: ContourConfig,
     WallRender: WallRenderConfig,
+    Hardcore: HardcoreConfig,
 
     // Entity type identifiers and visual/physics constants
     Player: {

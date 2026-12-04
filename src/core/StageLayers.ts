@@ -18,8 +18,8 @@ export interface LightmapChange {
 }
 
 /**
- * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the player-view
- * mask Graphics, the `?debug` text, the window resize (lightmap rebuild debounced on shrink) and the `?perf` Layer / Lights / Lightmap-scale
+ * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the Hardcore Mode
+ * light-polygon mask Graphics, the `?debug` text, the window resize (lightmap rebuild debounced on shrink) and the `?perf` Layer / Lights / Lightmap-scale
  * toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
  * step) only add them to and remove them from the stage.
  */
@@ -38,9 +38,8 @@ export class StageLayers {
     // Scratch container never added anywhere: lights are rendered into it, then into the lightmap texture
     readonly tempLightmapContainer = new PIXI.Container();
 
-    // Player view mode masking (passed to MaskingSystem / LightRenderPipeline)
-    readonly entityContainerGroup = new PIXI.Container(); // Groups pre/main/post entity containers for unified masking
-    readonly playerViewMask = new PIXI.Graphics();
+    // Hardcore Mode: MaskingSystem filters the group, LightRenderPipeline clips non-player lights with the polygon mask
+    readonly entityContainerGroup = new PIXI.Container(); // Groups pre/main/post entity containers for one filter
     readonly playerLightPolygonMask = new PIXI.Graphics();
 
     /** The `?debug` text: only created under `?debug` (nothing to allocate or re-rasterize in normal play). */
@@ -281,10 +280,8 @@ export class StageLayers {
         this.entitiesContainer.removeChildren();
         this.preEntitiesContainer.removeChildren();
 
-        // Clear player view masks before tearing down
-        this.entityContainerGroup.mask = null;
+        // The Hardcore filter on the group is page-lifetime (MaskingSystem) and stays across resets
         this.entityContainerGroup.removeChildren();
-        this.playerViewMask.clear();
         this.playerLightPolygonMask.clear();
 
         this.lidarContainer.removeChildren();
@@ -318,8 +315,6 @@ export class StageLayers {
         this.entityContainerGroup.addChild(this.preEntitiesContainer);
         this.entityContainerGroup.addChild(this.entitiesContainer);
         this.entityContainerGroup.addChild(this.postEntitiesContainer);
-        this.playerViewMask.clear();
-        this.entityContainerGroup.addChild(this.playerViewMask);
         this.worldContainer.addChild(this.entityContainerGroup);
 
         this.app.stage.addChild(this.uiContainer); // Added lastly to the stage directly

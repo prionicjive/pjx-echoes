@@ -33,6 +33,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 - **Lifecycle:** `LEVEL_STEP_ORDER` in `core/LevelLifecycle`; per-level subsystems implement `LevelBound`.
 - **Entities:** one `EntityRegistry` per `Level`, built from `spawnListFromSkeleton()` via `ENTITY_FACTORIES`; contacts route through `CONTACT_RULES` / `routeContact()`; entities get a `LevelContext` and take managers from its `services`.
 - **Input:** `InputManager` → `InputSnapshot` → `ActionMapping.resolvePlayerActions()` → `PlayerActions` → `Player.handleInput()`. Movement is a constant force per frame (not dt-scaled; refresh-rate independent). Esc / Start = `PlayerActions.pause`; while the intro is open the pad goes `MenuPad` → `MenuIntent` → `IntroOverlay`, with spatial focus from pure `MenuNav` (docs/ui-and-flow.md).
+- **Hardcore Mode:** persisted pure `ModeSettings` (`World.modeSettings`: `setHardcore`/`onChange`, the drawer's seam; `?debug` key `4` toggles it). `MaskingSystem` puts `LightFalloffFilter` on `entityContainerGroup` (samples the lightmap, soft falloff; never PIXI's red-channel alpha mask); LIDAR / map reveal stay unmasked; off = no filter at all (docs/rendering-and-input.md).
 - **Lights:** visibility polygons via `SpatialGrid.raycast` / pure `LightPolygon` into a lightmap `RenderTexture`; keep `Light.cullExempt` on the player light and never keep `light.getPolygon()` across frames. **LIDAR:** pure `scanLidar()` contour walk → `LidarCoverage` → retained `GlowChunkPacker` chunks (docs/rendering-and-input.md).
 
 ## Extending (v0.3)

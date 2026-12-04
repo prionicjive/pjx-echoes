@@ -1,87 +1,35 @@
-import * as PIXI from 'pixi.js';
-import { Config } from '../config/Config.ts';
-import { Player } from '../entities/Player.ts';
-import type { Level } from '../level/Level.ts';
-import type { DebugFlags } from './DebugFlags.ts';
-import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
+import type * as PIXI from 'pixi.js';
+import { LightFalloffFilter } from './LightFalloffFilter.ts';
 
-export class MaskingSystem implements LevelBound<Level, Player> {
-    private player: Player | null = null;
-
-    private maskUpdateTime: number = 0;
-
-    private readonly playerViewMask: PIXI.Graphics;
-    private readonly playerLightPolygonMask: PIXI.Graphics;
-    private readonly entityContainerGroup: PIXI.Container;
+/**
+ * Hardcore Mode's player-view mask on the entity layers (`StageLayers.entityContainerGroup`): a
+ * `LightFalloffFilter` reading the lightmap, so entities fade with the player light. Nothing runs per frame:
+ * the filter samples the lightmap the pipeline already rendered that frame. Off = no filter on the group at
+ * all (no extra render pass). LIDAR and the Sentry map reveal are siblings of the group and stay unmasked.
+ */
+export class MaskingSystem {
+    private filter: LightFalloffFilter | null = null;
+    private enabled = false;
 
     constructor(
-        playerViewMask: PIXI.Graphics,
-        playerLightPolygonMask: PIXI.Graphics,
-        entityContainerGroup: PIXI.Container,
-        private readonly debug: DebugFlags,
-    ) {
-        this.playerViewMask = playerViewMask;
-        this.playerLightPolygonMask = playerLightPolygonMask;
-        this.entityContainerGroup = entityContainerGroup;
-    }
+        private readonly entityContainerGroup: PIXI.Container,
+        private readonly lightmapSprite: PIXI.Sprite,
+    ) {}
 
-    attach({ player }: LevelSession<Level, Player>): void {
-        this.player = player;
-    }
-
-    detach(): void {
-        this.player = null;
-    }
-
-    getMaskUpdateTime(): number {
-        return this.maskUpdateTime;
-    }
-
-    updatePlayerViewMask(): void {
-        const start = performance.now();
-
-        if (!this.validatePlayerViewMode()) {
-            this.clearEntityMask();
-            this.maskUpdateTime = performance.now() - start;
+    /** On a Hardcore Mode change (and once at start). The filter is built on first use and kept for the page. */
+    setEnabled(on: boolean): void {
+        this.enabled = on;
+        if (!on) {
+            // Never enabled: leave the group untouched. Otherwise an empty list removes PIXI's filter effect
+            // from the group entirely (no extra render pass)
+            if (this.filter) this.entityContainerGroup.filters = [];
             return;
         }
-
-        const polygon = this.player?.light?.getPolygon();
-        if (!polygon || polygon.count < 3) {
-            this.clearEntityMask();
-            this.maskUpdateTime = performance.now() - start;
-            return;
-        }
-
-        this.drawWorldSpaceMask(polygon.buffer, polygon.count);
-        this.entityContainerGroup.mask = this.playerViewMask;
-
-        this.maskUpdateTime = performance.now() - start;
+        this.filter ??= new LightFalloffFilter(this.lightmapSprite);
+        this.entityContainerGroup.filters = this.filter;
     }
 
-    clearEntityMask(): void {
-        this.entityContainerGroup.mask = null;
-    }
-
-    clearAllMasks(): void {
-        this.entityContainerGroup.mask = null;
-        this.playerViewMask.clear();
-        this.playerLightPolygonMask.clear();
-    }
-
-    private validatePlayerViewMode(): boolean {
-        return this.debug.onlyDisplayInPlayerView && this.player?.light != null;
-    }
-
-    private drawWorldSpaceMask(buffer: Float32Array, count: number): void {
-        const ppm = Config.PixelsPerMeter;
-
-        this.playerViewMask.clear();
-        this.playerViewMask.moveTo(buffer[0] * ppm, buffer[1] * ppm);
-        for (let i = 1; i < count; i++) {
-            this.playerViewMask.lineTo(buffer[i * 2] * ppm, buffer[i * 2 + 1] * ppm);
-        }
-        this.playerViewMask.closePath();
-        this.playerViewMask.fill({ color: 0xffffff, alpha: 1 });
+    isEnabled(): boolean {
+        return this.enabled;
     }
 }

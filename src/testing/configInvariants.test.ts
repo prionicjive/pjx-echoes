@@ -6,6 +6,8 @@ import { AudioConfig } from '../config/AudioConfig';
 import { Config } from '../config/Config';
 import { DebugConfig } from '../config/DebugConfig';
 import { FiltersConfig } from '../config/FiltersConfig';
+import { HardcoreConfig } from '../config/HardcoreConfig';
+import { LightsConfig } from '../config/LightsConfig';
 import { LidarConfig } from '../config/LidarConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
@@ -20,6 +22,21 @@ describe('debug defaults', () => {
         const { showLights, showMapReveal, ...off } = DebugConfig;
         expect([showLights, showMapReveal]).toEqual([true, true]);
         expect(Object.values(off).every(v => v === false)).toBe(true);
+    });
+});
+
+describe('Hardcore Mode soft mask', () => {
+    it('fade window is ordered inside (0, 1] and the player orb stays opaque at the lowest flicker dip', () => {
+        const { maskFadeStart, maskFadeEnd } = HardcoreConfig;
+        expect(Object.isFrozen(HardcoreConfig)).toBe(true);
+        expect(Config.Hardcore).toBe(HardcoreConfig);
+        expect(maskFadeStart).toBeGreaterThan(0);
+        expect(maskFadeStart).toBeLessThan(maskFadeEnd);
+        expect(maskFadeEnd).toBeLessThanOrEqual(1);
+        // Lightmap centre brightness = gradient peak 0.6 (GraphicsUtils) x the player light's lowest flicker alpha
+        const centreAtDip = 0.6 * LightsConfig.PlayerLight.baseAlpha;
+        // Opaque out to at least half the radius (the gradient falls off linearly)
+        expect(maskFadeEnd).toBeLessThanOrEqual(centreAtDip * 0.5);
     });
 });
 

@@ -23,9 +23,9 @@ import { RollingStats } from './rollingStats';
 /** Rolling-stat slots. Time stages are ms; `DrawCalls` is a count per frame. */
 export const PerfStage = {
     Frame: 0, Input: 1, Physics: 2, Level: 3, Particles: 4, LidarUpdate: 5, Camera: 6, Lights: 7,
-    Raycast: 8, LightRender: 9, Masking: 10, LidarRender: 11, Render: 12, Unaccounted: 13, DrawCalls: 14,
+    Raycast: 8, LightRender: 9, LidarRender: 10, Render: 11, Unaccounted: 12, DrawCalls: 13,
 } as const;
-const STAGE_COUNT = 15;
+const STAGE_COUNT = 14;
 
 /** Level-build buckets (`markBuild`). Map generation and entity placement share the first one. */
 export const BuildPhase = { Map: 0, Contours: 1, Physics: 2, Visuals: 3 } as const;
@@ -79,7 +79,6 @@ const ROWS: [number, string, 'ms' | 'n'][] = [
     [PerfStage.Lights, 'lights', 'ms'],
     [PerfStage.Raycast, ' raycast', 'ms'],
     [PerfStage.LightRender, ' lightmap', 'ms'],
-    [PerfStage.Masking, 'masking', 'ms'],
     [PerfStage.LidarRender, 'lidar rnd', 'ms'],
     [PerfStage.Render, 'render*', 'ms'],
     [PerfStage.Unaccounted, 'unacct**', 'ms'],

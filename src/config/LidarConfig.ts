@@ -30,6 +30,9 @@ export const LidarConfig = {
     glowFadeDuration: 2.0,     // seconds for the fade-out (only used if glowDuration > 0)
     glowChunkSegments: 800,    // retained mode (glowDuration 0): sub-segments per Graphics chunk; only the newest chunk is rebuilt
 
+    // Progressive reveal
+    maxRadialSpan: 0.5,        // meters — a revealed stretch spanning more depth than this (a wall nearly parallel to the rays) is split so it unrolls behind the wavefront
+
     // Cooldown
     cooldown: 0.5,             // seconds before another pulse can fire
 };

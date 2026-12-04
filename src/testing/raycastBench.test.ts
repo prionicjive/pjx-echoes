@@ -9,12 +9,14 @@
 //   grid.raycast    = SpatialGrid.raycast cell walk with early exit
 // plus ms per LIDAR pulse scan (360 rays to 25 m + turning hits into glows / stretches):
 //   original  = legacyLidarScan (frozen copy of the pre-LidarScan LidarPulse constructor, same-edge glows)
-//   LidarScan = scanLidar (grid.raycast + contour walk between neighbouring hits)
+//   LidarScan = scanLidar (grid.raycast + contour walk between neighbouring hits, grazing stretches split at
+//               LidarConfig.maxRadialSpan); unsplit = the same with maxRadialSpan Infinity (the split's A/B)
 // Desktop Node numbers: use for relative comparison, not absolute tablet timings.
 import { describe, expect, it } from 'vitest';
 import { buildCave } from './caves';
 import { buildCaveContours } from '../utils/CaveContourUtils';
 import { Config } from '../config/Config';
+import { LidarConfig } from '../config/LidarConfig';
 import { LightsConfig } from '../config/LightsConfig';
 import { findClosestIntersection } from './rayReference';
 import { buildLightPolygon, getRayDirections } from '../utils/LightPolygon';
@@ -161,6 +163,7 @@ Depth ${DEPTH}: ${origins.length} origins x ${NUM_RAYS} rays, ${rounded.length} 
         const origins = [skeleton.playerSpawnPosition, ...skeleton.sentryPositions].map(p => ({ x: p.x + 0.5, y: p.y + 0.5 }));
         const legacy = (o: Point) => legacyLidarScan(o, data).glows.length;
         const fast = (o: Point) => scanLidar(o.x, o.y, surface).stretches.length;
+        const unsplit = (o: Point) => scanLidar(o.x, o.y, surface, LidarConfig.numRays, LidarConfig.maxRadius, Infinity).stretches.length;
         function time(fn: (o: Point) => number) {
             for (let k = 0; k < 3; k++) for (const o of origins) fn(o); // warm-up
             const reps = 10;
@@ -172,14 +175,16 @@ Depth ${DEPTH}: ${origins.length} origins x ${NUM_RAYS} rays, ${rounded.length} 
         }
         const rounds = 5;
         const rows: { label: string; msPerPulse: number; glowsPerPulse: number }[] = [];
-        let a = { msPerPulse: 0, glowsPerPulse: 0 }, b = { msPerPulse: 0, glowsPerPulse: 0 };
-        for (let r = 0; r < rounds; r++) { // interleaved A/B, best of each
-            const ra = time(legacy), rb = time(fast);
+        let a = { msPerPulse: 0, glowsPerPulse: 0 }, b = { msPerPulse: 0, glowsPerPulse: 0 }, c = { msPerPulse: 0, glowsPerPulse: 0 };
+        for (let r = 0; r < rounds; r++) { // interleaved A/B/C, best of each
+            const ra = time(legacy), rb = time(fast), rc = time(unsplit);
             if (r === 0 || ra.msPerPulse < a.msPerPulse) a = ra;
             if (r === 0 || rb.msPerPulse < b.msPerPulse) b = rb;
+            if (r === 0 || rc.msPerPulse < c.msPerPulse) c = rc;
         }
         rows.push({ label: 'original (gather + linear, segKey; glows)', msPerPulse: +a.msPerPulse.toFixed(3), glowsPerPulse: a.glowsPerPulse });
         rows.push({ label: 'LidarScan (grid.raycast, contour walk; stretches)', msPerPulse: +b.msPerPulse.toFixed(3), glowsPerPulse: b.glowsPerPulse });
+        rows.push({ label: 'LidarScan unsplit (maxRadialSpan Infinity)', msPerPulse: +c.msPerPulse.toFixed(3), glowsPerPulse: c.glowsPerPulse });
         console.log(`
 Depth ${DEPTH}: ${origins.length} origins, ${rounded.length} rounded segs, best of ${rounds} interleaved rounds; speedup ${(a.msPerPulse / b.msPerPulse).toFixed(1)}x`);
         console.table(rows);

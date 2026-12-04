@@ -24,7 +24,10 @@ export interface ScanStretch {
     /** Arc length where the stretch starts (travel direction); it may run past the loop's end and wrap. */
     readonly from: number;
     readonly length: number;
-    /** Farthest point of the stretch from the origin. */
+    /**
+     * Farthest point of the stretch from the origin. Stretches that span more than `LidarConfig.maxRadialSpan` in
+     * depth are split into pieces, so a wall nearly parallel to the rays unrolls just behind the wavefront.
+     */
     readonly triggerRadius: number;
 }
 
@@ -54,6 +57,10 @@ const MAX_WALK_EDGES = 256;
  *     followed towards the other ray until it turns away (its silhouette), reaches the other ray or `maxRadius`;
  *     the farther hit's wall is followed back only until the angle where the nearer wall stopped (the rest is in
  *     its shadow). Rays that hit nothing are never bridged.
+ * - A stretch whose distance from the origin varies by more than `maxRadialSpan` (a grazing wall) is cut into
+ *   equal arc-length pieces no longer than `maxRadialSpan`, each with its own exact trigger, so it is revealed
+ *   progressively instead of all at once when the wavefront reaches its far end. The covered wall is the same.
+ *   `Infinity` (or a non-positive value) disables the split.
  * - Needs `numRays >= 3` to pair rays (each wedge under 180°); with fewer, only `hitT` / `hitEdge` are filled.
  */
 export function scanLidar(
@@ -61,12 +68,14 @@ export function scanLidar(
     oy: number,
     surface: LidarSurface,
     numRays: number = LidarConfig.numRays,
-    maxRadius: number = LidarConfig.maxRadius
+    maxRadius: number = LidarConfig.maxRadius,
+    maxRadialSpan: number = LidarConfig.maxRadialSpan
 ): LidarScanResult {
     const hitT = new Float64Array(numRays);
     const hitEdge = new Int32Array(numRays);
     castRays(ox, oy, surface.collision, numRays, maxRadius, hitT, hitEdge);
-    const stretches = numRays >= 3 ? findStretches(ox, oy, surface, numRays, maxRadius, hitT, hitEdge) : [];
+    const span = maxRadialSpan > 0 ? maxRadialSpan : Infinity;
+    const stretches = numRays >= 3 ? findStretches(ox, oy, surface, numRays, maxRadius, span, hitT, hitEdge) : [];
     stretches.sort((a, b) => a.triggerRadius - b.triggerRadius);
     return { numRays, hitT, hitEdge, stretches };
 }
@@ -115,6 +124,8 @@ interface WalkResult {
     length: number;
     /** Farthest walked point from the origin. */
     maxDist: number;
+    /** Nearest walked point to the origin (anywhere along the walked edges, not only at vertices). */
+    minDist: number;
     /** The walk arrived at the target hit (only when one was given). */
     reached: boolean;
 }
@@ -137,6 +148,7 @@ function walkWall(
     let ce = e;
     let length = 0;
     let maxDist = Math.hypot(cx - ox, cy - oy);
+    let minDist = maxDist;
     out.reached = false;
     for (let steps = 0; ; steps++) {
         const toTarget = ce === targetEdge;
@@ -172,6 +184,11 @@ function walkWall(
             clipped = true;
         }
         const nx = cx + dx * f, ny = cy + dy * f;
+        // Nearest point of the step [c, n] to the origin (foot of the perpendicular, clamped to the step)
+        const sx = nx - cx, sy = ny - cy;
+        const ss = sx * sx + sy * sy;
+        const u = ss > 0 ? Math.max(0, Math.min(1, -(wx * sx + wy * sy) / ss)) : 0;
+        minDist = Math.min(minDist, Math.hypot(wx + sx * u, wy + sy * u));
         length += Math.hypot(nx - cx, ny - cy);
         cx = nx; cy = ny;
         maxDist = Math.max(maxDist, Math.hypot(cx - ox, cy - oy));
@@ -186,23 +203,76 @@ function walkWall(
     out.length = length;
     // `Math.hypot` of a point clipped to maxR can come out an ulp above it; triggers never exceed the reach
     out.maxDist = Math.min(maxR, maxDist);
+    out.minDist = minDist;
     return out;
 }
 
+/**
+ * Pushes `length` meters of loop wall starting at arc length `from` on edge `e` (travel direction, may wrap past
+ * the loop's end) as `n` equal arc-length pieces. A piece no longer than the radial limit cannot span more than
+ * that in distance (triangle inequality). Distance from the origin is convex along each edge, so a piece's trigger
+ * is the max over its two ends and the loop vertices between them: exactly the points `traceLoopInterval` draws.
+ */
+function pushSplit(
+    s: LidarSurface, ox: number, oy: number, e: number, from: number, length: number, n: number, maxR: number,
+    out: ScanStretch[]
+): void {
+    const segs = s.collision.segments;
+    const loop = s.edgeLoop[e];
+    const L = s.loopLength[loop];
+    // Edge e covers [edgeStart, edgeStart + edgeLength[e]] of the stretch's arc length, which keeps growing past
+    // the loop's end when the stretch wraps (as `from` + `length` does)
+    let edgeStart = s.edgeParam[e];
+    const end = from + length;
+    /** Distance from the origin of the point at unwrapped arc length p on the current edge. */
+    const distAt = (p: number) => {
+        const { a, b } = segs[e];
+        const len = s.edgeLength[e];
+        const f = len > 0 ? Math.min(1, Math.max(0, (p - edgeStart) / len)) : 0;
+        return Math.hypot(a.x + (b.x - a.x) * f - ox, a.y + (b.y - a.y) * f - oy);
+    };
+    let start = from;
+    let startDist = distAt(start);
+    for (let k = 1; k <= n; k++) {
+        const stop = k === n ? end : from + (length * k) / n;
+        let trigger = startDist;
+        // Loop vertices strictly inside (start, stop): the end of each edge the piece runs past
+        while (edgeStart + s.edgeLength[e] < stop) {
+            const { b } = segs[e];
+            trigger = Math.max(trigger, Math.hypot(b.x - ox, b.y - oy));
+            edgeStart += s.edgeLength[e];
+            e = nextEdge(s, e);
+        }
+        const stopDist = distAt(stop);
+        trigger = Math.min(maxR, Math.max(trigger, stopDist));
+        // Pieces past the seam start back on the loop (`from` stays in [0, L], as for unsplit stretches)
+        if (stop > start) out.push({ loop, from: start >= L ? start - L : start, length: stop - start, triggerRadius: trigger });
+        start = stop;
+        startDist = stopDist;
+    }
+}
+
 function findStretches(
-    ox: number, oy: number, s: LidarSurface, numRays: number, maxR: number,
+    ox: number, oy: number, s: LidarSurface, numRays: number, maxR: number, maxSpan: number,
     hitT: Float64Array, hitEdge: Int32Array
 ): ScanStretch[] {
     const dirs = getRayDirections(numRays);
     const stretches: ScanStretch[] = [];
-    const walk: WalkResult = { edge: 0, x: 0, y: 0, length: 0, maxDist: 0, reached: false };
+    const walk: WalkResult = { edge: 0, x: 0, y: 0, length: 0, maxDist: 0, minDist: 0, reached: false };
 
-    /** Records the walk from (x, y) on edge e as a stretch (sigma +1 walked against travel order). */
+    /**
+     * Records the walk from (x, y) on edge e as a stretch (sigma +1 walked against travel order), split into
+     * pieces when its distance from the origin varies by more than `maxSpan`.
+     */
     const record = (e: number, x: number, y: number, sigma: number, r: WalkResult) => {
         if (r.length <= 0) return;
-        const loop = s.edgeLoop[e];
+        const startEdge = sigma > 0 ? r.edge : e;
         const from = sigma > 0 ? paramOnEdge(s, r.edge, r.x, r.y) : paramOnEdge(s, e, x, y);
-        stretches.push({ loop, from, length: r.length, triggerRadius: r.maxDist });
+        if (r.maxDist - r.minDist <= maxSpan) {
+            stretches.push({ loop: s.edgeLoop[e], from, length: r.length, triggerRadius: r.maxDist });
+            return;
+        }
+        pushSplit(s, ox, oy, startEdge, from, r.length, Math.ceil(r.length / maxSpan), maxR, stretches);
     };
 
     for (let i = 0; i < numRays; i++) {

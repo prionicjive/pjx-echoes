@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LidarConfig } from '../config/LidarConfig';
+import { buildPracticeRoom } from '../testing/caves';
 import { goldenLidarCases, sweepLidarCases } from '../testing/lidarCases';
 import { legacyArcRuns, legacyLidarScan } from '../testing/lidarReference';
 import { buildCaveContours } from '../utils/CaveContourUtils';
@@ -33,6 +34,31 @@ function arcs(c: LidarCoverage, s: LidarSurface, k: number): [number, number][] 
         iv[0] = [last[0], iv[0][1] + L];
     }
     return iv;
+}
+
+/** Practice room `index` (0-based) as the LIDAR sees it, with the pulse fired at the spawn tile's centre. */
+function practiceCase(index: number) {
+    const { contours, skeleton } = buildPracticeRoom(index);
+    const p = skeleton.playerSpawnPosition;
+    return { label: `practice ${index + 1} spawn`, origin: { x: p.x + 0.5, y: p.y + 0.5 }, surface: buildLidarSurface(contours) };
+}
+
+/** Distances from (ox, oy) of every point the stretch draws (its ends and the loop vertices between). */
+function tracedDistances(s: LidarSurface, st: ScanStretch, ox: number, oy: number): number[] {
+    const ranges: number[] = [];
+    stretchRanges(s, st, ranges);
+    const d: number[] = [];
+    for (let r = 0; r < ranges.length; r += 2) {
+        for (const p of traceLoopInterval(s, st.loop, ranges[r], ranges[r + 1])) d.push(Math.hypot(p.x - ox, p.y - oy));
+    }
+    return d;
+}
+
+/** Largest step between consecutive trigger radii (the stretches are already sorted by trigger). */
+function largestTriggerStep(stretches: readonly ScanStretch[]): number {
+    let step = 0;
+    for (let i = 1; i < stretches.length; i++) step = Math.max(step, stretches[i].triggerRadius - stretches[i - 1].triggerRadius);
+    return step;
 }
 
 /** Claims every stretch of a scan in order, as LidarManager does. */
@@ -118,7 +144,10 @@ describe('scanLidar stretches on hand-built walls', () => {
         const covered = coverageOf(s, scan.stretches).covered(0);
         expect(covered).toHaveLength(1);
         expect(covered[0][1] - covered[0][0]).toBeCloseTo(2 * Math.sqrt(11), 9);
-        for (const st of scan.stretches) expect(st.triggerRadius).toBeCloseTo(6, 9);
+        // The face runs from 5 m to 6 m away, so it is split (maxRadialSpan); its far ends trigger at the reach
+        const triggers = scan.stretches.map(st => st.triggerRadius);
+        expect(Math.max(...triggers)).toBeCloseTo(6, 9);
+        for (const t of triggers) expect(t).toBeLessThanOrEqual(6);
     });
 
     it('joins neighbouring hits on one face and stops at the corner where the wall turns away', () => {
@@ -190,6 +219,35 @@ describe('scanLidar stretches on hand-built walls', () => {
         expect(c.coveredLength(pillar)).toBeCloseTo(facing, 9);
     });
 
+    it('unrolls a grazing corridor wall behind the wavefront instead of in ray-pair chunks', () => {
+        // Corridor 2 m wide along +x (faces y = -1 and y = 1), origin on its axis. Neighbouring 1° rays hit a face
+        // ever farther apart (3° at 19 m, then nothing within 25 m), so ray-pair stretches span metres in depth.
+        const s = polygonSurface(block(-2, -3, 40, -1), block(-2, 1, 40, 3));
+        const span = LidarConfig.maxRadialSpan;
+        const whole = scanLidar(0, 0, s, 360, 25, Infinity);
+        const split = scanLidar(0, 0, s, 360, 25);
+        for (const k of [0, 1]) {
+            const onWall = (st: ScanStretch) => st.loop === k;
+            const w = whole.stretches.filter(onWall), p = split.stretches.filter(onWall);
+            // Unsplit: the last ray pair and the silhouette walk to the reach pop in steps of about 6 m
+            expect(largestTriggerStep(w)).toBeGreaterThan(5);
+            expect(Math.max(...w.map(st => st.triggerRadius - Math.min(...tracedDistances(s, st, 0, 0))))).toBeGreaterThan(2);
+            // Split: one piece per <= maxRadialSpan of depth, each trigger right at its far end
+            expect(largestTriggerStep(p)).toBeLessThanOrEqual(span + 1e-9);
+            expect(p.filter(st => st.triggerRadius > 5).length).toBeGreaterThanOrEqual((25 - 5) / span);
+            for (const st of p) {
+                const d = tracedDistances(s, st, 0, 0);
+                expect(st.triggerRadius).toBeCloseTo(Math.max(...d), 9);
+                expect(st.triggerRadius - Math.min(...d)).toBeLessThanOrEqual(span + 1e-9);
+            }
+            expect(p[p.length - 1].triggerRadius).toBeCloseTo(25, 9);
+            // Same wall revealed
+            expect(coverageOf(s, p).covered(k)).toEqual(coverageOf(s, w).covered(k).map(([a, b]) => [
+                expect.closeTo(a, 9), expect.closeTo(b, 9),
+            ]));
+        }
+    });
+
     it('gives a ray through a joint to the lower edge index', () => {
         // Ray 0 passes exactly through (5, 0), where edges 0 and 1 meet
         const s = polygonSurface([{ x: 5, y: 1 }, { x: 5, y: 0 }, { x: 5, y: -1 }, { x: 6, y: -1 }, { x: 6, y: 1 }]);
@@ -220,15 +278,67 @@ describe('scanLidar stretches on real caves (3 caves, every spawn and Sentry)', 
                 // wavefront (clamped at maxRadius) never reached, so those stretches were never drawn
                 expect(st.triggerRadius, label).toBeLessThanOrEqual(LidarConfig.maxRadius);
                 if (st.triggerRadius === LidarConfig.maxRadius) atReach++;
+                // `from` stays on the loop (only `from + length` may run past its end), split pieces included
+                expect(st.from, label).toBeGreaterThanOrEqual(0);
+                expect(st.from, label).toBeLessThanOrEqual(surface.loopLength[st.loop]);
                 ranges.length = 0;
                 stretchRanges(surface, st, ranges);
+                let nearest = Infinity;
                 for (let r = 0; r < ranges.length; r += 2) {
                     const pts = traceLoopInterval(surface, st.loop, ranges[r], ranges[r + 1]);
-                    for (const p of pts) expect(Math.hypot(p.x - origin.x, p.y - origin.y)).toBeLessThanOrEqual(st.triggerRadius + 1e-9);
+                    for (const p of pts) {
+                        const d = Math.hypot(p.x - origin.x, p.y - origin.y);
+                        expect(d).toBeLessThanOrEqual(st.triggerRadius + 1e-9);
+                        nearest = Math.min(nearest, d);
+                    }
                 }
+                // Long grazing walls are split: no stretch spans more than maxRadialSpan in depth
+                expect(st.triggerRadius - nearest, label).toBeLessThanOrEqual(LidarConfig.maxRadialSpan + 1e-9);
             });
         }
         expect(atReach).toBeGreaterThan(0); // the maxRadius clip is exercised on these caves
+    });
+
+    it('reveals exactly the wall an unsplit scan reveals (splitting only changes when, not what)', () => {
+        let extra = 0;
+        for (const { label, origin: o, surface: s } of [...cases, practiceCase(0), practiceCase(1), practiceCase(2)]) {
+            const whole = scanLidar(o.x, o.y, s, LidarConfig.numRays, LidarConfig.maxRadius, Infinity);
+            const split = scanLidar(o.x, o.y, s);
+            expect(split.hitT, label).toEqual(whole.hitT);
+            expect(split.hitEdge, label).toEqual(whole.hitEdge);
+            extra += split.stretches.length - whole.stretches.length;
+            const sum = (st: readonly ScanStretch[]) => st.reduce((t, x) => t + x.length, 0);
+            expect(sum(split.stretches), label).toBeCloseTo(sum(whole.stretches), 9);
+            const cs = coverageOf(s, split.stretches), cw = coverageOf(s, whole.stretches);
+            for (let k = 0; k < s.loopLength.length; k++) {
+                expect(cs.covered(k), `${label} loop ${k}`).toEqual(cw.covered(k).map(([a, b]) => [expect.closeTo(a, 9), expect.closeTo(b, 9)]));
+            }
+        }
+        expect(extra).toBeGreaterThan(0); // the split is exercised on these caves
+    });
+
+    it('unrolls the Practice 1 hallway (right of spawn) in steps of at most maxRadialSpan', () => {
+        // Hallway walls are the faces y = 2 and y = 5 for x in about 8.5..21.5 (rounded corners), 1.5 m from spawn
+        const { origin: o, surface: s } = practiceCase(0);
+        const onHallway = (y: number) => (st: ScanStretch) => {
+            const ranges: number[] = [];
+            stretchRanges(s, st, ranges);
+            for (let r = 0; r < ranges.length; r += 2) {
+                for (const p of traceLoopInterval(s, st.loop, ranges[r], ranges[r + 1])) {
+                    if (Math.abs(p.y - y) > 1e-9 || p.x < 8 || p.x > 22) return false;
+                }
+            }
+            return true;
+        };
+        const whole = scanLidar(o.x, o.y, s, LidarConfig.numRays, LidarConfig.maxRadius, Infinity);
+        const split = scanLidar(o.x, o.y, s);
+        for (const y of [2, 5]) {
+            const w = whole.stretches.filter(onHallway(y)), p = split.stretches.filter(onHallway(y));
+            expect(w.length).toBeGreaterThan(5);
+            expect(largestTriggerStep(w)).toBeGreaterThan(2); // the old lagged chunks
+            expect(largestTriggerStep(p)).toBeLessThanOrEqual(LidarConfig.maxRadialSpan + 1e-9);
+            expect(p[p.length - 1].triggerRadius).toBeCloseTo(w[w.length - 1].triggerRadius, 9);
+        }
     });
 
     it('covers every ray hit and nearly all wall a 16x denser scan would hit', () => {

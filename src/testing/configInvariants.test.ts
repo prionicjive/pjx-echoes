@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { AudioConfig } from '../config/AudioConfig';
 import { Config } from '../config/Config';
 import { FiltersConfig } from '../config/FiltersConfig';
+import { LidarConfig } from '../config/LidarConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
@@ -190,5 +191,12 @@ describe('light budget', () => {
             const { summary } = resolveProcGenForDepth(depth);
             expect(summary.totalLights, `depth ${depth}`).toBeLessThanOrEqual(DepthScalingConfig.maxTotalLights);
         }
+    });
+});
+
+describe('LIDAR', () => {
+    it('maxRadialSpan is a positive split length below the reach (scanLidar cuts stretches into pieces this long)', () => {
+        expect(LidarConfig.maxRadialSpan).toBeGreaterThan(0);
+        expect(LidarConfig.maxRadialSpan).toBeLessThan(LidarConfig.maxRadius);
     });
 });

@@ -166,8 +166,10 @@ export class HudOverlay {
             btn.addEventListener(type, swallow, { passive: true });
         }
         // Space/Enter on a focused button must not also reach the window handler (Space = LIDAR).
-        btn.addEventListener('keydown', swallow);
-        btn.addEventListener('keyup', swallow);
+        // Escape is let through so it still opens the pause menu while a HUD button has Tab focus.
+        const swallowKey = (e: KeyboardEvent) => { if (e.key !== 'Escape') e.stopPropagation(); };
+        btn.addEventListener('keydown', swallowKey);
+        btn.addEventListener('keyup', swallowKey);
         // Drop focus after any activation so later key presses go to the game, not the button.
         btn.addEventListener('click', () => btn.blur());
         return btn;

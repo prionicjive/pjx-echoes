@@ -18,6 +18,8 @@ export interface PlayerActions {
     cycleSkin: boolean;
     /** True on the frame audio mute should toggle (M) */
     toggleMute: boolean;
+    /** True on the frame the pause menu should open (Esc, gamepad Start). Edge only: holding it never repeats. */
+    pause: boolean;
     /** One-shot log-space zoom change this frame (wheel / pinch). Positive = zoom in. */
     zoomImpulse: number;
     /** Held zoom rate, -1..1 (keys, analog triggers, D-pad). Positive = zoom in. Multiply by dt. */
@@ -42,6 +44,7 @@ const ActionBindings = {
     fireLidar: { keys: [' '], gamepadButtons: [0, 5] }, // Space; A, RB
     cycleSkin: { keys: ['k', 'K'] }, // Temporary live skin preview
     toggleMute: { keys: ['m', 'M'] },
+    pause: { keys: ['Escape'], gamepadButtons: [9] }, // Esc; Start / Menu
     zoomIn: { keys: ['=', '+'], gamepadTrigger: 7, gamepadButtons: [12] },   // RT (analog), D-pad Up
     zoomOut: { keys: ['-', '_'], gamepadTrigger: 6, gamepadButtons: [13] },  // LT (analog), D-pad Down
     zoomReset: { keys: ['0'] },
@@ -114,6 +117,9 @@ export function resolvePlayerActions(input: InputSnapshot): PlayerActions {
 
     const toggleMute = ActionBindings.toggleMute.keys.some(k => keys.get(k)?.justPressed);
 
+    const pause = ActionBindings.pause.keys.some(k => keys.get(k)?.justPressed) ||
+        ActionBindings.pause.gamepadButtons.some(b => gamepad.justPressed[b]);
+
     return {
         moveVector: resolveMoveVector(input),
         attractorScreenPos,
@@ -122,6 +128,7 @@ export function resolvePlayerActions(input: InputSnapshot): PlayerActions {
         fireLidar,
         cycleSkin,
         toggleMute,
+        pause,
         zoomImpulse: input.zoomImpulse,
         zoomRate: resolveZoomRate(input),
         zoomReset: ActionBindings.zoomReset.keys.some(k => keys.get(k)?.justPressed),

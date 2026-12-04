@@ -86,6 +86,10 @@ export class Game {
             }
             this.hud?.setVisible(!locked);
         });
+        // Esc / gamepad Start during play opens the pause menu (same path as the HUD Title button); a gamepad drives
+        // the intro / pause menu through the world's menu intents (keyboard goes through the overlay's own listener)
+        this.world.onPauseRequested(() => this.openTitle());
+        this.world.onMenuIntent(intent => this.intro?.handleIntent(intent));
         // The first real LIDAR pulse retires the Room 1 hint for good
         this.world.onLidarFired(() => this.hint?.retire());
         // Sentry pips: reset on every new cave, fill on pickups (initial state pulled once here)
@@ -109,7 +113,7 @@ export class Game {
     }
 
     /**
-     * HUD Title/Skins button: re-opens the intro over the current (frozen) cave. Input is locked and
+     * HUD Title/Skins button, Esc or gamepad Start: re-opens the intro over the current (frozen) cave. Input is locked and
      * physics held by the world, the music fades out, and Play resumes the SAME cave via handlePlay().
      */
     private openTitle() {

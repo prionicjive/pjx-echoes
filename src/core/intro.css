@@ -256,18 +256,6 @@
     transform: scale(0.97);
 }
 
-.echoes-intro__hint {
-    margin: -0.5rem 0 0;
-    font-size: 0.95rem;
-    letter-spacing: 0.1em;
-    opacity: 0.45;
-}
-
-/* No keyboard on touch-only devices */
-@media (hover: none) {
-    .echoes-intro__hint { display: none; }
-}
-
 .echoes-intro__mute {
     position: fixed;
     top: max(0.75rem, env(safe-area-inset-top));
@@ -305,17 +293,38 @@
     .echoes-intro__mute:hover { border-color: rgba(255, 255, 255, 0.6); }
 }
 
-.echoes-intro button:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: 3px;
+/*
+ * Keyboard / gamepad highlight: a glowing neon ring in the control's own color, not the browser default.
+ * It appears for Tab focus (:focus-visible) and for the nav cursor, which IntroOverlay only sets after the first
+ * keyboard / gamepad move (so the boot screen, and the OG capture, show no ring). An outline (not a box-shadow)
+ * keeps a selected skin card's own glow intact and still follows the rounded corners.
+ */
+.echoes-intro button {
+    --ring: var(--accent);
+    outline: none;
+}
+
+.echoes-intro .echoes-skin {
+    --ring: var(--light-a); /* Beats the button rule above, so each card rings in its own light color */
+}
+
+.echoes-intro button:focus-visible,
+.echoes-intro--nav button[data-nav-cursor] {
+    outline: 2px solid color-mix(in srgb, var(--ring) 55%, #fff);
+    outline-offset: 4px;
+    animation: echoes-nav-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes echoes-nav-pulse {
+    0%, 100% { filter: drop-shadow(0 0 0.3rem var(--ring)); }
+    50% { filter: drop-shadow(0 0 0.9rem var(--ring)); }
 }
 
 /* Short landscape screens (phones / small tablets sideways): tighten vertical rhythm */
 @media (max-height: 34rem) {
     .echoes-intro__panel { gap: 0.6rem; }
     .echoes-intro__title { font-size: clamp(2.5rem, 12vmin, 4.5rem); }
-    .echoes-intro__tagline,
-    .echoes-intro__hint { display: none; }
+    .echoes-intro__tagline { display: none; }
     .echoes-skin { min-height: 5.75rem; padding: 0.5rem; gap: 0.25rem; }
     .echoes-skin__preview { height: 1.9rem; }
 }
@@ -326,4 +335,6 @@
     .echoes-intro__secondary,
     .echoes-intro__mute,
     .echoes-intro__title { transition: none; }
+    .echoes-intro button:focus-visible,
+    .echoes-intro--nav button[data-nav-cursor] { animation: none; filter: drop-shadow(0 0 0.5rem var(--ring)); }
 }

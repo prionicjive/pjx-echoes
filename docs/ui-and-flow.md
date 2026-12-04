@@ -25,8 +25,15 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - then sets `pointer-events: none` and removes the element.
 - Finally `World.startPlay()` runs `inputManager.clearState()` and `flow.startPlay()` (`boot`/`menu` → `playing`).
   Clearing drops the Space/tap that pressed Play, so it can't fire LIDAR or push the ball.
-- Keys: Enter/Space start from anywhere except when the Mute button has focus (there they activate it).
-  Arrow keys move between skin cards.
+- **Keyboard / gamepad navigation:** a virtual cursor walks every control (Play, the secondary pill, the 5 skin cards, Mute).
+  - Arrows / WASD / D-pad / Left Stick move it by geometry (`moveFocus` in `input/MenuNav`), so it follows the card grid however it wraps (2/3/5 per row). There is no wrap at row ends.
+  - Enter / Space / A press the highlighted control. On a skin card that *selects* it (live preview, persisted); moving onto a card only highlights it, so passing through the card row never rewrites the saved skin.
+  - Esc / B resume a mid-cave menu and are a no-op on the boot screen. Start acts as Play in both. All of this goes through `decideIntroAction`, and once an action was taken everything is ignored (first press wins).
+  - Keys reach `IntroOverlay` through its own window listener (the OS key-repeat repeats moves; Enter / Space / Esc need a fresh press, so a held Esc that opened the menu can't close it).
+    The gamepad arrives as `MenuIntent`s from `World.pollMenuInput` → `World.onMenuIntent` → `IntroOverlay.handleIntent`.
+  - **Focus ring:** `intro.css` draws a neon ring (an outline in the control's own colour) for Tab focus and for the cursor.
+    The cursor ring is hidden until the first keyboard / gamepad move and hidden again, with the cursor back on Play, by any pointer press. Boot never focuses a control (a programmatic focus would match `:focus-visible` and put a ring in the OG image).
+    Hover never moves the cursor, so mouse and touch behave as before.
 - `intro.css` is a real stylesheet (hover/focus/media queries), unlike `TransitionOverlay`'s inline styles.
   Per-skin colors are passed as CSS custom properties.
 - Touch targets are ≥ 44px.
@@ -44,12 +51,15 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - `Game` refreshes the depth while it is hidden.
 - The container is `pointer-events: none`; only the buttons accept input.
   They stop pointer/touch/key propagation and `blur()` after a click, so taps never reach canvas steering/swipe/double-tap LIDAR and Space/Enter never fire LIDAR.
+- **Pause shortcut:** Esc / gamepad Start (`ActionBindings.pause`, edge only) during `playing` makes `World` emit `onPauseRequested`; `Game` runs the same `openTitle()` path as the Title button.
+  It sits after the input-lock guard in `World.updateFromInput`, so it does nothing during an exit or transition (`flow.pauseForMenu()` refuses those too), and that frame does nothing else.
+  `HudOverlay` buttons let Escape through even when they have Tab focus.
 - **Title button:** `Game.openTitle()` → `World.pauseForMenu()`:
   - calls `flow.pauseForMenu()` (`playing → menu`), then `inputManager.clearState()`;
   - is refused (returns `false`) in any other phase, so never during a transition or exit.
 - Then `AudioManager.suspendMusic()` fades the music out and sets `musicAllowed = false` so nothing restarts it.
 - Then a fresh `IntroOverlay(depth, onPlay, resume = true)` opens ("Resume — Depth N").
-- Play runs the normal `handlePlay` → `enableMusic` → `dismiss` → `World.startPlay()`.
+- Resume (Play, Esc, B or Start) runs the normal `handlePlay` → `enableMusic` → `dismiss` → `World.startPlay()`.
   The cave is never regenerated.
 - Debug text sits at `Config.Hud.debugTextOffsetY` so it clears the HUD row.
 

@@ -4,6 +4,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { AudioConfig } from '../config/AudioConfig';
 import { Config } from '../config/Config';
+import { DebugConfig } from '../config/DebugConfig';
 import { FiltersConfig } from '../config/FiltersConfig';
 import { LidarConfig } from '../config/LidarConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
@@ -11,6 +12,16 @@ import { SkinsConfig } from '../config/SkinsConfig';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { collisionFixtures } from './collisionMasks';
 import { listSourceFiles, parseFile, rel } from './sourceGraph';
+
+describe('debug defaults', () => {
+    it('DebugConfig is frozen and is the normal-play look (also what generate:og captures)', () => {
+        expect(Object.isFrozen(DebugConfig)).toBe(true);
+        expect(Config.Debug).toBe(DebugConfig);
+        const { showLights, showMapReveal, ...off } = DebugConfig;
+        expect([showLights, showMapReveal]).toEqual([true, true]);
+        expect(Object.values(off).every(v => v === false)).toBe(true);
+    });
+});
 
 describe('filters', () => {
     it('no config sets a filter resolution other than 1', () => {

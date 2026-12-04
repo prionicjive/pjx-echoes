@@ -9,11 +9,13 @@ function createMergedHorizontalEdgesFromTilemap(tileMap: TileMap, tileSize = 1) 
     const height = tileMap.length;
     const width = tileMap[0].length;
 
-    for (let y = 0; y < height; y++) {
+    // `y === height` is the virtual row below the map: out-of-bounds counts as wall (as `y === 0` treats the row
+    // above), which closes the bottom border under open tiles of the last row.
+    for (let y = 0; y <= height; y++) {
         let startX = null; // Tracks where a horizontal edge run begins
 
         for (let x = 0; x <= width; x++) {
-            const wall = x < width && isSolid(tileMap[y][x]);          // current tile is a wall
+            const wall = x < width && (y === height || isSolid(tileMap[y][x]));          // current tile is a wall
             const above = y > 0 ? tileMap[y - 1][x] : undefined;
             const isAboveOpen = y > 0 ? (above === undefined || !isSolid(above)) : false; // tile above is open (past the right edge counts as open)
 
@@ -52,11 +54,13 @@ function createMergedVerticalEdgesFromTilemap(tileMap: TileMap, tileSize = 1) {
     const height = tileMap.length;
     const width = tileMap[0].length;
 
-    for (let x = 0; x < width; x++) {
+    // `x === width` is the virtual column right of the map: out-of-bounds counts as wall (as `x === 0` treats the
+    // column to the left), which closes the right border beside open tiles of the last column.
+    for (let x = 0; x <= width; x++) {
         let startY = null; // Tracks where a vertical edge run begins
 
         for (let y = 0; y <= height; y++) {
-            const wall = y < height && isSolid(tileMap[y][x]);          // current tile is a wall
+            const wall = y < height && (x === width || isSolid(tileMap[y][x]));          // current tile is a wall
             const left = x > 0 ? tileMap[y]?.[x - 1] : undefined;
             const isLeftOpen = x > 0 ? (left === undefined || !isSolid(left)) : false; // tile to the left is open (past the bottom row counts as open)
 

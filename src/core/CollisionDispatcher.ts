@@ -5,11 +5,14 @@ import { Config } from '../config/Config.ts';
 import { BaseEntity, EntityUserData } from '../entities/BaseEntity.ts';
 import { Player } from '../entities/Player.ts';
 import { Level } from '../level/Level.ts';
+import type { DebugFlags } from './DebugFlags.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
 import { buildContactTable, routeContact, type ContactHandlerName } from './ContactRouting.ts';
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
 export interface CollisionDispatcherOptions {
+    /** `?debug` flags (read-only): key 3 edge-impact markers. */
+    debug: DebugFlags;
     /** Debug edge-impact markers. */
     preEntitiesContainer: PIXI.Container;
     /** Pickup bursts. */
@@ -44,12 +47,12 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         },
         playerHitWall: (_player, _wall, contact) => {
             this.playBump(contact);
-            if (Config.Debug.showCollisionMarkers) {
+            if (this.options.debug.showCollisionMarkers) {
                 this.spawnEdgeImpactParticles(contact);
             }
         },
         sentryHitWall: (_sentry, _wall, contact) => {
-            if (Config.Debug.showCollisionMarkers) {
+            if (this.options.debug.showCollisionMarkers) {
                 this.spawnEdgeImpactParticles(contact);
             }
         },

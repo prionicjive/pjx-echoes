@@ -43,8 +43,6 @@ const buildContours = (map: TileMap) => buildCaveContours(map, { tileSize: 1, ..
  */
 export function buildProcGenBlueprint(options: ProcGenLevelOptions, seed?: string, onPhase?: PhaseHook): LevelBlueprint {
     const rng = new RandomGenerator(seed ?? options.seed);
-    // Logged before generating so the seed of a cave that throws (e.g. no spawn tile) can still be reproduced
-    if (Config.Debug.showDebugText) console.log("Generating level with seed: " + rng.seed);
     const walk = options.MapGeneration.Options;
     const { map, openSpaces } = MapUtils.generateFromDrunkardsWalkWithSmoothing(
         options.Dimensions.width,

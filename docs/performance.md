@@ -99,7 +99,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 - The old baked tile sprites and the blocky debug wireframe (`createTilemap`, `Debug.createVisibleWalls`, `showLevelGeometry`) are gone.
 - `CaveWallRenderer` draws one static `Graphics` per level: no RenderTexture, no per-frame work.
 - There is no antialias feather yet; add one only if stair-stepping shows.
-- The rim Graphics is built lazily on first show, so levels that never press key `2` pay nothing.
+- The rim Graphics is built lazily on first show, so levels that never press `?debug` key `2` pay nothing.
 
 ## Dev leak check
 
@@ -112,6 +112,15 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - `pooled` bursts: grow to their caps by design.
 - It warns when a metric rises across 5 resets in a row; `window.__echoesLeak()` prints a snapshot. `spriteCache` is only judged once `pooled` has levelled off over the same window (each pooled burst keeps its particle sprites in PIXI's sprite cache), so pool warm-up no longer trips it.
 - Built only behind `import.meta.env.DEV`, so it is absent from production bundles.
+
+## Debug flags (`?debug`)
+
+Legacy debug controls, now opt-in: open `/?debug` on any build. Without it no key does anything, `DebugOverlay` is never built and the `PIXI.Text` is never created (normal play pays nothing).
+
+- **Keys.** Backtick debug text (starts off), `1` lights, `2` wall rim, `3` collision markers, `4` player-view mode, `5` contour wireframe, `6` Sentry map reveal.
+- **Read-only.** Every reader takes `DebugFlags` (`core/DebugFlags`, pure and unit-tested). Without `?debug` it is the frozen `DebugConfig` defaults; with it, only `DebugOverlay` holds the `DebugToggles` writer. `Config.Debug` is never mutated.
+- **Key `6`** sets the map-reveal container's `renderable` flag (`StageLayers.syncMapRevealVisibility()`), not `visible`: `MapRevealLayer` owns `visible` (its `clear()` runs on every level teardown), so the toggle survives level swaps.
+- **With `?perf`.** Lights visibility is `DebugFlags.showLights` AND the `?perf` Lights toggle (`StageLayers.syncLightsVisibility()`), and key `1` refreshes the perf buttons (`PerfOverlay.syncControls()`): the Lights button reads `HIDDEN` while perf has lights on but key `1` hid them. The perf panel docks bottom-right instead of bottom-left so the debug text keeps the top-left; a very short landscape phone can still overlap them, use perf `Hide`. The debug text skews timings (the overlay warns while it is on).
 
 ## Perf overlay (`?perf`)
 

@@ -20,7 +20,7 @@ Depth scaling, Sentry map reveal and game-feel juice.
 - **Light budget:** player + 2 per exit group + torches + antis + sentries ≤ `maxTotalLights`.
   Sentries (dynamic lights) are trimmed first.
 - Tune the table in the config, not in code.
-- The debug overlay (`` ` ``) shows `Depth N | Cave WxH | … | reveal N | lights N` (built by `FlowLabels.caveDebugLine`).
+- The debug overlay (`?debug`, then `` ` ``) shows `Depth N | Cave WxH | … | reveal N | lights N` (built by `FlowLabels.caveDebugLine`).
 - Practice rooms never go through this.
 - **Changing Depth 1's tuning changes the OG screenshot** (see `build-and-deploy.md`).
 

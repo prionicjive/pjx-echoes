@@ -12,13 +12,13 @@ npm run knip         # unused files/exports/deps, any finding fails; not class m
 npm run generate:og  # regenerate public/og-image.png (docs/build-and-deploy.md)
 ```
 
-URL params: `?seed=<string>` forces the first cave's seed; `?perf` (any build) profiling overlay with A/B toggles, zero cost without it; `?leakcheck` (dev) leak metrics. See docs/performance.md.
+URL params: `?seed=<string>` forces the first cave's seed; `?perf` (any build) profiling overlay with A/B toggles, zero cost without it; `?debug` (any build) the debug hotkeys + text, zero cost without it, combinable with `?perf`; `?leakcheck` (dev) leak metrics. See docs/performance.md.
 
 ## Tests
 
 Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck stepping, DOM or audio): extract pure logic (see `level/AsciiRoom.ts`) instead of mocking PIXI. `src/testing/` holds test-only helpers; production never imports it. Golden pins are inline snapshots: if generation changes on purpose, review the diff, then `npx vitest run -u`. A failing Depth 1 guardrail means re-verify `OG_SEED` in `scripts/generate-og.mjs`. `noImplicitOverride` is on.
 
-**Guardrails are tests, not prose:** module purity + howler isolation (`architecture.test.ts`), filter resolution/DPR 1, bloom kernels, CRT noise, `.mp3` first, skin ΔE, mask symmetry, light budget (`configInvariants.test.ts`), one factory per type (`entityFactories.test.ts`), contact-rule coverage (`core/ContactRouting.test.ts`), backticked doc symbols exist (`docRefs.test.ts`, external names in its `ALLOWLIST`), plus knip. When one fails, read the test.
+**Guardrails are tests, not prose:** module purity + howler isolation (`architecture.test.ts`), filter resolution/DPR 1, bloom kernels, CRT noise, `.mp3` first, skin ΔE, mask symmetry, light budget, frozen debug defaults (`configInvariants.test.ts`), one factory per type (`entityFactories.test.ts`), contact-rule coverage (`core/ContactRouting.test.ts`), backticked doc symbols exist (`docRefs.test.ts`, external names in its `ALLOWLIST`), plus knip. When one fails, read the test.
 
 ## Layout
 
@@ -28,6 +28,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 
 - **World** runs the loop and lifecycle; `StageLayers` (containers, lightmap, resize), `PostFx` (one `BloomCrtFilter`), `TransitionDirector`, `SentryReward`, `WorldPerfProbe` do the rest. Multi-subscriber events use the pure `Emitter<T>`.
 - **Level build:** pure `LevelBlueprint` (seeded map gen → `CaveContourUtils.buildCaveContours` → placement into a `LevelSkeleton`; ASCII practice rooms via `AsciiRoom`), then `LevelFactory.create` makes it live. Tiles are `TileKind`; golden-pinned in `blueprintGolden.test.ts`.
+- **Debug:** hotkeys (backtick, `1`-`6`) and `DebugOverlay` exist only under `?debug`. Everything reads the read-only `DebugFlags` (`core/DebugFlags`, pure; frozen `DebugConfig` defaults without `?debug`); only `DebugOverlay` holds the writer. Never mutate `Config.Debug`.
 - **Session state** lives in pure `GameFlow` (phases, practice index, Sentry count), never in World.
 - **Lifecycle:** `LEVEL_STEP_ORDER` in `core/LevelLifecycle`; per-level subsystems implement `LevelBound`.
 - **Entities:** one `EntityRegistry` per `Level`, built from `spawnListFromSkeleton()` via `ENTITY_FACTORIES`; contacts route through `CONTACT_RULES` / `routeContact()`; entities get a `LevelContext` and take managers from its `services`.

@@ -3,6 +3,7 @@ import { viewBoundsFromPixels } from '../light/LightCulling.ts';
 import { Config } from '../config/Config.ts';
 import { Player } from '../entities/Player.ts';
 import type { Level } from '../level/Level.ts';
+import type { DebugFlags } from './DebugFlags.ts';
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 import { LightManager, LightUpdateStats } from '../light/LightManager.ts';
 import { Light, DynamicLight } from '../light/Light.ts';
@@ -34,7 +35,8 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         tempLightmapContainer: PIXI.Container,
         lightmapTexture: PIXI.RenderTexture,
         transparentBgRect: PIXI.Graphics,
-        playerLightPolygonMask: PIXI.Graphics
+        playerLightPolygonMask: PIXI.Graphics,
+        private readonly debug: DebugFlags,
     ) {
         this.renderer = renderer;
         this.tempLightmapContainer = tempLightmapContainer;
@@ -110,7 +112,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         this.tempLightmapContainer.scale.set(scale * this.lightmapScale);
         this.tempLightmapContainer.removeChildren();
 
-        if (Config.Debug.onlyDisplayInPlayerView && this.player?.light) {
+        if (this.debug.onlyDisplayInPlayerView && this.player?.light) {
             this.renderPlayerViewModeLights(cameraOffset, screenBounds);
         } else {
             this.renderNormalLights(cameraOffset, screenBounds);

@@ -2,6 +2,7 @@ import { Config } from "../config/Config";
 import { Point } from "../utils/types";
 import { GestureRecognizer } from "./GestureRecognizer";
 import { PlayerActions, resolvePlayerActions } from "./ActionMapping";
+import { keyDown, keyUp } from "./KeyEdges";
 
 export interface PointerState {
     screen: Point,
@@ -266,21 +267,11 @@ export class InputManager {
     }
 
     private onKeyDown(e: KeyboardEvent) {
-        const keyState = this.keysState.keys.get(e.key);
-        if (keyState && keyState.isDown) {
-            keyState.isDown = true;
-            keyState.justPressed = false;
-            keyState.justReleased = false;
-        } else {
-            this.keysState.keys.set(e.key, { isDown: true, justPressed: true, justReleased: false });
-        }
+        this.keysState.keys.set(e.key, keyDown(this.keysState.keys.get(e.key)));
     }
 
     private onKeyUp(e: KeyboardEvent) {
-        // A tap shorter than one frame (keydown and keyup before the next poll) keeps its justPressed edge, so
-        // a quick Esc / Space / M press is never lost
-        const pendingPress = this.keysState.keys.get(e.key)?.justPressed ?? false;
-        this.keysState.keys.set(e.key, { isDown: false, justPressed: pendingPress, justReleased: true });
+        this.keysState.keys.set(e.key, keyUp(this.keysState.keys.get(e.key)));
     }
 
     /** Call at the start of each frame (before reading input). Diffs button state against the previous poll. */

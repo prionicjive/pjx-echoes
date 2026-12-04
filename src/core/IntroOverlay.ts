@@ -286,7 +286,9 @@ export class IntroOverlay {
 
     private moveCursor(dir: NavDir) {
         if (!this.navVisible) {
-            this.setCursor(this.cursor);
+            // First move only reveals the ring: on the control a mouse / touch press left focused, else on Play
+            const focused = this.navItems.indexOf(document.activeElement as HTMLElement);
+            this.setCursor(focused >= 0 ? focused : this.cursor);
             return;
         }
         const rects = this.navItems.map(item => {
@@ -310,6 +312,8 @@ export class IntroOverlay {
     }
 
     private hideCursor() {
+        // Drop the focus the cursor gave a control, so its Tab-focus ring can't outlive the hidden cursor
+        if (this.navItems.includes(document.activeElement as HTMLElement)) (document.activeElement as HTMLElement).blur();
         this.navItems[this.cursor].removeAttribute('data-nav-cursor');
         this.cursor = 0;
         this.navVisible = false;

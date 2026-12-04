@@ -1,5 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config.ts';
+import type { DebugFlags } from './DebugFlags.ts';
 import type { PerfOverlay, PerfToggle } from '../dev/PerfOverlay.ts';
 import type { LevelContainers } from '../level/Level.ts';
 import { Emitter, type Unsubscribe } from './Emitter.ts';
@@ -18,7 +19,7 @@ export interface LightmapChange {
 
 /**
  * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the player-view
- * mask Graphics, the debug text, the window resize (lightmap rebuild debounced on shrink) and the `?perf` Layer / Lights / Lightmap-scale
+ * mask Graphics, the `?debug` text, the window resize (lightmap rebuild debounced on shrink) and the `?perf` Layer / Lights / Lightmap-scale
  * toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
  * step) only add them to and remove them from the stage.
  */
@@ -42,7 +43,8 @@ export class StageLayers {
     readonly playerViewMask = new PIXI.Graphics();
     readonly playerLightPolygonMask = new PIXI.Graphics();
 
-    readonly debugText: PIXI.Text;
+    /** The `?debug` text: only created under `?debug` (nothing to allocate or re-rasterize in normal play). */
+    readonly debugText: PIXI.Text | null;
 
     // Lightmap used for our render-to-texture'ing and post processing of lights
     private _lightmapTexture!: PIXI.RenderTexture;
@@ -58,7 +60,11 @@ export class StageLayers {
     /** Viewport size the current lightmap was built for (a resize rebuild at that same size is skipped). */
     private lightmapBuiltFor: { width: number; height: number };
 
-    constructor(private readonly app: PIXI.Application, private readonly perf: PerfOverlay | null) {
+    constructor(
+        private readonly app: PIXI.Application,
+        private readonly perf: PerfOverlay | null,
+        private readonly debug: DebugFlags,
+    ) {
         const width = window.innerWidth;
         const height = window.innerHeight;
         // A resize during asset loading (before this listener existed) left the renderer at the old size
@@ -81,22 +87,27 @@ export class StageLayers {
         this.transparentBgRect.rect(0, 0, width, height);
         this.transparentBgRect.fill({color: 0x000000, alpha: 0.0});
 
-        this.debugText = new PIXI.Text({
-            style: {
-                fontFamily: 'UbuntuMono', // or any system font
-                fontSize: 16,
-                fill: 0xffffff,
-                dropShadow: {
-                    color: 0x000000,
-                    blur: 4,
-                    angle: 0,
-                    distance: 2,
-                    alpha: 1
+        if (debug.enabled) {
+            this.debugText = new PIXI.Text({
+                style: {
+                    fontFamily: 'UbuntuMono', // or any system font
+                    fontSize: 16,
+                    fill: 0xffffff,
+                    dropShadow: {
+                        color: 0x000000,
+                        blur: 4,
+                        angle: 0,
+                        distance: 2,
+                        alpha: 1
+                    }
                 }
-            }
-        });
-        // Top-left with padding, pushed below the HUD's depth label / button row
-        this.debugText.position.set(10, Config.Hud.debugTextOffsetY);
+            });
+            // Top-left with padding, pushed below the HUD's depth label / button row
+            this.debugText.position.set(10, Config.Hud.debugTextOffsetY);
+            this.debugText.visible = debug.showDebugText;
+        } else {
+            this.debugText = null;
+        }
 
         // Lives for the page, like the World that owns this
         window.addEventListener('resize', () => this.onWindowResize());
@@ -136,7 +147,7 @@ export class StageLayers {
     /** `stage` lifecycle step: puts every layer on the stage in render order. */
     attach(): void {
         this.setUpContainersInOrder();
-        this.uiContainer.addChild(this.debugText);
+        if (this.debugText) this.uiContainer.addChild(this.debugText);
         // The lightmap sprite is drawn below everything else in the world
         this.lightsContainer.addChild(this.lightmapSprite);
     }
@@ -169,7 +180,15 @@ export class StageLayers {
      * with `?perf` Lights off the lightmap is no longer rendered, so showing it would show a frozen frame.
      */
     syncLightsVisibility(): void {
-        this.lightsContainer.visible = Config.Debug.showLights && (this.perf?.lightsOn ?? true);
+        this.lightsContainer.visible = this.debug.showLights && (this.perf?.lightsOn ?? true);
+    }
+
+    /**
+     * Debug key 6: shows / hides the Sentry map-reveal layer. Uses `renderable`, not `visible`:
+     * `MapRevealLayer` owns `visible` (reveal() / clear() on every level teardown), so a `visible` toggle would be overwritten.
+     */
+    syncMapRevealVisibility(): void {
+        this.mapRevealContainer.renderable = this.debug.showMapReveal;
     }
 
     /** Number of lights drawn last frame (each adds its sprite and mask to the scratch container). */
@@ -289,9 +308,10 @@ export class StageLayers {
         this.worldContainer.addChild(this.wallsContainer); // Opaque rock over the lightmap; under map reveal, LIDAR and entities
 
         // Debug contour wireframe: must sit above the opaque rock fill or half of it is painted over
-        this.levelGeometryContainer.visible = Config.Debug.showContourWireframe;
+        this.levelGeometryContainer.visible = this.debug.showContourWireframe;
         this.worldContainer.addChild(this.levelGeometryContainer);
         this.worldContainer.addChild(this.mapRevealContainer); // Under LIDAR so pulses draw on top
+        this.syncMapRevealVisibility();
         this.worldContainer.addChild(this.lidarContainer);
 
         // Group the three entity layers so a single mask can be applied to all of them

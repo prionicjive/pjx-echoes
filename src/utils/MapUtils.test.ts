@@ -227,17 +227,6 @@ function withoutKnownDegenerates(edges: Segment[], map: number[][]) {
     return edges.filter(e => !(e.a.x === e.b.x && e.a.y === e.b.y));
 }
 
-/**
- * KNOWN GAP (pre-existing): floor tiles on the bottom row / right column get no closing edge (only the top
- * and left borders do), so a cave that touches those borders has open-ended walls there. The sweep below skips
- * vertices on those two borders; `it.fails` further down flips to a failure once the geometry overhaul closes
- * them, as a reminder to delete the skip and the marker.
- */
-function isOnBottomOrRightBorder(key: string, map: number[][]) {
-    const [x, y] = key.split(',').map(Number);
-    return x === map[0].length || y === map.length;
-}
-
 describe('merged wall edges', () => {
     for (const depth of SWEEP_DEPTHS) {
         it(`form closed, non-degenerate shapes at depth ${depth}`, () => {
@@ -251,8 +240,8 @@ describe('merged wall edges', () => {
                     expect(Math.hypot(b.x - a.x, b.y - a.y), `${seed}@${depth}: zero-length edge`).toBeGreaterThan(0);
                     for (const p of [a, b]) degree.set(`${p.x},${p.y}`, (degree.get(`${p.x},${p.y}`) ?? 0) + 1);
                 }
+                // Every vertex, bottom row and right column included: out-of-bounds counts as wall on all four sides
                 for (const [key, d] of degree) {
-                    if (isOnBottomOrRightBorder(key, map)) continue; // see KNOWN GAP below
                     expect(d % 2, `${seed}@${depth}: open end at ${key} (degree ${d})`).toBe(0);
                 }
             }
@@ -264,10 +253,24 @@ describe('merged wall edges', () => {
         expect(withoutKnownDegenerates(createMergedEdgesFromTilemap(map), map)).toHaveLength(4);
     });
 
-    it.fails('KNOWN GAP: bottom/right map borders are closed (sweep-4 @ depth 4 touches the bottom border)', () => {
+    it('open tiles on the bottom row and right column get closing edges (sweep-4 @ depth 4 touches the bottom border)', () => {
         const { edges, map } = buildCave('sweep-4', 4);
         const degree = new Map<string, number>();
         for (const { a, b } of edges) for (const p of [a, b]) degree.set(`${p.x},${p.y}`, (degree.get(`${p.x},${p.y}`) ?? 0) + 1);
-        for (const [key, d] of degree) if (isOnBottomOrRightBorder(key, map)) expect(d % 2).toBe(0);
+        const onBottomOrRight = (key: string) => {
+            const [x, y] = key.split(',').map(Number);
+            return x === map[0].length || y === map.length;
+        };
+        const border = [...degree].filter(([key]) => onBottomOrRight(key));
+        expect(border.length, 'the cave must actually touch the bottom/right border').toBeGreaterThan(0);
+        for (const [key, d] of border) expect(d % 2, `open end at ${key}`).toBe(0);
+    });
+
+    it('a single open tile in the bottom-right corner is closed on all four sides', () => {
+        const map: TileMap = [[1, 1, 1], [1, 1, 0]];
+        const edges = withoutKnownDegenerates(createMergedEdgesFromTilemap(map), map);
+        expect(edges).toHaveLength(4);
+        const keys = edges.map(({ a, b }) => `${a.x},${a.y}-${b.x},${b.y}`).sort();
+        expect(keys).toEqual(['2,1-2,2', '2,1-3,1', '2,2-3,2', '3,1-3,2']);
     });
 });

@@ -16,6 +16,7 @@ import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager.ts';
 import { DebugOverlay } from './DebugOverlay.ts';
+import { createDebugFlags, type DebugFlags } from './DebugFlags.ts';
 import { MaskingSystem } from './MaskingSystem.ts';
 import { CameraManager } from './CameraManager.ts';
 import { LightRenderPipeline } from './LightRenderPipeline.ts';
@@ -70,7 +71,9 @@ export class World {
     private cameraManager!: CameraManager;
     private maskingSystem!: MaskingSystem;
     private lightRenderPipeline!: LightRenderPipeline;
-    private debugOverlay!: DebugOverlay;
+    // `?debug` only: null in normal play, where no debug key does anything and no debug text exists (docs/performance.md)
+    private debugOverlay: DebugOverlay | null = null;
+    private readonly debug: DebugFlags;
 
     // LIDAR
     private lidarManager: LidarManager = new LidarManager();
@@ -129,13 +132,22 @@ export class World {
             })
             : null;
 
+        // `?debug`: the read-only flags every subsystem reads; only the DebugOverlay gets the writer (null without `?debug`)
+        const { flags, toggles } = createDebugFlags(window.location.search);
+        this.debug = flags;
+
         // Created before the filters and the first level so their toggles and build marks are seen.
         // The sample callback only runs from the overlay's 4 Hz interval, after construction.
         this.perf = PerfOverlay.create(app, () => sampleWorldPerf({
             perf: this.perf!, stage: this.stage, lightPipeline: this.lightRenderPipeline, lidar: this.lidarManager,
             camera: this.cameraManager, particles: this.levelServices.particles,
             practice: this.flow.practiceProgress(), depth: this.currentDepth(), seed: this.level?.getSeed() ?? '',
-        }), toggle => this.onPerfToggle(toggle));
+            debug: this.debug,
+        }), toggle => this.onPerfToggle(toggle), {
+            // With `?debug` too, the PIXI debug text owns the top-left, so the perf panel docks bottom-right
+            anchorRight: flags.enabled,
+            lightsHidden: () => !flags.showLights,
+        });
 
         // Input lock flips (intro, exits, menu) drive the HUD
         this.flow.onInputLockChanged(locked => this.inputLockChanged.emit(locked));
@@ -144,11 +156,12 @@ export class World {
         this.inputManager = new InputManager(app.canvas);
 
         // Every PIXI container, the lightmap texture/sprite and the window resize listener
-        this.stage = new StageLayers(app, this.perf);
+        this.stage = new StageLayers(app, this.perf, this.debug);
         this.sentries = new SentryReward(this.flow, this.stage.mapRevealContainer, this.levelServices.audio);
 
         // Collision dispatcher: needs the entity containers, so it is built after StageLayers
         this.collisionDispatcher = new CollisionDispatcher({
+            debug: this.debug,
             preEntitiesContainer: this.stage.preEntitiesContainer,
             postEntitiesContainer: this.stage.postEntitiesContainer,
             // Exit contact: counted once (repeat contacts and contacts mid-transition are refused by the flow);
@@ -173,7 +186,8 @@ export class World {
         this.maskingSystem = new MaskingSystem(
             this.stage.playerViewMask,
             this.stage.playerLightPolygonMask,
-            this.stage.entityContainerGroup
+            this.stage.entityContainerGroup,
+            this.debug,
         );
 
         // Camera manager (moves the world container, keeps the lights container viewport-aligned)
@@ -185,7 +199,8 @@ export class World {
             this.stage.tempLightmapContainer,
             this.stage.lightmapTexture,
             this.stage.transparentBgRect,
-            this.stage.playerLightPolygonMask
+            this.stage.playerLightPolygonMask,
+            this.debug,
         );
         // Resize / `?perf` lightmap scale recreate the texture; a window resize then snaps the camera back onto the player
         this.stage.onLightmapChanged(({ texture, scale }) => {
@@ -201,11 +216,16 @@ export class World {
         // Live skin changes (preview key, future cosmetics UI) restyle the player and filters in place
         SkinManager.instance.onSkinChanged(skin => this.applySkin(skin));
 
-        // Debug keys + debug text (reads its stats from the subsystems it is given)
-        this.debugOverlay = new DebugOverlay({
+        // `?debug` keys + debug text (reads its stats from the subsystems it is given)
+        if (toggles && this.stage.debugText) this.debugOverlay = new DebugOverlay({
             debugText: this.stage.debugText,
             inputManager: this.inputManager,
-            syncLightsVisibility: () => this.stage.syncLightsVisibility(),
+            toggles,
+            syncLightsVisibility: () => {
+                this.stage.syncLightsVisibility();
+                this.perf?.syncControls(); // the `?perf` Lights button shows HIDDEN while key 1 hides the layer
+            },
+            syncMapRevealVisibility: () => this.stage.syncMapRevealVisibility(),
             worldContainer: this.stage.worldContainer,
             lightPipeline: this.lightRenderPipeline,
             masking: this.maskingSystem,
@@ -290,7 +310,7 @@ export class World {
             camera: bind(this.cameraManager), // attach snaps the camera onto the new player
             masking: bind(this.maskingSystem),
             lightPipeline: bind(this.lightRenderPipeline),
-            debugOverlay: bind(this.debugOverlay),
+            debugOverlay: this.debugOverlay ? bind(this.debugOverlay) : { attach: () => {}, detach: () => {} },
             session: {
                 attach: () => {
                     // Sentry target for this cave: configured value, clamped to the Sentries that spawned
@@ -321,6 +341,7 @@ export class World {
             containers: this.stage.levelContainers(),
             lidarManager: this.lidarManager,
             services: this.levelServices,
+            debug: this.debug,
         };
         const practiceRoom = this.currentPracticeRoom();
         this.caveSummary = null;
@@ -448,8 +469,8 @@ export class World {
         if (this.inputManager.anyGamepadButtonJustPressed()) this.levelServices.audio.nudge();
         this.pollMenuInput();
 
-        // Handle debugging input
-        this.debugOverlay.handleDebugInput();
+        // Handle debugging input (`?debug` only)
+        this.debugOverlay?.handleDebugInput();
 
         // Handle input, as this might affect the physics
         this.updateFromInput(deltaTime);
@@ -509,8 +530,8 @@ export class World {
         // Re-seed the CRT noise every frame
         this.postFx.reseedNoise();
 
-        // Update debug text
-        if (Config.Debug.showDebugText) {
+        // Update debug text (`?debug` only)
+        if (this.debugOverlay && this.debug.showDebugText) {
             this.debugOverlay.updateDebugText();
         }
     }

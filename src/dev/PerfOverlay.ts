@@ -53,6 +53,13 @@ export interface PerfSample {
 /** What a toggle changed, so World can re-apply just that part ('filters' -> PostFx, the rest -> StageLayers). */
 export type PerfToggle = 'filters' | 'lights' | 'lightmap' | 'layers';
 
+export interface PerfOverlayOptions {
+    /** Dock the panel bottom-right instead of bottom-left, so it clears the top-left `?debug` text. */
+    anchorRight?: boolean;
+    /** True while `?debug` key 1 hides the lights layer: the Lights button then reads `HIDDEN` instead of `ON`. */
+    lightsHidden?: () => boolean;
+}
+
 const LIGHTMAP_SCALES = [1, 0.75, 0.5];
 /** Diagnostic: hide one layer at a time to see where the GPU time goes. */
 const PERF_LAYERS = ['all', 'lightmap', 'walls', 'entities', 'lidar'] as const;
@@ -97,9 +104,10 @@ export class PerfOverlay {
         app: PIXI.Application,
         sample: () => PerfSample,
         onToggle: (toggle: PerfToggle) => void,
+        options: PerfOverlayOptions = {},
     ): PerfOverlay | null {
         if (!PerfOverlay.isRequested()) return null;
-        PerfOverlay.current = new PerfOverlay(app, sample, onToggle);
+        PerfOverlay.current = new PerfOverlay(app, sample, onToggle, options);
         return PerfOverlay.current;
     }
 
@@ -147,6 +155,7 @@ export class PerfOverlay {
         app: PIXI.Application,
         private readonly sample: () => PerfSample,
         private readonly onToggle: (toggle: PerfToggle) => void,
+        private readonly options: PerfOverlayOptions,
     ) {
         this.stats = Array.from({ length: STAGE_COUNT }, () => new RollingStats(WINDOW_FRAMES));
 
@@ -269,7 +278,8 @@ export class PerfOverlay {
         // chrome included) and kept inside the safe areas, so the buttons can never be pushed off-screen.
         Object.assign(panel.style, {
             position: 'fixed', zIndex: '1200', maxWidth: '98vw', boxSizing: 'border-box',
-            left: 'max(4px, env(safe-area-inset-left))', bottom: 'max(4px, env(safe-area-inset-bottom))',
+            [this.options.anchorRight ? 'right' : 'left']: this.options.anchorRight ? 'max(4px, env(safe-area-inset-right))' : 'max(4px, env(safe-area-inset-left))',
+            bottom: 'max(4px, env(safe-area-inset-bottom))',
             maxHeight: 'calc(100vh - 8px)',
             display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '4px', overflow: 'hidden',
             pointerEvents: 'none', // only the buttons take input, so the canvas stays playable underneath
@@ -289,7 +299,7 @@ export class PerfOverlay {
         this.controls.append(
             this.button(() => `Bloom ${this.bloomOn ? 'ON' : 'OFF'}`, () => { this.bloomOn = !this.bloomOn; this.onToggle('filters'); }),
             this.button(() => `CRT ${this.crtOn ? 'ON' : 'OFF'}`, () => { this.crtOn = !this.crtOn; this.onToggle('filters'); }),
-            this.button(() => `Lights ${this.lightsOn ? 'ON' : 'OFF'}`, () => { this.lightsOn = !this.lightsOn; this.onToggle('lights'); }),
+            this.button(() => `Lights ${!this.lightsOn ? 'OFF' : this.options.lightsHidden?.() ? 'HIDDEN' : 'ON'}`, () => { this.lightsOn = !this.lightsOn; this.onToggle('lights'); }),
             this.button(() => `Lightmap ${this.lightmapScale.toFixed(2)}x`, () => {
                 const i = LIGHTMAP_SCALES.indexOf(this.lightmapScale);
                 this.lightmapScale = LIGHTMAP_SCALES[(i + 1) % LIGHTMAP_SCALES.length];
@@ -388,6 +398,11 @@ ${this.counters.textContent ?? ''}`;
             this.copyLabel = 'Copy';
             this.rerenderButtons();
         }, 1500);
+    }
+
+    /** Re-reads the button labels after something else changed what they show (`?debug` key 1). */
+    syncControls(): void {
+        this.rerenderButtons();
     }
 
     private rerenderButtons(): void {

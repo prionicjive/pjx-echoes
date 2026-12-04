@@ -5,13 +5,13 @@ Linked from `CLAUDE.md`, which keeps the short map and the extension checklists;
 
 ## Game loop
 
-`World.update`: debug input (`DebugOverlay`) → player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`) → player view mask (`MaskingSystem`) → LIDAR render → post-processing (`PostFx`) → debug text.
+`World.update`: debug input (`DebugOverlay`, `?debug` only) → player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`) → player view mask (`MaskingSystem`) → LIDAR render → post-processing (`PostFx`) → debug text.
 
 ## World and its collaborators (`core/`)
 
 `World` keeps the loop, input routing, level build wiring and lifecycle coordination, and delegates the rest:
 
-- `StageLayers`: every container and the render order, the lightmap `RenderTexture` + sprite, masks, debug text, window resize (renderer resized per event; lightmap rebuilt at once when the viewport grows, debounced on shrink), and the `?perf` Lights / Layer / Lightmap-scale toggles.
+- `StageLayers`: every container and the render order, the lightmap `RenderTexture` + sprite, masks, the `?debug` text (created only under `?debug`), window resize (renderer resized per event; lightmap rebuilt at once when the viewport grows, debounced on shrink), and the `?perf` Lights / Layer / Lightmap-scale toggles.
 - `PostFx`: the single `BloomCrtFilter`, the skin filter look, the `?perf` Bloom / CRT / half-full toggles (rendering-and-input.md).
 - `TransitionDirector`: the exit sequence on `GameFlow` + `TransitionOverlay`, the card, music ducking (ui-and-flow.md).
 - `SentryReward`: pickup count → HUD progress, map reveal (gameplay-systems.md).
@@ -41,7 +41,7 @@ Two halves.
 ## Level attach / detach (`core/LevelLifecycle`)
 
 - The step order is the exported `LEVEL_STEP_ORDER` (pinned in `LevelLifecycle.test.ts`). World's `buildLevelLifecycle()` supplies one attach/detach pair per name as a `Record<LevelStepName, …>`, so tsc rejects a missing or extra step. Attach runs forward, detach in reverse; `rebuild()` = reset.
-- Order: `physics` → `levelEffects` (detach only: lights, map reveal, LIDAR, effects swept) → `stage` (containers, debug text, lightmap sprite) → `level` → the `LevelBound` subsystems `collisions`, `camera`, `masking`, `lightPipeline`, `debugOverlay` → `session` (Sentry target via `SentryReward.beginCave`/`endCave` → `flow.beginCave`/`endCave`).
+- Order: `physics` → `levelEffects` (detach only: lights, map reveal, LIDAR, effects swept) → `stage` (containers, debug text, lightmap sprite) → `level` → the `LevelBound` subsystems `collisions`, `camera`, `masking`, `lightPipeline`, `debugOverlay` (a no-op pair without `?debug`) → `session` (Sentry target via `SentryReward.beginCave`/`endCave` → `flow.beginCave`/`endCave`).
 - Teardown order: subsystems drop their refs before entities die, `level.destroy()` runs before the light/particle sweep, physics flushes queued bodies last.
 - A new per-level subsystem implements `LevelBound`, gets a name in `LEVEL_STEP_ORDER` (update its test) and a hook in World.
 
@@ -80,7 +80,7 @@ Each light raycasts against the contour edge segments to build a visibility poly
 
 `utils/CaveContourUtils.buildCaveContours(grid, {tileSize, cornerRadius, chordsPerQuarter})` is pure and returns `{ loops, edges, pieces, edgePiece, stats }`: closed `loops` (`pieces` of `line`/`arc` + tessellated `vertices`) and `edges`, plain `Segment`s (`{a, b}` points, no Planck, read-only) fed straight to `createLightCollisionData`. `pieces[edgePiece[e]]` maps an edge index (e.g. a `SpatialGrid.raycast` hit) back to its piece, which carries `loop`, `edgeStart`, `edgeCount`. Only tests read `edgePiece` and the pieces' `loop` / `edgeStart` / `edgeCount`: the LIDAR walks `loops` / `edges` by arc length instead. They are kept for AI wall feelers (#53); whether to keep them is open, so don't move them to `src/testing/` without deciding.
 
-Wall is always on the right of travel (y-down); out-of-bounds counts as wall. Tuned via `Config.Contour`. `Level` uses the contours for **physics** (`PhysicsUtils.createChainsBodyFromLoops`), **lights**, **LIDAR**, the **wall renderer** and the **Sentry map reveal** (`traceContourLoops(getContourLoops())`). Debug keys: `5` contour wireframe, `2` wall rim (`Level.applyDebugGeometryVisibility()`).
+Wall is always on the right of travel (y-down); out-of-bounds counts as wall. Tuned via `Config.Contour`. `Level` uses the contours for **physics** (`PhysicsUtils.createChainsBodyFromLoops`), **lights**, **LIDAR**, the **wall renderer** and the **Sentry map reveal** (`traceContourLoops(getContourLoops())`). `?debug` keys: `5` contour wireframe, `2` wall rim (`Level.applyDebugGeometryVisibility()`).
 
 ## Rounded wall renderer
 

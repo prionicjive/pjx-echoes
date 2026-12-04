@@ -61,7 +61,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - Then a fresh `IntroOverlay(depth, onPlay, resume = true)` opens ("Resume — Depth N").
 - Resume (Play, Esc, B or Start) runs the normal `handlePlay` → `enableMusic` → `dismiss` → `World.startPlay()`.
   The cave is never regenerated.
-- Debug text sits at `Config.Hud.debugTextOffsetY` so it clears the HUD row.
+- The `?debug` text sits at `Config.Hud.debugTextOffsetY` so it clears the HUD row.
 
 ## Skins & persistence
 

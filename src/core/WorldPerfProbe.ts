@@ -1,8 +1,8 @@
-import { Config } from '../config/Config.ts';
 import type { PerfOverlay, PerfSample } from '../dev/PerfOverlay.ts';
 import type { LidarManager } from '../lidar/LidarManager.ts';
 import type { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
 import type { CameraManager } from './CameraManager.ts';
+import type { DebugFlags } from './DebugFlags.ts';
 import type { LightRenderPipeline } from './LightRenderPipeline.ts';
 import type { StageLayers } from './StageLayers.ts';
 
@@ -17,6 +17,7 @@ export interface WorldPerfSources {
     practice: { index: number; total: number } | null;
     depth: number;
     seed: string;
+    debug: DebugFlags;
 }
 
 /** Low-rate counters for the `?perf` overlay (4 Hz): reads live objects, never per-frame work. */
@@ -41,6 +42,6 @@ export function sampleWorldPerf(s: WorldPerfSources): PerfSample {
         viewWidth: viewport.width,
         viewHeight: viewport.height,
         levelLabel: `${s.practice ? `practice ${s.practice.index + 1}` : `depth ${s.depth}`} ${s.seed.slice(0, 12)}`,
-        debugTextOn: Config.Debug.showDebugText,
+        debugTextOn: s.debug.showDebugText,
     };
 }

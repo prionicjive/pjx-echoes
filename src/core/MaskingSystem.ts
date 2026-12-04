@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config.ts';
 import { Player } from '../entities/Player.ts';
 import type { Level } from '../level/Level.ts';
+import type { DebugFlags } from './DebugFlags.ts';
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
 export class MaskingSystem implements LevelBound<Level, Player> {
@@ -16,7 +17,8 @@ export class MaskingSystem implements LevelBound<Level, Player> {
     constructor(
         playerViewMask: PIXI.Graphics,
         playerLightPolygonMask: PIXI.Graphics,
-        entityContainerGroup: PIXI.Container
+        entityContainerGroup: PIXI.Container,
+        private readonly debug: DebugFlags,
     ) {
         this.playerViewMask = playerViewMask;
         this.playerLightPolygonMask = playerLightPolygonMask;
@@ -68,8 +70,7 @@ export class MaskingSystem implements LevelBound<Level, Player> {
     }
 
     private validatePlayerViewMode(): boolean {
-        return Config.Debug?.onlyDisplayInPlayerView === true &&
-               this.player?.light !== null;
+        return this.debug.onlyDisplayInPlayerView && this.player?.light != null;
     }
 
     private drawWorldSpaceMask(buffer: Float32Array, count: number): void {

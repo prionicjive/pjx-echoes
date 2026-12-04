@@ -26,6 +26,7 @@ import type { ContourGeometry } from '../utils/CaveContourUtils';
 import { GridRayHit, LightCollisionData, SpatialGrid, createLightCollisionData } from '../utils/SpatialGrid';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { ColorUtils } from '../utils/ColorUtils';
+import type { DebugFlags } from '../core/DebugFlags';
 import { CaveWallRenderer } from './CaveWallRenderer';
 import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
@@ -41,6 +42,8 @@ export interface LevelOptions {
     seed: string;
     lidarManager: LidarManager;
     services: LevelServices;
+    /** `?debug` flags (read-only): wall rim and contour wireframe visibility. */
+    debug: DebugFlags;
 }
 
 export interface LevelContainers {
@@ -78,6 +81,7 @@ export class Level implements LevelContext {
     private containers: LevelContainers;
     private seed: string;
     private readonly initialSentryCount: number;
+    private readonly debug: DebugFlags;
 
     constructor(
         options: LevelOptions
@@ -92,6 +96,7 @@ export class Level implements LevelContext {
         this.physicsManager = options.physicsManager;
         this.lidarManager = options.lidarManager;
         this.services = options.services;
+        this.debug = options.debug;
 
         // Store the seed
         this.seed = options.seed;
@@ -150,19 +155,20 @@ export class Level implements LevelContext {
     }
 
     /**
-     * Syncs debug geometry with Config.Debug: the wall rim follows `showWallRim` (key 2); the smooth
+     * Syncs debug geometry with the `?debug` flags: the wall rim follows `showWallRim` (key 2); the smooth
      * contour wireframe follows `showContourWireframe` (key 5, built lazily).
      */
     applyDebugGeometryVisibility() {
-        this.wallRenderer?.setRimVisible(Config.Debug.showWallRim);
+        const { showWallRim, showContourWireframe } = this.debug;
+        this.wallRenderer?.setRimVisible(showWallRim);
 
-        if (Config.Debug.showContourWireframe && !this.contourGraphics) {
+        if (showContourWireframe && !this.contourGraphics) {
             this.contourGraphics = this.createContourWireframe();
             this.containers.levelGeometryContainer.addChild(this.contourGraphics);
         }
-        if (this.contourGraphics) this.contourGraphics.visible = Config.Debug.showContourWireframe;
+        if (this.contourGraphics) this.contourGraphics.visible = showContourWireframe;
 
-        this.containers.levelGeometryContainer.visible = Config.Debug.showContourWireframe;
+        this.containers.levelGeometryContainer.visible = showContourWireframe;
     }
 
     private createContourWireframe(): PIXI.Graphics {

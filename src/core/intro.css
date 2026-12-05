@@ -293,6 +293,277 @@
     .echoes-intro__mute:hover { border-color: rgba(255, 255, 255, 0.6); }
 }
 
+/* Modes trigger: top-left pill mirroring Mute (icon + label; icon-only circle on narrow / short screens) */
+.echoes-intro__modes {
+    position: fixed;
+    top: max(0.75rem, env(safe-area-inset-top));
+    left: max(0.75rem, env(safe-area-inset-left));
+    z-index: 1;
+    box-sizing: border-box;
+    height: 3rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 1.1rem 0 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font: inherit;
+    font-size: 1.15rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.9);
+    cursor: pointer;
+    background: rgba(8, 10, 18, 0.6);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-radius: 999px;
+    touch-action: manipulation;
+    transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.echoes-intro__modes svg {
+    flex: none;
+    width: 1.45rem;
+    height: 1.45rem;
+}
+
+/* Active indicator: a small glowing accent dot while any mode is on */
+.echoes-intro__modes-dot {
+    display: none;
+    position: absolute;
+    top: 0.3rem;
+    right: 0.35rem;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0.5rem var(--accent);
+}
+
+.echoes-intro__modes[data-active] {
+    color: #fff;
+    border-color: color-mix(in srgb, var(--accent) 60%, rgba(255, 255, 255, 0.25));
+}
+
+.echoes-intro__modes[data-active] .echoes-intro__modes-dot { display: block; }
+
+@media (hover: hover) {
+    .echoes-intro__modes:hover { color: #fff; border-color: rgba(255, 255, 255, 0.6); }
+}
+
+@media (max-width: 40rem), (max-height: 34rem) {
+    .echoes-intro__modes { width: 3rem; padding: 0; justify-content: center; border-radius: 50%; }
+    .echoes-intro__modes-label { display: none; }
+    .echoes-intro__modes-dot { top: 0.15rem; right: 0.15rem; }
+}
+
+/* Phones in portrait: the panel scrolls from the top, so keep the title clear of the two corner buttons */
+@media (max-width: 40rem) and (orientation: portrait) {
+    .echoes-intro { padding-top: calc(max(0.75rem, env(safe-area-inset-top)) + 3.5rem); }
+}
+
+/*
+ * While the Modes drawer is open (and while it closes) the intro content dims via --dim, which ModesDrawer tweens
+ * together with the scrim. filter (not opacity) so it never fights the reveal / dismiss opacity tweens.
+ */
+.echoes-intro--drawer .echoes-intro__panel,
+.echoes-intro--drawer .echoes-intro__mute,
+.echoes-intro--drawer .echoes-intro__modes {
+    filter: opacity(var(--dim, 1));
+}
+
+/* ---- Modes drawer (ModesDrawer.ts): bottom sheet by default, right side sheet on wide / landscape ---- */
+
+.echoes-modes {
+    position: fixed;
+    inset: 0;
+    z-index: 2; /* Above the corner buttons */
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    text-align: left;
+}
+
+.echoes-modes[hidden] { display: none; }
+
+.echoes-modes__backdrop {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: rgba(0, 0, 4, 0.18); /* Nearly clear: the cave behind is the live preview */
+}
+
+.echoes-modes__panel {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 32rem;
+    max-height: 70dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem max(1.1rem, env(safe-area-inset-right)) max(1.25rem, env(safe-area-inset-bottom))
+        max(1.1rem, env(safe-area-inset-left));
+    background: rgba(6, 8, 16, 0.86);
+    border: 2px solid rgba(255, 255, 255, 0.14);
+    border-bottom: none;
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 0 2.5rem color-mix(in srgb, var(--accent) 22%, transparent);
+    outline: none;
+}
+
+.echoes-modes[data-layout='side'] {
+    align-items: stretch;
+    justify-content: flex-end;
+}
+
+.echoes-modes[data-layout='side'] .echoes-modes__panel {
+    width: min(25rem, 80vw);
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    padding: max(0.75rem, env(safe-area-inset-top)) max(1.1rem, env(safe-area-inset-right))
+        max(1rem, env(safe-area-inset-bottom)) 1.1rem;
+    border: none;
+    border-left: 2px solid rgba(255, 255, 255, 0.14);
+    border-radius: 1.25rem 0 0 1.25rem;
+}
+
+.echoes-modes__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.echoes-modes__title {
+    margin: 0;
+    font-size: 1.4rem;
+    font-weight: normal;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-shadow: 0 0 12px var(--accent);
+}
+
+.echoes-modes__close {
+    flex: none;
+    box-sizing: border-box;
+    width: 3rem;
+    height: 3rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.85);
+    cursor: pointer;
+    background: transparent;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-radius: 50%;
+    touch-action: manipulation;
+    transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.echoes-modes__close svg { width: 1.3rem; height: 1.3rem; }
+
+@media (hover: hover) {
+    .echoes-modes__close:hover { color: #fff; border-color: rgba(255, 255, 255, 0.6); }
+}
+
+.echoes-modes__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+/* One modifier row: the whole row is the switch (label + one-line description + track) */
+.echoes-mode {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0.7rem 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.04);
+    border: 2px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0.9rem;
+    touch-action: manipulation;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.echoes-mode[aria-checked='true'] {
+    background: color-mix(in srgb, var(--accent) 10%, rgba(8, 10, 18, 0.6));
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+@media (hover: hover) {
+    .echoes-mode:hover { border-color: rgba(255, 255, 255, 0.4); }
+}
+
+.echoes-mode__text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.echoes-mode__label {
+    font-size: 1.25rem;
+    letter-spacing: 0.06em;
+    line-height: 1.1;
+}
+
+.echoes-mode__desc {
+    font-size: 0.9rem;
+    line-height: 1.2;
+    letter-spacing: 0.03em;
+    opacity: 0.65;
+}
+
+.echoes-mode__switch {
+    position: relative;
+    flex: none;
+    width: 3rem;
+    height: 1.6rem;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.echoes-mode__thumb {
+    position: absolute;
+    top: 50%;
+    left: 0.2rem;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.7);
+    transform: translateY(-50%);
+    transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.echoes-mode[aria-checked='true'] .echoes-mode__switch {
+    background: color-mix(in srgb, var(--accent) 35%, transparent);
+    border-color: var(--accent);
+    box-shadow: 0 0 0.8rem color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.echoes-mode[aria-checked='true'] .echoes-mode__thumb {
+    background: #fff;
+    box-shadow: 0 0 0.5rem var(--accent);
+    transform: translate(1.35rem, -50%);
+}
+
 /*
  * Keyboard / gamepad highlight: a glowing neon ring in the control's own color, not the browser default.
  * It appears for Tab focus (:focus-visible) and for the nav cursor, which IntroOverlay only sets after the first
@@ -334,6 +605,11 @@
     .echoes-intro__play,
     .echoes-intro__secondary,
     .echoes-intro__mute,
+    .echoes-intro__modes,
+    .echoes-modes__close,
+    .echoes-mode,
+    .echoes-mode__switch,
+    .echoes-mode__thumb,
     .echoes-intro__title { transition: none; }
     .echoes-intro button:focus-visible,
     .echoes-intro--nav button[data-nav-cursor] { animation: none; filter: drop-shadow(0 0 0.5rem var(--ring)); }

@@ -67,6 +67,25 @@ describe('ModeSettings', () => {
         expect(seen).toEqual([true, false]);
     });
 
+    it('generic flag accessors read, persist and notify like setHardcore', () => {
+        const mem = memoryStore();
+        const settings = new ModeSettings(mem.store);
+        const seen: boolean[] = [];
+        settings.onChange(s => seen.push(s.hardcore));
+
+        expect(settings.isOn('hardcore')).toBe(false);
+        expect(settings.activeFlags(['hardcore'])).toEqual([]);
+        settings.set('hardcore', true);
+        expect(settings.isOn('hardcore')).toBe(true);
+        expect(settings.hardcore).toBe(true);
+        expect(mem.data().hardcore).toBe(true);
+        expect(settings.activeFlags(['hardcore'])).toEqual(['hardcore']);
+
+        settings.set('hardcore', true); // Unchanged: no write, no event
+        expect(mem.writes()).toBe(1);
+        expect(seen).toEqual([true]);
+    });
+
     it('stops notifying after unsubscribe', () => {
         const settings = new ModeSettings(memoryStore().store);
         let calls = 0;

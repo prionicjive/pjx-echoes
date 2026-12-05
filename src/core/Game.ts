@@ -68,7 +68,10 @@ export class Game {
         this.intro = new IntroOverlay(
             SkinManager.instance.getLevelsCompleted() + 1,
             () => this.handlePlay(),
-            { secondary: { label: Config.Intro.practiceLabel, onSelect: () => this.handlePractice() } }
+            {
+                secondary: { label: Config.Intro.practiceLabel, onSelect: () => this.handlePractice() },
+                modeSettings: this.world.modeSettings,
+            }
         );
         void this.overlay.hide(Config.Intro.underlayFadeDuration);
         void this.intro.reveal();
@@ -128,8 +131,9 @@ export class Game {
                     resume: true,
                     playLabel: `${Config.Intro.resumePracticeLabel} ${practice.index + 1} / ${practice.total}`,
                     secondary: { label: Config.Intro.skipPracticeLabel, onSelect: () => this.handleSkipPractice() },
+                    modeSettings: this.world.modeSettings,
                 }
-                : { resume: true }
+                : { resume: true, modeSettings: this.world.modeSettings }
         );
         void this.intro.reveal();
     }

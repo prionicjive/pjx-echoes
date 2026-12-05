@@ -25,7 +25,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - then sets `pointer-events: none` and removes the element.
 - Finally `World.startPlay()` runs `inputManager.clearState()` and `flow.startPlay()` (`boot`/`menu` → `playing`).
   Clearing drops the Space/tap that pressed Play, so it can't fire LIDAR or push the ball.
-- **Keyboard / gamepad navigation:** a virtual cursor walks every control (Play, the secondary pill, the 5 skin cards, Mute).
+- **Keyboard / gamepad navigation:** a virtual cursor walks every control (Play, the secondary pill, the 5 skin cards, Modes, Mute).
   - Arrows / WASD / D-pad / Left Stick move it by geometry (`moveFocus` in `input/MenuNav`), so it follows the card grid however it wraps (2/3/5 per row). There is no wrap at row ends.
   - Enter / Space / A press the highlighted control. On a skin card that *selects* it (live preview, persisted); moving onto a card only highlights it, so passing through the card row never rewrites the saved skin.
   - Esc / B resume a mid-cave menu and are a no-op on the boot screen. Start acts as Play in both. All of this goes through `decideIntroAction`, and once an action was taken everything is ignored (first press wins).
@@ -34,6 +34,16 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - **Focus ring:** `intro.css` draws a neon ring (an outline in the control's own colour) for Tab focus and for the cursor.
     The cursor ring is hidden until the first keyboard / gamepad move and hidden again, with the cursor back on Play, by any pointer press. Boot never focuses a control (a programmatic focus would match `:focus-visible` and put a ring in the OG image).
     Hover never moves the cursor, so mouse and touch behave as before.
+- **Modes drawer** (`ModesDrawer`, boot and pause): a top-left **Modes** pill mirrors Mute (icon-only circle on narrow / short screens, safe-area padded, ≥ 44px). An accent dot and its aria-label show which modes are on.
+  - The drawer is a bottom sheet on portrait phones and a right side sheet on wide or landscape screens (`Config.Intro.modes.sideSheetQuery`). It slides in with GSAP, or only fades under reduced motion, and has a near-clear backdrop and a Close button.
+  - While the drawer is open the scrim lightens and the intro content dims (`--dim`), so the live cave previews the mode.
+  - Rows come from `Config.Intro.modes` (`rows`). Each is a `role=switch` button bound to `ModeSettings` (`isOn` / `set`): a click persists the flag at once, and `World`'s existing `onChange` → `MaskingSystem` path updates the cave. `IntroOverlay` re-renders the switches and the dot on every `onChange`, so `?debug` key `4` stays in sync.
+  - To add a modifier, add a `ModeSettingsData` boolean and one row. The drawer needs no code change.
+  - **Focus trap:** while the drawer is open, `IntroOverlay`'s cursor scope (`navItems`) is only the drawer's switches and Close, and the rest of the intro is `inert`.
+    - `decideIntroAction` with `drawerOpen` maps Esc / B / Start to `closeDrawer`, never `play`, so the intro stays open and nothing resumes. Focus returns to the Modes button with its ring.
+    - A keyboard or gamepad open puts the ring on the first switch. A pointer open focuses the panel itself, with no ring.
+    - A pointer press inside the drawer parks the hidden cursor on the drawer's first control (never outside the scope). A pointer close (backdrop, ✕) hides the cursor as any pointer press does.
+  - `dismiss()` tears it down (`ModesDrawer.destroy()` cancels its animation and media listener; the `onChange` subscription is dropped). Every intro builds a fresh drawer. Play / Resume can't fire while the drawer is open.
 - `intro.css` is a real stylesheet (hover/focus/media queries), unlike `TransitionOverlay`'s inline styles.
   Per-skin colors are passed as CSS custom properties.
 - Touch targets are ≥ 44px.

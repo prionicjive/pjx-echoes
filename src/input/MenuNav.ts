@@ -119,24 +119,28 @@ export interface IntroContext {
     resume: boolean;
     /** An action was already taken (Play / Practice / Skip pressed): the screen is fading out. */
     started: boolean;
+    /** The Modes drawer is open: navigation is trapped inside it and back / Start only close it. */
+    drawerOpen?: boolean;
 }
 
 /**
  * - `move`: shift the highlight; `activate`: press the highlighted item;
- * - `play`: take the Play path (start, or resume the cave) regardless of the highlight.
+ * - `play`: take the Play path (start, or resume the cave) regardless of the highlight;
+ * - `closeDrawer`: close the Modes drawer only (the intro stays open).
  */
-export type IntroAction = 'none' | 'move' | 'activate' | 'play';
+export type IntroAction = 'none' | 'move' | 'activate' | 'play' | 'closeDrawer';
 
 /**
  * What an intent does on the intro screen. Back (Esc / B) resumes a mid-cave menu and is a safe no-op on the boot
- * screen; Start acts as Play in both (title-screen convention). Once an action was taken everything is ignored.
+ * screen; Start acts as Play in both (title-screen convention). While the Modes drawer is open, back and Start
+ * close the drawer and never take the Play path. Once an action was taken everything is ignored.
  */
 export function decideIntroAction(intent: MenuIntent, ctx: IntroContext): IntroAction {
     if (ctx.started) return 'none';
     switch (intent) {
         case 'up': case 'down': case 'left': case 'right': return 'move';
         case 'confirm': return 'activate';
-        case 'back': return ctx.resume ? 'play' : 'none';
-        case 'start': return 'play';
+        case 'back': return ctx.drawerOpen ? 'closeDrawer' : ctx.resume ? 'play' : 'none';
+        case 'start': return ctx.drawerOpen ? 'closeDrawer' : 'play';
     }
 }

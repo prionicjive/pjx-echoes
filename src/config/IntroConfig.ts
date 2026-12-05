@@ -1,4 +1,12 @@
 import { TransitionConfig } from './TransitionConfig';
+import type { ModeFlag } from '../storage/ModeSettings';
+
+/** One Modes drawer switch: the `ModeSettings` flag it binds and its copy (keep the description to one line). */
+export interface ModeRow {
+    key: ModeFlag;
+    label: string;
+    description: string;
+}
 
 // Copy, timings (seconds) and look of the title / skin-picker screen shown on boot.
 export const IntroConfig = {
@@ -29,6 +37,28 @@ export const IntroConfig = {
 
     muteLabel: 'Mute sound',
     unmuteLabel: 'Unmute sound',
+
+    /** Modes drawer (`ModesDrawer`): the top-left trigger and one switch row per `ModeSettings` flag. */
+    modes: {
+        buttonLabel: 'Modes',
+        title: 'Modes',
+        closeLabel: 'Close modes',
+        /** Appended to the trigger's aria-label when modes are on ("Modes — Hardcore Mode on"). */
+        activeSuffix: 'on',
+        /** Add a modifier: a `ModeSettingsData` boolean + one row here. Order = drawer order. */
+        rows: [
+            { key: 'hardcore', label: 'Hardcore Mode', description: 'World hidden outside your light; LIDAR persists' },
+        ] as const satisfies readonly ModeRow[],
+        /** Drawer slide in / out (reduced motion: a fade only). */
+        openDuration: 0.35,
+        closeDuration: 0.25,
+        /** While open the scrim lightens and the intro panel dims, so the mode previews live on the cave. */
+        scrimCenterAlpha: 0.22,
+        scrimEdgeAlpha: 0.5,
+        panelDimAlpha: 0.15,
+        /** At or above this the drawer is a right side sheet; below it (phones in portrait) a bottom sheet. */
+        sideSheetQuery: '(min-width: 48rem), (orientation: landscape)',
+    },
 
     /** The black boot cover fades out underneath the intro over this long, revealing the dim cave. */
     underlayFadeDuration: 0.6,

@@ -148,3 +148,65 @@ describe('decideIntroAction', () => {
         }
     });
 });
+
+describe('decideIntroAction: Modes drawer open', () => {
+    const bootDrawer = { resume: false, started: false, drawerOpen: true };
+    const pausedDrawer = { resume: true, started: false, drawerOpen: true };
+
+    it('back and Start close only the drawer, never take the Play path (boot or mid-cave)', () => {
+        for (const ctx of [bootDrawer, pausedDrawer]) {
+            expect(decideIntroAction('back', ctx)).toBe('closeDrawer');
+            expect(decideIntroAction('start', ctx)).toBe('closeDrawer');
+        }
+    });
+    it('moves and confirm still move / press inside the drawer', () => {
+        for (const ctx of [bootDrawer, pausedDrawer]) {
+            expect(decideIntroAction('down', ctx)).toBe('move');
+            expect(decideIntroAction('confirm', ctx)).toBe('activate');
+        }
+    });
+    it('a closed drawer changes nothing', () => {
+        expect(decideIntroAction('back', { resume: true, started: false, drawerOpen: false })).toBe('play');
+        expect(decideIntroAction('back', { resume: false, started: false, drawerOpen: false })).toBe('none');
+    });
+    it('everything is ignored once an action was taken', () => {
+        expect(decideIntroAction('back', { ...pausedDrawer, started: true })).toBe('none');
+        expect(decideIntroAction('confirm', { ...bootDrawer, started: true })).toBe('none');
+    });
+});
+
+describe('moveFocus: Modes pill top-left, Mute top-right', () => {
+    const MODES: Rect = { x: 12, y: 12, w: 120, h: 48 };
+    /** Same DOM order as IntroOverlay: Play, Practice, cards, Modes, Mute. */
+    const CORNERS = [PLAY, SECONDARY, ...cardRow(5, 400), MODES, MUTE];
+    const iModes = 7, iMuteC = 8;
+
+    it('Up from Play reaches a top corner', () => {
+        expect([iModes, iMuteC]).toContain(moveFocus(CORNERS, iPlay, 'up'));
+    });
+    it('Left / Right walk between the two corner controls', () => {
+        expect(moveFocus(CORNERS, iMuteC, 'left')).toBe(iModes);
+        expect(moveFocus(CORNERS, iModes, 'right')).toBe(iMuteC);
+        expect(moveFocus(CORNERS, iModes, 'left')).toBeNull();
+    });
+    it('Down from Modes drops to the nearest control below', () => {
+        expect(moveFocus(CORNERS, iModes, 'down')).not.toBeNull();
+        expect(moveFocus(CORNERS, iModes, 'down')).not.toBe(iMuteC);
+    });
+});
+
+describe('moveFocus: inside the Modes drawer (rows, then Close)', () => {
+    // Side sheet on the right: Close in the header, one full-width switch row below it
+    const ROW: Rect = { x: 900, y: 90, w: 280, h: 64 };
+    const CLOSE: Rect = { x: 1130, y: 20, w: 48, h: 48 };
+    const DRAWER = [ROW, CLOSE];
+
+    it('Up from the row reaches Close and Down returns', () => {
+        expect(moveFocus(DRAWER, 0, 'up')).toBe(1);
+        expect(moveFocus(DRAWER, 1, 'down')).toBe(0);
+    });
+    it('Left / Right from the row go nowhere (no escape from the drawer scope)', () => {
+        expect(moveFocus(DRAWER, 0, 'left')).toBeNull();
+        expect(moveFocus(DRAWER, 0, 'right')).toBeNull();
+    });
+});

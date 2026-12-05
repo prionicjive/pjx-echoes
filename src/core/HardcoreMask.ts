@@ -46,7 +46,7 @@ export const FILTER_AREA_PAD_PX = 4;
 /**
  * Hardcore Mode's entity filter area: the player light's bounding box in world pixels, padded by
  * `FILTER_AREA_PAD_PX` (light at `x`, `y`, `radius` in meters). The Hardcore lightmap is black beyond the player
- * light's radius (`LightRenderPipeline` erases torch light outside its falloff), so `LightFalloffFilter` has
+ * light's radius (`LightRenderPipeline` erases the other lights at and beyond it), so `LightFalloffFilter` has
  * nothing to show outside this box, and PIXI then renders and shades only the box instead of the whole screen.
  *
  * Writes `out` and returns true, or returns false (leaving `out` untouched) for a non-positive or non-finite
@@ -70,4 +70,32 @@ export function lightFilterArea(x: number, y: number, radius: number, ppm: numbe
     out.width = right - left;
     out.height = bottom - top;
     return true;
+}
+
+/**
+ * Share of a non-player light (torch, Sentry, Anti, exit, switch) kept in Hardcore Mode at distance fraction `d`
+ * from the player light (0 centre, 1 radius). It is the entity mask's own curve (`maskAlpha` of the player light
+ * alone, whose normalised brightness is 1 - d), so other lights glow at their full normal-play strength wherever
+ * entities are fully visible, and fade out exactly where entities do.
+ */
+export function lightVisibility(d: number, fadeStart: number, fadeEnd: number): number {
+    return smoothstep(fadeStart, fadeEnd, 1 - d);
+}
+
+/**
+ * Colour stops ([offset, alpha], offset 0 = centre, 1 = radius) of the `'erase'` sprite that applies
+ * `lightVisibility` to the lightmap: alpha = 1 - visibility, so 0 inside and 1 at the radius and beyond (a canvas
+ * gradient repeats its last stop). The stops are dense across the fade band, because a canvas gradient
+ * interpolates linearly between them.
+ */
+export function visibilityEraserStops(fadeStart: number, fadeEnd: number, steps = 16): [number, number][] {
+    const stops: [number, number][] = [[0, 0]];
+    const from = 1 - fadeEnd;
+    const to = 1 - fadeStart;
+    for (let i = 0; i <= steps; i++) {
+        const d = from + (to - from) * (i / steps);
+        stops.push([d, 1 - lightVisibility(d, fadeStart, fadeEnd)]);
+    }
+    stops.push([1, 1]);
+    return stops;
 }

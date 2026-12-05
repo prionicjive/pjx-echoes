@@ -110,9 +110,15 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
   the iPad is not CPU-bound. Lightmap scale (T13) no-go: no gain and visibly softer (the `?debug` button stays as a
   diagnostic). Particle-count tuning (T13) no-go. Fewer bloom blur passes rejected on looks (the tester prefers four).
   Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur.
-- **Hardcore Mode cost about 2 ms on the iPad** (on vs off, same spot, 2026-12-05) while its filter covered the whole
-  screen. The filter is now clipped to the player light's box (`MaskingSystem.clipToLight()`, see
-  rendering-and-input.md): re-read Hardcore on vs off there to confirm the gain.
+- **Hardcore Mode costs about 2 to 3 ms of GPU on the iPad.** In portrait 810x954 at `seed=echo1` (2026-12-05), GPU
+  wait (`unacct`) p50 / p95 read 11 / 13 ms with Hardcore off and 14 / 17 ms with Hardcore on, before the clip. The
+  filter is now clipped to the player light's box (`MaskingSystem.clipToLight()`, see rendering-and-input.md), and
+  read 13 / 15 to 13 / 16 ms on. That is at most about 1 ms saved, inside the iPad's 1 ms timer noise, and one of
+  those clipped readings was a heavier cave (each preview origin keeps its own saved depth: pin it with `&depth=1`).
+  The clip is kept: it is correct and skips a per-frame bounds walk. Next hypothesis, unmeasured: the rest is the
+  Hardcore lightmap's extra render passes (stencil clip, eraser), plus the mid-frame switch to the filter's own
+  render target, which a tile-based GPU pays whatever the area. To split them, read four Copies in the same spot:
+  Hardcore off / on with the `?debug` Lights toggle on, and off / on with Lights off.
 
 ## Open questions (measure in `?debug` before acting)
 

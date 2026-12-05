@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GameFeelConfig } from '../config/GameFeelConfig';
 import { HardcoreConfig } from '../config/HardcoreConfig';
 import { LightsConfig } from '../config/LightsConfig';
-import { FILTER_AREA_PAD_PX, LIGHT_GRADIENT_PEAK, lightFilterArea, lightmapPeak, maskAlpha, smoothstep, type MutableRect } from './HardcoreMask';
+import { FILTER_AREA_PAD_PX, LIGHT_GRADIENT_PEAK, lightFilterArea, lightmapPeak, lightVisibility, maskAlpha, smoothstep, visibilityEraserStops, type MutableRect } from './HardcoreMask';
 
 const { maskFadeStart, maskFadeEnd } = HardcoreConfig;
 const { baseAlpha, alphaVariance } = LightsConfig.PlayerLight;
@@ -103,6 +103,52 @@ describe('HardcoreMask: entity filter area (player light box)', () => {
     it('refuses a non-positive or non-finite light', () => {
         for (const [x, y, r] of [[20, 15, 0], [20, 15, -1], [NaN, 15, 5], [20, NaN, 5], [20, 15, NaN], [Infinity, 15, 5], [20, 15, Infinity]]) {
             expect(lightFilterArea(x, y, r, ppm, view, fresh())).toBe(false);
+        }
+    });
+});
+
+describe('HardcoreMask: other lights in Hardcore Mode (light visibility eraser)', () => {
+    const vis = (d: number) => lightVisibility(d, maskFadeStart, maskFadeEnd);
+
+    it('keeps other lights at full strength where entities are fully visible, and none beyond the radius', () => {
+        expect(vis(0)).toBe(1);
+        expect(vis(1 - maskFadeEnd)).toBe(1); // 60% of the radius with the shipped config
+        expect(vis(1 - maskFadeStart)).toBeCloseTo(0, 12); // 1 - (1 - 0.03) is not exactly 0.03
+        expect(vis(1)).toBe(0);
+        expect(vis(1.5)).toBe(0);
+        let prev = 1;
+        for (let d = 0; d <= 1.0001; d += 0.01) {
+            expect(vis(d)).toBeLessThanOrEqual(prev + 1e-12);
+            prev = vis(d);
+        }
+    });
+
+    it.each(ALPHAS)('fades other lights exactly where entities fade (player light alpha %f)', alpha => {
+        for (let d = 0; d <= 1.0001; d += 0.05) {
+            expect(vis(d)).toBeCloseTo(maskAlpha(playerLum(alpha, d), lightmapPeak(alpha), maskFadeStart, maskFadeEnd), 9);
+        }
+    });
+
+    it('eraser stops are ordered, run 0 -> 1 and reproduce 1 - visibility between stops', () => {
+        const stops = visibilityEraserStops(maskFadeStart, maskFadeEnd);
+        expect(stops[0]).toEqual([0, 0]);
+        expect(stops[stops.length - 1]).toEqual([1, 1]);
+        for (let i = 1; i < stops.length; i++) {
+            expect(stops[i][0]).toBeGreaterThanOrEqual(stops[i - 1][0]);
+            expect(stops[i][1]).toBeGreaterThanOrEqual(stops[i - 1][1] - 1e-12);
+            expect(stops[i][0]).toBeLessThanOrEqual(1);
+        }
+        // What the canvas draws: linear interpolation between neighbouring stops
+        const drawn = (d: number) => {
+            for (let i = 1; i < stops.length; i++) {
+                const [o0, a0] = stops[i - 1];
+                const [o1, a1] = stops[i];
+                if (d <= o1) return o1 === o0 ? a1 : a0 + (a1 - a0) * (d - o0) / (o1 - o0);
+            }
+            return 1;
+        };
+        for (let d = 0; d <= 1.0001; d += 0.005) {
+            expect(Math.abs(drawn(d) - (1 - vis(d)))).toBeLessThan(0.01); // under 3 of 255 alpha levels
         }
     });
 });

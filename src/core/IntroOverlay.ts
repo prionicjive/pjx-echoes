@@ -6,6 +6,8 @@ import { SkinManager } from './SkinManager';
 import { AudioManager } from '../audio/AudioManager';
 import { AnimationSlot } from './AnimationSlot';
 import { decideIntroAction, intentForKey, isNavDir, moveFocus, type MenuIntent, type NavDir } from '../input/MenuNav';
+import type { ModeSettings } from '../storage/ModeSettings';
+import { ICON_MODES, ModesDrawer } from './ModesDrawer';
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
@@ -33,6 +35,8 @@ export interface IntroOptions {
     playLabel?: string;
     /** Optional secondary pill beside Play (Practice on boot, Skip practice mid-practice). */
     secondary?: { label: string; onSelect: () => void };
+    /** Adds the top-left Modes button and its drawer, bound to these settings (`World.modeSettings`). */
+    modeSettings?: ModeSettings;
 }
 
 /**
@@ -51,26 +55,34 @@ export interface IntroOptions {
  * Keys arrive through this class's own window listener, the gamepad through `handleIntent()` (World polls it).
  * The cursor ring is hidden until the first keyboard / gamepad move and again after any pointer press, so the boot
  * screen has no ring and nothing is focused until a nav input. Mouse and touch go through the plain click handlers.
+ *
+ * Modes drawer (`ModesDrawer`, when `modeSettings` is given): while it is open the cursor's scope is the drawer's
+ * controls only, the rest of the intro is `inert`, and Esc / B / Start close just the drawer (`closeDrawer`),
+ * putting the cursor back on the Modes button. A pointer close hides the cursor, as any pointer press does.
  */
 export class IntroOverlay {
     private readonly root: HTMLDivElement;
+    private readonly panel: HTMLDivElement;
     private readonly items: HTMLElement[];
     private readonly muteBtn: HTMLButtonElement;
     private readonly playBtn: HTMLButtonElement;
     private readonly secondaryBtn: HTMLButtonElement | null = null;
+    private readonly modesBtn: HTMLButtonElement | null = null;
+    private readonly drawer: ModesDrawer | null = null;
     private readonly titleEl: HTMLElement;
     private readonly cards = new Map<string, HTMLButtonElement>();
     private readonly presets: readonly SkinPreset[] = Config.Skins.presets;
 
     private readonly resume: boolean;
-    /** Interactive controls in reading order: Play, the secondary pill, the skin cards, Mute. */
-    private readonly navItems: HTMLElement[];
-    private cursor = 0; // Index into navItems; Play by default so Enter / Start behave as they always did
+    /** Interactive controls in reading order: Play, the secondary pill, the skin cards, Modes, Mute. */
+    private readonly mainNavItems: HTMLElement[];
+    private cursor = 0; // Index into navItems (the active scope); Play by default so Enter / Start behave as they always did
     private navVisible = false;
     private pointerLast = false; // The latest input was a mouse / touch press (so focus changes are not cursor moves)
     private started = false;
     private readonly anim = new AnimationSlot();
     private unsubscribeMute: (() => void) | null = null;
+    private unsubscribeModes: (() => void) | null = null;
 
     /**
      * @param options.resume True when re-opened mid-cave from the HUD: Play then reads "Resume — Depth N"
@@ -89,6 +101,7 @@ export class IntroOverlay {
         this.root.setAttribute('aria-label', C.title);
 
         const panel = el('div', 'echoes-intro__panel');
+        this.panel = panel;
 
         this.titleEl = el('h1', 'echoes-intro__title echoes-intro__item', C.title);
         const tagline = el('p', 'echoes-intro__tagline echoes-intro__item', C.tagline);
@@ -129,14 +142,33 @@ export class IntroOverlay {
         });
 
         panel.append(this.titleEl, tagline, skinsWrap, actions);
-        this.root.append(panel, this.muteBtn);
+        this.root.append(panel);
+
+        const modeSettings = options.modeSettings;
+        if (modeSettings) {
+            const modesBtn = el('button', 'echoes-intro__modes echoes-intro__item');
+            modesBtn.type = 'button';
+            modesBtn.setAttribute('aria-haspopup', 'dialog');
+            modesBtn.innerHTML = ICON_MODES;
+            modesBtn.append(
+                el('span', 'echoes-intro__modes-label', C.modes.buttonLabel),
+                el('span', 'echoes-intro__modes-dot'),
+            );
+            modesBtn.addEventListener('click', () => this.openDrawer());
+            this.root.append(modesBtn);
+            this.modesBtn = modesBtn;
+        }
+        this.root.append(this.muteBtn);
+        if (modeSettings) this.drawer = new ModesDrawer(this.root, modeSettings, () => this.closeDrawer(!this.pointerLast));
         document.body.appendChild(this.root);
 
-        this.items = [this.titleEl, tagline, skinsWrap, actions, this.muteBtn];
-        this.navItems = [
+        // Mute stays the last staggered item: generate-og waits for it to be fully opaque
+        this.items = [this.titleEl, tagline, skinsWrap, actions, ...(this.modesBtn ? [this.modesBtn] : []), this.muteBtn];
+        this.mainNavItems = [
             this.playBtn,
             ...(this.secondaryBtn ? [this.secondaryBtn] : []),
             ...this.cards.values(),
+            ...(this.modesBtn ? [this.modesBtn] : []),
             this.muteBtn,
         ];
 
@@ -144,6 +176,11 @@ export class IntroOverlay {
         this.renderMute(AudioManager.instance.isMuted());
         // Stays in sync with the M key and persisted state
         this.unsubscribeMute = AudioManager.instance.onMuteChanged(muted => this.renderMute(muted));
+        if (modeSettings) {
+            this.renderModes(modeSettings);
+            // Drawer switches and the active dot follow every change (drawer, `?debug` key 4)
+            this.unsubscribeModes = modeSettings.onChange(() => this.renderModes(modeSettings));
+        }
         window.addEventListener('keydown', this.onKeyDown);
         window.addEventListener('keyup', this.onKeyUp);
         // A pointer press hides the cursor ring and puts the cursor back on Play (hover never touches it)
@@ -238,6 +275,85 @@ export class IntroOverlay {
         this.muteBtn.setAttribute('aria-label', muted ? Config.Intro.unmuteLabel : Config.Intro.muteLabel);
     }
 
+    // ---- Modes drawer ----------------------------------------------------------------------
+
+    /** Active dot + aria-label on the Modes button ("Modes — Hardcore Mode on"), and the drawer's switches. */
+    private renderModes(settings: ModeSettings) {
+        const C = Config.Intro.modes;
+        const active = settings.activeFlags(C.rows.map(row => row.key));
+        const labels = C.rows.filter(row => active.includes(row.key)).map(row => row.label);
+        if (this.modesBtn) {
+            this.modesBtn.toggleAttribute('data-active', active.length > 0);
+            this.modesBtn.setAttribute('aria-label',
+                labels.length ? `${C.buttonLabel} — ${labels.join(', ')} ${C.activeSuffix}` : C.buttonLabel);
+        }
+        this.drawer?.sync();
+    }
+
+    /** The cursor's scope: the drawer's controls while it is open, else the intro's. */
+    private get navItems(): HTMLElement[] {
+        return this.drawer?.isOpen ? this.drawer.navItems : this.mainNavItems;
+    }
+
+    /** Everything but the drawer: no Tab, clicks or screen reader while the drawer is open. */
+    private setMainInert(inert: boolean) {
+        for (const node of [this.panel, this.modesBtn, this.muteBtn]) if (node) node.inert = inert;
+    }
+
+    /**
+     * Modes pressed. A keyboard / gamepad press lands the cursor (with its ring) on the first switch; a pointer
+     * press focuses the drawer panel instead, so there is no ring.
+     */
+    private openDrawer() {
+        const drawer = this.drawer;
+        if (!drawer || drawer.isOpen || this.started) return;
+        const viaNav = !this.pointerLast;
+        this.clearCursorMark();
+        void drawer.open(); // Swaps the scope (navItems) synchronously
+        this.setMainInert(true);
+        this.cursor = 0;
+        if (viaNav) {
+            this.setCursor(0);
+        } else {
+            this.navVisible = false;
+            this.root.classList.remove('echoes-intro--nav');
+            drawer.focusPanel();
+        }
+    }
+
+    /**
+     * Closes only the drawer (the intro stays open). Via keyboard / gamepad (Esc / B / Start, or Enter on Close) the
+     * cursor returns to the Modes button with its ring. Via pointer (backdrop, Close) the cursor is hidden, back on
+     * Play, but DOM focus still returns to the Modes button (no ring: a focus after a pointer press is not
+     * `:focus-visible`, and `onFocusIn` ignores it), so Tab and assistive tech continue from the opener.
+     */
+    private closeDrawer(viaNav: boolean) {
+        const drawer = this.drawer;
+        if (!drawer?.isOpen) return;
+        this.clearCursorMark();
+        void drawer.close(); // Swaps the scope back synchronously
+        this.setMainInert(false);
+        const modesIndex = this.modesBtn ? this.mainNavItems.indexOf(this.modesBtn) : -1;
+        if (viaNav && modesIndex >= 0) {
+            this.cursor = modesIndex;
+            this.setCursor(modesIndex);
+        } else {
+            this.cursor = 0;
+            this.navVisible = false;
+            this.root.classList.remove('echoes-intro--nav');
+            const modesBtn = this.modesBtn;
+            if (modesBtn) {
+                // Chrome carries :focus-visible over from earlier keyboard use; intro.css hides the ring for this
+                // pointer-return focus until the button loses focus (a keyboard move still rings it via --nav)
+                modesBtn.setAttribute('data-pointer-focus', '');
+                modesBtn.addEventListener('blur', () => modesBtn.removeAttribute('data-pointer-focus'), { once: true });
+                modesBtn.focus({ preventScroll: true });
+            } else {
+                (document.activeElement as HTMLElement | null)?.blur?.();
+            }
+        }
+    }
+
     // ---- Play / keyboard -------------------------------------------------------------------
 
     private play() {
@@ -266,20 +382,38 @@ export class IntroOverlay {
      */
     handleIntent(intent: MenuIntent) {
         this.pointerLast = false;
-        const action = decideIntroAction(intent, { resume: this.resume, started: this.started });
+        const drawerOpen = this.drawer?.isOpen ?? false;
+        const action = decideIntroAction(intent, { resume: this.resume, started: this.started, drawerOpen });
         if (action === 'move' && isNavDir(intent)) this.moveCursor(intent);
-        else if (action === 'activate') this.activateTarget().click();
+        else if (action === 'activate') this.activate();
         else if (action === 'play') this.play();
+        else if (action === 'closeDrawer') this.closeDrawer(true);
     }
 
     /**
-     * What Enter / Space / A presses: the cursor's control. Exception: right after a mouse / touch press on Mute or
-     * the secondary pill (the cursor is back on Play and hidden) the focused one keeps native key activation, as before.
+     * Confirm. After a pointer open of the drawer nothing in it is focused or highlighted (the panel has focus), so the
+     * first confirm only reveals the cursor on the first switch, like a first move: it never flips a mode unseen.
+     */
+    private activate() {
+        if (this.drawer?.isOpen && !this.navVisible && !this.navItems.includes(document.activeElement as HTMLElement)) {
+            this.setCursor(this.cursor);
+            return;
+        }
+        this.activateTarget().click();
+    }
+
+    /**
+     * What Enter / Space / A presses: the cursor's control. Exception: right after a mouse / touch press on Mute,
+     * Modes or the secondary pill (the cursor is back on Play and hidden) the focused one keeps native key activation,
+     * as before; likewise a switch or Close pressed by pointer inside the open drawer.
      */
     private activateTarget(): HTMLElement {
-        const focused = document.activeElement;
-        if (!this.navVisible && focused && (focused === this.muteBtn || focused === this.secondaryBtn)) {
-            return focused as HTMLElement;
+        const focused = document.activeElement as HTMLElement | null;
+        if (!this.navVisible && focused) {
+            const keepsFocus = this.drawer?.isOpen
+                ? this.navItems.includes(focused)
+                : focused === this.muteBtn || focused === this.secondaryBtn || focused === this.modesBtn;
+            if (keepsFocus) return focused;
         }
         return this.navItems[this.cursor];
     }
@@ -311,13 +445,22 @@ export class IntroOverlay {
         item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
 
+    /**
+     * Hides the cursor and parks it on the first control of the ACTIVE scope: Play, or the first switch while the
+     * drawer is open (so a pointer press inside the drawer never moves the cursor out of it).
+     */
     private hideCursor() {
         // Drop the focus the cursor gave a control, so its Tab-focus ring can't outlive the hidden cursor
         if (this.navItems.includes(document.activeElement as HTMLElement)) (document.activeElement as HTMLElement).blur();
-        this.navItems[this.cursor].removeAttribute('data-nav-cursor');
+        this.clearCursorMark();
         this.cursor = 0;
         this.navVisible = false;
         this.root.classList.remove('echoes-intro--nav');
+    }
+
+    /** Removes the ring marker from the cursor's control in the active scope. */
+    private clearCursorMark() {
+        this.navItems[this.cursor]?.removeAttribute('data-nav-cursor');
     }
 
     private readonly onPointerDown = () => {
@@ -358,6 +501,9 @@ export class IntroOverlay {
         window.removeEventListener('keyup', this.onKeyUp);
         this.unsubscribeMute?.();
         this.unsubscribeMute = null;
+        this.unsubscribeModes?.();
+        this.unsubscribeModes = null;
+        this.drawer?.destroy();
     }
 
     /**

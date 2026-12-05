@@ -20,7 +20,7 @@ export interface DebugOverlayOptions {
     /** Its position is the camera offset shown in the text. */
     worldContainer: PIXI.Container;
     lightPipeline: LightRenderPipeline;
-    /** Key 4 toggles the persisted Hardcore Mode (the same setter the Settings drawer uses). */
+    /** Key 4 toggles the persisted Hardcore Mode (same `ModeSettings.set` path as the Modes drawer). */
     modeSettings: ModeSettings;
     audio: AudioManager;
     /** One-line description of the active cave: depth, size, entity counts (needs the flow, so World supplies it). */

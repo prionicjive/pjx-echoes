@@ -10,6 +10,7 @@ import { HardcoreConfig } from '../config/HardcoreConfig';
 import { LidarConfig } from '../config/LidarConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
+import { DEFAULT_MODE_SETTINGS } from '../storage/ModeSettings';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { collisionFixtures } from './collisionMasks';
 import { listSourceFiles, parseFile, rel } from './sourceGraph';
@@ -33,6 +34,33 @@ describe('Hardcore Mode soft mask', () => {
         expect(maskFadeStart).toBeLessThan(maskFadeEnd);
         // Normalised brightness is 1 - d / r: opaque at least out to half the radius (behaviour: HardcoreMask.test.ts)
         expect(maskFadeEnd).toBeLessThanOrEqual(0.5);
+    });
+});
+
+describe('Modes drawer rows', () => {
+    const { rows, scrimCenterAlpha, scrimEdgeAlpha, panelDimAlpha } = Config.Intro.modes;
+
+    it('one row per persisted ModeSettings flag, no duplicates, Hardcore first', () => {
+        const keys = rows.map(row => row.key);
+        expect(new Set(keys).size).toBe(keys.length);
+        for (const key of keys) expect(Object.keys(DEFAULT_MODE_SETTINGS)).toContain(key);
+        expect(keys[0]).toBe('hardcore');
+    });
+
+    it('every row has a label and a short one-line description', () => {
+        for (const row of rows) {
+            expect(row.label.trim()).not.toBe('');
+            expect(row.description.trim()).not.toBe('');
+            expect(row.description).not.toContain('\n');
+            expect(row.description.length).toBeLessThanOrEqual(60);
+        }
+    });
+
+    it('opening the drawer lightens the scrim (live preview) and dims the intro content', () => {
+        expect(scrimCenterAlpha).toBeLessThan(Config.Intro.scrimCenterAlpha);
+        expect(scrimEdgeAlpha).toBeLessThan(Config.Intro.scrimEdgeAlpha);
+        expect(panelDimAlpha).toBeGreaterThan(0);
+        expect(panelDimAlpha).toBeLessThan(1);
     });
 });
 

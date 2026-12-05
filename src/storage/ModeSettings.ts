@@ -1,7 +1,7 @@
 import { Emitter, type Unsubscribe } from '../core/Emitter.ts';
 
 /**
- * Persisted game modes / modifiers (Hardcore Mode today; the Settings / Modifiers drawer binds to this).
+ * Persisted game modes / modifiers (Hardcore Mode today; the intro's Modes drawer, `ModesDrawer`, binds to this).
  *
  * Pure module (no `window` / PIXI): the store is injected. In the game it is a `SafeStorage` under
  * `MODE_SETTINGS_KEY`; tests pass an in-memory fake.
@@ -10,6 +10,9 @@ export interface ModeSettingsData {
     /** LIDAR persists, everything else only shows inside the player's light (soft falloff). */
     hardcore: boolean;
 }
+
+/** A boolean mode / modifier: one Modes drawer row each (`IntroConfig.modes`). */
+export type ModeFlag = keyof ModeSettingsData;
 
 /** What `ModeSettings` needs from its storage: `SafeStorage` satisfies it. */
 export interface ModeSettingsStore {
@@ -35,14 +38,27 @@ export class ModeSettings {
     constructor(private readonly store: ModeSettingsStore) {}
 
     get hardcore(): boolean {
-        return this.store.get().hardcore;
+        return this.isOn('hardcore');
+    }
+
+    isOn(flag: ModeFlag): boolean {
+        return this.store.get()[flag];
     }
 
     /** Persists and notifies subscribers; a no-op (no write, no event) when the value is unchanged. */
-    setHardcore(on: boolean): void {
-        if (this.hardcore === on) return;
-        this.store.update({ hardcore: on });
+    set(flag: ModeFlag, on: boolean): void {
+        if (this.isOn(flag) === on) return;
+        this.store.update({ [flag]: on });
         this.changed.emit(this.store.get());
+    }
+
+    /** The given flags that are on, in their order (the Modes button's active dot and label). */
+    activeFlags(flags: readonly ModeFlag[]): ModeFlag[] {
+        return flags.filter(flag => this.isOn(flag));
+    }
+
+    setHardcore(on: boolean): void {
+        this.set('hardcore', on);
     }
 
     /** Flips Hardcore Mode and returns the new value. */

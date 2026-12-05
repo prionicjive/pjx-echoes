@@ -24,7 +24,7 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Visuals:** particle effects, bloom and CRT post-processing, soft-follow camera, and subtle game-feel juice for gates and pickups
 - **Installable PWA:** add it to your home screen and play offline
 - **Hardcore Mode:** LIDAR persists while everything else is only visible inside your light, which fades out softly at its edge (saved setting; toggle it in the **Modes** drawer on the title / pause screen)
-- **Debug mode** (`?debug`): `` ` `` toggles stats; keys `1`-`6` toggle lights, wall rim, collision markers, Hardcore Mode (persisted), contour wireframe, and the Sentry map reveal
+- **Debug mode** (`?debug`): one tappable overlay on any device: live frame timings, counters and game state, A/B toggles (bloom, CRT, lights, lightmap scale, layers) and debug toggles (wall rim, collision markers, contour wireframe, Sentry map reveal, Hardcore Mode), plus Copy for a pasteable snapshot
 
 ## Performance & stability
 
@@ -32,7 +32,7 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Retained LIDAR glow:** revealed walls are drawn once instead of every frame, so phones stay at 60 fps no matter how many pulses you fire
 - **Fast raycasts:** a spatial grid plus off-screen light culling keep lighting and LIDAR scans cheap in full-size caves
 - **Mobile fixes:** no more stray lines during the map reveal on some Android phones; held keys and drags release cleanly on focus loss
-- **`?perf` overlay:** add `?perf` to the URL on any device for live frame timings and A/B toggles
+- **`?debug` overlay:** add `?debug` to the URL on any device for live frame timings and A/B toggles
 
 ## Architecture
 

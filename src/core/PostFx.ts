@@ -1,19 +1,19 @@
 import type * as PIXI from 'pixi.js';
 import { FiltersConfig } from '../config/FiltersConfig';
 import type { SkinPreset } from '../config/SkinsConfig';
-import type { PerfOverlay } from '../dev/PerfOverlay.ts';
+import type { DebugOverlay } from '../dev/DebugOverlay.ts';
 import { BloomCrtFilter } from './BloomCrtFilter.ts';
 
 /**
  * World post-processing: the single Bloom + CRT filter on the world container, the skin's filter look and the
- * `?perf` Bloom / CRT / Bloom half-full A/B toggles. The filter's own `resolution` is never touched (it stays 1;
+ * `?debug` Bloom / CRT / Bloom half-full A/B toggles. The filter's own `resolution` is never touched (it stays 1;
  * lowering it would soften the whole world, see CLAUDE.md Gotchas); half-res bloom only shrinks the filter's
  * private blur textures via `setBlurResolution`.
  */
 export class PostFx {
     private readonly fx: BloomCrtFilter;
 
-    constructor(private readonly target: PIXI.Container, private readonly perf: PerfOverlay | null) {
+    constructor(private readonly target: PIXI.Container, private readonly overlay: DebugOverlay | null) {
         // Bloom + CRT as ONE filter (see BloomCrtFilter): two chained filters cost an extra full-resolution pass
         const { kernels, halfRes, halfKernels, halfPixelSize, ...bloomOptions } = FiltersConfig.bloom;
         this.fx = new BloomCrtFilter({ ...bloomOptions, ...FiltersConfig.crt, kernels });
@@ -32,9 +32,9 @@ export class PostFx {
     applySkin(skin: SkinPreset): void {
         const { bloom, crt } = skin;
         const { enabled, ...crtParams } = crt;
-        // `?perf` A/B toggles override the skin, so cycling skins can't silently undo them
-        const bloomOn = bloom.enabled && (this.perf?.bloomOn ?? true);
-        const crtOn = enabled && (this.perf?.crtOn ?? true);
+        // `?debug` A/B toggles override the skin, so cycling skins can't silently undo them
+        const bloomOn = bloom.enabled && (this.overlay?.bloomOn ?? true);
+        const crtOn = enabled && (this.overlay?.crtOn ?? true);
 
         const fx = this.fx;
         fx.bloomEnabled = bloomOn;
@@ -42,9 +42,9 @@ export class PostFx {
         fx.enabled = bloomOn || crtOn;
         fx.threshold = bloom.threshold;
         fx.bloomScale = bloom.bloomScale;
-        // `?perf` Bloom full/half A/B; without `?perf` the config decides (set once at construction)
-        if (this.perf) {
-            const half = this.perf.bloomHalf;
+        // `?debug` Bloom full/half A/B; without `?debug` the config decides (set once at construction)
+        if (this.overlay) {
+            const half = this.overlay.bloomHalf;
             const { halfKernels, halfPixelSize, kernels } = FiltersConfig.bloom;
             if (half) fx.setBlurResolution(2, halfKernels, halfPixelSize);
             else fx.setBlurResolution(1, kernels);

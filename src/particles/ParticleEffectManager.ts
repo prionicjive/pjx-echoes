@@ -39,7 +39,7 @@ export class ParticleEffectManager {
     }
 
     /**
-     * Particle sprites alive vs preallocated across every pooled and entity-owned effect (`?perf` overlay).
+     * Particle sprites alive vs preallocated across every pooled and entity-owned effect (`?debug` overlay).
      * Walks the registries, so call it at a low rate only.
      */
     getParticleCounts(): { alive: number; capacity: number } {

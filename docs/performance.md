@@ -1,6 +1,6 @@
 # Performance notes
 
-Rendering resolution, raycast internals, benchmarks, contour history, the dev leak check and the `?perf` overlay.
+Rendering resolution, raycast internals, benchmarks, contour history, the dev leak check and the `?debug` overlay.
 Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the render setup.
 
 ## Rendering resolution (deliberate DPR 1)
@@ -99,7 +99,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 - The old baked tile sprites and the blocky debug wireframe (`createTilemap`, `Debug.createVisibleWalls`, `showLevelGeometry`) are gone.
 - `CaveWallRenderer` draws one static `Graphics` per level: no RenderTexture, no per-frame work.
 - There is no antialias feather yet; add one only if stair-stepping shows.
-- The rim Graphics is built lazily on first show, so levels that never press `?debug` key `2` pay nothing.
+- The rim Graphics is built lazily on first show, so levels that never turn on the `?debug` Wall Rim button pay nothing.
 
 ## Dev leak check
 
@@ -113,37 +113,34 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 - It warns when a metric rises across 5 resets in a row; `window.__echoesLeak()` prints a snapshot. `spriteCache` is only judged once `pooled` has levelled off over the same window (each pooled burst keeps its particle sprites in PIXI's sprite cache), so pool warm-up no longer trips it.
 - Built only behind `import.meta.env.DEV`, so it is absent from production bundles.
 
-## Debug flags (`?debug`)
+## Debug overlay (`?debug`)
 
-Legacy debug controls, now opt-in: open `/?debug` on any build. Without it no key does anything, `DebugOverlay` is never built and the `PIXI.Text` is never created (normal play pays nothing).
+One overlay for measuring and debugging: open `/?debug` on any build (production and preview included, unlike `?leakcheck`; `?debug&leakcheck` combines them), on desktop, a phone or a tablet. It replaced the old `?perf` panel and the `PIXI.Text` debug text with its backtick / `1`-`6` hotkeys: there are no debug keys, every control is a button.
 
-- **Keys.** Backtick debug text (starts off), `1` lights, `2` wall rim, `3` collision markers, `4` Hardcore Mode (persisted `ModeSettings`, not a debug flag), `5` contour wireframe, `6` Sentry map reveal.
-- **Read-only.** Every reader takes `DebugFlags` (`core/DebugFlags`, pure and unit-tested). Without `?debug` it is the frozen `DebugConfig` defaults; with it, only `DebugOverlay` holds the `DebugToggles` writer. `Config.Debug` is never mutated.
-- **Key `6`** sets the map-reveal container's `renderable` flag (`StageLayers.syncMapRevealVisibility()`), not `visible`: `MapRevealLayer` owns `visible` (its `clear()` runs on every level teardown), so the toggle survives level swaps.
-- **With `?perf`.** Lights visibility is `DebugFlags.showLights` AND the `?perf` Lights toggle (`StageLayers.syncLightsVisibility()`), and key `1` refreshes the perf buttons (`PerfOverlay.syncControls()`): the Lights button reads `HIDDEN` while perf has lights on but key `1` hid them. The perf panel docks bottom-right instead of bottom-left so the debug text keeps the top-left; a very short landscape phone can still overlap them, use perf `Hide`. The debug text skews timings (the overlay warns while it is on).
-
-## Perf overlay (`?perf`)
-
-Measurement only: it changes nothing about how the game runs. Open `/?perf` on any build (production and preview included, unlike `?leakcheck`), on desktop or a tablet.
-
-- **Zero cost when off.** Without the param `PerfOverlay.current` is null: no DOM, no stats buffers, no interval, no ticker callback, no GL wrapper. `World.update` keeps one null check per timed stage.
-- **Panel.** A plain DOM panel (bottom-left, never `PIXI.Text`) refreshed at 4 Hz. Only its buttons take pointer events, so the canvas stays playable. `Hide` collapses it, `Freeze` holds the readout, `Reset` clears the 120-frame windows, `Copy` puts the whole readout (device header, timings, counters) on the clipboard in one block; on a plain `http://` LAN preview it falls back to a selected textarea, since the async clipboard API needs a secure context. Safari rounds its high-resolution timer to whole milliseconds, so on an iPad only the big stages are trustworthy.
+- **Zero cost when off.** `createDebugFlags` (`core/DebugFlags`, pure) is the only `?debug` parser; without the param it returns no writer, `DebugOverlay.create` returns null and `DebugOverlay.current` stays null: no DOM, no stats buffers, no interval, no ticker callback, no GL wrapper, no `PIXI.Text`. `World.update` keeps one null check per timed stage. The module has no top-level `window` / `document` access (`Level` and `LevelFactory` import it).
+- **Read-only flags.** Every reader takes `DebugFlags`. Without `?debug` it is the frozen `DebugConfig` defaults; with it, only `DebugOverlay` holds the `DebugToggles` writer. `Config.Debug` is never mutated. A new level re-reads the flags on build (`Level.applyDebugGeometryVisibility()`, `StageLayers.syncMapRevealVisibility()`), so toggles survive level swaps.
+- **Panel.** Plain DOM (never `PIXI.Text`), bottom-left inside the safe areas, refreshed at 4 Hz. Only its buttons take pointer events (and never keyboard focus, so Space stays LIDAR), so the canvas stays playable. It sits above the HUD (z-index 950) but below the transition cover and the intro / pause menu, so a menu always owns input (the panel can never cover Play, Practice or Modes). Two columns that wrap on narrow screens: game state + timings | counters + buttons. Buttons come in three labelled rows; on/off buttons show their state filled (`aria-pressed`), cycling buttons show their value.
+  - **PERF:** `Bloom`, `CRT`, `Bloom half/full`, `Lights`, `Lightmap 1.00x`, `Layer: all` (A/B toggles, below).
+  - **DEBUG:** `Wall Rim`, `Collisions` (edge-impact markers), `Wireframe` (smooth contour wireframe), `Map Reveal` (sets the map-reveal container's `renderable`, not `visible`: `MapRevealLayer` owns `visible` and its `clear()` runs on every level teardown, so the toggle survives level swaps), `Hardcore` (the persisted `ModeSettings` Hardcore Mode, not a debug flag: same `toggleHardcore()` path as the Modes drawer, and the button follows the drawer through `ModeSettings.onChange`).
+  - **PANEL:** `Freeze` holds the readout, `Copy` puts the whole readout on the clipboard in one block, `Reset` clears the 120-frame windows, `Stats` (on by default) hides just the readouts so only the buttons remain (about 260 px tall: the compact phone layout), `Hide` collapses the panel to a single `Show` pill. Both pause the refresh. On a plain `http://` LAN preview Copy falls back to a selected textarea, since the async clipboard API needs a secure context. Safari rounds its high-resolution timer to whole milliseconds, so on an iPad only the big stages are trustworthy.
+- **Game state** (`DebugReadout`, pure and unit-tested; sampled by `WorldDebugProbe`): full seed, the cave line (`FlowLabels.caveDebugLine`), player position (px and tile) and velocity (m/s), camera offset, skin, Hardcore on/off, the audio line (`AudioManager.getDebugLine()`), average / max wall segments per light and ray x segment tests per frame.
 - **Timings** (ms, rolling `p50` / `p95` / `max` over the last 120 frames, `RollingStats`):
   - `frame` is the gap between frame starts (about the rAF delta, not the capped ticker delta).
   - Stages of `World.update`: `input`, `physics`, `level`, `particles`, `lidar upd`, `camera`, `lights` (with `raycast` and `lightmap` sub-lines taken from the pipeline's own timers), `lidar rnd`. Hardcore Mode's entity filter has no CPU stage; its GPU pass shows in `render*`.
   - `render*` is CPU submit time of PIXI's render, measured by a ticker callback that runs after it. `unacct**` is frame minus all CPU stages: a proxy for GPU / vsync wait. True GPU time is not measurable on tablets, so use the A/B toggles and compare `frame` p50 / p95.
-  - `draws` is GL draw calls per frame (a counter wrapped around the WebGL context only under `?perf`; `n/a` if the renderer is not WebGL).
+  - `draws` is GL draw calls per frame (a counter wrapped around the WebGL context only under `?debug`; `n/a` if the renderer is not WebGL).
 - **Jank line.** Share of frames in the window over 17.5, 25 and 34 ms (`RollingStats.fractionAbove`). On a 60 Hz display a frame takes one refresh (16.7 ms) or two (33 ms), so a frame time near 20 ms flips between smooth and choppy; p50 and p95 hide that, the share over 25 ms shows it (aim for under about 5%).
 - **Counters.** Lights drawn / culled / total, LIDAR glow segments and points, particle sprites alive vs preallocated, active and pooled effects, entity count.
 - **Level build.** Last build total and its buckets (`map+place`, `contours`, `physics`, `visuals`), plus the last full detach + attach (`reset`). Windows are cleared after each build, so percentiles describe the new cave.
   - Placement (the `place` half of `map+place`) works on a pool parsed once from `openSpaces` (`LevelBlueprint`), not on the `"x,y"` strings. On a desktop Mac (Node, 40 seeds) Depth 6 placement went from 6.7 ms median / 12.4 ms max to 2.7 / 3.6 ms, with RNG draws and every tile choice unchanged (`Placement.golden.test.ts` pins the fallback paths).
+- **Copy output.** A device header (`debug WxH dpr … | user agent`), the game state, the timing table, the counters, then a `toggles …` line with every A/B and debug switch, so a pasted reading records the setup it was taken with.
 - **A/B toggles.**
   - `Bloom` / `CRT`: switch that half of the merged `BloomCrtFilter` off (bloom off skips its extract and blur passes); skin cycling cannot undo them. With both off the whole filter pass is skipped. Filter `resolution` stays 1.
-  - `Lights`: skips the light update and lightmap render entirely and hides the lightmap sprite.
+  - `Lights`: skips the light update and lightmap render entirely and hides the lightmap layer.
   - `Bloom half` / `Bloom full`: the bloom blur at half resolution (shipped, `FiltersConfig.bloom.halfRes`) against full resolution, for same-session A/B on a device.
-  - `Layer: all` / `Layer: -lightmap` / `-walls` / `-entities` / `-lidar`: hides one layer at a time (`entities` includes particles) to see where the GPU time goes; each tap moves to the next layer.
+  - `Layer: all` / `Layer: -lightmap` / `-walls` / `-entities` / `-lidar`: hides one layer at a time (`entities` includes particles) to see where the GPU time goes; each tap moves to the next layer. `-lightmap` still renders the lightmap but hides its composite sprite.
   - `Lightmap 1.00x -> 0.75x -> 0.50x`: the lightmap `RenderTexture` is recreated at that fraction of the viewport (via the same `StageLayers.recreateLightmap()` path as a window resize, so resizes keep it; the toggle itself applies immediately) and `LightRenderPipeline.setLightmapScale()` draws the lights at zoom * scale; the sprite stays viewport-sized and is upscaled. At 1.00x nothing differs from normal play.
-- **Recording a baseline.** Use Depth 6, debug text off, and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
+- **Recording a baseline.** Use Depth 6 and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
 - The always-on clock reads inside `LightRenderPipeline` (raycast, lightmap render) predate the overlay and are reused, not duplicated.
 
 ## Depth 6 baselines (2026-12-01)
@@ -201,7 +198,7 @@ Total CPU per frame on desktop is about 2 ms of a 4.2 ms frame. LIDAR after 20 p
 
 ### On-device results after the retained-glow fix, and the iPad 7th gen floor device
 
-Readings taken with the `?perf` Copy button on the merged build. The canvas is DPR 1 on both devices (the phone reports dpr 2.625 and the iPad dpr 2, but the game renders 411x809 and 810x954 pixels). Safari-family timers are whole milliseconds, so only the big stages mean anything on the iPad. The iPad runs Chrome for iOS (WebKit).
+Readings taken with the Copy button of the then `?perf` overlay (now `?debug`) on the merged build. The canvas is DPR 1 on both devices (the phone reports dpr 2.625 and the iPad dpr 2, but the game renders 411x809 and 810x954 pixels). Safari-family timers are whole milliseconds, so only the big stages mean anything on the iPad. The iPad runs Chrome for iOS (WebKit).
 
 | Device / setup | frame p50 / p95 / max | lights (raycast / lightmap) | lidar rnd | render* | unacct** | draws | glow segs |
 |---|---|---|---|---|---|---|---|
@@ -249,7 +246,7 @@ What this says:
 
 ### iPad layer and blur probes, Split View, and the half-resolution bloom
 
-iPad 7th gen, Chrome for iOS, Depth 6, fresh cave, zoom 1.0, whole-millisecond timers. `?perf` Copy readings, window 120 frames. `>17.5` / `>25` are the jank line (share of frames over that many ms). The 1080x684 canvas is the iPad full screen; Split View is 535x659 (about half the pixels).
+iPad 7th gen, Chrome for iOS, Depth 6, fresh cave, zoom 1.0, whole-millisecond timers. Overlay Copy readings (then `?perf`, now `?debug`), window 120 frames. `>17.5` / `>25` are the jank line (share of frames over that many ms). The 1080x684 canvas is the iPad full screen; Split View is 535x659 (about half the pixels).
 
 **Layer and blur probes** (1080x684; "Blur N" is the number of full-resolution Kawase passes in the bloom, shipped before the half-resolution change used 4):
 
@@ -288,7 +285,7 @@ What this says:
 | Ticket | Call | Why |
 |---|---|---|
 | T12 `PIXI.Mesh` lights | **No-go** | The iPad misses 60 fps in a fresh cave (23 ms) but its CPU is about 7 ms of that; lights are 2 to 3 ms. Mesh lights only cut CPU, so they would not fix the iPad. |
-| T13 lightmap scale | **No-go** | No measurable gain, visibly softer. The `?perf` toggle can stay as a diagnostic. |
+| T13 lightmap scale | **No-go** | No measurable gain, visibly softer. The `?debug` Lightmap toggle stays as a diagnostic. |
 | T13 particle tuning | **No-go** | `particles` is 0.8 to 1.2 ms (about 6% of the frame). |
 | LIDAR glow rendering | **Done** (retained chunks) | Phone back to 60 fps with about 8,800 glows; iPad about halved. Remaining question is the `render*` cost with many glows (finding 2 above). |
 | iPad GPU-bound work (Bloom, CRT, lightmap, composite) | **Done** (merge + half-res bloom, PR #50) | Bloom + CRT merged into one pass (about 1 ms); the bloom blur now runs at half resolution inside `BloomCrtFilter` (`FiltersConfig.bloom.halfRes`): 25 to 20 ms p50 at full screen, over-25-ms frames 30% to 3%, no visible difference. About 3 ms short of a locked 60. |

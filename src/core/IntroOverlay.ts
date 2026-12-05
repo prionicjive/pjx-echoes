@@ -178,7 +178,7 @@ export class IntroOverlay {
         this.unsubscribeMute = AudioManager.instance.onMuteChanged(muted => this.renderMute(muted));
         if (modeSettings) {
             this.renderModes(modeSettings);
-            // Drawer switches and the active dot follow every change (drawer, `?debug` key 4)
+            // Drawer switches and the active dot follow every change (drawer, `?debug` Hardcore button)
             this.unsubscribeModes = modeSettings.onChange(() => this.renderModes(modeSettings));
         }
         window.addEventListener('keydown', this.onKeyDown);

@@ -3,15 +3,15 @@ import { DebugConfig } from '../config/DebugConfig';
 import { createDebugFlags, type DebugToggleKey } from './DebugFlags';
 
 const KEYS: DebugToggleKey[] = [
-    'showDebugText', 'showLights', 'showWallRim', 'showCollisionMarkers', 'showContourWireframe', 'showMapReveal',
+    'showWallRim', 'showCollisionMarkers', 'showContourWireframe', 'showMapReveal',
 ];
 
 describe('?debug parsing', () => {
-    it.each(['?debug', '?debug=1', '?perf&debug', '?seed=abc&debug', 'debug'])('%s turns debug on', search => {
+    it.each(['?debug', '?debug=1', '?debug&leakcheck', '?seed=abc&debug', 'debug'])('%s turns debug on', search => {
         expect(createDebugFlags(search).flags.enabled).toBe(true);
     });
 
-    it.each(['', '?', '?perf', '?seed=debug', '?debugx', '?nodebug'])('%j leaves debug off', search => {
+    it.each(['', '?', '?perf', '?leakcheck', '?seed=debug', '?debugx', '?nodebug'])('%j leaves debug off', search => {
         const { flags, toggles } = createDebugFlags(search);
         expect(flags.enabled).toBe(false);
         expect(toggles).toBeNull();
@@ -23,9 +23,8 @@ describe('debug off (normal play)', () => {
         const { flags } = createDebugFlags('');
         expect(Object.isFrozen(flags)).toBe(true);
         expect(flags).toEqual({ enabled: false, ...DebugConfig });
-        expect(flags.showLights).toBe(true);
         expect(flags.showMapReveal).toBe(true);
-        for (const key of KEYS.filter(k => k !== 'showLights' && k !== 'showMapReveal')) expect(flags[key], key).toBe(false);
+        for (const key of KEYS.filter(k => k !== 'showMapReveal')) expect(flags[key], key).toBe(false);
     });
 
     it('cannot be written, and DebugConfig itself is frozen', () => {

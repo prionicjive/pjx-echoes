@@ -1,0 +1,73 @@
+import type { DebugOverlay, DebugSample } from '../dev/DebugOverlay.ts';
+import type { LidarManager } from '../lidar/LidarManager.ts';
+import type { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
+import type { Player } from '../entities/Player.ts';
+import type { CameraManager } from './CameraManager.ts';
+import type { LightRenderPipeline } from './LightRenderPipeline.ts';
+import type { StageLayers } from './StageLayers.ts';
+
+/** The live game objects the `?debug` overlay's counters and state block are read from. */
+export interface WorldDebugSources {
+    overlay: DebugOverlay;
+    stage: StageLayers;
+    lightPipeline: LightRenderPipeline;
+    lidar: LidarManager;
+    camera: CameraManager;
+    particles: ParticleEffectManager;
+    practice: { index: number; total: number } | null;
+    depth: number;
+    seed: string;
+    /** Null between a level's detach and the next attach. */
+    player: Player | null;
+    /** `FlowLabels.caveDebugLine` for the active cave. */
+    caveLine: string;
+    skinName: string;
+    hardcore: boolean;
+    audioLine: string;
+}
+
+/** Player sprite position (px) and body velocity (m/s), or null before the body exists. */
+function playerState(player: Player | null): DebugSample['state']['player'] {
+    const sprite = player?.sprite;
+    if (!player || !sprite) return null;
+    const v = player.body?.getLinearVelocity();
+    return { x: sprite.x, y: sprite.y, vx: v?.x ?? 0, vy: v?.y ?? 0 };
+}
+
+/** Low-rate counters for the `?debug` overlay (4 Hz): reads live objects, never per-frame work. */
+export function sampleWorldDebug(s: WorldDebugSources): DebugSample {
+    const lights = s.lightPipeline.getLightUpdateStats();
+    const lidar = s.lidar.getDebugCounts();
+    const particles = s.particles.getParticleCounts();
+    const effects = s.particles.getDebugCounts();
+    const viewport = s.stage.viewport();
+    const world = s.stage.worldContainer;
+    return {
+        lightsTotal: lights.activeLightCount,
+        lightsCulled: lights.culledLightCount,
+        lightsDrawn: s.overlay.lightsOn ? s.lightPipeline.getDrawnLightCount() : 0,
+        glowSegments: lidar.glowSegments,
+        glowPoints: lidar.glowPoints,
+        particlesAlive: particles.alive,
+        particlesCapacity: particles.capacity,
+        effectsActive: effects.active,
+        effectsPooled: effects.pooled,
+        entities: s.stage.entityCount(),
+        zoom: s.camera.getScale(),
+        viewWidth: viewport.width,
+        viewHeight: viewport.height,
+        levelLabel: `${s.practice ? `practice ${s.practice.index + 1}` : `depth ${s.depth}`} ${s.seed.slice(0, 12)}`,
+        state: {
+            seed: s.seed,
+            caveLine: s.caveLine,
+            player: playerState(s.player),
+            camera: { x: world.x, y: world.y },
+            skinName: s.skinName,
+            hardcore: s.hardcore,
+            audioLine: s.audioLine,
+            segsPerLightAvg: lights.avgSegmentsPerLight,
+            segsPerLightMax: lights.maxSegmentsPerLight,
+            raySegmentTests: lights.totalRaySegmentTests,
+        },
+    };
+}

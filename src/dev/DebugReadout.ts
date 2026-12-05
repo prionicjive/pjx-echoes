@@ -1,0 +1,73 @@
+import { Config } from '../config/Config.ts';
+
+/**
+ * Pure text for the `?debug` overlay (dev/DebugOverlay): the game-state block (what the old `PIXI.Text`
+ * debug overlay showed) and the toggles line the Copy button appends. No DOM / PIXI, so it is unit-tested.
+ */
+
+/** Game state sampled at 4 Hz by `sampleWorldDebug` (core/WorldDebugProbe). */
+export interface DebugStateSample {
+    /** Full seed of the active cave. */
+    seed: string;
+    /** `FlowLabels.caveDebugLine` for the active cave. */
+    caveLine: string;
+    /** Player sprite position (px) and body velocity (m/s); null between levels. */
+    player: { x: number; y: number; vx: number; vy: number } | null;
+    /** World container offset (px). */
+    camera: { x: number; y: number };
+    skinName: string;
+    hardcore: boolean;
+    /** `AudioManager.getDebugLine()`. */
+    audioLine: string;
+    /** Last light update: average / max wall segments per light and ray x segment tests. */
+    segsPerLightAvg: number;
+    segsPerLightMax: number;
+    raySegmentTests: number;
+}
+
+/** Every A/B and debug switch, so a copied reading records the setup it was taken with. */
+export interface OverlayToggleState {
+    bloomOn: boolean;
+    crtOn: boolean;
+    bloomHalf: boolean;
+    lightsOn: boolean;
+    lightmapScale: number;
+    hiddenLayer: string;
+    wallRim: boolean;
+    collisions: boolean;
+    wireframe: boolean;
+    mapReveal: boolean;
+    hardcore: boolean;
+}
+
+/** `12345678` -> `12,345,678`, independent of the browser locale (so tests and copied readings agree). */
+export function groupThousands(n: number): string {
+    return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+const onOff = (on: boolean) => (on ? 'on' : 'off');
+
+/** The state block, one line per topic (the panel wraps long lines; Copy keeps them whole). */
+export function debugStateLines(s: DebugStateSample): string[] {
+    const ppm = Config.PixelsPerMeter;
+    const p = s.player;
+    const playerLine = p
+        ? `player px ${Math.floor(p.x)},${Math.floor(p.y)}  tile ${Math.floor(p.x / ppm)},${Math.floor(p.y / ppm)}  vel ${p.vx.toFixed(1)},${p.vy.toFixed(1)} m/s`
+        : 'player n/a';
+    return [
+        `seed ${s.seed || 'n/a'}`,
+        s.caveLine,
+        playerLine,
+        `camera ${Math.floor(s.camera.x)},${Math.floor(s.camera.y)}  skin ${s.skinName}  hardcore ${onOff(s.hardcore)}`,
+        s.audioLine,
+        `segs/light avg ${s.segsPerLightAvg.toFixed(1)} max ${s.segsPerLightMax}  ray×seg ${groupThousands(s.raySegmentTests)}/frame`,
+    ];
+}
+
+/** One line with every switch (Copy only: on screen the buttons show it). */
+export function togglesLine(t: OverlayToggleState): string {
+    return `toggles bloom ${onOff(t.bloomOn)} ${t.bloomHalf ? 'half' : 'full'}  crt ${onOff(t.crtOn)}  lights ${onOff(t.lightsOn)}` +
+        `  lightmap ${t.lightmapScale.toFixed(2)}x  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
+        ` | rim ${onOff(t.wallRim)}  collisions ${onOff(t.collisions)}  wireframe ${onOff(t.wireframe)}` +
+        `  reveal ${onOff(t.mapReveal)}  hardcore ${onOff(t.hardcore)}`;
+}

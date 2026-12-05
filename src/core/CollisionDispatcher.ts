@@ -11,7 +11,7 @@ import { buildContactTable, routeContact, type ContactHandlerName } from './Cont
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
 export interface CollisionDispatcherOptions {
-    /** `?debug` flags (read-only): key 3 edge-impact markers. */
+    /** `?debug` flags (read-only): the Collisions button's edge-impact markers. */
     debug: DebugFlags;
     /** Debug edge-impact markers. */
     preEntitiesContainer: PIXI.Container;

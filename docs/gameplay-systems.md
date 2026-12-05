@@ -20,7 +20,7 @@ Depth scaling, Sentry map reveal and game-feel juice.
 - **Light budget:** player + 2 per exit group + torches + antis + sentries ≤ `maxTotalLights`.
   Sentries (dynamic lights) are trimmed first.
 - Tune the table in the config, not in code.
-- The debug overlay (`?debug`, then `` ` ``) shows `Depth N | Cave WxH | … | reveal N | lights N` (built by `FlowLabels.caveDebugLine`).
+- The `?debug` overlay's state block shows `Depth N | Cave WxH | … | reveal N | lights N` (built by `FlowLabels.caveDebugLine`).
 - Practice rooms never go through this.
 - **Changing Depth 1's tuning changes the OG screenshot** (see `build-and-deploy.md`).
 
@@ -36,7 +36,7 @@ Depth scaling, Sentry map reveal and game-feel juice.
   - `SentryReward.onPickup` calls `flow.recordSentryPickup()`, which returns `'ignored'`, `'counted'` or `'completed'` (once per cave).
   - It ignores pickups outside normal play (`acceptsGameplayEvents()`), with no target, or past the target.
 - `World` exposes `onSentryProgress(cb)` (an `Emitter` subscription with a `{ collected, target }` payload; returns an unsubscribe) / `getSentryProgress()`, both backed by `SentryReward`.
-  `Game` forwards progress to `HudOverlay.setSentryProgress` (pips under `DEPTH N`; `debugTextOffsetY` is 84 to clear them).
+  `Game` forwards progress to `HudOverlay.setSentryProgress` (pips under `DEPTH N`).
 - On `'completed'`, `MapRevealLayer.reveal` strokes the cave once with `traceContourLoops(level.getContourLoops(), …)`.
   - The input is the rounded contour tessellation: about 5x the old blocky segment count, ~5.8k segments at Depth 6.
   - It is a one-off build, not benchmarked on a tablet: check there if a hitch shows.

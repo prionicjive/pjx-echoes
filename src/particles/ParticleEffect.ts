@@ -109,12 +109,12 @@ export class ParticleEffect {
     // Behavioral properties of the effect
     public duration?: number;
 
-    /** Particles currently alive (`?perf` overlay counter). */
+    /** Particles currently alive (`?debug` overlay counter). */
     get aliveParticleCount(): number {
         return this.numAliveParticles;
     }
 
-    /** Preallocated particle sprites (`?perf` overlay counter). */
+    /** Preallocated particle sprites (`?debug` overlay counter). */
     get particleCapacity(): number {
         return this.maxParticles;
     }

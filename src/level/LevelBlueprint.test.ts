@@ -75,7 +75,7 @@ describe('buildProcGenBlueprint', () => {
             expect(new Set(colors).size).toBe(colors.length);
         });
 
-    it('reports phases map -> contours -> map (placement), matching the ?perf buckets', () => {
+    it('reports phases map -> contours -> map (placement), matching the ?debug overlay build buckets', () => {
         const phases: BlueprintPhase[] = [];
         buildProcGenBlueprint(options, 'bp-phases', p => phases.push(p));
         expect(phases).toEqual(['map', 'contours', 'map']);

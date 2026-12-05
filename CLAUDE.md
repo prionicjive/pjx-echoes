@@ -12,7 +12,7 @@ npm run knip         # unused files/exports/deps, any finding fails; not class m
 npm run generate:og  # regenerate public/og-image.png (docs/build-and-deploy.md)
 ```
 
-URL params: `?seed=<string>` forces the first cave's seed; `?perf` (any build) profiling overlay with A/B toggles, zero cost without it; `?debug` (any build) the debug hotkeys + text, zero cost without it, combinable with `?perf`; `?leakcheck` (dev) leak metrics. See docs/performance.md.
+URL params: `?seed=<string>` forces the first cave's seed; `?debug` (any build) one DOM overlay: timings, counters, game state, A/B + debug toggle buttons (no hotkeys), zero cost without it; `?leakcheck` (dev) leak metrics, combinable with `?debug`. See docs/performance.md.
 
 ## Tests
 
@@ -26,14 +26,14 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 
 ## Architecture map (detail: docs/architecture.md)
 
-- **World** runs the loop and lifecycle; `StageLayers` (containers, lightmap, resize), `PostFx` (one `BloomCrtFilter`), `TransitionDirector`, `SentryReward`, `WorldPerfProbe` do the rest. Multi-subscriber events use the pure `Emitter<T>`.
+- **World** runs the loop and lifecycle; `StageLayers` (containers, lightmap, resize), `PostFx` (one `BloomCrtFilter`), `TransitionDirector`, `SentryReward`, `WorldDebugProbe` do the rest. Multi-subscriber events use the pure `Emitter<T>`.
 - **Level build:** pure `LevelBlueprint` (seeded map gen → `CaveContourUtils.buildCaveContours` → placement into a `LevelSkeleton`; ASCII practice rooms via `AsciiRoom`), then `LevelFactory.create` makes it live. Tiles are `TileKind`; golden-pinned in `blueprintGolden.test.ts`.
-- **Debug:** hotkeys (backtick, `1`-`6`) and `DebugOverlay` exist only under `?debug`. Everything reads the read-only `DebugFlags` (`core/DebugFlags`, pure; frozen `DebugConfig` defaults without `?debug`); only `DebugOverlay` holds the writer. Never mutate `Config.Debug`.
+- **Debug:** `DebugOverlay` (`dev/DebugOverlay`, plain DOM, buttons only) exists only under `?debug`; there are no debug hotkeys. Everything reads the read-only `DebugFlags` (`core/DebugFlags`, pure, the only `?debug` parser; frozen `DebugConfig` defaults without `?debug`); only `DebugOverlay` holds the writer. Readout text is pure `DebugReadout`. Never mutate `Config.Debug`.
 - **Session state** lives in pure `GameFlow` (phases, practice index, Sentry count), never in World.
 - **Lifecycle:** `LEVEL_STEP_ORDER` in `core/LevelLifecycle`; per-level subsystems implement `LevelBound`.
 - **Entities:** one `EntityRegistry` per `Level`, built from `spawnListFromSkeleton()` via `ENTITY_FACTORIES`; contacts route through `CONTACT_RULES` / `routeContact()`; entities get a `LevelContext` and take managers from its `services`.
 - **Input:** `InputManager` → `InputSnapshot` → `ActionMapping.resolvePlayerActions()` → `PlayerActions` → `Player.handleInput()`. Movement is a constant force per frame (not dt-scaled; refresh-rate independent). Esc / Start = `PlayerActions.pause`; while the intro is open the pad goes `MenuPad` → `MenuIntent` → `IntroOverlay`, with spatial focus from pure `MenuNav` (docs/ui-and-flow.md).
-- **Hardcore Mode:** persisted pure `ModeSettings` (`World.modeSettings`: `set`/`isOn`/`onChange`; `?debug` key `4` toggles it). Players toggle it in the intro's Modes drawer (`ModesDrawer`): a new modifier is a `ModeSettingsData` boolean + one `Config.Intro.modes` row; while open, Esc / B / Start only close the drawer (`decideIntroAction` → `closeDrawer`). `MaskingSystem` puts `LightFalloffFilter` on `entityContainerGroup` (samples the lightmap, soft falloff; never PIXI's red-channel alpha mask); LIDAR / map reveal stay unmasked; off = no filter at all (docs/rendering-and-input.md).
+- **Hardcore Mode:** persisted pure `ModeSettings` (`World.modeSettings`: `set`/`isOn`/`onChange`; the `?debug` Hardcore button toggles it). Players toggle it in the intro's Modes drawer (`ModesDrawer`): a new modifier is a `ModeSettingsData` boolean + one `Config.Intro.modes` row; while open, Esc / B / Start only close the drawer (`decideIntroAction` → `closeDrawer`). `MaskingSystem` puts `LightFalloffFilter` on `entityContainerGroup` (samples the lightmap, soft falloff; never PIXI's red-channel alpha mask); LIDAR / map reveal stay unmasked; off = no filter at all (docs/rendering-and-input.md).
 - **Lights:** visibility polygons via `SpatialGrid.raycast` / pure `LightPolygon` into a lightmap `RenderTexture`; keep `Light.cullExempt` on the player light and never keep `light.getPolygon()` across frames. **LIDAR:** pure `scanLidar()` contour walk → `LidarCoverage` → retained `GlowChunkPacker` chunks (docs/rendering-and-input.md).
 
 ## Extending (v0.3)

@@ -1,6 +1,6 @@
 // PIXI/Planck side of level building: a pure LevelBlueprint (what the cave is) + the live dependencies
 // -> a Level (physics body, lights, wall renderer, entities). Generation itself lives in LevelBlueprint.
-import { BuildPhase, PerfOverlay } from '../dev/PerfOverlay';
+import { BuildPhase, DebugOverlay } from '../dev/DebugOverlay';
 import { Level, type LevelOptions } from './Level';
 import type { BlueprintPhase, LevelBlueprint } from './LevelBlueprint';
 
@@ -17,8 +17,8 @@ export class LevelFactory {
         });
     }
 
-    /** `onPhase` hook for the blueprint builders: feeds the `?perf` level-build buckets (placement counts as map). */
+    /** `onPhase` hook for the blueprint builders: feeds the `?debug` level-build buckets (placement counts as map). */
     static readonly markPhase = (phase: BlueprintPhase): void => {
-        PerfOverlay.current?.markBuild(phase === 'contours' ? BuildPhase.Contours : BuildPhase.Map);
+        DebugOverlay.current?.markBuild(phase === 'contours' ? BuildPhase.Contours : BuildPhase.Map);
     };
 }

@@ -15,7 +15,6 @@ import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlu
 import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager.ts';
-import { DebugOverlay } from './DebugOverlay.ts';
 import { createDebugFlags, type DebugFlags } from './DebugFlags.ts';
 import { MaskingSystem } from './MaskingSystem.ts';
 import { CameraManager } from './CameraManager.ts';
@@ -34,9 +33,9 @@ import { PostFx } from './PostFx.ts';
 import { SafeStorage } from '../storage/SafeStorage.ts';
 import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
 import { SentryReward } from './SentryReward.ts';
-import { sampleWorldPerf } from './WorldPerfProbe.ts';
+import { sampleWorldDebug } from './WorldDebugProbe.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
-import { PerfOverlay, PerfStage, PerfToggle } from '../dev/PerfOverlay.ts';
+import { DebugOverlay, PerfStage, type OverlayToggle } from '../dev/DebugOverlay.ts';
 
 /** One level step's hooks; the step's name and position come from LEVEL_STEP_ORDER. */
 type StepHooks = Omit<LifecycleStep, 'name'>;
@@ -62,10 +61,10 @@ export class World {
     // The level (with all its entities)
     private level: Level | null = null;
 
-    // PIXI stage: containers, render order, lightmap texture/sprite, debug text, window resize
+    // PIXI stage: containers, render order, lightmap texture/sprite, window resize
     private readonly stage: StageLayers;
 
-    // Bloom + CRT filter, skin filter look and the `?perf` filter toggles
+    // Bloom + CRT filter, skin filter look and the `?debug` filter toggles
     private readonly postFx: PostFx;
 
     // Subsystems
@@ -73,11 +72,9 @@ export class World {
     private cameraManager!: CameraManager;
     private readonly maskingSystem: MaskingSystem;
     private lightRenderPipeline!: LightRenderPipeline;
-    // `?debug` only: null in normal play, where no debug key does anything and no debug text exists (docs/performance.md)
-    private debugOverlay: DebugOverlay | null = null;
     private readonly debug: DebugFlags;
 
-    /** Persisted modes (Hardcore Mode): the intro's Modes drawer (`ModesDrawer`) binds here; `?debug` key 4 toggles it too. */
+    /** Persisted modes (Hardcore Mode): the intro's Modes drawer (`ModesDrawer`) binds here; the `?debug` Hardcore button toggles it too. */
     readonly modeSettings = new ModeSettings(
         new SafeStorage(MODE_SETTINGS_KEY, DEFAULT_MODE_SETTINGS, sanitizeModeSettings),
     );
@@ -88,7 +85,7 @@ export class World {
     // Sentry-collection reward (HUD pips + glowy-borders-only map reveal); the count itself lives in GameFlow
     private readonly sentries: SentryReward;
     private depthSentryTarget = 0; // Depth-scaled target for the current procedural cave
-    // Resolved depth-scaling summary of the current procedural cave (null in practice rooms), for the debug overlay
+    // Resolved depth-scaling summary of the current procedural cave (null in practice rooms), for the `?debug` overlay
     private caveSummary: DepthSummary | null = null;
 
     // Session / flow state (intro hold, play, exit transitions, menu, practice progression, Sentry count,
@@ -121,8 +118,8 @@ export class World {
         audio: AudioManager.instance,
     };
 
-    // `?perf` profiling overlay (docs/performance.md): null in normal play, where it costs one null check per stage
-    private readonly perf: PerfOverlay | null;
+    // `?debug` overlay (docs/performance.md): null in normal play, where it costs one null check per timed stage
+    private readonly debugOverlay: DebugOverlay | null;
 
     // Stable bound reference for world.on() / world.off() — delegates to collisionDispatcher at call time
     private readonly onBeginContactBound = (contact: planck.Contact) =>
@@ -140,20 +137,24 @@ export class World {
             : null;
 
         // `?debug`: the read-only flags every subsystem reads; only the DebugOverlay gets the writer (null without `?debug`)
-        const { flags, toggles } = createDebugFlags(window.location.search);
-        this.debug = flags;
+        const debugSetup = createDebugFlags(window.location.search);
+        this.debug = debugSetup.flags;
 
         // Created before the filters and the first level so their toggles and build marks are seen.
         // The sample callback only runs from the overlay's 4 Hz interval, after construction.
-        this.perf = PerfOverlay.create(app, () => sampleWorldPerf({
-            perf: this.perf!, stage: this.stage, lightPipeline: this.lightRenderPipeline, lidar: this.lidarManager,
-            camera: this.cameraManager, particles: this.levelServices.particles,
-            practice: this.flow.practiceProgress(), depth: this.currentDepth(), seed: this.level?.getSeed() ?? '',
-            debug: this.debug,
-        }), toggle => this.onPerfToggle(toggle), {
-            // With `?debug` too, the PIXI debug text owns the top-left, so the perf panel docks bottom-right
-            anchorRight: flags.enabled,
-            lightsHidden: () => !flags.showLights,
+        this.debugOverlay = DebugOverlay.create(app, debugSetup, {
+            sample: () => sampleWorldDebug({
+                overlay: this.debugOverlay!, stage: this.stage, lightPipeline: this.lightRenderPipeline, lidar: this.lidarManager,
+                camera: this.cameraManager, particles: this.levelServices.particles,
+                practice: this.flow.practiceProgress(), depth: this.currentDepth(), seed: this.level?.getSeed() ?? '',
+                player: this.player,
+                caveLine: caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
+                skinName: SkinManager.instance.getActiveSkin().name,
+                hardcore: this.modeSettings.hardcore,
+                audioLine: this.levelServices.audio.getDebugLine(),
+            }),
+            onToggle: toggle => this.onOverlayToggle(toggle),
+            modeSettings: this.modeSettings,
         });
 
         // Input lock flips (intro, exits, menu) drive the HUD
@@ -163,7 +164,7 @@ export class World {
         this.inputManager = new InputManager(app.canvas);
 
         // Every PIXI container, the lightmap texture/sprite and the window resize listener
-        this.stage = new StageLayers(app, this.perf, this.debug);
+        this.stage = new StageLayers(app, this.debugOverlay, this.debug);
         this.sentries = new SentryReward(this.flow, this.stage.mapRevealContainer, this.levelServices.audio);
 
         // Collision dispatcher: needs the entity containers, so it is built after StageLayers
@@ -210,7 +211,7 @@ export class World {
         this.maskingSystem.setEnabled(this.modeSettings.hardcore);
         this.modeSettings.onChange(({ hardcore }) => this.maskingSystem.setEnabled(hardcore));
 
-        // Resize / `?perf` lightmap scale recreate the texture; a window resize then snaps the camera back onto the player
+        // Resize / `?debug` Lightmap scale recreate the texture; a window resize then snaps the camera back onto the player
         this.stage.onLightmapChanged(({ texture, scale }) => {
             this.lightRenderPipeline.setLightmapScale(scale);
             this.lightRenderPipeline.setLightmapTexture(texture);
@@ -218,29 +219,11 @@ export class World {
         this.stage.onResized(() => this.cameraManager.instantlyCenterCamera());
 
         // Create post-processing and apply the saved skin's filter look
-        this.postFx = new PostFx(this.stage.worldContainer, this.perf);
+        this.postFx = new PostFx(this.stage.worldContainer, this.debugOverlay);
         this.postFx.applySkin(SkinManager.instance.getActiveSkin());
 
         // Live skin changes (preview key, future cosmetics UI) restyle the player and filters in place
         SkinManager.instance.onSkinChanged(skin => this.applySkin(skin));
-
-        // `?debug` keys + debug text (reads its stats from the subsystems it is given)
-        if (toggles && this.stage.debugText) this.debugOverlay = new DebugOverlay({
-            debugText: this.stage.debugText,
-            inputManager: this.inputManager,
-            toggles,
-            syncLightsVisibility: () => {
-                this.stage.syncLightsVisibility();
-                this.perf?.syncControls(); // the `?perf` Lights button shows HIDDEN while key 1 hides the layer
-            },
-            syncMapRevealVisibility: () => this.stage.syncMapRevealVisibility(),
-            worldContainer: this.stage.worldContainer,
-            lightPipeline: this.lightRenderPipeline,
-            modeSettings: this.modeSettings,
-            audio: this.levelServices.audio,
-            caveLine: () => caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
-            skinName: () => SkinManager.instance.getActiveSkin().name,
-        });
 
         this.transitions = new TransitionDirector({
             flow: this.flow,
@@ -248,7 +231,7 @@ export class World {
             audio: this.levelServices.audio,
             currentDepth: () => this.currentDepth(),
             swapLevel: () => {
-                this.perf?.skipFrame();
+                this.debugOverlay?.skipFrame();
                 this.reset();
             },
             onRevealed: () => this.inputManager.clearState(),
@@ -268,7 +251,7 @@ export class World {
      *   level.destroy() runs before the lights/particles sweep (entity effects destroyed, pooled bursts
      *   recycled, mid-fade lights destroyed with their fade tweens) and before physics.destroy() flushes
      *   the bodies it queued.
-     * Resulting teardown: session, debug overlay, light pipeline, camera, collisions, level,
+     * Resulting teardown: session, light pipeline, camera, collisions, level,
      * stage containers, lights / map reveal / LIDAR / particles, physics.
      */
     private buildLevelLifecycle(): LevelLifecycle {
@@ -317,7 +300,6 @@ export class World {
             collisions: bind(this.collisionDispatcher),
             camera: bind(this.cameraManager), // attach snaps the camera onto the new player
             lightPipeline: bind(this.lightRenderPipeline),
-            debugOverlay: this.debugOverlay ? bind(this.debugOverlay) : { attach: () => {}, detach: () => {} },
             session: {
                 attach: () => {
                     // Sentry target for this cave: configured value, clamped to the Sentries that spawned
@@ -341,7 +323,7 @@ export class World {
 
     /** Builds the practice room or the depth-scaled procedural cave the flow points at. */
     private buildLevel() {
-        this.perf?.beginBuild(); // the blueprint builders (via LevelFactory.markPhase) and Level add phase marks; endBuild closes it below
+        this.debugOverlay?.beginBuild(); // the blueprint builders (via LevelFactory.markPhase) and Level add phase marks; endBuild closes it below
         const deps = {
             physicsWorld: this.world!,
             physicsManager: this.physicsManager!,
@@ -370,7 +352,7 @@ export class World {
 
         // Get the player - our "first class" entity (built with the active skin)
         this.player = this.level.getPlayer();
-        this.perf?.endBuild();
+        this.debugOverlay?.endBuild();
     }
 
     private applySkin(skin: SkinPreset) {
@@ -458,9 +440,9 @@ export class World {
      * level the flow points at. The dev leak check samples in between, when nothing level-owned exists.
      */
     private reset() {
-        this.perf?.beginReset();
+        this.debugOverlay?.beginReset();
         this.lifecycle.rebuild(() => this.leakCheck?.sampleReset());
-        this.perf?.endReset();
+        this.debugOverlay?.endReset();
     }
 
     /**
@@ -468,16 +450,13 @@ export class World {
      * @param {number} deltaTime - Time since the last frame, in seconds.
      */
     update(deltaTime: number) {
-        const perf = this.perf; // null in normal play: every `perf?.` below is a single null check
+        const perf = this.debugOverlay; // null in normal play: every `perf?.` below is a single null check
         perf?.beginFrame();
 
         // Poll gamepad first so edge-triggered button state is fresh for this frame
         this.inputManager.pollGamepad();
         if (this.inputManager.anyGamepadButtonJustPressed()) this.levelServices.audio.nudge();
         this.pollMenuInput();
-
-        // Handle debugging input (`?debug` only)
-        this.debugOverlay?.handleDebugInput();
 
         // Handle input, as this might affect the physics
         this.updateFromInput(deltaTime);
@@ -509,7 +488,7 @@ export class World {
         this.cameraManager.updateCamera(deltaTime);
         perf?.lap(PerfStage.Camera);
 
-        // Update and render the lights (`?perf` can switch them off entirely to measure their cost)
+        // Update and render the lights (the `?debug` Lights toggle can switch them off entirely to measure their cost)
         if (!perf || perf.lightsOn) {
             const viewport = this.stage.viewport();
             this.lightRenderPipeline.updateAndRenderLights(
@@ -519,7 +498,7 @@ export class World {
                 this.cameraManager.getScale()
             );
         } else if (this.modeSettings.hardcore) {
-            // `?perf` Lights off: Hardcore's entity filter must not read the last lit frame (it would stay put on screen)
+            // `?debug` Lights off: Hardcore's entity filter must not read the last lit frame (it would stay put on screen)
             this.lightRenderPipeline.clearLightmap();
         }
         perf?.lap(PerfStage.Lights);
@@ -535,11 +514,6 @@ export class World {
 
         // Re-seed the CRT noise every frame
         this.postFx.reseedNoise();
-
-        // Update debug text (`?debug` only)
-        if (this.debugOverlay && this.debug.showDebugText) {
-            this.debugOverlay.updateDebugText();
-        }
     }
 
     /**
@@ -603,10 +577,14 @@ export class World {
         this.inputManager.update();
     }
 
-    /** A `?perf` overlay toggle changed: re-apply just that part of the game (immediately, never debounced). */
-    private onPerfToggle(toggle: PerfToggle) {
-        if (!this.perf) return;
+    /**
+     * A `?debug` overlay toggle changed: re-apply just that part of the game (immediately, never debounced).
+     * The flags themselves persist across level swaps: a new `Level` and the stage re-read them on every build.
+     */
+    private onOverlayToggle(toggle: OverlayToggle) {
+        if (!this.debugOverlay) return;
         if (toggle === 'filters') this.postFx.applySkin(SkinManager.instance.getActiveSkin());
-        else this.stage.applyPerfToggle(toggle); // lights / layers / lightmap scale
+        else if (toggle === 'geometry') this.level?.applyDebugGeometryVisibility(); // wall rim / wireframe
+        else this.stage.applyOverlayToggle(toggle); // lights / layers / lightmap scale / map reveal
     }
 }

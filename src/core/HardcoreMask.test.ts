@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GameFeelConfig } from '../config/GameFeelConfig';
 import { HardcoreConfig } from '../config/HardcoreConfig';
 import { LightsConfig } from '../config/LightsConfig';
-import { LIGHT_GRADIENT_PEAK, lightmapPeak, maskAlpha, smoothstep } from './HardcoreMask';
+import { FILTER_AREA_PAD_PX, LIGHT_GRADIENT_PEAK, lightFilterArea, lightmapPeak, maskAlpha, smoothstep, type MutableRect } from './HardcoreMask';
 
 const { maskFadeStart, maskFadeEnd } = HardcoreConfig;
 const { baseAlpha, alphaVariance } = LightsConfig.PlayerLight;
@@ -48,5 +48,61 @@ describe('Hardcore mask', () => {
     it('clamps the peak for a fully faded light (no divide by ~0)', () => {
         expect(lightmapPeak(0)).toBeGreaterThan(0);
         expect(Number.isFinite(maskAlpha(0, lightmapPeak(0), maskFadeStart, maskFadeEnd))).toBe(true);
+    });
+});
+
+describe('HardcoreMask: entity filter area (player light box)', () => {
+    const ppm = 16;
+    const pad = FILTER_AREA_PAD_PX;
+    /** A 640x360 world-pixel view with its top-left at (100, 50). */
+    const view = { left: 100, top: 50, right: 740, bottom: 410 };
+    const fresh = (): MutableRect => ({ x: -1, y: -1, width: -1, height: -1 });
+
+    it("is the light's padded bounding box in world pixels", () => {
+        const out = fresh();
+        expect(lightFilterArea(20, 15, 5, ppm, view, out)).toBe(true);
+        // Centre (320, 240) px, radius 80 px
+        expect(out).toEqual({ x: 320 - 80 - pad, y: 240 - 80 - pad, width: 160 + 2 * pad, height: 160 + 2 * pad });
+    });
+
+    it('covers the whole light disc, whatever its radius', () => {
+        for (const radius of [0.5, 3, 7.25, 40]) {
+            const out = fresh();
+            expect(lightFilterArea(25, 12, radius, ppm, view, out)).toBe(true);
+            expect(out.x).toBeLessThan((25 - radius) * ppm);
+            expect(out.y).toBeLessThan((12 - radius) * ppm);
+            expect(out.x + out.width).toBeGreaterThan((25 + radius) * ppm);
+            expect(out.y + out.height).toBeGreaterThan((12 + radius) * ppm);
+        }
+    });
+
+    it('keeps a box that only partly overlaps the view (PIXI clips it to the screen)', () => {
+        const out = fresh();
+        // Centre 30 px left of the view: the box still reaches 50 px into it
+        expect(lightFilterArea((view.left - 30) / ppm, 15, 5, ppm, view, out)).toBe(true);
+        expect(out.x).toBeLessThan(view.left);
+    });
+
+    it('refuses a box that misses the view (PIXI would skip the filter and draw entities unmasked)', () => {
+        const r = 5;
+        const far = (r * ppm + pad) / ppm; // centre distance at which the box edge touches the view edge
+        const cases: [number, number][] = [
+            [view.left / ppm - far - 1, 15],   // left
+            [view.right / ppm + far + 1, 15],  // right
+            [20, view.top / ppm - far - 1],    // above
+            [20, view.bottom / ppm + far + 1], // below
+            [view.left / ppm - far, 15],       // touching the left edge only: under the required overlap
+        ];
+        for (const [x, y] of cases) {
+            const out = fresh();
+            expect(lightFilterArea(x, y, r, ppm, view, out)).toBe(false);
+            expect(out).toEqual(fresh()); // untouched
+        }
+    });
+
+    it('refuses a non-positive or non-finite light', () => {
+        for (const [x, y, r] of [[20, 15, 0], [20, 15, -1], [NaN, 15, 5], [20, NaN, 5], [20, 15, NaN], [Infinity, 15, 5], [20, 15, Infinity]]) {
+            expect(lightFilterArea(x, y, r, ppm, view, fresh())).toBe(false);
+        }
     });
 });

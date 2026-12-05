@@ -33,3 +33,41 @@ export function smoothstep(edge0: number, edge1: number, x: number): number {
 export function maskAlpha(lum: number, peak: number, fadeStart: number, fadeEnd: number): number {
     return smoothstep(fadeStart, fadeEnd, lum / peak);
 }
+
+/** An axis-aligned rectangle written in place (PIXI's `Rectangle` fits it). */
+export interface MutableRect { x: number; y: number; width: number; height: number }
+
+/** The visible world area in world pixels (`CameraManager.getCameraOffset()` + viewport / scale). */
+export interface ViewRect { left: number; top: number; right: number; bottom: number }
+
+/** World pixels added around the light's box, and the overlap the box must keep with the view. */
+export const FILTER_AREA_PAD_PX = 4;
+
+/**
+ * Hardcore Mode's entity filter area: the player light's bounding box in world pixels, padded by
+ * `FILTER_AREA_PAD_PX` (light at `x`, `y`, `radius` in meters). The Hardcore lightmap is black beyond the player
+ * light's radius (`LightRenderPipeline` erases torch light outside its falloff), so `LightFalloffFilter` has
+ * nothing to show outside this box, and PIXI then renders and shades only the box instead of the whole screen.
+ *
+ * Writes `out` and returns true, or returns false (leaving `out` untouched) for a non-positive or non-finite
+ * light, or a box that does not overlap `view` by at least the pad. The caller must then fall back to automatic
+ * bounds: PIXI skips a filter whose on-screen area is empty and draws its content UNMASKED.
+ */
+export function lightFilterArea(x: number, y: number, radius: number, ppm: number, view: ViewRect, out: MutableRect): boolean {
+    const pad = FILTER_AREA_PAD_PX;
+    const half = radius * ppm + pad;
+    const left = x * ppm - half;
+    const top = y * ppm - half;
+    const right = x * ppm + half;
+    const bottom = y * ppm + half;
+    // Written so that any NaN fails the test
+    const overlaps = radius > 0
+        && right >= view.left + pad && left <= view.right - pad
+        && bottom >= view.top + pad && top <= view.bottom - pad;
+    if (!overlaps || !Number.isFinite(left + top + right + bottom)) return false;
+    out.x = left;
+    out.y = top;
+    out.width = right - left;
+    out.height = bottom - top;
+    return true;
+}

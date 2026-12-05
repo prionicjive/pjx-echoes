@@ -5,7 +5,7 @@ Linked from `CLAUDE.md`, which keeps the short map and the extension checklists;
 
 ## Game loop
 
-`World.update`: player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`; Hardcore Mode's entity filter needs no per-frame step) → LIDAR render → post-processing (`PostFx`). The `?debug` overlay laps each stage and samples everything else at 4 Hz.
+`World.update`: player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`; then `MaskingSystem.clipToLight()` limits Hardcore Mode's entity filter to the player light's box) → LIDAR render → post-processing (`PostFx`). The `?debug` overlay laps each stage and samples everything else at 4 Hz.
 
 ## World and its collaborators (`core/`)
 

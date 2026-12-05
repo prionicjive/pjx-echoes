@@ -110,16 +110,15 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
   the iPad is not CPU-bound. Lightmap scale (T13) no-go: no gain and visibly softer (the `?debug` button stays as a
   diagnostic). Particle-count tuning (T13) no-go. Fewer bloom blur passes rejected on looks (the tester prefers four).
   Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur.
+- **Hardcore Mode cost about 2 ms on the iPad** (on vs off, same spot, 2026-12-05) while its filter covered the whole
+  screen. The filter is now clipped to the player light's box (`MaskingSystem.clipToLight()`, see
+  rendering-and-input.md): re-read Hardcore on vs off there to confirm the gain.
 
 ## Open questions (measure in `?debug` before acting)
 
 From the 2026-12-05 audit: each is a mechanism read from the code (and the PIXI 8.9 source) whose cost has not been
 measured yet.
 
-- **Hardcore Mode's filter area.** `LightFalloffFilter` on `entityContainerGroup` has no `filterArea`, so PIXI
-  computes the group's bounds every frame and shades about the whole viewport, though only the player light's box can
-  ever be visible (the Hardcore lightmap is 0 outside its radius). Read Hardcore on vs off on the iPad in the same
-  spot; if it costs 1.5 ms or more, set `filterArea` to the player light's box each frame.
 - **Instruction rebuilds.** The whole stage is one PIXI render group, and any `addChild` / `removeChild` or `visible`
   change rebuilds its entire instruction list. `LidarManager.render` no longer re-adds its layers every frame (a
   pulse's arc is attached once, when it starts), but particle sprites still flip `visible` on every emit and death.

@@ -215,11 +215,8 @@ export class World {
         this.maskingSystem.setEnabled(this.modeSettings.hardcore);
         this.modeSettings.onChange(({ hardcore }) => this.maskingSystem.setEnabled(hardcore));
 
-        // Resize / `?debug` Lightmap scale recreate the texture; a window resize then snaps the camera back onto the player
-        this.stage.onLightmapChanged(({ texture, scale }) => {
-            this.lightRenderPipeline.setLightmapScale(scale);
-            this.lightRenderPipeline.setLightmapTexture(texture);
-        });
+        // A resize recreates the lightmap texture, then snaps the camera back onto the player
+        this.stage.onLightmapChanged(texture => this.lightRenderPipeline.setLightmapTexture(texture));
         this.stage.onResized(() => this.cameraManager.instantlyCenterCamera());
 
         // Create post-processing and apply the saved skin's filter look
@@ -598,6 +595,6 @@ export class World {
         if (!this.debugOverlay) return;
         if (toggle === 'filters') this.postFx.applySkin(SkinManager.instance.getActiveSkin());
         else if (toggle === 'geometry') this.level?.applyDebugGeometryVisibility(); // wall rim / wireframe
-        else this.stage.applyOverlayToggle(toggle); // lights / layers / lightmap scale / map reveal
+        else this.stage.applyOverlayToggle(toggle); // lights / layers / map reveal
     }
 }

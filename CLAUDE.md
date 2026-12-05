@@ -12,7 +12,7 @@ npm run knip         # unused files/exports/deps, any finding fails; not class m
 npm run generate:og  # regenerate public/og-image.png (docs/build-and-deploy.md)
 ```
 
-URL params: `?seed=<string>` forces the first cave's seed; `?debug&depth=N` its depth (one-shot, never saved; seed + depth reproduce a cave on any device, since depth otherwise comes from saved progress); `?debug` (any build) one DOM overlay: timings, counters, game state, A/B + debug toggle buttons (no hotkeys), zero cost without it; `?leakcheck` (dev) leak metrics, combinable with `?debug`. See docs/performance.md.
+URL params: `?seed=<string>` forces the first cave's seed; `?debug&depth=N` its depth (one-shot, never saved; seed + depth reproduce a cave on any device, since depth otherwise comes from saved progress); `?debug` (any build) one DOM overlay: timings, counters, game state, A/B + debug toggle buttons (no hotkeys), Copy text starts with `commit <sha> <branch> (<env>)` so a pasted reading names its build, zero cost without it; `?leakcheck` (dev) leak metrics, combinable with `?debug`. See docs/performance.md.
 
 ## Tests
 

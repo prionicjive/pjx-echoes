@@ -10,16 +10,10 @@ import { Emitter, type Unsubscribe } from './Emitter.ts';
  */
 const RESIZE_DEBOUNCE_MS = 150;
 
-/** A recreated lightmap texture and the `?debug` Lightmap scale it was built at (1 in normal play). */
-export interface LightmapChange {
-    texture: PIXI.RenderTexture;
-    scale: number;
-}
-
 /**
  * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the Hardcore Mode
  * light-polygon mask Graphics, the window resize (lightmap rebuild debounced on shrink) and the `?debug` overlay's Layer / Lights /
- * Lightmap-scale / Map Reveal toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
+ * Map Reveal toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
  * step) only add them to and remove them from the stage.
  */
 export class StageLayers {
@@ -50,7 +44,7 @@ export class StageLayers {
     private readonly viewportSize: { width: number; height: number };
 
     private readonly resized = new Emitter();
-    private readonly lightmapChanged = new Emitter<LightmapChange>();
+    private readonly lightmapChanged = new Emitter<PIXI.RenderTexture>();
     private resizeTimer: ReturnType<typeof setTimeout> | null = null;
     /** Viewport size the current lightmap was built for (a resize rebuild at that same size is skipped). */
     private lightmapBuiltFor: { width: number; height: number };
@@ -86,7 +80,7 @@ export class StageLayers {
         window.addEventListener('resize', () => this.onWindowResize());
     }
 
-    /** The current lightmap texture (replaced on every resize and `?debug` Lightmap-scale change). */
+    /** The current lightmap texture (replaced on resize). */
     get lightmapTexture(): PIXI.RenderTexture {
         return this._lightmapTexture;
     }
@@ -112,8 +106,8 @@ export class StageLayers {
         return this.resized.on(cb);
     }
 
-    /** Whenever the lightmap texture is recreated (resize or `?debug` Lightmap scale). */
-    onLightmapChanged(cb: (change: LightmapChange) => void): Unsubscribe {
+    /** Whenever the lightmap texture is recreated (on resize), with the new texture. */
+    onLightmapChanged(cb: (texture: PIXI.RenderTexture) => void): Unsubscribe {
         return this.lightmapChanged.on(cb);
     }
 
@@ -138,9 +132,6 @@ export class StageLayers {
                 break;
             case 'layers':
                 this.applyOverlayLayers();
-                break;
-            case 'lightmap':
-                this.recreateLightmap(this.viewportSize.width, this.viewportSize.height);
                 break;
             case 'mapReveal':
                 this.syncMapRevealVisibility();
@@ -219,14 +210,13 @@ export class StageLayers {
     }
 
     /**
-     * Recreates the lightmap texture. Its size is viewport * the `?debug` Lightmap scale (1 in normal play);
-     * the sprite stays viewport-sized, so a smaller texture is simply upscaled. The pipeline draws the
-     * lights at zoom * scale to match (see LightRenderPipeline.setLightmapScale, wired to `lightmapChanged`).
+     * Recreates the lightmap texture at the viewport size (1:1 with the screen; the pipeline picks the new texture
+     * up through `lightmapChanged`). A smaller texture was tried (the `?debug` Lightmap scale, T13): no gain and
+     * visibly softer, so the button and the scale were removed.
      */
     private recreateLightmap(width: number, height: number): void {
-        const scale = this.overlay?.lightmapScale ?? 1;
-        const texWidth = Math.max(1, Math.round(width * scale));
-        const texHeight = Math.max(1, Math.round(height * scale));
+        const texWidth = Math.max(1, Math.round(width));
+        const texHeight = Math.max(1, Math.round(height));
 
         // Recreate the lightmap texture to avoid artifacts
         this._lightmapTexture.destroy(true);
@@ -242,7 +232,7 @@ export class StageLayers {
         this.transparentBgRect.width = texWidth;
         this.transparentBgRect.height = texHeight;
 
-        this.lightmapChanged.emit({ texture: this._lightmapTexture, scale });
+        this.lightmapChanged.emit(this._lightmapTexture);
     }
 
     private tearDownContainersInOrder(): void {

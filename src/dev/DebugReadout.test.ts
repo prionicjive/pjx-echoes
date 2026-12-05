@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { debugStateLines, groupThousands, togglesLine, type DebugStateSample, type OverlayToggleState } from './DebugReadout';
+import { copyHeaderLines, debugStateLines, groupThousands, togglesLine, type DebugStateSample, type OverlayToggleState } from './DebugReadout';
 
 const STATE: DebugStateSample = {
     seed: 'abc123def456ghi789',
@@ -15,7 +15,7 @@ const STATE: DebugStateSample = {
 };
 
 const TOGGLES: OverlayToggleState = {
-    bloomOn: true, crtOn: true, bloomHalf: true, lightsOn: true, lightmapScale: 1, hiddenLayer: 'all',
+    bloomOn: true, crtOn: true, bloomHalf: true, lightsOn: true, hiddenLayer: 'all',
     wallRim: false, collisions: false, wireframe: false, mapReveal: true, hardcore: false,
 };
 
@@ -48,17 +48,32 @@ describe('debugStateLines', () => {
 describe('togglesLine', () => {
     it('is the unmodified game by default', () => {
         expect(togglesLine(TOGGLES)).toBe(
-            'toggles bloom on half  crt on  lights on  lightmap 1.00x  layer all | rim off  collisions off  wireframe off  reveal on  hardcore off',
+            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  hardcore off',
         );
     });
 
     it('records every changed switch', () => {
         const line = togglesLine({
-            bloomOn: false, crtOn: false, bloomHalf: false, lightsOn: false, lightmapScale: 0.5, hiddenLayer: 'walls',
+            bloomOn: false, crtOn: false, bloomHalf: false, lightsOn: false, hiddenLayer: 'walls',
             wallRim: true, collisions: true, wireframe: true, mapReveal: false, hardcore: true,
         });
         expect(line).toBe(
-            'toggles bloom off full  crt off  lights off  lightmap 0.50x  layer -walls | rim on  collisions on  wireframe on  reveal off  hardcore on',
+            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  hardcore on',
         );
+    });
+});
+
+describe('copyHeaderLines', () => {
+    const device = { width: 810, height: 954, dpr: 2, userAgent: 'Mozilla/5.0 (iPad)' };
+
+    it('starts with the build, then the device', () => {
+        expect(copyHeaderLines({ buildId: 'f134464 fix/some-branch (preview)', ...device })).toEqual([
+            'commit f134464 fix/some-branch (preview)',
+            'debug 810x954 dpr 2 | Mozilla/5.0 (iPad)',
+        ]);
+    });
+
+    it('says unknown rather than printing an empty build', () => {
+        expect(copyHeaderLines({ buildId: '  ', ...device })[0]).toBe('commit unknown');
     });
 });

@@ -31,7 +31,6 @@ export interface OverlayToggleState {
     crtOn: boolean;
     bloomHalf: boolean;
     lightsOn: boolean;
-    lightmapScale: number;
     hiddenLayer: string;
     wallRim: boolean;
     collisions: boolean;
@@ -67,7 +66,28 @@ export function debugStateLines(s: DebugStateSample): string[] {
 /** One line with every switch (Copy only: on screen the buttons show it). */
 export function togglesLine(t: OverlayToggleState): string {
     return `toggles bloom ${onOff(t.bloomOn)} ${t.bloomHalf ? 'half' : 'full'}  crt ${onOff(t.crtOn)}  lights ${onOff(t.lightsOn)}` +
-        `  lightmap ${t.lightmapScale.toFixed(2)}x  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
+        `  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
         ` | rim ${onOff(t.wallRim)}  collisions ${onOff(t.collisions)}  wireframe ${onOff(t.wireframe)}` +
         `  reveal ${onOff(t.mapReveal)}  hardcore ${onOff(t.hardcore)}`;
+}
+
+/** What the Copy header records about the bundle and the device. */
+export interface CopyHeaderInfo {
+    /** `__BUILD_ID__`: commit, branch and environment (vite.config.ts). */
+    buildId: string;
+    width: number;
+    height: number;
+    dpr: number;
+    userAgent: string;
+}
+
+/**
+ * The first two lines of the Copy text: the build the reading came from (so a pasted reading always says which
+ * deploy it was taken on), then the device (viewport, DPR, user agent).
+ */
+export function copyHeaderLines(h: CopyHeaderInfo): string[] {
+    return [
+        `commit ${h.buildId.trim() || 'unknown'}`,
+        `debug ${h.width}x${h.height} dpr ${h.dpr} | ${h.userAgent}`,
+    ];
 }

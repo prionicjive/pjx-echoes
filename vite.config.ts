@@ -1,9 +1,32 @@
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const DESCRIPTION = 'Guide a glowing orb through procedurally generated mazes using only light and LIDAR.';
 
+/**
+ * The commit, branch and environment this bundle was built from, as `__BUILD_ID__` (the first line of the
+ * `?debug` Copy text), e.g. `f134464 fix/some-branch (preview)`. Uses Vercel's build variables on a deploy,
+ * else local git (marked `local`).
+ */
+function buildId(): string {
+  const git = (args: string): string => {
+    try {
+      return execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch {
+      return '';
+    }
+  };
+  const env = process.env;
+  const sha = (env.VERCEL_GIT_COMMIT_SHA || git('rev-parse HEAD')).slice(0, 7) || 'unknown';
+  const branch = env.VERCEL_GIT_COMMIT_REF || git('rev-parse --abbrev-ref HEAD');
+  return [sha, branch, `(${env.VERCEL_ENV || 'local'})`].filter(Boolean).join(' ');
+}
+
 export default defineConfig({
+  define: {
+    __BUILD_ID__: JSON.stringify(buildId()),
+  },
   plugins: [
     VitePWA({
       strategies: 'injectManifest', // custom src/sw.ts: Range-request-aware music caching

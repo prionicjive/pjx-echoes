@@ -211,13 +211,20 @@ export class DebugOverlay {
         this.frameValid = false;
     }
 
+    /**
+     * A skipped frame (level swap) records no render or draw-call sample: its `now - lastLap` also spans the physics
+     * step and the whole detach + level build (100-260 ms on the iPad), which would sit in the fresh window's `render*`
+     * max for the next 120 frames. Its draw count is dropped too (it belongs to the frame the swap cut short).
+     */
     private afterRender(): void {
         const now = performance.now();
         const render = now - this.lastLap;
-        this.stats[PerfStage.Render].push(render);
+        if (this.frameValid) {
+            this.stats[PerfStage.Render].push(render);
+            this.stats[PerfStage.DrawCalls].push(this.drawCalls);
+        }
         this.prevFrameCpu = this.frameCpu + render;
         this.prevFrameValid = this.frameValid;
-        this.stats[PerfStage.DrawCalls].push(this.drawCalls);
         this.drawCalls = 0;
     }
 

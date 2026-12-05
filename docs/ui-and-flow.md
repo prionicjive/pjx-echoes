@@ -5,7 +5,7 @@ Linked from `CLAUDE.md`.
 
 Session state lives in `core/GameFlow` (pure, tested); `World` owns one instance as `flow`.
 Phases: `boot` → `playing` ⇄ `menu`; exit: `playing → exitPending → covering → covered → revealing → playing`.
-Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.isPhysicsHeld()` (`boot` and `menu` only), `flow.acceptsGameplayEvents()` (`playing` only).
+Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.isPhysicsHeld()` (`boot` and `menu` only), `flow.acceptsGameplayEvents()` (`playing` only), `flow.acceptsPickups()` (`playing` and `revealing`).
 
 ## Intro screen & boot flow
 
@@ -135,7 +135,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - Exit sequence (all phase changes go through `GameFlow`; a call from the wrong phase returns `false` and does nothing):
   1. `requestExit()` from the exit contact (inside `world.step()`): `playing → exitPending`.
      It returns `true` once per exit, so the level is recorded and the SFX played only then.
-     Further exit contacts and Sentry pickups are ignored (`acceptsGameplayEvents()` is false).
+     Further exit contacts and Sentry pickups in the old cave are ignored (`acceptsPickups()` is false until `revealing`).
   2. After `world.step()`, `TransitionDirector.afterPhysicsStep()` calls `beginExitTransition()`: `exitPending → covering`; music ducks and the overlay fades in with `FlowLabels.transitionCard`.
   3. The overlay is opaque: `coverComplete()`: `covering → covered`.
   4. Still inside `update()`, `takeSwap()`: `covered → revealing`.

@@ -3,7 +3,7 @@
  *
  * One `phase` replaces the old hand-synced flags (`transitioning`, `coverReady`, `pendingReset`,
  * `physicsHeld`), plus the practice-room index, the Sentry progress of the current cave and the
- * one-shot `?seed=` override. Every transition is a method that returns `false` (and changes
+ * one-shot `?seed=` / `?debug&depth=` overrides. Every transition is a method that returns `false` (and changes
  * nothing) when called from the wrong phase, so overlapping requests (a second exit contact,
  * opening the menu mid-transition, ...) are refused in one place.
  *
@@ -51,6 +51,11 @@ export interface GameFlowOptions {
     practiceRoomCount: number;
     /** Optional `?seed=` override, consumed by the first procedural level only. */
     seedOverride?: string | null;
+    /**
+     * Optional `?debug&depth=` override (`DebugSetup.depthOverride`), consumed by the first procedural level only.
+     * Never saved; anything but a positive integer is ignored.
+     */
+    depthOverride?: number | null;
 }
 
 export class GameFlow {
@@ -58,6 +63,7 @@ export class GameFlow {
     private _practiceIndex: number | null = null;
     private readonly practiceRoomCount: number;
     private seedOverride: string | null;
+    private depthOverride: number | null;
 
     private sentriesCollected = 0;
     private sentryTarget = 0;
@@ -70,6 +76,8 @@ export class GameFlow {
         }
         this.practiceRoomCount = options.practiceRoomCount;
         this.seedOverride = options.seedOverride || null;
+        const depth = options.depthOverride;
+        this.depthOverride = typeof depth === 'number' && Number.isInteger(depth) && depth >= 1 ? depth : null;
     }
 
     // ------------------------------------------------------------------
@@ -90,9 +98,19 @@ export class GameFlow {
         return this._phase === 'boot' || this._phase === 'menu';
     }
 
-    /** Exits, Sentry pickups and the Anti shake only count during normal play. */
+    /** The Anti shake only plays during normal play (exits have their own `requestExit()` phase check). */
     acceptsGameplayEvents(): boolean {
         return this._phase === 'playing';
+    }
+
+    /**
+     * Sentry pickups count during normal play and while the new cave fades in (`revealing`): physics already steps
+     * there, so a Sentry that bounces into the idle player behind the card is consumed and must be counted, or the
+     * cave's target (clamped to the Sentries that spawned) could become unreachable. The old cave behind the cover
+     * (`exitPending`, `covering`, `covered`) and the intro (`boot`, `menu`) never count.
+     */
+    acceptsPickups(): boolean {
+        return this._phase === 'playing' || this._phase === 'revealing';
     }
 
     /** Index (0-based) of the practice room being played, or null in normal procedural play. */
@@ -122,6 +140,16 @@ export class GameFlow {
         const seed = this.seedOverride;
         this.seedOverride = null;
         return seed;
+    }
+
+    /**
+     * Returns the `?debug&depth=` override once (first procedural level, taken with the seed override), then null.
+     * With `?seed=` it makes a cave reproducible on any device, whatever that device's saved progress is.
+     */
+    takeDepthOverride(): number | null {
+        const depth = this.depthOverride;
+        this.depthOverride = null;
+        return depth;
     }
 
     /** Subscribe to input lock/unlock. Fires only when the locked state actually changes. */
@@ -220,10 +248,11 @@ export class GameFlow {
 
     /**
      * A first-time Sentry pickup. 'completed' is returned exactly once per cave (trigger the map reveal);
-     * pickups outside normal play, with no target, or past the target are 'ignored'.
+     * pickups outside `acceptsPickups()` (normal play or the new cave fading in), with no target, or past the target
+     * are 'ignored'.
      */
     recordSentryPickup(): SentryPickupResult {
-        if (!this.acceptsGameplayEvents()) return 'ignored';
+        if (!this.acceptsPickups()) return 'ignored';
         if (this.sentryTarget <= 0 || this.sentriesCollected >= this.sentryTarget) return 'ignored';
         this.sentriesCollected++;
         return this.sentriesCollected >= this.sentryTarget ? 'completed' : 'counted';

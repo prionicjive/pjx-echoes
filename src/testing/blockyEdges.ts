@@ -1,5 +1,5 @@
 // Blocky (tile-aligned, run-merged) wall edges. The game now builds rounded contours (CaveContourUtils);
-// this older geometry survives only as a reference for tests and test helpers (docs/performance.md).
+// this older geometry survives only as a reference for tests and test helpers (docs/perf-history.md).
 import type { Segment } from '../utils/types';
 import { isSolid, type TileMap } from '../utils/TileKind';
 

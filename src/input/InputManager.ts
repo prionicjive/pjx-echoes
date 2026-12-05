@@ -2,7 +2,7 @@ import { Config } from "../config/Config";
 import { Point } from "../utils/types";
 import { GestureRecognizer } from "./GestureRecognizer";
 import { PlayerActions, resolvePlayerActions } from "./ActionMapping";
-import { keyDown, keyUp } from "./KeyEdges";
+import { pressKey, releaseKey } from "./KeyEdges";
 
 export interface PointerState {
     screen: Point,
@@ -63,6 +63,8 @@ export class InputManager {
     private keysState: KeysState = {
         keys: new Map<string, KeyState>()
     }
+    /** Which key each physical key (`e.code`) is holding down, so its keyup releases that key (see `releaseKey`). */
+    private readonly keyByCode = new Map<string, string>();
 
     private lastTapTime = 0;
     private doubleTapped = false;
@@ -267,11 +269,12 @@ export class InputManager {
     }
 
     private onKeyDown(e: KeyboardEvent) {
-        this.keysState.keys.set(e.key, keyDown(this.keysState.keys.get(e.key)));
+        pressKey(this.keysState.keys, this.keyByCode, e.key, e.code);
     }
 
+    // By physical key: the keyup's `e.key` can differ from the keydown's (Shift or Caps Lock changed in between)
     private onKeyUp(e: KeyboardEvent) {
-        this.keysState.keys.set(e.key, keyUp(this.keysState.keys.get(e.key)));
+        releaseKey(this.keysState.keys, this.keyByCode, e.key, e.code);
     }
 
     /** Call at the start of each frame (before reading input). Diffs button state against the previous poll. */
@@ -390,6 +393,7 @@ export class InputManager {
      */
     private releaseAll() {
         this.keysState.keys.clear();
+        this.keyByCode.clear();
         this.clearState();
     }
 

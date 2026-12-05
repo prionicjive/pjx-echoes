@@ -31,6 +31,8 @@ export class LidarPulse {
         this.originY = origin.y;
         this.arcGraphics = new PIXI.Graphics();
         this.arcGraphics.blendMode = 'add';
+        // The arc is drawn around its origin, which never moves
+        this.arcGraphics.position.set(origin.x * Config.PixelsPerMeter, origin.y * Config.PixelsPerMeter);
 
         const scan = scanLidar(origin.x, origin.y, surface);
         this.hitT = scan.hitT;
@@ -52,13 +54,22 @@ export class LidarPulse {
 
     // ─── Arc rendering ──────────────────────────────────────────────────
 
-    renderArc(container: PIXI.Container): void {
+    /**
+     * The arc's Graphics. `LidarManager` attaches it once, when the pulse starts, and `destroy()` takes it off again:
+     * an add / remove on the stage makes PIXI rebuild its whole instruction set, so nothing is re-added per frame.
+     */
+    get arc(): PIXI.Graphics {
+        return this.arcGraphics;
+    }
+
+    /** Redraws the wavefront arc in place (empty once the wave is dead). */
+    renderArc(): void {
+        const gfx = this.arcGraphics;
+        gfx.clear();
         if (this.wave.isDead()) return;
 
         const ppm = Config.PixelsPerMeter;
         const radiusPx = this.wave.radius * ppm;
-        const gfx = this.arcGraphics;
-        gfx.clear();
 
         const color = sampleLidarGradient(this.wave.radius / LidarConfig.maxRadius);
 
@@ -87,10 +98,6 @@ export class LidarPulse {
                 gfx.stroke({ width: LidarConfig.arcThickness, color, alpha });
             }
         }
-
-        gfx.x = this.originX * ppm;
-        gfx.y = this.originY * ppm;
-        container.addChild(gfx);
     }
 
     // ─── Lifecycle ──────────────────────────────────────────────────────
@@ -99,6 +106,7 @@ export class LidarPulse {
         return this.wave.isDead();
     }
 
+    /** Frees the arc (destroying a PIXI container also removes it from its parent). */
     destroy(): void {
         this.arcGraphics.destroy();
     }

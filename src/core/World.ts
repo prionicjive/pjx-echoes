@@ -89,13 +89,12 @@ export class World {
     private caveSummary: DepthSummary | null = null;
 
     // Session / flow state (intro hold, play, exit transitions, menu, practice progression, Sentry count,
-    // one-shot `?seed=` override): pure and unit-tested. The physics step only runs while the intro is
-    // closed, so sentries can't drift into the idle player behind the menu. Practice rooms never touch
-    // saved progress (levelsCompleted / lastSeed).
-    private readonly flow = new GameFlow({
-        practiceRoomCount: Config.Practice.rooms.length,
-        seedOverride: new URLSearchParams(window.location.search).get('seed'),
-    });
+    // one-shot `?seed=` / `?debug&depth=` overrides): pure and unit-tested. The physics step only runs while the
+    // intro is closed, so sentries can't drift into the idle player behind the menu. Practice rooms never touch
+    // saved progress (levelsCompleted / lastSeed). Built in the constructor, after the `?debug` parse.
+    private readonly flow: GameFlow;
+    // Depth the current procedural cave was built at (the `?debug&depth=` override or saved progress + 1); null in practice
+    private caveDepth: number | null = null;
     // Level-exit transition: overlay + music sequencing on top of the flow
     private readonly transitions: TransitionDirector;
     private readonly lidarFired = new Emitter();
@@ -139,6 +138,11 @@ export class World {
         // `?debug`: the read-only flags every subsystem reads; only the DebugOverlay gets the writer (null without `?debug`)
         const debugSetup = createDebugFlags(window.location.search);
         this.debug = debugSetup.flags;
+        this.flow = new GameFlow({
+            practiceRoomCount: Config.Practice.rooms.length,
+            seedOverride: new URLSearchParams(window.location.search).get('seed'),
+            depthOverride: debugSetup.depthOverride,
+        });
 
         // Created before the filters and the first level so their toggles and build marks are seen.
         // The sample callback only runs from the overlay's 4 Hz interval, after construction.
@@ -146,7 +150,7 @@ export class World {
             sample: () => sampleWorldDebug({
                 overlay: this.debugOverlay!, stage: this.stage, lightPipeline: this.lightRenderPipeline, lidar: this.lidarManager,
                 camera: this.cameraManager, particles: this.levelServices.particles,
-                practice: this.flow.practiceProgress(), depth: this.currentDepth(), seed: this.level?.getSeed() ?? '',
+                practice: this.flow.practiceProgress(), depth: this.getDepth(), seed: this.level?.getSeed() ?? '',
                 player: this.player,
                 caveLine: caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
                 skinName: SkinManager.instance.getActiveSkin().name,
@@ -334,13 +338,15 @@ export class World {
         };
         const practiceRoom = this.currentPracticeRoom();
         this.caveSummary = null;
+        this.caveDepth = null;
         if (practiceRoom) {
             // Hand-crafted room: same Level pipeline, but never recorded as the last seed
             const blueprint = buildPracticeBlueprint(this.flow.practiceIndex!, LevelFactory.markPhase);
             this.level = LevelFactory.create(blueprint, deps);
         } else {
-            // Create a procedurally generated level, scaled to the current depth
-            const resolved = resolveProcGenForDepth(this.currentDepth());
+            // Create a procedurally generated level, scaled to the current depth (or the one-shot `?debug&depth=`)
+            this.caveDepth = this.flow.takeDepthOverride() ?? this.currentDepth();
+            const resolved = resolveProcGenForDepth(this.caveDepth);
             this.caveSummary = resolved.summary;
             this.depthSentryTarget = resolved.sentryTarget;
             const blueprint = buildProcGenBlueprint(resolved.options, this.flow.takeSeedOverride() ?? undefined, LevelFactory.markPhase);
@@ -436,6 +442,14 @@ export class World {
     }
 
     /**
+     * Depth shown for the current cave (HUD, intro labels, `?debug`): the depth the procedural cave was built at, so a
+     * `?debug&depth=` cave reads right; in practice, the depth the next procedural cave will have.
+     */
+    getDepth(): number {
+        return this.caveDepth ?? this.currentDepth();
+    }
+
+    /**
      * Level reset: detaches everything bound to the current level (reverse lifecycle order) and builds the
      * level the flow points at. The dev leak check samples in between, when nothing level-owned exists.
      */
@@ -489,18 +503,17 @@ export class World {
         perf?.lap(PerfStage.Camera);
 
         // Update and render the lights (the `?debug` Lights toggle can switch them off entirely to measure their cost)
+        const viewport = this.stage.viewport();
+        const cameraOffset = this.cameraManager.getCameraOffset();
+        const scale = this.cameraManager.getScale();
         if (!perf || perf.lightsOn) {
-            const viewport = this.stage.viewport();
-            this.lightRenderPipeline.updateAndRenderLights(
-                this.cameraManager.getCameraOffset(),
-                viewport.width,
-                viewport.height,
-                this.cameraManager.getScale()
-            );
+            this.lightRenderPipeline.updateAndRenderLights(cameraOffset, viewport.width, viewport.height, scale);
         } else if (this.modeSettings.hardcore) {
             // `?debug` Lights off: Hardcore's entity filter must not read the last lit frame (it would stay put on screen)
             this.lightRenderPipeline.clearLightmap();
         }
+        // Hardcore Mode: the entity filter only covers the player light's box (no-op when Hardcore is off)
+        this.maskingSystem.clipToLight(this.player?.light, cameraOffset, viewport.width, viewport.height, scale);
         perf?.lap(PerfStage.Lights);
         if (perf && perf.lightsOn) {
             // Already measured inside the pipeline: shown as sub-lines under "lights", not timed again

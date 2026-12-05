@@ -586,6 +586,17 @@
     animation: echoes-nav-pulse 1.6s ease-in-out infinite;
 }
 
+/*
+ * Focus returned to the Modes button by a pointer close of the drawer: no ring, even when Chrome carries
+ * :focus-visible over from earlier keyboard use. A keyboard move adds --nav and rings it again. The filter keeps
+ * the drawer's --dim fade (and beats the reduced-motion drop-shadow below).
+ */
+.echoes-intro:not(.echoes-intro--nav) button[data-pointer-focus]:focus-visible {
+    outline: none;
+    animation: none;
+    filter: opacity(var(--dim, 1));
+}
+
 @keyframes echoes-nav-pulse {
     0%, 100% { filter: drop-shadow(0 0 0.3rem var(--ring)); }
     50% { filter: drop-shadow(0 0 0.9rem var(--ring)); }

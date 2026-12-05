@@ -323,7 +323,9 @@ export class IntroOverlay {
 
     /**
      * Closes only the drawer (the intro stays open). Via keyboard / gamepad (Esc / B / Start, or Enter on Close) the
-     * cursor returns to the Modes button with its ring; via pointer (backdrop, Close) it is hidden, back on Play.
+     * cursor returns to the Modes button with its ring. Via pointer (backdrop, Close) the cursor is hidden, back on
+     * Play, but DOM focus still returns to the Modes button (no ring: a focus after a pointer press is not
+     * `:focus-visible`, and `onFocusIn` ignores it), so Tab and assistive tech continue from the opener.
      */
     private closeDrawer(viaNav: boolean) {
         const drawer = this.drawer;
@@ -339,7 +341,16 @@ export class IntroOverlay {
             this.cursor = 0;
             this.navVisible = false;
             this.root.classList.remove('echoes-intro--nav');
-            (document.activeElement as HTMLElement | null)?.blur?.();
+            const modesBtn = this.modesBtn;
+            if (modesBtn) {
+                // Chrome carries :focus-visible over from earlier keyboard use; intro.css hides the ring for this
+                // pointer-return focus until the button loses focus (a keyboard move still rings it via --nav)
+                modesBtn.setAttribute('data-pointer-focus', '');
+                modesBtn.addEventListener('blur', () => modesBtn.removeAttribute('data-pointer-focus'), { once: true });
+                modesBtn.focus({ preventScroll: true });
+            } else {
+                (document.activeElement as HTMLElement | null)?.blur?.();
+            }
         }
     }
 
@@ -374,9 +385,21 @@ export class IntroOverlay {
         const drawerOpen = this.drawer?.isOpen ?? false;
         const action = decideIntroAction(intent, { resume: this.resume, started: this.started, drawerOpen });
         if (action === 'move' && isNavDir(intent)) this.moveCursor(intent);
-        else if (action === 'activate') this.activateTarget().click();
+        else if (action === 'activate') this.activate();
         else if (action === 'play') this.play();
         else if (action === 'closeDrawer') this.closeDrawer(true);
+    }
+
+    /**
+     * Confirm. After a pointer open of the drawer nothing in it is focused or highlighted (the panel has focus), so the
+     * first confirm only reveals the cursor on the first switch, like a first move: it never flips a mode unseen.
+     */
+    private activate() {
+        if (this.drawer?.isOpen && !this.navVisible && !this.navItems.includes(document.activeElement as HTMLElement)) {
+            this.setCursor(this.cursor);
+            return;
+        }
+        this.activateTarget().click();
     }
 
     /**

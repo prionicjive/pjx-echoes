@@ -77,7 +77,7 @@ export class World {
     private debugOverlay: DebugOverlay | null = null;
     private readonly debug: DebugFlags;
 
-    /** Persisted modes (Hardcore Mode): the Settings / Modifiers drawer binds here; `?debug` key 4 toggles it too. */
+    /** Persisted modes (Hardcore Mode): the intro's Modes drawer (`ModesDrawer`) binds here; `?debug` key 4 toggles it too. */
     readonly modeSettings = new ModeSettings(
         new SafeStorage(MODE_SETTINGS_KEY, DEFAULT_MODE_SETTINGS, sanitizeModeSettings),
     );

@@ -41,8 +41,8 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - To add a modifier, add a `ModeSettingsData` boolean and one row. The drawer needs no code change.
   - **Focus trap:** while the drawer is open, `IntroOverlay`'s cursor scope (`navItems`) is only the drawer's switches and Close, and the rest of the intro is `inert`.
     - `decideIntroAction` with `drawerOpen` maps Esc / B / Start to `closeDrawer`, never `play`, so the intro stays open and nothing resumes. Focus returns to the Modes button with its ring.
-    - A keyboard or gamepad open puts the ring on the first switch. A pointer open focuses the panel itself, with no ring.
-    - A pointer press inside the drawer parks the hidden cursor on the drawer's first control (never outside the scope). A pointer close (backdrop, ✕) hides the cursor as any pointer press does.
+    - A keyboard or gamepad open puts the ring on the first switch. A pointer open focuses the panel itself, with no ring, and the first Enter / Space / A there only reveals the ring (it never flips a mode unseen).
+    - A pointer press inside the drawer parks the hidden cursor on the drawer's first control (never outside the scope). A pointer close (backdrop, ✕) hides the cursor as any pointer press does, but focus still returns to the Modes button (no ring), so Tab and assistive tech continue from the opener.
   - `dismiss()` tears it down (`ModesDrawer.destroy()` cancels its animation and media listener; the `onChange` subscription is dropped). Every intro builds a fresh drawer. Play / Resume can't fire while the drawer is open.
 - `intro.css` is a real stylesheet (hover/focus/media queries), unlike `TransitionOverlay`'s inline styles.
   Per-skin colors are passed as CSS custom properties.

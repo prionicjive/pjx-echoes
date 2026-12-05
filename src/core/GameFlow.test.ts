@@ -76,6 +76,7 @@ describe('GameFlow: phase properties', () => {
             expect(flow.isInputLocked()).toBe(expected[phase].locked);
             expect(flow.isPhysicsHeld()).toBe(expected[phase].held);
             expect(flow.acceptsGameplayEvents()).toBe(phase === 'playing');
+            expect(flow.acceptsPickups()).toBe(phase === 'playing' || phase === 'revealing');
         });
     }
 });
@@ -293,8 +294,26 @@ describe('GameFlow: Sentry progress', () => {
         expect(flow.sentryProgress()).toEqual({ collected: 0, target: 0 });
     });
 
-    it('ignores pickups outside normal play', () => {
-        for (const phase of ['boot', 'menu', 'exitPending', 'covering', 'covered', 'revealing'] as FlowPhase[]) {
+    it('counts a pickup while the new cave fades in (revealing): physics steps there, so the Sentry is gone', () => {
+        const { flow } = flowIn('covered');
+        flow.takeSwap();
+        expect(flow.phase).toBe('revealing');
+        flow.beginCave(2); // the lifecycle session step, run by the swap
+        expect(flow.recordSentryPickup()).toBe('counted');
+        expect(flow.recordSentryPickup()).toBe('completed');
+        expect(flow.revealComplete()).toBe(true);
+        expect(flow.sentryProgress()).toEqual({ collected: 2, target: 2 });
+    });
+
+    it('ignores a pickup in the old cave behind the cover (covering)', () => {
+        const { flow } = flowIn('covering');
+        flow.beginCave(2);
+        expect(flow.recordSentryPickup()).toBe('ignored');
+        expect(flow.sentryProgress().collected).toBe(0);
+    });
+
+    it('ignores pickups behind the intro and in the old cave during an exit', () => {
+        for (const phase of ['boot', 'menu', 'exitPending', 'covering', 'covered'] as FlowPhase[]) {
             const { flow } = flowIn(phase);
             flow.beginCave(2);
             expect(flow.recordSentryPickup()).toBe('ignored');
@@ -334,5 +353,28 @@ describe('GameFlow: seed override', () => {
     it('treats an empty string as no override', () => {
         expect(new GameFlow({ practiceRoomCount: 3, seedOverride: '' }).takeSeedOverride()).toBeNull();
         expect(new GameFlow({ practiceRoomCount: 3 }).takeSeedOverride()).toBeNull();
+    });
+});
+
+describe('GameFlow: depth override (?debug&depth=)', () => {
+    it('is consumed exactly once, by the first procedural level', () => {
+        const flow = new GameFlow({ practiceRoomCount: ROOMS, seedOverride: 'abc', depthOverride: 6 });
+        expect(flow.takeDepthOverride()).toBe(6);
+        expect(flow.takeDepthOverride()).toBeNull();
+        // The seed override is independent and still pending
+        expect(flow.takeSeedOverride()).toBe('abc');
+    });
+
+    it('ignores a missing or invalid depth', () => {
+        for (const depthOverride of [undefined, null, 0, -3, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+            expect(new GameFlow({ practiceRoomCount: ROOMS, depthOverride }).takeDepthOverride(), String(depthOverride)).toBeNull();
+        }
+    });
+
+    it('does not depend on the phase (taken whenever the next procedural cave is built)', () => {
+        const flow = new GameFlow({ practiceRoomCount: ROOMS, depthOverride: 4 });
+        expect(flow.startPractice()).toBe(true);
+        expect(flow.startPlay()).toBe(true);
+        expect(flow.takeDepthOverride()).toBe(4);
     });
 });

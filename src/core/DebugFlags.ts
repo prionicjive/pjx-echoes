@@ -5,7 +5,8 @@ import { DebugConfig } from '../config/DebugConfig.ts';
  * `DebugConfig` defaults, so a read is a plain property access and nothing can change it.
  *
  * Pure module (no `window` / `document`): `World` passes `location.search` in, so plain-Node tests can use it.
- * This is the only `?debug` parser: `World` builds the `?debug` overlay (dev/DebugOverlay) only when it returns a writer.
+ * This is the only `?debug` parser (the `?debug`-only `depth=` override included): `World` builds the `?debug` overlay
+ * (dev/DebugOverlay) only when it returns a writer.
  */
 export interface DebugFlags {
     /** True when the page was opened with `?debug`. */
@@ -32,7 +33,16 @@ export interface DebugSetup {
     flags: DebugFlags;
     /** Null without `?debug`: nothing can change the flags. */
     toggles: DebugToggles | null;
+    /**
+     * `?debug&depth=N`: build the first procedural cave at depth N instead of the saved progress (with `?seed=`,
+     * a cave reproduces on any device). Null without `?debug` or for anything but an integer 1..999.
+     * Never saved: `GameFlow` hands it to the first procedural cave only.
+     */
+    depthOverride: number | null;
 }
+
+/** Highest `?depth=` accepted (depth scaling is capped long before this; it only rejects junk). */
+const MAX_DEPTH_OVERRIDE = 999;
 
 const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({ enabled: false, ...DebugConfig });
 
@@ -41,12 +51,20 @@ function isDebugRequested(search: string): boolean {
     return new URLSearchParams(search).has('debug');
 }
 
+/** `?depth=N` as a whole number in 1..MAX_DEPTH_OVERRIDE, else null (`0`, `-1`, `2.5`, `1e3`, `abc`, empty). */
+function parseDepthOverride(search: string): number | null {
+    const raw = new URLSearchParams(search).get('depth');
+    if (raw === null || !/^\d+$/.test(raw)) return null;
+    const depth = Number(raw);
+    return depth >= 1 && depth <= MAX_DEPTH_OVERRIDE ? depth : null;
+}
+
 /**
  * Flags for a page opened with `search`. Without `?debug` this is the shared frozen defaults and no writer;
  * with it, a fresh mutable state per call (only reachable through the returned read-only view and `toggles`).
  */
 export function createDebugFlags(search: string): DebugSetup {
-    if (!isDebugRequested(search)) return { flags: DEBUG_FLAGS_OFF, toggles: null };
+    if (!isDebugRequested(search)) return { flags: DEBUG_FLAGS_OFF, toggles: null, depthOverride: null };
 
     const state: { -readonly [K in keyof DebugFlags]: DebugFlags[K] } = { ...DEBUG_FLAGS_OFF, enabled: true };
     return {
@@ -57,5 +75,6 @@ export function createDebugFlags(search: string): DebugSetup {
                 return state[key];
             },
         },
+        depthOverride: parseDepthOverride(search),
     };
 }

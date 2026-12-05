@@ -12,13 +12,13 @@ npm run knip         # unused files/exports/deps, any finding fails; not class m
 npm run generate:og  # regenerate public/og-image.png (docs/build-and-deploy.md)
 ```
 
-URL params: `?seed=<string>` forces the first cave's seed; `?debug` (any build) one DOM overlay: timings, counters, game state, A/B + debug toggle buttons (no hotkeys), zero cost without it; `?leakcheck` (dev) leak metrics, combinable with `?debug`. See docs/performance.md.
+URL params: `?seed=<string>` forces the first cave's seed; `?debug&depth=N` its depth (one-shot, never saved; seed + depth reproduce a cave on any device, since depth otherwise comes from saved progress); `?debug` (any build) one DOM overlay: timings, counters, game state, A/B + debug toggle buttons (no hotkeys), zero cost without it; `?leakcheck` (dev) leak metrics, combinable with `?debug`. See docs/performance.md.
 
 ## Tests
 
 Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck stepping, DOM or audio): extract pure logic (see `level/AsciiRoom.ts`) instead of mocking PIXI. `src/testing/` holds test-only helpers; production never imports it. Golden pins are inline snapshots: if generation changes on purpose, review the diff, then `npx vitest run -u`. A failing Depth 1 guardrail means re-verify `OG_SEED` in `scripts/generate-og.mjs`. `noImplicitOverride` is on.
 
-**Guardrails are tests, not prose:** module purity + howler isolation (`architecture.test.ts`), filter resolution/DPR 1, bloom kernels, CRT noise, `.mp3` first, skin ΔE, mask symmetry, light budget, frozen debug defaults (`configInvariants.test.ts`), one factory per type (`entityFactories.test.ts`), contact-rule coverage (`core/ContactRouting.test.ts`), backticked doc symbols exist (`docRefs.test.ts`, external names in its `ALLOWLIST`), plus knip. When one fails, read the test.
+**Guardrails are tests, not prose:** module purity, howler isolation, no PIXI arc calls, one `shake()` call site, no GSAP on a `Light` outside `Light.ts` (`architecture.test.ts`), filter resolution/DPR 1, bloom kernels, CRT noise, `.mp3` first, skin ΔE, mask symmetry, light budget, frozen debug defaults (`configInvariants.test.ts`), one factory per type (`entityFactories.test.ts`), contact-rule coverage (`core/ContactRouting.test.ts`), backticked doc symbols exist (`docRefs.test.ts`, external names in its `ALLOWLIST`), plus knip. When one fails, read the test.
 
 ## Layout
 
@@ -29,9 +29,9 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 - **World** runs the loop and lifecycle; `StageLayers` (containers, lightmap, resize), `PostFx` (one `BloomCrtFilter`), `TransitionDirector`, `SentryReward`, `WorldDebugProbe` do the rest. Multi-subscriber events use the pure `Emitter<T>`.
 - **Level build:** pure `LevelBlueprint` (seeded map gen → `CaveContourUtils.buildCaveContours` → placement into a `LevelSkeleton`; ASCII practice rooms via `AsciiRoom`), then `LevelFactory.create` makes it live. Tiles are `TileKind`; golden-pinned in `blueprintGolden.test.ts`.
 - **Debug:** `DebugOverlay` (`dev/DebugOverlay`, plain DOM, buttons only) exists only under `?debug`; there are no debug hotkeys. Everything reads the read-only `DebugFlags` (`core/DebugFlags`, pure, the only `?debug` parser; frozen `DebugConfig` defaults without `?debug`); only `DebugOverlay` holds the writer. Readout text is pure `DebugReadout`. Never mutate `Config.Debug`.
-- **Session state** lives in pure `GameFlow` (phases, practice index, Sentry count), never in World.
+- **Session state** lives in pure `GameFlow` (phases, practice index, Sentry count, one-shot seed / depth overrides), never in World. Sentry pickups count in `playing` and `revealing` (`acceptsPickups()`: physics steps while the new cave fades in).
 - **Lifecycle:** `LEVEL_STEP_ORDER` in `core/LevelLifecycle`; per-level subsystems implement `LevelBound`.
-- **Entities:** one `EntityRegistry` per `Level`, built from `spawnListFromSkeleton()` via `ENTITY_FACTORIES`; contacts route through `CONTACT_RULES` / `routeContact()`; entities get a `LevelContext` and take managers from its `services`.
+- **Entities:** one `EntityRegistry` per `Level`, built from `spawnListFromSkeleton()` via `ENTITY_FACTORIES`; contacts route through `CONTACT_RULES` / `routeContact()`; entities get a `LevelContext`. The managers (`LightManager`, `ParticleEffectManager`, `AudioManager`) are still singletons: `BaseEntity`, `CollisionDispatcher` and `Level` call them through `.instance`. `LevelContext.services` carries the same three for new level code (nothing reads it yet); new code takes them from there and adds no `.instance` call under `entities/`.
 - **Input:** `InputManager` → `InputSnapshot` → `ActionMapping.resolvePlayerActions()` → `PlayerActions` → `Player.handleInput()`. Movement is a constant force per frame (not dt-scaled; refresh-rate independent). Esc / Start = `PlayerActions.pause`; while the intro is open the pad goes `MenuPad` → `MenuIntent` → `IntroOverlay`, with spatial focus from pure `MenuNav` (docs/ui-and-flow.md).
 - **Hardcore Mode:** persisted pure `ModeSettings` (`World.modeSettings`: `set`/`isOn`/`onChange`; the `?debug` Hardcore button toggles it). Players toggle it in the intro's Modes drawer (`ModesDrawer`): a new modifier is a `ModeSettingsData` boolean + one `Config.Intro.modes` row; while open, Esc / B / Start only close the drawer (`decideIntroAction` → `closeDrawer`). `MaskingSystem` puts `LightFalloffFilter` on `entityContainerGroup` (samples the lightmap, soft falloff; never PIXI's red-channel alpha mask); LIDAR / map reveal stay unmasked; off = no filter at all (docs/rendering-and-input.md).
 - **Lights:** visibility polygons via `SpatialGrid.raycast` / pure `LightPolygon` into a lightmap `RenderTexture`; keep `Light.cullExempt` on the player light and never keep `light.getPolygon()` across frames. **LIDAR:** pure `scanLidar()` contour walk → `LidarCoverage` → retained `GlowChunkPacker` chunks (docs/rendering-and-input.md).
@@ -42,7 +42,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 
 **Add a special surface:** a `TileKind` value and its `isSolid()` answer; check tiles only via `isSolid()`, never `=== 1`. Map gen rewrites tiles, so stamp the kind after it, as a new RNG draw at the end of `LevelBlueprint`'s order, then review the golden diffs. Contours, physics, lights and LIDAR follow `isSolid`.
 
-**Add a player ability:** binding in `ActionBindings` → field on `PlayerActions` set in `resolvePlayerActions()` (+ `ActionMapping.test.ts`) → act in `Player.handleInput()`. Side effects go through an injected callback (like `SpawnEnv.fireLidar`) or `services`, never a manager import. A new raw signal goes on `InputSnapshot` and is reset in `InputManager.clearState()`. Input locks apply automatically.
+**Add a player ability:** binding in `ActionBindings` → field on `PlayerActions` set in `resolvePlayerActions()` (+ `ActionMapping.test.ts`) → act in `Player.handleInput()`. Side effects go through an injected callback (like `SpawnEnv.fireLidar`) or `LevelContext.services`, not a new manager import in `Player` (only `SkinManager` is imported there, for the skin). A new raw signal goes on `InputSnapshot` and is reset in `InputManager.clearState()`. Input locks apply automatically.
 
 ## Gotchas
 
@@ -62,4 +62,4 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 
 ## Docs
 
-Read before changing that area: [architecture](docs/architecture.md) (World, level build, lifecycle, entities, input, contours, walls), [ui-and-flow](docs/ui-and-flow.md), [audio](docs/audio.md), [gameplay-systems](docs/gameplay-systems.md), [rendering-and-input](docs/rendering-and-input.md) (bloom/CRT, camera, gamepad, LIDAR), [performance](docs/performance.md), [build-and-deploy](docs/build-and-deploy.md).
+Read before changing that area: [architecture](docs/architecture.md) (World, level build, lifecycle, entities, input, contours, walls), [ui-and-flow](docs/ui-and-flow.md), [audio](docs/audio.md), [gameplay-systems](docs/gameplay-systems.md), [rendering-and-input](docs/rendering-and-input.md) (bloom/CRT, camera, gamepad, LIDAR), [performance](docs/performance.md) (rules, `?debug`, current state, open questions), [build-and-deploy](docs/build-and-deploy.md). Dated readings and benchmark tables live in [perf-history](docs/perf-history.md): not required reading.

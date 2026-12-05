@@ -36,7 +36,7 @@ Two halves.
 
 ## Session flow
 
-`core/GameFlow` (pure, tested) owns one `phase` (`boot` → `playing` ⇄ `menu`; exit: `playing → exitPending → covering → covered → revealing → playing`). Wrong-phase calls return `false` and change nothing. It also owns the practice index, the cave's Sentry count and the one-shot `?seed=` override. `acceptsGameplayEvents()` gates exits, Sentry pickups and the Anti shake; `isInputLocked()` / `isPhysicsHeld()` drive input and `world.step()`. Card/debug text: `core/FlowLabels`. Details: ui-and-flow.md.
+`core/GameFlow` (pure, tested) owns one `phase` (`boot` → `playing` ⇄ `menu`; exit: `playing → exitPending → covering → covered → revealing → playing`). Wrong-phase calls return `false` and change nothing. It also owns the practice index, the cave's Sentry count and the one-shot `?seed=` / `?debug&depth=` overrides (`takeSeedOverride()`, `takeDepthOverride()`, both taken by the first procedural cave). `requestExit()` only accepts an exit in `playing`; `acceptsPickups()` (`playing` or `revealing`: physics already steps while the new cave fades in) gates Sentry pickups; `acceptsGameplayEvents()` (`playing`) gates the Anti shake; `isInputLocked()` / `isPhysicsHeld()` drive input and `world.step()`. Card/debug text: `core/FlowLabels`. Details: ui-and-flow.md.
 
 ## Level attach / detach (`core/LevelLifecycle`)
 
@@ -58,7 +58,7 @@ Two halves.
 - The skeleton becomes `{ type, position, props }` descriptors via the pure `spawnListFromSkeleton()` (creation order = sprite z-order: exit groups, torches, antis, Sentries, player last), each built by `spawnEntity()` through `ENTITY_FACTORIES`.
 - Exit groups are tied together only by `BaseEntity.groupId` (also in body userData); `Level.onSwitchPressed(groupId)` removes the group synchronously and returns whether it opened.
 - Contacts: `CollisionDispatcher.handleContact` asks the pure `routeContact()` (`core/ContactRouting`, a two-level Map built once from `CONTACT_RULES`, allocation-free) for the handler and passes both bodies' userData in rule order.
-- **`LevelContext`** (what entities and systems get): `getLightCollision`, `getPhysicsWorld`, `raycastWalls(origin, direction, maxT, out?)`, `getPlayerPosition()` (live, don't keep), `entitiesNear(center, radius, out, type?)` and `services` (`lights`, `particles`, `audio`, injected by World). New code takes managers from `services`, not `LightManager.instance` and friends (those singletons remain as global registries that entities register with in their constructor/destroy).
+- **`LevelContext`** (what entities and systems get): `getLightCollision`, `getPhysicsWorld`, `raycastWalls(origin, direction, maxT, out?)`, `getPlayerPosition()` (live, don't keep), `entitiesNear(center, radius, out, type?)` and `services` (`lights`, `particles`, `audio`, injected by World). Today nothing reads `services`: the singletons are global registries, and `BaseEntity` (register in the constructor, remove on destroy), `CollisionDispatcher` (pickup SFX and bursts) and `Level` (gate dissolve) call `LightManager.instance`, `ParticleEffectManager.instance` and `AudioManager.instance` directly. New code takes the managers from `services` instead, and adds no `.instance` call under `entities/`.
 - **Config-driven creation:** `EntitiesConfig.ts` maps each `EntityType` to a preset (sprite, body, collision mask, light, particle effect) consumed by `BaseEntity.buildSprite()/centerOf()/buildBody()`. New light/particle kinds: `light/types.ts` + `LightsConfig`, `particles/types.ts` + `ParticleEffectsConfig`.
 - **Config barrel:** `Config.ts` assembles the domain configs (`CameraConfig`, `PhysicsConfig`, etc.) into `Config.X`. Code imports `{ Config }`; a subsystem needing one domain may import its file directly.
 
@@ -70,11 +70,11 @@ LIDAR firing (Space, double-tap, gamepad A/RB) is the pattern for abilities with
 
 ## Lighting
 
-Each light raycasts against the contour edge segments to build a visibility polygon. `DynamicLight` (player/Sentry) rebuilds every frame (culled off-screen; keep `Light.cullExempt` on the player light); `StaticLight` computes once (dirty flag). All lights render via `LightRenderPipeline` to an offscreen additive `RenderTexture`. GSAP drives flicker/colour on the `tweenables` proxy. Polygon math is pure (`LightPolygon`); `LightUtils` is the PIXI render side. Lights take `LightCollisionData` (`{ segments, grid }`), the LIDAR a `LidarSurface` that wraps it, never a bare `Segment[]`; never keep `light.getPolygon()` across frames. Internals and benchmarks: performance.md.
+Each light raycasts against the contour edge segments to build a visibility polygon. `DynamicLight` (player/Sentry) rebuilds every frame (culled off-screen; keep `Light.cullExempt` on the player light); `StaticLight` computes once (dirty flag). All lights render via `LightRenderPipeline` to an offscreen additive `RenderTexture`. GSAP drives flicker/colour on the `tweenables` proxy. Polygon math is pure (`LightPolygon`); `LightUtils` is the PIXI render side. Lights take `LightCollisionData` (`{ segments, grid }`), the LIDAR a `LidarSurface` that wraps it, never a bare `Segment[]`; never keep `light.getPolygon()` across frames. Internals: performance.md; benchmark numbers: perf-history.md.
 
 ## LIDAR
 
-`Level` builds a pure `LidarSurface` once. Each pulse runs the pure `scanLidar()` once (`SpatialGrid.raycast`, then a walk along the contour loop between neighbouring hits), producing arc-length stretches; the pure `LidarWavefront` times them; `LidarCoverage` keeps only never-revealed wall (first colour wins); `traceGlow` strokes them once into retained `GlowChunkPacker` chunks, all destroyed in `LidarManager.reset()`. Full pipeline: rendering-and-input.md; scan internals and numbers: performance.md.
+`Level` builds a pure `LidarSurface` once. Each pulse runs the pure `scanLidar()` once (`SpatialGrid.raycast`, then a walk along the contour loop between neighbouring hits), producing arc-length stretches; the pure `LidarWavefront` times them; `LidarCoverage` keeps only never-revealed wall (first colour wins); `traceGlow` strokes them once into retained `GlowChunkPacker` chunks, all destroyed in `LidarManager.reset()`. Full pipeline: rendering-and-input.md; scan internals and quality numbers: performance.md; benchmarks: perf-history.md.
 
 ## Cave contours
 
@@ -84,4 +84,4 @@ Wall is always on the right of travel (y-down); out-of-bounds counts as wall. Tu
 
 ## Rounded wall renderer
 
-`level/CaveWallRenderer` draws one static `PIXI.Graphics` per level into `wallsContainer` (see Container hierarchy). Fill comes from the pure `level/WallRegions.buildWallRegions`; the rim Graphics strokes the true `pieces`, built lazily. `Config.WallRender.fillColor` stays `0x000000` to keep pure-black darks. History: performance.md.
+`level/CaveWallRenderer` draws one static `PIXI.Graphics` per level into `wallsContainer` (see Container hierarchy). Fill comes from the pure `level/WallRegions.buildWallRegions`; the rim Graphics strokes the true `pieces`, built lazily. `Config.WallRender.fillColor` stays `0x000000` to keep pure-black darks. History: perf-history.md.

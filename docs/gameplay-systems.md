@@ -34,7 +34,8 @@ Depth scaling, Sentry map reveal and game-feel juice.
   - `beginCave(target)` resets it when a level attaches (lifecycle `session` step); `endCave()` clears it on detach.
   - `CollisionDispatcher`'s `onSentryCollected` fires only for first-time pickups (deduped via `Level.hasSentry`).
   - `SentryReward.onPickup` calls `flow.recordSentryPickup()`, which returns `'ignored'`, `'counted'` or `'completed'` (once per cave).
-  - It ignores pickups outside normal play (`acceptsGameplayEvents()`), with no target, or past the target.
+  - It counts pickups during normal play and while the new cave fades in (`acceptsPickups()`: physics already steps in `revealing`, so a Sentry that bounces into the idle player behind the card is consumed and must count, or a target clamped to the spawned Sentries could become unreachable).
+    It ignores them behind the intro, in the old cave during an exit, with no target, or past the target.
 - `World` exposes `onSentryProgress(cb)` (an `Emitter` subscription with a `{ collected, target }` payload; returns an unsubscribe) / `getSentryProgress()`, both backed by `SentryReward`.
   `Game` forwards progress to `HudOverlay.setSentryProgress` (pips under `DEPTH N`).
 - On `'completed'`, `MapRevealLayer.reveal` strokes the cave once with `traceContourLoops(level.getContourLoops(), …)`.

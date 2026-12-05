@@ -20,7 +20,7 @@ const ALLOWLIST: { match: string | RegExp; reason: string }[] = [
     { match: 'worldContainer.filters', reason: 'PIXI.Container.filters (external library)' },
     { match: 'import.meta.env.DEV', reason: 'Vite env flag (build tooling)' },
     { match: 'window.__echoesLeak()', reason: 'browser global that dev/LeakCheck.ts assigns through a cast, so it is not a declaration' },
-    { match: 'Debug.createVisibleWalls', reason: 'docs/performance.md names it as REMOVED (history), so it must not exist' },
+    { match: 'Debug.createVisibleWalls', reason: 'docs/perf-history.md names it as REMOVED (history), so it must not exist' },
 ];
 
 /** Tokens that end in a file extension are file names, not symbols (`Config.ts`, `README.txt`, `CLAUDE.md`). */

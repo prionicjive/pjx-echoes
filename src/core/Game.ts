@@ -66,7 +66,7 @@ export class Game {
 
         // Intro / skin picker over a dim scrim. The opaque black cover fades out beneath it.
         this.intro = new IntroOverlay(
-            SkinManager.instance.getLevelsCompleted() + 1,
+            this.world.getDepth(),
             () => this.handlePlay(),
             {
                 secondary: { label: Config.Intro.practiceLabel, onSelect: () => this.handlePractice() },
@@ -106,7 +106,7 @@ export class Game {
         const practice = this.world?.getPracticeProgress();
         return practice
             ? `${Config.Hud.practiceLabel} ${practice.index + 1} / ${practice.total}`
-            : `${Config.Hud.depthLabel} ${SkinManager.instance.getLevelsCompleted() + 1}`;
+            : `${Config.Hud.depthLabel} ${this.world?.getDepth() ?? SkinManager.instance.getLevelsCompleted() + 1}`;
     }
 
     /** Room 1 shows the LIDAR hint; leaving Room 1 (or normal play) retires it without a pulse. */
@@ -124,7 +124,7 @@ export class Game {
         AudioManager.instance.suspendMusic();
         const practice = this.world.getPracticeProgress();
         this.intro = new IntroOverlay(
-            SkinManager.instance.getLevelsCompleted() + 1,
+            this.world.getDepth(),
             () => this.handlePlay(),
             practice
                 ? {

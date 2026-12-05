@@ -63,3 +63,20 @@ describe('debug on', () => {
         expect(createDebugFlags('').flags.showCollisionMarkers).toBe(false);
     });
 });
+
+describe('?depth= override (?debug only, never saved)', () => {
+    it.each([
+        ['?debug&depth=6', 6],
+        ['?depth=1&debug', 1],
+        ['?debug&seed=abc&depth=12', 12],
+        ['?debug&depth=999', 999],
+    ])('%s builds the first procedural cave at depth %i', (search, depth) => {
+        expect(createDebugFlags(search).depthOverride).toBe(depth);
+    });
+
+    it.each(['?depth=6', '?seed=abc&depth=6', '?debug', '?debug&depth=', '?debug&depth=0', '?debug&depth=-1',
+        '?debug&depth=2.5', '?debug&depth=1e3', '?debug&depth=abc', '?debug&depth=1000', '?debug&depth= 4'])(
+        '%j has no depth override', search => {
+            expect(createDebugFlags(search).depthOverride).toBeNull();
+        });
+});

@@ -18,7 +18,7 @@ import type { Point } from '../utils/types';
 import type { LevelContext, LevelServices } from './LevelContext';
 import { LevelSkeleton } from './LevelSkeleton';
 import { Gate } from '../entities/Gate';
-import { PerfOverlay, BuildPhase } from '../dev/PerfOverlay';
+import { DebugOverlay, BuildPhase } from '../dev/DebugOverlay';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager';
 import { buildLidarSurface, type LidarSurface } from '../lidar/LidarSurface';
@@ -109,7 +109,7 @@ export class Level implements LevelContext {
 
         // Create the edges collision data
         this.edgesBody = this.createLevelEdges(options.physicsWorld);
-        PerfOverlay.current?.markBuild(BuildPhase.Physics); // light collision grid + physics chain body
+        DebugOverlay.current?.markBuild(BuildPhase.Physics); // light collision grid + physics chain body
 
         // Smooth rock fill (and optional rim) built from the same contours as physics and light
         this.wallRenderer = new CaveWallRenderer(this.contours, this.dimensions, this.containers.wallsContainer);
@@ -131,7 +131,7 @@ export class Level implements LevelContext {
         if (!player) throw new Error('Level: the skeleton spawned no player');
         this.player = player;
         this.initialSentryCount = this.registry.count(EntityType.Sentry);
-        PerfOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
+        DebugOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
 
     private createLevelEdges(world: planck.World) {
@@ -155,8 +155,9 @@ export class Level implements LevelContext {
     }
 
     /**
-     * Syncs debug geometry with the `?debug` flags: the wall rim follows `showWallRim` (key 2); the smooth
-     * contour wireframe follows `showContourWireframe` (key 5, built lazily).
+     * Syncs debug geometry with the `?debug` flags: the wall rim follows `showWallRim` (Wall Rim button); the smooth
+     * contour wireframe follows `showContourWireframe` (Wireframe button, built lazily). Runs on every build, so a
+     * new level starts with whatever the overlay has on.
      */
     applyDebugGeometryVisibility() {
         const { showWallRim, showContourWireframe } = this.debug;

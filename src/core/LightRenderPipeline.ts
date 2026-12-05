@@ -34,7 +34,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     private falloffEraser: PIXI.Sprite | null = null;
     /** Hardcore Mode: the player light's lightmap peak this frame (`LightFalloffFilter` normalises by it). */
     private hardcorePeak = lightmapPeak(1);
-    /** Lights drawn into the lightmap last frame (`?perf` counter). */
+    /** Lights drawn into the lightmap last frame (`?debug` counter). */
     private drawnLights = 0;
 
     // Mutable — replaced on every resize via setLightmapTexture()
@@ -64,7 +64,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     }
 
     /**
-     * Lightmap texture size relative to the viewport (1 = full size; the `?perf` overlay cycles 1 / 0.75 / 0.5).
+     * Lightmap texture size relative to the viewport (1 = full size; the `?debug` overlay cycles 1 / 0.75 / 0.5).
      * StageLayers recreates the texture at that size; lights are drawn at zoom * scale so they still land on the
      * right pixels. Only the lightmap RenderTexture is affected, never a filter's resolution.
      */
@@ -89,7 +89,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         return this.lightUpdateStats;
     }
 
-    /** Lights drawn into the lightmap last frame (`?perf` counter). */
+    /** Lights drawn into the lightmap last frame (`?debug` counter). */
     getDrawnLightCount(): number {
         return this.drawnLights;
     }
@@ -101,7 +101,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
 
     /**
      * Empties the lightmap. Hardcore Mode uses it when there is nothing to see by: no player light, or the
-     * `?perf` Lights toggle skipping `updateAndRenderLights` (the entity filter would otherwise read a stale frame).
+     * `?debug` Lights toggle skipping `updateAndRenderLights` (the entity filter would otherwise read a stale frame).
      */
     clearLightmap(): void {
         this.drawnLights = 0;

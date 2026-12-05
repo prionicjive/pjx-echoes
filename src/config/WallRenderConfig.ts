@@ -4,7 +4,7 @@ export const WallRenderConfig = {
     fillColor: 0x000000,
     /** Fill extends this many meters past the map so the camera never sees past the rock (it is one quad). */
     outerMargin: 256,
-    /** Rim stroke along the true line/arc pieces. Hidden until toggled with `?debug` key 2 (`DebugFlags.showWallRim`). */
+    /** Rim stroke along the true line/arc pieces. Hidden until toggled with the `?debug` Wall Rim button (`DebugFlags.showWallRim`). */
     rimColor: 0x039bdf,
     rimAlpha: 1,
     rimWidthPx: 2,

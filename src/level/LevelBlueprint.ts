@@ -31,7 +31,7 @@ export interface LevelBlueprint {
     readonly contours: ContourGeometry;
 }
 
-/** Build stages reported to `onPhase` as each finishes (`?perf` buckets; placement reports as `'map'`). */
+/** Build stages reported to `onPhase` as each finishes (`?debug` buckets; placement reports as `'map'`). */
 export type BlueprintPhase = 'map' | 'contours';
 type PhaseHook = (phase: BlueprintPhase) => void;
 

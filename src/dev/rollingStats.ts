@@ -1,5 +1,5 @@
 /**
- * Allocation-free rolling statistics over the last `capacity` samples (default 120 frames), for the `?perf`
+ * Allocation-free rolling statistics over the last `capacity` samples (default 120 frames), for the `?debug`
  * overlay. Pure: no imports, no DOM, no clock.
  *
  * - `push` is O(1) and touches only a preallocated ring buffer.

@@ -1,5 +1,5 @@
 /**
- * Hardcore Mode (`ModeSettings.hardcore`, `?debug` key 4): entities are faded by the player-view lightmap
+ * Hardcore Mode (`ModeSettings.hardcore`, `?debug` Hardcore button): entities are faded by the player-view lightmap
  * through `LightFalloffFilter`: `smoothstep(maskFadeStart, maskFadeEnd, lum / peak)`, where `lum` is the
  * lightmap's brightest channel (skin-independent) and `peak` the player light's current centre brightness
  * (`HardcoreMask.lightmapPeak`). Both edges are fractions of that peak, so they hold at any flicker alpha,

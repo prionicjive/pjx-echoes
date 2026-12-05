@@ -37,7 +37,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - **Modes drawer** (`ModesDrawer`, boot and pause): a top-left **Modes** pill mirrors Mute (icon-only circle on narrow / short screens, safe-area padded, ≥ 44px). An accent dot and its aria-label show which modes are on.
   - The drawer is a bottom sheet on portrait phones and a right side sheet on wide or landscape screens (`Config.Intro.modes.sideSheetQuery`). It slides in with GSAP, or only fades under reduced motion, and has a near-clear backdrop and a Close button.
   - While the drawer is open the scrim lightens and the intro content dims (`--dim`), so the live cave previews the mode.
-  - Rows come from `Config.Intro.modes` (`rows`). Each is a `role=switch` button bound to `ModeSettings` (`isOn` / `set`): a click persists the flag at once, and `World`'s existing `onChange` → `MaskingSystem` path updates the cave. `IntroOverlay` re-renders the switches and the dot on every `onChange`, so `?debug` key `4` stays in sync.
+  - Rows come from `Config.Intro.modes` (`rows`). Each is a `role=switch` button bound to `ModeSettings` (`isOn` / `set`): a click persists the flag at once, and `World`'s existing `onChange` → `MaskingSystem` path updates the cave. `IntroOverlay` re-renders the switches and the dot on every `onChange`, so the `?debug` Hardcore button stays in sync (and that button follows the drawer the same way).
   - To add a modifier, add a `ModeSettingsData` boolean and one row. The drawer needs no code change.
   - **Focus trap:** while the drawer is open, `IntroOverlay`'s cursor scope (`navItems`) is only the drawer's switches and Close, and the rest of the intro is `inert`.
     - `decideIntroAction` with `drawerOpen` maps Esc / B / Start to `closeDrawer`, never `play`, so the intro stays open and nothing resumes. Focus returns to the Modes button with its ring.
@@ -71,7 +71,6 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - Then a fresh `IntroOverlay(depth, onPlay, resume = true)` opens ("Resume — Depth N").
 - Resume (Play, Esc, B or Start) runs the normal `handlePlay` → `enableMusic` → `dismiss` → `World.startPlay()`.
   The cave is never regenerated.
-- The `?debug` text sits at `Config.Hud.debugTextOffsetY` so it clears the HUD row.
 
 ## Skins & persistence
 

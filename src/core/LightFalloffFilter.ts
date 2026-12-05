@@ -59,7 +59,7 @@ void main(void)
  * Replaces PIXI's sprite alpha mask, which multiplies by the mask's red channel only and would never reach full
  * opacity under a 0.6-peak gradient. Mapping filter coordinates onto the lightmap uses
  * `FilterSystem.calculateSpriteMatrix` with the lightmap sprite (as PIXI's own MaskFilter does), so camera zoom
- * (the sprite's parent is scaled by 1 / zoom), the `?perf` lightmap scale (texture smaller than the sprite) and
+ * (the sprite's parent is scaled by 1 / zoom), the `?debug` lightmap scale (texture smaller than the sprite) and
  * nesting under the world's Bloom / CRT filter all resolve through the sprite's world transform. The texture is
  * re-read on every apply, so a lightmap recreated on resize is never held. Resolution stays the default 1.
  */

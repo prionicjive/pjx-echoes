@@ -32,4 +32,4 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
   - Pickups/switch/bump: `CollisionDispatcher`.
   - Exit SFX: `World` (exit contact). Ducking / restore around the transition: `TransitionDirector`.
 - Wall bumps use `|v · contact normal|` at begin-contact (pre-solve velocity), plus `bumpMinImpactSpeed` and a per-sound `minIntervalMs`.
-- The debug overlay (`?debug`, then `` ` ``) shows audio/music state and any missing SFX.
+- The `?debug` overlay's state block shows audio/music state and any missing SFX (`AudioManager.getDebugLine()`).

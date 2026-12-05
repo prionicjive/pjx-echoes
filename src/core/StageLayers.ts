@@ -1,7 +1,6 @@
 import * as PIXI from 'pixi.js';
-import { Config } from '../config/Config.ts';
 import type { DebugFlags } from './DebugFlags.ts';
-import type { PerfOverlay, PerfToggle } from '../dev/PerfOverlay.ts';
+import type { DebugOverlay, OverlayToggle } from '../dev/DebugOverlay.ts';
 import type { LevelContainers } from '../level/Level.ts';
 import { Emitter, type Unsubscribe } from './Emitter.ts';
 
@@ -11,7 +10,7 @@ import { Emitter, type Unsubscribe } from './Emitter.ts';
  */
 const RESIZE_DEBOUNCE_MS = 150;
 
-/** A recreated lightmap texture and the `?perf` lightmap scale it was built at (1 in normal play). */
+/** A recreated lightmap texture and the `?debug` Lightmap scale it was built at (1 in normal play). */
 export interface LightmapChange {
     texture: PIXI.RenderTexture;
     scale: number;
@@ -19,8 +18,8 @@ export interface LightmapChange {
 
 /**
  * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the Hardcore Mode
- * light-polygon mask Graphics, the `?debug` text, the window resize (lightmap rebuild debounced on shrink) and the `?perf` Layer / Lights / Lightmap-scale
- * toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
+ * light-polygon mask Graphics, the window resize (lightmap rebuild debounced on shrink) and the `?debug` overlay's Layer / Lights /
+ * Lightmap-scale / Map Reveal toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
  * step) only add them to and remove them from the stage.
  */
 export class StageLayers {
@@ -42,9 +41,6 @@ export class StageLayers {
     readonly entityContainerGroup = new PIXI.Container(); // Groups pre/main/post entity containers for one filter
     readonly playerLightPolygonMask = new PIXI.Graphics();
 
-    /** The `?debug` text: only created under `?debug` (nothing to allocate or re-rasterize in normal play). */
-    readonly debugText: PIXI.Text | null;
-
     // Lightmap used for our render-to-texture'ing and post processing of lights
     private _lightmapTexture!: PIXI.RenderTexture;
     readonly lightmapSprite: PIXI.Sprite;
@@ -61,7 +57,7 @@ export class StageLayers {
 
     constructor(
         private readonly app: PIXI.Application,
-        private readonly perf: PerfOverlay | null,
+        private readonly overlay: DebugOverlay | null,
         private readonly debug: DebugFlags,
     ) {
         const width = window.innerWidth;
@@ -86,33 +82,11 @@ export class StageLayers {
         this.transparentBgRect.rect(0, 0, width, height);
         this.transparentBgRect.fill({color: 0x000000, alpha: 0.0});
 
-        if (debug.enabled) {
-            this.debugText = new PIXI.Text({
-                style: {
-                    fontFamily: 'UbuntuMono', // or any system font
-                    fontSize: 16,
-                    fill: 0xffffff,
-                    dropShadow: {
-                        color: 0x000000,
-                        blur: 4,
-                        angle: 0,
-                        distance: 2,
-                        alpha: 1
-                    }
-                }
-            });
-            // Top-left with padding, pushed below the HUD's depth label / button row
-            this.debugText.position.set(10, Config.Hud.debugTextOffsetY);
-            this.debugText.visible = debug.showDebugText;
-        } else {
-            this.debugText = null;
-        }
-
         // Lives for the page, like the World that owns this
         window.addEventListener('resize', () => this.onWindowResize());
     }
 
-    /** The current lightmap texture (replaced on every resize and `?perf` lightmap-scale change). */
+    /** The current lightmap texture (replaced on every resize and `?debug` Lightmap-scale change). */
     get lightmapTexture(): PIXI.RenderTexture {
         return this._lightmapTexture;
     }
@@ -138,7 +112,7 @@ export class StageLayers {
         return this.resized.on(cb);
     }
 
-    /** Whenever the lightmap texture is recreated (resize or `?perf` lightmap scale). */
+    /** Whenever the lightmap texture is recreated (resize or `?debug` Lightmap scale). */
     onLightmapChanged(cb: (change: LightmapChange) => void): Unsubscribe {
         return this.lightmapChanged.on(cb);
     }
@@ -146,7 +120,6 @@ export class StageLayers {
     /** `stage` lifecycle step: puts every layer on the stage in render order. */
     attach(): void {
         this.setUpContainersInOrder();
-        if (this.debugText) this.uiContainer.addChild(this.debugText);
         // The lightmap sprite is drawn below everything else in the world
         this.lightsContainer.addChild(this.lightmapSprite);
     }
@@ -156,37 +129,41 @@ export class StageLayers {
         this.tearDownContainersInOrder();
     }
 
-    /** A `?perf` toggle that concerns the stage. Applied immediately (never waits on the resize debounce). */
-    applyPerfToggle(toggle: PerfToggle): void {
-        if (!this.perf) return;
+    /** A `?debug` overlay toggle that concerns the stage. Applied immediately (never waits on the resize debounce). */
+    applyOverlayToggle(toggle: OverlayToggle): void {
+        if (!this.overlay) return;
         switch (toggle) {
             case 'lights':
                 this.syncLightsVisibility();
                 break;
             case 'layers':
-                this.applyPerfLayers();
+                this.applyOverlayLayers();
                 break;
             case 'lightmap':
                 this.recreateLightmap(this.viewportSize.width, this.viewportSize.height);
                 break;
+            case 'mapReveal':
+                this.syncMapRevealVisibility();
+                break;
             case 'filters':
-                break; // PostFx
+            case 'geometry':
+                break; // PostFx / the level
         }
     }
 
     /**
-     * Lights layer visible = debug key 1 on AND the `?perf` Lights toggle on. Both switches go through here:
-     * with `?perf` Lights off the lightmap is no longer rendered, so showing it would show a frozen frame.
+     * Lights layer visible unless the `?debug` Lights toggle is off: then the lightmap is no longer rendered, so
+     * showing it would show a frozen frame.
      */
-    syncLightsVisibility(): void {
-        this.lightsContainer.visible = this.debug.showLights && (this.perf?.lightsOn ?? true);
+    private syncLightsVisibility(): void {
+        this.lightsContainer.visible = this.overlay?.lightsOn ?? true;
     }
 
     /**
-     * Debug key 6: shows / hides the Sentry map-reveal layer. Uses `renderable`, not `visible`:
+     * `?debug` Map Reveal button: shows / hides the Sentry map-reveal layer. Uses `renderable`, not `visible`:
      * `MapRevealLayer` owns `visible` (reveal() / clear() on every level teardown), so a `visible` toggle would be overwritten.
      */
-    syncMapRevealVisibility(): void {
+    private syncMapRevealVisibility(): void {
         this.mapRevealContainer.renderable = this.debug.showMapReveal;
     }
 
@@ -242,12 +219,12 @@ export class StageLayers {
     }
 
     /**
-     * Recreates the lightmap texture. Its size is viewport * the `?perf` lightmap scale (1 in normal play);
+     * Recreates the lightmap texture. Its size is viewport * the `?debug` Lightmap scale (1 in normal play);
      * the sprite stays viewport-sized, so a smaller texture is simply upscaled. The pipeline draws the
      * lights at zoom * scale to match (see LightRenderPipeline.setLightmapScale, wired to `lightmapChanged`).
      */
     private recreateLightmap(width: number, height: number): void {
-        const scale = this.perf?.lightmapScale ?? 1;
+        const scale = this.overlay?.lightmapScale ?? 1;
         const texWidth = Math.max(1, Math.round(width * scale));
         const texHeight = Math.max(1, Math.round(height * scale));
 
@@ -313,13 +290,13 @@ export class StageLayers {
         this.worldContainer.addChild(this.entityContainerGroup);
 
         this.app.stage.addChild(this.uiContainer); // Added lastly to the stage directly
-        this.applyPerfLayers();
+        this.applyOverlayLayers();
     }
 
-    /** `?perf` Layer probe: hide one layer at a time to see where the GPU time goes (no-op without `?perf`). */
-    private applyPerfLayers(): void {
-        if (!this.perf) return;
-        const hidden = this.perf.hiddenLayer;
+    /** `?debug` Layer probe: hide one layer at a time to see where the GPU time goes (no-op without `?debug`). */
+    private applyOverlayLayers(): void {
+        if (!this.overlay) return;
+        const hidden = this.overlay.hiddenLayer;
         this.lightmapSprite.visible = hidden !== 'lightmap';
         this.wallsContainer.visible = hidden !== 'walls';
         this.entityContainerGroup.visible = hidden !== 'entities';

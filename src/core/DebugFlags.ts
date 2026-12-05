@@ -5,27 +5,24 @@ import { DebugConfig } from '../config/DebugConfig.ts';
  * `DebugConfig` defaults, so a read is a plain property access and nothing can change it.
  *
  * Pure module (no `window` / `document`): `World` passes `location.search` in, so plain-Node tests can use it.
+ * This is the only `?debug` parser: `World` builds the `?debug` overlay (dev/DebugOverlay) only when it returns a writer.
  */
 export interface DebugFlags {
     /** True when the page was opened with `?debug`. */
     readonly enabled: boolean;
-    /** Backtick. */
-    readonly showDebugText: boolean;
-    /** Key 1 (also gated by the `?perf` Lights toggle, see `StageLayers.syncLightsVisibility`). */
-    readonly showLights: boolean;
-    /** Key 2. */
+    /** Wall Rim button. */
     readonly showWallRim: boolean;
-    /** Key 3. */
+    /** Collisions button. */
     readonly showCollisionMarkers: boolean;
-    /** Key 5. */
+    /** Wireframe button. */
     readonly showContourWireframe: boolean;
-    /** Key 6. */
+    /** Map Reveal button. */
     readonly showMapReveal: boolean;
 }
 
 export type DebugToggleKey = Exclude<keyof DebugFlags, 'enabled'>;
 
-/** The only writer. Handed to `DebugOverlay` alone, and only exists under `?debug`. */
+/** The only writer. Handed to the `?debug` overlay alone, and only exists under `?debug`. */
 export interface DebugToggles {
     /** Flips one flag and returns its new value. */
     toggle(key: DebugToggleKey): boolean;
@@ -39,7 +36,7 @@ export interface DebugSetup {
 
 const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({ enabled: false, ...DebugConfig });
 
-/** `?debug` present in a `location.search` string (same `.has` rule as `?perf` / `?leakcheck`). */
+/** `?debug` present in a `location.search` string (same `.has` rule as `?leakcheck`). */
 function isDebugRequested(search: string): boolean {
     return new URLSearchParams(search).has('debug');
 }

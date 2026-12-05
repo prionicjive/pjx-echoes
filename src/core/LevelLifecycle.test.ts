@@ -91,12 +91,12 @@ describe('LevelLifecycle', () => {
 describe('LEVEL_STEP_ORDER', () => {
     const order: readonly string[] = LEVEL_STEP_ORDER;
     const at = (name: string) => order.indexOf(name);
-    const BOUND_SUBSYSTEMS = ['collisions', 'camera', 'lightPipeline', 'debugOverlay'];
+    const BOUND_SUBSYSTEMS = ['collisions', 'camera', 'lightPipeline'];
 
     it('is pinned exactly', () => {
         expect(LEVEL_STEP_ORDER).toEqual([
             'physics', 'levelEffects', 'stage', 'level',
-            'collisions', 'camera', 'lightPipeline', 'debugOverlay',
+            'collisions', 'camera', 'lightPipeline',
             'session',
         ]);
     });

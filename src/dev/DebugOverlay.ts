@@ -1,23 +1,26 @@
 import { UPDATE_PRIORITY } from 'pixi.js';
 import type * as PIXI from 'pixi.js';
 import { FiltersConfig } from '../config/FiltersConfig.ts';
+import type { DebugSetup, DebugToggleKey, DebugToggles, DebugFlags } from '../core/DebugFlags.ts';
+import type { ModeSettings } from '../storage/ModeSettings.ts';
+import { debugStateLines, togglesLine, type DebugStateSample } from './DebugReadout.ts';
 import { RollingStats } from './rollingStats';
 
 /**
- * `?perf` profiling overlay: per-stage CPU timings, counters, level-build breakdown and live A/B toggles,
- * for desktop and tablet measurements (docs/performance.md). Works in production builds too (not DEV-gated),
- * so it can be used on a deployed preview.
+ * `?debug` overlay: per-stage CPU timings, counters, level-build breakdown, game state and live A/B + debug
+ * toggles, as one plain DOM panel driven by buttons only (no hotkeys), so it works the same on desktop, phones and
+ * tablets (docs/performance.md). Works in production builds too (not DEV-gated), so it can be used on a deployed preview.
  *
- * Zero cost when the page was not opened with `?perf`: `PerfOverlay.create` returns null, so `PerfOverlay.current`
- * and `World.perf` stay null and nothing is allocated, no DOM exists, no interval, ticker callback or GL
- * wrapper is installed. The only residue in normal play is a null check per timed stage.
+ * Zero cost when the page was not opened with `?debug`: `DebugOverlay.create` returns null (no `DebugToggles`
+ * writer), so `DebugOverlay.current` and World's overlay stay null and nothing is allocated, no DOM exists, no
+ * interval, ticker callback or GL wrapper is installed. The only residue in normal play is a null check per timed stage.
  *
  * Timing is a lap timer: `beginFrame()` stamps the frame, each `lap(stage)` costs one `performance.now()` and
- * records the time since the previous lap. Percentiles are computed only by the 4 Hz refresh. The panel is
- * plain DOM (never `PIXI.Text`, which would re-rasterize and skew WebGL timings).
+ * records the time since the previous lap. Percentiles and the readout are computed only by the 4 Hz refresh. The
+ * panel is plain DOM (never `PIXI.Text`, which would re-rasterize and skew WebGL timings).
  *
- * This module has no top-level `window`/`document` access: `Level` and `LevelFactory` import it and plain-Node
- * tests import those.
+ * The only holder of the `DebugToggles` writer. This module has no top-level `window`/`document` access and imports
+ * no Level / Player (`Level` and `LevelFactory` import it, and plain-Node tests import those).
  */
 
 /** Rolling-stat slots. Time stages are ms; `DrawCalls` is a count per frame. */
@@ -30,8 +33,8 @@ const STAGE_COUNT = 14;
 /** Level-build buckets (`markBuild`). Map generation and entity placement share the first one. */
 export const BuildPhase = { Map: 0, Contours: 1, Physics: 2, Visuals: 3 } as const;
 
-/** Low-rate counters `sampleWorldPerf` (core/WorldPerfProbe) reads off the live game objects when the overlay refreshes (4 Hz). */
-export interface PerfSample {
+/** Low-rate counters and game state `sampleWorldDebug` (core/WorldDebugProbe) reads off the live game objects when the overlay refreshes (4 Hz). */
+export interface DebugSample {
     lightsTotal: number;
     lightsCulled: number;
     lightsDrawn: number;
@@ -46,18 +49,20 @@ export interface PerfSample {
     viewWidth: number;
     viewHeight: number;
     levelLabel: string;
-    /** The PIXI debug text re-rasterizes every frame while on and skews timings. */
-    debugTextOn: boolean;
+    state: DebugStateSample;
 }
 
-/** What a toggle changed, so World can re-apply just that part ('filters' -> PostFx, the rest -> StageLayers). */
-export type PerfToggle = 'filters' | 'lights' | 'lightmap' | 'layers';
+/**
+ * What a toggle changed, so World can re-apply just that part: 'filters' -> PostFx, 'geometry' -> the level's wall
+ * rim / wireframe, the rest -> StageLayers. Collision markers are read live and Hardcore goes through `ModeSettings`.
+ */
+export type OverlayToggle = 'filters' | 'lights' | 'lightmap' | 'layers' | 'geometry' | 'mapReveal';
 
-export interface PerfOverlayOptions {
-    /** Dock the panel bottom-right instead of bottom-left, so it clears the top-left `?debug` text. */
-    anchorRight?: boolean;
-    /** True while `?debug` key 1 hides the lights layer: the Lights button then reads `HIDDEN` instead of `ON`. */
-    lightsHidden?: () => boolean;
+export interface DebugOverlayHooks {
+    sample: () => DebugSample;
+    onToggle: (toggle: OverlayToggle) => void;
+    /** Hardcore button: the persisted setting, the same `set` path as the Modes drawer (kept in sync both ways). */
+    modeSettings: ModeSettings;
 }
 
 const LIGHTMAP_SCALES = [1, 0.75, 0.5];
@@ -85,29 +90,17 @@ const ROWS: [number, string, 'ms' | 'n'][] = [
     [PerfStage.DrawCalls, 'draws', 'n'],
 ];
 
-export class PerfOverlay {
-    /** The active overlay, or null unless the page was opened with `?perf` (set by `create`). */
-    static current: PerfOverlay | null = null;
+const TEXT_COLOR = '#d8ffd8';
 
-    /** True when the page was opened with `?perf`. */
-    static isRequested(): boolean {
-        try {
-            return new URLSearchParams(window.location.search).has('perf');
-        } catch {
-            return false;
-        }
-    }
+export class DebugOverlay {
+    /** The active overlay, or null unless the page was opened with `?debug` (set by `create`). */
+    static current: DebugOverlay | null = null;
 
-    /** Builds the overlay and makes it `current`, or returns null (touching nothing) without `?perf`. */
-    static create(
-        app: PIXI.Application,
-        sample: () => PerfSample,
-        onToggle: (toggle: PerfToggle) => void,
-        options: PerfOverlayOptions = {},
-    ): PerfOverlay | null {
-        if (!PerfOverlay.isRequested()) return null;
-        PerfOverlay.current = new PerfOverlay(app, sample, onToggle, options);
-        return PerfOverlay.current;
+    /** Builds the overlay and makes it `current`, or returns null (touching nothing) without `?debug` (no writer). */
+    static create(app: PIXI.Application, debug: DebugSetup, hooks: DebugOverlayHooks): DebugOverlay | null {
+        if (!debug.toggles) return null;
+        DebugOverlay.current = new DebugOverlay(app, debug.flags, debug.toggles, hooks);
+        return DebugOverlay.current;
     }
 
     // A/B toggles, read by StageLayers / PostFx / World. All on / 1x is the unmodified game.
@@ -140,21 +133,30 @@ export class PerfOverlay {
 
     private frozen = false;
     private collapsed = false;
-    private readonly renderers = new Map<HTMLButtonElement, () => void>();
+    /** `Stats` toggle: the readouts are shown (off leaves only the buttons, the compact phone layout). */
+    private statsShown = true;
+    private readonly renderers: (() => void)[] = [];
     private copyLabel = 'Copy';
     private copyTimer = 0;
     private readonly panel: HTMLDivElement;
-    /** Timing table (left column). */
+    /** Game state (seed, cave, player, camera, skin, audio, light segments); wraps on narrow screens. */
+    private readonly state: HTMLPreElement;
+    /** Timing table. */
     private readonly text: HTMLPreElement;
-    /** Counters and level-build lines (right column, above the buttons). */
+    /** Counters and level-build lines (above the buttons). */
     private readonly counters: HTMLPreElement;
-    private readonly controls: HTMLDivElement;
+    /** Everything `Hide` collapses (readouts and button groups). */
+    private readonly body: HTMLDivElement;
+    /** State + timing column (hidden with the counters by `Stats`). */
+    private readonly readouts: HTMLDivElement;
+    /** The single pill left on screen while collapsed. */
+    private readonly showPill: HTMLButtonElement;
 
     private constructor(
         app: PIXI.Application,
-        private readonly sample: () => PerfSample,
-        private readonly onToggle: (toggle: PerfToggle) => void,
-        private readonly options: PerfOverlayOptions,
+        private readonly flags: DebugFlags,
+        private readonly toggles: DebugToggles,
+        private readonly hooks: DebugOverlayHooks,
     ) {
         this.stats = Array.from({ length: STAGE_COUNT }, () => new RollingStats(WINDOW_FRAMES));
 
@@ -163,10 +165,15 @@ export class PerfOverlay {
         this.installDrawCounter(app.renderer);
 
         this.panel = document.createElement('div');
+        this.state = document.createElement('pre');
         this.text = document.createElement('pre');
         this.counters = document.createElement('pre');
-        this.controls = document.createElement('div');
+        this.body = document.createElement('div');
+        this.readouts = document.createElement('div');
+        this.showPill = this.button(() => 'Show', () => this.setCollapsed(false));
         this.buildPanel();
+        // Modes drawer -> Hardcore button (the button -> drawer direction is the drawer's own onChange subscription)
+        hooks.modeSettings.onChange(() => this.rerenderButtons());
         setInterval(() => this.refresh(), REFRESH_MS);
     }
 
@@ -269,91 +276,169 @@ export class PerfOverlay {
         this.glAvailable = true;
     }
 
+    /** Flips one `?debug` flag (the overlay is the only writer) and lets World re-apply what it affects. */
+    private flipFlag(key: DebugToggleKey, apply: OverlayToggle | null): void {
+        this.toggles.toggle(key);
+        if (apply) this.hooks.onToggle(apply);
+    }
+
     private buildPanel(): void {
         const panel = this.panel;
-        panel.id = 'perf-overlay';
-        // Two columns (timings | counters + buttons) that wrap on narrow screens, so a short landscape phone fits
-        // the whole readout side by side and a portrait one stacks it. Capped to the dynamic viewport (browser
-        // chrome included) and kept inside the safe areas, so the buttons can never be pushed off-screen.
+        panel.id = 'debug-overlay';
+        // Two columns (state + timings | counters + buttons) that wrap on narrow screens, so a short landscape phone
+        // fits the readout side by side and a portrait one stacks it. Capped to the dynamic viewport (browser chrome
+        // included) and kept inside the safe areas, so the buttons can never be pushed off-screen.
+        // z-index 950: above the HUD (900), below TransitionOverlay (1000) and the intro / pause menu (1100), so a menu
+        // always owns input (the panel never covers Play / Practice / Modes) and the panel is live during play.
         Object.assign(panel.style, {
-            position: 'fixed', zIndex: '1200', maxWidth: '98vw', boxSizing: 'border-box',
-            [this.options.anchorRight ? 'right' : 'left']: this.options.anchorRight ? 'max(4px, env(safe-area-inset-right))' : 'max(4px, env(safe-area-inset-left))',
+            position: 'fixed', zIndex: '950', maxWidth: '98vw', boxSizing: 'border-box',
+            left: 'max(4px, env(safe-area-inset-left))',
             bottom: 'max(4px, env(safe-area-inset-bottom))',
             maxHeight: 'calc(100vh - 8px)',
-            display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '4px', overflow: 'hidden',
+            overflow: 'hidden',
             pointerEvents: 'none', // only the buttons take input, so the canvas stays playable underneath
-            font: '11px/1.25 ui-monospace, Menlo, Consolas, monospace', color: '#d8ffd8',
+            font: '11px/1.25 ui-monospace, Menlo, Consolas, monospace', color: TEXT_COLOR,
         });
         panel.style.maxHeight = 'calc(100dvh - 8px - env(safe-area-inset-bottom))'; // ignored where dvh is unsupported
 
-        for (const pre of [this.text, this.counters]) {
+        for (const pre of [this.state, this.text, this.counters]) {
             Object.assign(pre.style, {
                 margin: '0', padding: '4px 6px', background: 'rgba(0,0,0,0.72)', borderRadius: '4px',
                 whiteSpace: 'pre', overflow: 'hidden', font: 'inherit',
             });
         }
+        // Long state lines (cave line, audio) wrap instead of widening the panel past a phone screen
+        Object.assign(this.state.style, { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: 'min(94vw, 360px)' });
 
-        Object.assign(this.controls.style, { display: 'flex', flexWrap: 'wrap', gap: '4px', maxWidth: '340px' });
-
-        this.controls.append(
-            this.button(() => `Bloom ${this.bloomOn ? 'ON' : 'OFF'}`, () => { this.bloomOn = !this.bloomOn; this.onToggle('filters'); }),
-            this.button(() => `CRT ${this.crtOn ? 'ON' : 'OFF'}`, () => { this.crtOn = !this.crtOn; this.onToggle('filters'); }),
-            this.button(() => `Lights ${!this.lightsOn ? 'OFF' : this.options.lightsHidden?.() ? 'HIDDEN' : 'ON'}`, () => { this.lightsOn = !this.lightsOn; this.onToggle('lights'); }),
+        const perf = this.group('Perf', [
+            this.toggleButton('Bloom', () => this.bloomOn, () => { this.bloomOn = !this.bloomOn; this.hooks.onToggle('filters'); }),
+            this.toggleButton('CRT', () => this.crtOn, () => { this.crtOn = !this.crtOn; this.hooks.onToggle('filters'); }),
+            this.button(() => `Bloom ${this.bloomHalf ? 'half' : 'full'}`, () => { this.bloomHalf = !this.bloomHalf; this.hooks.onToggle('filters'); }),
+            this.toggleButton('Lights', () => this.lightsOn, () => { this.lightsOn = !this.lightsOn; this.hooks.onToggle('lights'); }),
             this.button(() => `Lightmap ${this.lightmapScale.toFixed(2)}x`, () => {
                 const i = LIGHTMAP_SCALES.indexOf(this.lightmapScale);
                 this.lightmapScale = LIGHTMAP_SCALES[(i + 1) % LIGHTMAP_SCALES.length];
-                this.onToggle('lightmap');
+                this.hooks.onToggle('lightmap');
             }),
             this.button(() => `Layer: ${this.hiddenLayer === 'all' ? 'all' : '-' + this.hiddenLayer}`, () => {
                 const i = PERF_LAYERS.indexOf(this.hiddenLayer);
                 this.hiddenLayer = PERF_LAYERS[(i + 1) % PERF_LAYERS.length];
-                this.onToggle('layers');
+                this.hooks.onToggle('layers');
             }),
-            this.button(() => `Bloom ${this.bloomHalf ? 'half' : 'full'}`, () => { this.bloomHalf = !this.bloomHalf; this.onToggle('filters'); }),
-            this.button(() => (this.frozen ? 'Frozen' : 'Freeze'), () => { this.frozen = !this.frozen; }),
+        ]);
+        const debug = this.group('Debug', [
+            this.toggleButton('Wall Rim', () => this.flags.showWallRim, () => this.flipFlag('showWallRim', 'geometry')),
+            this.toggleButton('Collisions', () => this.flags.showCollisionMarkers, () => this.flipFlag('showCollisionMarkers', null)),
+            this.toggleButton('Wireframe', () => this.flags.showContourWireframe, () => this.flipFlag('showContourWireframe', 'geometry')),
+            this.toggleButton('Map Reveal', () => this.flags.showMapReveal, () => this.flipFlag('showMapReveal', 'mapReveal')),
+            this.toggleButton('Hardcore', () => this.hooks.modeSettings.hardcore, () => { this.hooks.modeSettings.toggleHardcore(); }),
+        ]);
+        const actions = this.group('Panel', [
+            this.toggleButton('Freeze', () => this.frozen, () => { this.frozen = !this.frozen; }),
             this.button(() => this.copyLabel, () => this.copyReadout()),
             this.button(() => 'Reset', () => { this.resetWindows(); this.refresh(true); }),
-            this.button(() => (this.collapsed ? 'Show' : 'Hide'), () => {
-                this.collapsed = !this.collapsed;
-                this.text.style.display = this.counters.style.display = this.collapsed ? 'none' : 'block';
-            }),
-        );
+            this.toggleButton('Stats', () => this.statsShown, () => this.setStatsShown(!this.statsShown)),
+            this.button(() => 'Hide', () => this.setCollapsed(true)),
+        ]);
 
+        const left = this.readouts;
+        Object.assign(left.style, { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' });
+        left.append(this.state, this.text);
         const right = document.createElement('div');
-        Object.assign(right.style, { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' });
-        right.append(this.counters, this.controls);
-        panel.append(this.text, right);
+        Object.assign(right.style, { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start', maxWidth: '340px' });
+        right.append(this.counters, perf, debug, actions);
+
+        Object.assign(this.body.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '4px' });
+        this.body.append(left, right);
+        this.showPill.style.display = 'none';
+        panel.append(this.body, this.showPill);
         document.body.appendChild(panel);
         // No refresh here: World is still mid-construction, so its sample callback isn't safe yet. The interval fills it.
     }
 
-    private button(label: () => string, onClick: () => void): HTMLButtonElement {
+    /** A labelled, wrapping row of buttons. */
+    private group(title: string, buttons: HTMLButtonElement[]): HTMLDivElement {
+        const row = document.createElement('div');
+        Object.assign(row.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' });
+        const label = document.createElement('span');
+        label.textContent = title.toUpperCase();
+        Object.assign(label.style, {
+            fontSize: '9px', letterSpacing: '0.08em', opacity: '0.7', width: '100%',
+            padding: '0 2px', textShadow: '0 0 3px #000, 0 0 3px #000',
+        });
+        row.append(label, ...buttons);
+        return row;
+    }
+
+    /** `Stats` off hides the readouts (buttons stay) and pauses the refresh; on refreshes at once. */
+    private setStatsShown(shown: boolean): void {
+        this.statsShown = shown;
+        this.readouts.style.display = shown ? 'flex' : 'none';
+        this.counters.style.display = shown ? 'block' : 'none';
+        if (shown) this.refresh(true);
+    }
+
+    /** Hide collapses the whole panel to one `Show` pill and pauses the refresh; Show restores and refreshes at once. */
+    private setCollapsed(collapsed: boolean): void {
+        this.collapsed = collapsed;
+        this.body.style.display = collapsed ? 'none' : 'flex';
+        this.showPill.style.display = collapsed ? 'inline-block' : 'none';
+        if (!collapsed) this.refresh(true);
+    }
+
+    private button(label: () => string, onClick: () => void, pressed?: () => boolean): HTMLButtonElement {
         const b = document.createElement('button');
         b.type = 'button';
         b.tabIndex = -1; // never take keyboard focus: Space must keep firing LIDAR, not re-click the button
         Object.assign(b.style, {
             pointerEvents: 'auto', minHeight: '40px', minWidth: '64px', padding: '0 10px',
-            font: 'inherit', fontWeight: '600', color: '#d8ffd8', background: 'rgba(20,40,20,0.85)',
-            border: '1px solid #4a8a4a', borderRadius: '6px', touchAction: 'manipulation',
+            font: 'inherit', fontWeight: '600', borderRadius: '6px', touchAction: 'manipulation',
             userSelect: 'none', webkitUserSelect: 'none', cursor: 'pointer',
         });
-        const render = () => { b.textContent = label(); };
-        this.renderers.set(b, render);
+        const render = () => {
+            b.textContent = label();
+            const on = pressed?.();
+            if (pressed) b.setAttribute('aria-pressed', String(on));
+            // Pressed toggles are filled, so the state reads at a glance; plain / off buttons stay dark
+            Object.assign(b.style, on
+                ? { color: '#062006', background: 'rgba(150,235,150,0.92)', border: '1px solid #c8ffc8' }
+                : { color: TEXT_COLOR, background: 'rgba(20,40,20,0.85)', border: '1px solid #4a8a4a' });
+        };
+        this.renderers.push(render);
         b.addEventListener('click', () => {
             onClick();
-            render();
+            this.rerenderButtons(); // a toggle can change another label (Hardcore via ModeSettings, Copy)
             b.blur();
         });
         render();
         return b;
     }
 
-    /** The whole readout as one pasteable block: a device header, the timing table, then the counters. */
+    /** An on/off button: fixed label, state shown by `aria-pressed` and a filled style. */
+    private toggleButton(label: string, isOn: () => boolean, onClick: () => void): HTMLButtonElement {
+        return this.button(() => label, onClick, isOn);
+    }
+
+    private toggleState() {
+        return {
+            bloomOn: this.bloomOn, crtOn: this.crtOn, bloomHalf: this.bloomHalf, lightsOn: this.lightsOn,
+            lightmapScale: this.lightmapScale, hiddenLayer: this.hiddenLayer,
+            wallRim: this.flags.showWallRim, collisions: this.flags.showCollisionMarkers,
+            wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
+            hardcore: this.hooks.modeSettings.hardcore,
+        };
+    }
+
+    /** The whole readout as one pasteable block: device header, game state, timing table, counters, then every toggle. */
     private readoutText(): string {
-        const header = `perf ${window.innerWidth}x${window.innerHeight} dpr ${window.devicePixelRatio} | ${navigator.userAgent}`;
-        return `${header}
-${this.text.textContent ?? ''}
-${this.counters.textContent ?? ''}`;
+        const header = `debug ${window.innerWidth}x${window.innerHeight} dpr ${window.devicePixelRatio} | ${navigator.userAgent}`;
+        return [
+            header,
+            this.state.textContent ?? '',
+            this.text.textContent ?? '',
+            this.counters.textContent ?? '',
+            togglesLine(this.toggleState()),
+        ].join('\n');
     }
 
     /**
@@ -362,6 +447,7 @@ ${this.counters.textContent ?? ''}`;
      * run synchronously inside the click.
      */
     private copyReadout(): void {
+        if (this.collapsed || this.frozen || !this.statsShown) this.refresh(true); // never copy a stale or never-filled readout
         const text = this.readoutText();
         const done = (ok: boolean) => this.flashCopyLabel(ok ? 'Copied' : 'Copy failed');
         if (window.isSecureContext && navigator.clipboard?.writeText) {
@@ -399,18 +485,13 @@ ${this.counters.textContent ?? ''}`;
         }, 1500);
     }
 
-    /** Re-reads the button labels after something else changed what they show (`?debug` key 1). */
-    syncControls(): void {
-        this.rerenderButtons();
-    }
-
     private rerenderButtons(): void {
-        for (const render of this.renderers.values()) render();
+        for (const render of this.renderers) render();
     }
 
     private refresh(force = false): void {
-        if ((this.frozen && !force) || this.collapsed) return;
-        const s = this.sample();
+        if (!force && (this.frozen || this.collapsed || !this.statsShown)) return;
+        const s = this.hooks.sample();
         const st = this.stats;
         const num = (v: number, digits: number, width = 6) => v.toFixed(digits).padStart(width);
         const frameP50 = st[PerfStage.Frame].p50();
@@ -419,7 +500,6 @@ ${this.counters.textContent ?? ''}`;
 
         lines.push(`${frameP50 > 0 ? (1000 / frameP50).toFixed(0) : '--'} fps  zoom ${s.zoom.toFixed(2)}  ${s.viewWidth}x${s.viewHeight}`);
         lines.push(`${s.levelLabel}  window ${WINDOW_FRAMES}f${this.frozen ? '  FROZEN' : ''}`);
-        if (s.debugTextOn) lines.push('! debug text ON: skews timings');
         lines.push(`${'ms'.padEnd(10)}${'p50'.padStart(6)}${'p95'.padStart(6)}${'max'.padStart(6)}`);
         for (const [stage, label, unit] of ROWS) {
             if (stage === PerfStage.DrawCalls && !this.glAvailable) {
@@ -441,6 +521,7 @@ ${this.counters.textContent ?? ''}`;
         extra.push(` map+place ${b[BuildPhase.Map].toFixed(1)}  contours ${b[BuildPhase.Contours].toFixed(1)}`);
         extra.push(` physics ${b[BuildPhase.Physics].toFixed(1)}  visuals ${b[BuildPhase.Visuals].toFixed(1)}`);
         extra.push('* CPU submit only  ** frame - CPU = GPU/vsync wait');
+        this.state.textContent = debugStateLines(s.state).join('\n');
         this.text.textContent = lines.join('\n');
         this.counters.textContent = extra.join('\n');
     }

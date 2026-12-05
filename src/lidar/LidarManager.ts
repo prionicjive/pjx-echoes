@@ -25,7 +25,7 @@ export class LidarManager {
     private readonly glowLayer = new PIXI.Container();
     private readonly glowChunks: PIXI.Graphics[] = [];
     private readonly packer = new GlowChunkPacker(LidarConfig.glowChunkSegments);
-    /** Stroked sub-segments (one stroke each, the unit `glowChunkSegments` and the `?perf` baselines count). */
+    /** Stroked sub-segments (one stroke each, the unit `glowChunkSegments` and the `?debug` baselines count). */
     private retainedSegments = 0;
     private retainedPoints = 0;
     /** The current level's walls, and what this level's pulses have revealed of them (retained mode). */
@@ -162,7 +162,7 @@ export class LidarManager {
         container.addChild(this.edgeGlowGraphics);
     }
 
-    /** Edge-glow sub-segments (one stroke each) and their points, retained and timed (`?perf` overlay). */
+    /** Edge-glow sub-segments (one stroke each) and their points, retained and timed (`?debug` overlay). */
     getDebugCounts(): { glowSegments: number; glowPoints: number } {
         let glowSegments = this.retainedSegments;
         let glowPoints = this.retainedPoints;

@@ -6,6 +6,7 @@ import { AudioConfig } from '../config/AudioConfig';
 import { Config } from '../config/Config';
 import { DebugConfig } from '../config/DebugConfig';
 import { FiltersConfig } from '../config/FiltersConfig';
+import { HardcoreConfig } from '../config/HardcoreConfig';
 import { LidarConfig } from '../config/LidarConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
@@ -20,6 +21,18 @@ describe('debug defaults', () => {
         const { showLights, showMapReveal, ...off } = DebugConfig;
         expect([showLights, showMapReveal]).toEqual([true, true]);
         expect(Object.values(off).every(v => v === false)).toBe(true);
+    });
+});
+
+describe('Hardcore Mode soft mask', () => {
+    it('fade window (fractions of the player light peak) is ordered and keeps the inner half opaque', () => {
+        const { maskFadeStart, maskFadeEnd } = HardcoreConfig;
+        expect(Object.isFrozen(HardcoreConfig)).toBe(true);
+        expect(Config.Hardcore).toBe(HardcoreConfig);
+        expect(maskFadeStart).toBeGreaterThan(0);
+        expect(maskFadeStart).toBeLessThan(maskFadeEnd);
+        // Normalised brightness is 1 - d / r: opaque at least out to half the radius (behaviour: HardcoreMask.test.ts)
+        expect(maskFadeEnd).toBeLessThanOrEqual(0.5);
     });
 });
 
@@ -132,6 +145,17 @@ describe('skin colors stay distinct from entity colors', () => {
         white.forEach((v, i) => expect(v).toBeCloseTo([100, 0, 0][i], 0));
         black.forEach(v => expect(v).toBeCloseTo(0, 0));
         expect(deltaE(0x000000, 0xffffff)).toBeCloseTo(100, 0);
+    });
+
+    it('every skin light keeps a full 0xff channel through its colour tween (Hardcore Mode normalises by it)', () => {
+        // HardcoreMask.lightmapPeak assumes the player light's brightest channel is 1: the tint tweens between
+        // lightStart and lightEnd per channel, so both need 0xff in the same channel
+        const channels = (c: number) => [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff];
+        for (const skin of SkinsConfig.presets) {
+            const start = channels(skin.lightStart);
+            const end = channels(skin.lightEnd);
+            expect(start.some((v, i) => v === 0xff && end[i] === 0xff), skin.id).toBe(true);
+        }
     });
 
     it(`ball, light start and trail start keep CIELAB ΔE >= ${MIN_DELTA_E} from every entity color`, () => {

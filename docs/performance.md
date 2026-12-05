@@ -41,7 +41,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - `LightManager.update(view)` passes the visible world rect in meters (`viewBoundsFromPixels`, viewport / zoom, so it holds at 0.6x-2.0x).
   - `DynamicLight.update` skips the raycast when its current-radius circle (+1 m) misses the view (`light.culled`; the debug line shows the count).
   - Culled lights keep their stale polygon, so anything reading polygons of non-player lights must apply the same in-view check.
-  - `Light.cullExempt` is set on the player light (MaskingSystem and player-view mode depend on it); don't clear it.
+  - `Light.cullExempt` is set on the player light (Hardcore Mode's lightmap and `LightFalloffFilter` depend on it); don't clear it.
   - StaticLights compute once and are not culled.
 
 ## Raycast benchmark
@@ -117,7 +117,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 
 Legacy debug controls, now opt-in: open `/?debug` on any build. Without it no key does anything, `DebugOverlay` is never built and the `PIXI.Text` is never created (normal play pays nothing).
 
-- **Keys.** Backtick debug text (starts off), `1` lights, `2` wall rim, `3` collision markers, `4` player-view mode, `5` contour wireframe, `6` Sentry map reveal.
+- **Keys.** Backtick debug text (starts off), `1` lights, `2` wall rim, `3` collision markers, `4` Hardcore Mode (persisted `ModeSettings`, not a debug flag), `5` contour wireframe, `6` Sentry map reveal.
 - **Read-only.** Every reader takes `DebugFlags` (`core/DebugFlags`, pure and unit-tested). Without `?debug` it is the frozen `DebugConfig` defaults; with it, only `DebugOverlay` holds the `DebugToggles` writer. `Config.Debug` is never mutated.
 - **Key `6`** sets the map-reveal container's `renderable` flag (`StageLayers.syncMapRevealVisibility()`), not `visible`: `MapRevealLayer` owns `visible` (its `clear()` runs on every level teardown), so the toggle survives level swaps.
 - **With `?perf`.** Lights visibility is `DebugFlags.showLights` AND the `?perf` Lights toggle (`StageLayers.syncLightsVisibility()`), and key `1` refreshes the perf buttons (`PerfOverlay.syncControls()`): the Lights button reads `HIDDEN` while perf has lights on but key `1` hid them. The perf panel docks bottom-right instead of bottom-left so the debug text keeps the top-left; a very short landscape phone can still overlap them, use perf `Hide`. The debug text skews timings (the overlay warns while it is on).
@@ -130,7 +130,7 @@ Measurement only: it changes nothing about how the game runs. Open `/?perf` on a
 - **Panel.** A plain DOM panel (bottom-left, never `PIXI.Text`) refreshed at 4 Hz. Only its buttons take pointer events, so the canvas stays playable. `Hide` collapses it, `Freeze` holds the readout, `Reset` clears the 120-frame windows, `Copy` puts the whole readout (device header, timings, counters) on the clipboard in one block; on a plain `http://` LAN preview it falls back to a selected textarea, since the async clipboard API needs a secure context. Safari rounds its high-resolution timer to whole milliseconds, so on an iPad only the big stages are trustworthy.
 - **Timings** (ms, rolling `p50` / `p95` / `max` over the last 120 frames, `RollingStats`):
   - `frame` is the gap between frame starts (about the rAF delta, not the capped ticker delta).
-  - Stages of `World.update`: `input`, `physics`, `level`, `particles`, `lidar upd`, `camera`, `lights` (with `raycast` and `lightmap` sub-lines taken from the pipeline's own timers), `masking`, `lidar rnd`.
+  - Stages of `World.update`: `input`, `physics`, `level`, `particles`, `lidar upd`, `camera`, `lights` (with `raycast` and `lightmap` sub-lines taken from the pipeline's own timers), `lidar rnd`. Hardcore Mode's entity filter has no CPU stage; its GPU pass shows in `render*`.
   - `render*` is CPU submit time of PIXI's render, measured by a ticker callback that runs after it. `unacct**` is frame minus all CPU stages: a proxy for GPU / vsync wait. True GPU time is not measurable on tablets, so use the A/B toggles and compare `frame` p50 / p95.
   - `draws` is GL draw calls per frame (a counter wrapped around the WebGL context only under `?perf`; `n/a` if the renderer is not WebGL).
 - **Jank line.** Share of frames in the window over 17.5, 25 and 34 ms (`RollingStats.fractionAbove`). On a 60 Hz display a frame takes one refresh (16.7 ms) or two (33 ms), so a frame time near 20 ms flips between smooth and choppy; p50 and p95 hide that, the share over 25 ms shows it (aim for under about 5%).
@@ -144,7 +144,7 @@ Measurement only: it changes nothing about how the game runs. Open `/?perf` on a
   - `Layer: all` / `Layer: -lightmap` / `-walls` / `-entities` / `-lidar`: hides one layer at a time (`entities` includes particles) to see where the GPU time goes; each tap moves to the next layer.
   - `Lightmap 1.00x -> 0.75x -> 0.50x`: the lightmap `RenderTexture` is recreated at that fraction of the viewport (via the same `StageLayers.recreateLightmap()` path as a window resize, so resizes keep it; the toggle itself applies immediately) and `LightRenderPipeline.setLightmapScale()` draws the lights at zoom * scale; the sprite stays viewport-sized and is upscaled. At 1.00x nothing differs from normal play.
 - **Recording a baseline.** Use Depth 6, debug text off, and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
-- The always-on clock reads inside `LightRenderPipeline` and `MaskingSystem` (raycast, lightmap render, mask time) predate the overlay and are reused, not duplicated.
+- The always-on clock reads inside `LightRenderPipeline` (raycast, lightmap render) predate the overlay and are reused, not duplicated.
 
 ## Depth 6 baselines (2026-12-01)
 

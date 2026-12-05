@@ -23,7 +23,8 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Audio:** sound effects and looping music, with a mute toggle (**M**)
 - **Visuals:** particle effects, bloom and CRT post-processing, soft-follow camera, and subtle game-feel juice for gates and pickups
 - **Installable PWA:** add it to your home screen and play offline
-- **Debug mode:** toggle with `` ` `` for stats; keys `1`-`5` toggle lights, wall rim, collision markers, player-view mode, and contour wireframe
+- **Hardcore Mode:** LIDAR persists while everything else is only visible inside your light, which fades out softly at its edge (saved setting; for now toggled with debug key `4`)
+- **Debug mode** (`?debug`): `` ` `` toggles stats; keys `1`-`6` toggle lights, wall rim, collision markers, Hardcore Mode (persisted), contour wireframe, and the Sentry map reveal
 
 ## Performance & stability
 

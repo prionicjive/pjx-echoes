@@ -3,7 +3,7 @@ import { DebugConfig } from '../config/DebugConfig';
 import { createDebugFlags, type DebugToggleKey } from './DebugFlags';
 
 const KEYS: DebugToggleKey[] = [
-    'showDebugText', 'showLights', 'showWallRim', 'showCollisionMarkers', 'onlyDisplayInPlayerView', 'showContourWireframe', 'showMapReveal',
+    'showDebugText', 'showLights', 'showWallRim', 'showCollisionMarkers', 'showContourWireframe', 'showMapReveal',
 ];
 
 describe('?debug parsing', () => {
@@ -57,10 +57,10 @@ describe('debug on', () => {
     it('never touches DebugConfig or other instances', () => {
         const a = createDebugFlags('?debug');
         const b = createDebugFlags('?debug');
-        a.toggles!.toggle('onlyDisplayInPlayerView');
-        expect(a.flags.onlyDisplayInPlayerView).toBe(true);
-        expect(b.flags.onlyDisplayInPlayerView).toBe(false);
-        expect(DebugConfig.onlyDisplayInPlayerView).toBe(false);
-        expect(createDebugFlags('').flags.onlyDisplayInPlayerView).toBe(false);
+        a.toggles!.toggle('showCollisionMarkers');
+        expect(a.flags.showCollisionMarkers).toBe(true);
+        expect(b.flags.showCollisionMarkers).toBe(false);
+        expect(DebugConfig.showCollisionMarkers).toBe(false);
+        expect(createDebugFlags('').flags.showCollisionMarkers).toBe(false);
     });
 });

@@ -17,8 +17,6 @@ export interface DebugFlags {
     readonly showWallRim: boolean;
     /** Key 3. */
     readonly showCollisionMarkers: boolean;
-    /** Key 4: entities only visible inside the player's light polygon. */
-    readonly onlyDisplayInPlayerView: boolean;
     /** Key 5. */
     readonly showContourWireframe: boolean;
     /** Key 6. */

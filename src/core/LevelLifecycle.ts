@@ -20,7 +20,6 @@ export const LEVEL_STEP_ORDER = [
     'level',
     'collisions',
     'camera',
-    'masking',
     'lightPipeline',
     'debugOverlay',
     'session',

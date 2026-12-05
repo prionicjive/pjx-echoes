@@ -7,7 +7,7 @@ import { InputManager } from '../input/InputManager.ts';
 import type { DebugToggles } from './DebugFlags.ts';
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 import type { LightRenderPipeline } from './LightRenderPipeline.ts';
-import type { MaskingSystem } from './MaskingSystem.ts';
+import type { ModeSettings } from '../storage/ModeSettings.ts';
 
 export interface DebugOverlayOptions {
     debugText: PIXI.Text;
@@ -20,8 +20,8 @@ export interface DebugOverlayOptions {
     /** Its position is the camera offset shown in the text. */
     worldContainer: PIXI.Container;
     lightPipeline: LightRenderPipeline;
-    /** Key 4 (player view mode) clears its masks when switched off. */
-    masking: MaskingSystem;
+    /** Key 4 toggles the persisted Hardcore Mode (the same setter the Settings drawer uses). */
+    modeSettings: ModeSettings;
     audio: AudioManager;
     /** One-line description of the active cave: depth, size, entity counts (needs the flow, so World supplies it). */
     caveLine(): string;
@@ -30,7 +30,7 @@ export interface DebugOverlayOptions {
 }
 
 /**
- * Debug keys (`, 1-6) and the PIXI debug text; reads its stats straight from the subsystems it is given.
+ * Debug keys (`, 1-6; key 4 toggles the real Hardcore setting) and the PIXI debug text; reads its stats straight from the subsystems it is given.
  * Only built under `?debug` (`World.debugOverlay` is null otherwise), and the only holder of `DebugToggles`.
  */
 export class DebugOverlay implements LevelBound<Level, Player> {
@@ -50,7 +50,7 @@ export class DebugOverlay implements LevelBound<Level, Player> {
     }
 
     handleDebugInput(): void {
-        const { inputManager, debugText, toggles, syncLightsVisibility, syncMapRevealVisibility, masking } = this.options;
+        const { inputManager, debugText, toggles, syncLightsVisibility, syncMapRevealVisibility, modeSettings } = this.options;
         const keys = inputManager.getKeysState().keys;
 
         // Toggle debug text
@@ -81,9 +81,9 @@ export class DebugOverlay implements LevelBound<Level, Player> {
             toggles.toggle('showCollisionMarkers');
         }
 
-        // Toggle player view mode (entities only visible inside the player's light polygon)
+        // Toggle Hardcore Mode (persisted; entities and non-player light fade with the player light, LIDAR stays)
         if (keys.get("4")?.justPressed) {
-            if (!toggles.toggle('onlyDisplayInPlayerView')) masking.clearAllMasks();
+            modeSettings.toggleHardcore();
         }
 
         // Toggle the Sentry map-reveal layer
@@ -94,7 +94,7 @@ export class DebugOverlay implements LevelBound<Level, Player> {
     }
 
     updateDebugText(): void {
-        const { debugText, worldContainer, lightPipeline, masking, audio, caveLine, skinName } = this.options;
+        const { debugText, worldContainer, lightPipeline, modeSettings, audio, caveLine, skinName } = this.options;
         if (!debugText || !this.player || !this.level) return;
 
         const ls = lightPipeline.getLightUpdateStats();
@@ -106,10 +106,10 @@ export class DebugOverlay implements LevelBound<Level, Player> {
             `Camera Offset: [${Math.floor(worldContainer.x)}, ${Math.floor(worldContainer.y)}]\n` +
             `${caveLine()}\n` +
             `Skin: ${skinName()} (K to cycle)\n` +
+            `Hardcore: ${modeSettings.hardcore ? 'on' : 'off'} (4)\n` +
             `${audio.getDebugLine()}\n` +
             `Seed: ${this.level.getSeed()}\n` +
             `Raycast Time: ${lightPipeline.getRaycastTime().toFixed(2)}ms\n` +
-            `Mask Update Time: ${masking.getMaskUpdateTime().toFixed(2)}ms\n` +
             `Light Render Time: ${lightPipeline.getLightRenderTime().toFixed(2)}ms\n` +
             `Lights: ${ls.activeLightCount} (culled ${ls.culledLightCount}) | Avg segs/light: ${ls.avgSegmentsPerLight.toFixed(1)} | Max: ${ls.maxSegmentsPerLight}\n` +
             `Ray×Seg tests/frame: ${ls.totalRaySegmentTests.toLocaleString()}`;

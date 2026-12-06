@@ -187,13 +187,22 @@ export class Level implements LevelContext {
         return g;
     }
 
-    /**
-     * Updates all entities in the level (e.g., for animation or effects). Allocation-free.
-     */
-    update(deltaTime: number) {
+    /** One fixed physics step, right before `world.step()`: per-step entity logic (`BaseEntity.beginStep`). Allocation-free. */
+    fixedUpdate(step: number) {
         const all = this.registry.all();
         for (let i = 0; i < all.length; i++) {
-            all[i].update(deltaTime);
+            all[i].beginStep(step);
+        }
+    }
+
+    /**
+     * Once per rendered frame, after the physics steps: entity visuals, interpolated by `alpha` (where the frame
+     * sits between the last two steps). Allocation-free.
+     */
+    update(deltaTime: number, alpha: number) {
+        const all = this.registry.all();
+        for (let i = 0; i < all.length; i++) {
+            all[i].update(deltaTime, alpha);
         }
     }
 

@@ -7,6 +7,7 @@ import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { EntityType, BodyType } from './types';
 import { EntityUtils } from '../utils/EntityUtils';
 import { PhysicsManager } from '../physics/PhysicsManager';
+import { lerpPose, type Pose } from '../physics/FixedStep';
 import { EntityPreset } from '../config/EntitiesConfig';
 import { Config } from '../config/Config';
 import { SpriteUtils } from '../utils/SpriteUtils';
@@ -47,6 +48,13 @@ export abstract class BaseEntity {
     /** Exit group this entity belongs to (Exit / Gate / Switch), undefined otherwise. */
     public readonly groupId?: number;
 
+    /** Body pose at the start of the latest physics step: the "from" side of render interpolation. */
+    private readonly prevPose: Pose = { x: 0, y: 0, angle: 0 };
+    /** Body pose now (scratch, refreshed by `renderPose`). */
+    private readonly currPose: Pose = { x: 0, y: 0, angle: 0 };
+    /** Interpolated pose handed to the sprite / light / trail sync (reused every frame, never kept by callers). */
+    private readonly drawPose: Pose = { x: 0, y: 0, angle: 0 };
+
     constructor(options: BaseEntityOptions) {
         this.type = options.type;
         this.groupId = options.groupId;
@@ -68,6 +76,8 @@ export abstract class BaseEntity {
                 body: this.body,
                 groupId: options.groupId
             } as EntityUserData);
+            // A new entity starts with no motion to blend, so it never lerps in from (0, 0)
+            this.capturePose(this.prevPose);
         }
 
         // If provided, store and set light up for management
@@ -84,7 +94,43 @@ export abstract class BaseEntity {
         }
     }
 
-    update(_deltaTime: number): void {}
+    /**
+     * Once per physics step, right before `world.step()`: records the pose the step starts from (for render
+     * interpolation), then runs `fixedUpdate`. Called by `Level.fixedUpdate`.
+     */
+    beginStep(step: number): void {
+        if (this.body) this.capturePose(this.prevPose);
+        this.fixedUpdate(step);
+    }
+
+    /**
+     * Per-step game logic that touches the body (forces, velocity kicks, AI), at the fixed physics rate
+     * (`PhysicsConfig.Step`). Never draws: visuals belong in `update`.
+     */
+    protected fixedUpdate(_step: number): void {}
+
+    /**
+     * Once per rendered frame, after the physics steps: visuals only (sprite, light, trail). `alpha` is where the
+     * frame sits between the previous and the latest step; moving entities draw at `renderPose(alpha)`.
+     */
+    update(_deltaTime: number, _alpha: number): void {}
+
+    /**
+     * The body's pose blended between the start and the end of the latest step (meters / radians). Returns a reused
+     * object: read it straight away, never keep it. Without a body it is the origin.
+     */
+    protected renderPose(alpha: number): Pose {
+        if (!this.body) return this.drawPose;
+        return lerpPose(this.prevPose, this.capturePose(this.currPose), alpha, this.drawPose);
+    }
+
+    private capturePose(out: Pose): Pose {
+        const p = this.body!.getPosition();
+        out.x = p.x;
+        out.y = p.y;
+        out.angle = this.body!.getAngle();
+        return out;
+    }
 
     // ---------------------------------------------------------------------------
     // Construction helpers — call these from subclass constructors

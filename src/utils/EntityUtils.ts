@@ -1,14 +1,14 @@
 import { BaseEntity } from "../entities/BaseEntity";
+import type { Point } from "./types";
 
 export class EntityUtils {
     static generateRandomId(prefix: string = "none") {
         return `${prefix}-${Date.now()}-${Math.random()}`;
     }   
     
-    static syncLightToBody(entity: BaseEntity) {
-        if (entity.light && entity.body) {
-            entity.light.setPosition({ ...entity.body.getPosition() });
-        }
+    /** Moves the entity's light to `pos` (meters): its interpolated render pose, so light and sprite never drift apart. */
+    static syncLightTo(entity: BaseEntity, pos: Point) {
+        entity.light?.setPosition(pos);
     }
 
     static syncEffectToSprite(entity: BaseEntity) {

@@ -165,6 +165,8 @@ export class World {
                 skinName: SkinManager.instance.getActiveSkin().name,
                 hardcore: this.modeSettings.hardcore,
                 audioLine: this.levelServices.audio.getDebugLine(),
+                stalkerStrategy: this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses',
+                stalkers: this.level?.stalkerStates() ?? [],
             }),
             onToggle: toggle => this.onOverlayToggle(toggle),
             modeSettings: this.modeSettings,

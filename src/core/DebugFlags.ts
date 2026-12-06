@@ -19,6 +19,8 @@ export interface DebugFlags {
     readonly showContourWireframe: boolean;
     /** Map Reveal button. */
     readonly showMapReveal: boolean;
+    /** Stalker button: every Stalker runs the 'always knows' strategy instead of 'senses'. */
+    readonly stalkerAlwaysKnows: boolean;
 }
 
 export type DebugToggleKey = Exclude<keyof DebugFlags, 'enabled'>;

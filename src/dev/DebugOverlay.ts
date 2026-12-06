@@ -337,6 +337,7 @@ export class DebugOverlay {
             this.toggleButton('Collisions', () => this.flags.showCollisionMarkers, () => this.flipFlag('showCollisionMarkers', null)),
             this.toggleButton('Wireframe', () => this.flags.showContourWireframe, () => this.flipFlag('showContourWireframe', 'geometry')),
             this.toggleButton('Map Reveal', () => this.flags.showMapReveal, () => this.flipFlag('showMapReveal', 'mapReveal')),
+            this.button(() => `Stalker ${this.flags.stalkerAlwaysKnows ? 'always' : 'senses'}`, () => this.flipFlag('stalkerAlwaysKnows', null)),
             this.toggleButton('Hardcore', () => this.hooks.modeSettings.hardcore, () => { this.hooks.modeSettings.toggleHardcore(); }),
         ]);
         const actions = this.group('Panel', [
@@ -431,6 +432,7 @@ export class DebugOverlay {
             hiddenLayer: this.hiddenLayer,
             wallRim: this.flags.showWallRim, collisions: this.flags.showCollisionMarkers,
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
+            stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows,
             hardcore: this.hooks.modeSettings.hardcore,
         };
     }

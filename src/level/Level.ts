@@ -146,7 +146,7 @@ export class Level implements LevelContext {
             fireLidar: (origin) => this.lidarManager.fire(origin, this.lidarSurface),
             stalker: {
                 nav: this.nav,
-                strategy: () => 'senses',
+                strategy: () => (this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses'),
                 randomFor: (tile) => {
                     const rng = new RandomGenerator(`${this.seed}/stalker/${tile.x},${tile.y}`);
                     return () => rng.random();
@@ -301,6 +301,15 @@ export class Level implements LevelContext {
         // Collected first because removal splices the live bucket
         for (const stalker of killed) this.killStalker(stalker);
         killed.length = 0;
+    }
+
+    /** Each live Stalker's mode and hits left, in spawn order (`?debug` readout, 4 Hz). */
+    stalkerStates(): { mode: string; hp: number }[] {
+        const out: { mode: string; hp: number }[] = [];
+        for (const entity of this.registry.ofType(EntityType.Stalker)) {
+            if (entity instanceof Stalker) out.push({ mode: entity.mode, hp: entity.hitsLeft });
+        }
+        return out;
     }
 
     private killStalker(stalker: Stalker): void {

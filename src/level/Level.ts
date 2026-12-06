@@ -58,6 +58,8 @@ export interface LevelOptions {
 export interface LevelContainers {
     levelGeometryContainer: PIXI.Container;
     wallsContainer: PIXI.Container;
+    /** The player's trail: outside the entity group, so Hardcore Mode never masks it. */
+    playerTrailContainer: PIXI.Container;
     preEntitiesContainer: PIXI.Container;
     entitiesContainer: PIXI.Container;
     postEntitiesContainer: PIXI.Container;

@@ -50,7 +50,7 @@ const ENTITY_FACTORIES: { [K in EntityType]: EntityFactory<K> } = {
         spawnPoint: spawn.position,
         containers: {
             containerForEntity: containers.entitiesContainer,
-            containerForParticleEffects: containers.preEntitiesContainer,
+            containerForParticleEffects: containers.playerTrailContainer,
         },
         levelContext: ctx,
         onFireLidar: fireLidar,

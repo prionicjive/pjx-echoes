@@ -7,5 +7,6 @@ export interface LevelSkeleton {
     exitGroups: ExitGroup[];
     torchPositions: Point[];
     antiPositions: Point[];
-    sentryPositions: Point[];   
+    sentryPositions: Point[];
+    stalkerPositions: Point[];
 }

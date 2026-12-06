@@ -9,10 +9,12 @@
 
 import * as PIXI from 'pixi.js';
 import * as planck from 'planck';
+import { NavGrid } from '../ai/NavGrid';
 import { Config } from '../config/Config';
 import { EntityType, BodyType } from '../entities/types';
 import { BaseEntity, EntityUserData } from '../entities/BaseEntity';
 import { Player } from '../entities/Player';
+import { Stalker } from '../entities/Stalker';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
 import type { Point } from '../utils/types';
 import type { LevelContext, LevelServices } from './LevelContext';
@@ -22,10 +24,13 @@ import { DebugOverlay, BuildPhase } from '../dev/DebugOverlay';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager';
 import { buildLidarSurface, type LidarSurface } from '../lidar/LidarSurface';
+import type { PulseFront } from '../lidar/PulseFront';
 import type { ContourGeometry } from '../utils/CaveContourUtils';
 import { GridRayHit, LightCollisionData, SpatialGrid, createLightCollisionData } from '../utils/SpatialGrid';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { ColorUtils } from '../utils/ColorUtils';
+import { RandomGenerator } from '../utils/RandomGenerator';
+import type { TileMap } from '../utils/TileKind';
 import type { DebugFlags } from '../core/DebugFlags';
 import { CaveWallRenderer } from './CaveWallRenderer';
 import { EntityRegistry } from './EntityRegistry';
@@ -38,12 +43,16 @@ export interface LevelOptions {
     containers: LevelContainers;
     /** Smooth contour tessellation: drives physics, lights, LIDAR and map reveal. */
     contours: ContourGeometry;
+    /** The tile grid the contours came from: the Stalkers' nav grid. */
+    map: TileMap;
     entitiesOptions: LevelSkeleton;
     seed: string;
     lidarManager: LidarManager;
     services: LevelServices;
     /** `?debug` flags (read-only): wall rim and contour wireframe visibility. */
     debug: DebugFlags;
+    /** `GameFlow.acceptsGameplayEvents()`: enemy AI only runs while this is true. */
+    isGameplayActive(): boolean;
 }
 
 export interface LevelContainers {
@@ -66,6 +75,11 @@ export class Level implements LevelContext {
     private readonly registry = new EntityRegistry<BaseEntity>(entity => entity.body?.getPosition());
     /** Reused by onSwitchPressed (no allocation per press). */
     private readonly groupScratch: BaseEntity[] = [];
+    /** Reused by onPulseFront: Stalkers killed this frame. */
+    private readonly killScratch: Stalker[] = [];
+    /** Walkable tiles for enemy pursuit; closed gates are blocked until their switch is pressed. */
+    private readonly nav: NavGrid;
+    private readonly gameplayActive: () => boolean;
     private contours: ContourGeometry;
     private lightCollision: LightCollisionData;
     /** The contour loops as the LIDAR walks them (shares `lightCollision`). */
@@ -97,6 +111,15 @@ export class Level implements LevelContext {
         this.lidarManager = options.lidarManager;
         this.services = options.services;
         this.debug = options.debug;
+        this.gameplayActive = options.isGameplayActive;
+        this.nav = new NavGrid(options.map, {
+            walls: this.wallGrid,
+            clearance: Config.Stalker.nav.clearance,
+            cacheSize: Config.Stalker.nav.cacheSize,
+        });
+        for (const group of options.entitiesOptions.exitGroups) {
+            if (group.gatesPositions.length > 0) this.nav.blockGroup(group.id, group.gatesPositions);
+        }
 
         // Store the seed
         this.seed = options.seed;
@@ -116,11 +139,19 @@ export class Level implements LevelContext {
 
         this.applyDebugGeometryVisibility();
 
-        // Spawn every entity in skeleton order (exit groups, torches, antis, Sentries, player last = on top)
+        // Spawn every entity in skeleton order (exit groups, torches, antis, Sentries, Stalkers, player last = on top)
         const env: SpawnEnv = {
             ctx: this,
             containers: this.containers,
             fireLidar: (origin) => this.lidarManager.fire(origin, this.lidarSurface),
+            stalker: {
+                nav: this.nav,
+                strategy: () => (this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses'),
+                randomFor: (tile) => {
+                    const rng = new RandomGenerator(`${this.seed}/stalker/${tile.x},${tile.y}`);
+                    return () => rng.random();
+                },
+            },
         };
         let player: Player | null = null;
         for (const spawn of spawnListFromSkeleton(options.entitiesOptions)) {
@@ -147,7 +178,9 @@ export class Level implements LevelContext {
                 restitution: Config.Physics.Edge.restitution,
                 friction: 0,
                 filterCategoryBits: Config.Physics.Collision.categoryEdge,
-                filterMaskBits: Config.Physics.Collision.categoryPlayer | Config.Physics.Collision.categorySentry
+                filterMaskBits: Config.Physics.Collision.categoryPlayer
+                    | Config.Physics.Collision.categorySentry
+                    | Config.Physics.Collision.categoryStalker
             } 
         });
 
@@ -224,6 +257,7 @@ export class Level implements LevelContext {
         const gates = this.registry.ofType(EntityType.Gate);
         for (let i = 0; i < gates.length; i++) if (gates[i].groupId === groupId) scratch.push(gates[i]);
         if (scratch.length === 0) return false;
+        this.nav.unblockGroup(groupId);
 
         // Collected first because removal splices the live buckets
         for (const entity of scratch) {
@@ -238,6 +272,56 @@ export class Level implements LevelContext {
         }
         scratch.length = 0;
         return true;
+    }
+
+    /**
+     * The current LIDAR pulse's front this frame (`LidarManager.onPulseFront`, once per frame after the physics
+     * steps): every Stalker hears it or is hit by it. A hit flashes a ring on the LIDAR layer; a kill bursts, maps
+     * every wall around it (`LidarManager.revealArea`) and removes it.
+     */
+    onPulseFront(front: Readonly<PulseFront>): void {
+        const stalkers = this.registry.ofType(EntityType.Stalker);
+        if (stalkers.length === 0) return;
+        const C = Config.Stalker;
+        const killed = this.killScratch;
+        killed.length = 0;
+        for (let i = 0; i < stalkers.length; i++) {
+            const stalker = stalkers[i];
+            if (!(stalker instanceof Stalker)) continue;
+            const outcome = stalker.onPulseFront(front);
+            if (outcome === 'none') continue;
+            if (outcome === 'killed') {
+                killed.push(stalker);
+                continue;
+            }
+            const p = stalker.body!.getPosition();
+            this.lidarManager.ring(p.x, p.y, C.lidarHit.ring, C.color);
+            this.services.audio.playSfx('stalkerHit');
+        }
+        // Collected first because removal splices the live bucket
+        for (const stalker of killed) this.killStalker(stalker);
+        killed.length = 0;
+    }
+
+    /** Each live Stalker's mode and hits left, in spawn order (`?debug` readout, 4 Hz). */
+    stalkerStates(): { mode: string; hp: number }[] {
+        const out: { mode: string; hp: number }[] = [];
+        for (const entity of this.registry.ofType(EntityType.Stalker)) {
+            if (entity instanceof Stalker) out.push({ mode: entity.mode, hp: entity.hitsLeft });
+        }
+        return out;
+    }
+
+    private killStalker(stalker: Stalker): void {
+        const C = Config.Stalker;
+        const { x, y } = stalker.body!.getPosition();
+        const ppm = Config.PixelsPerMeter;
+        this.services.audio.playSfx('stalkerDeath');
+        this.services.particles.playBurst(this.containers.postEntitiesContainer, 'StalkerBurst', { x: x * ppm, y: y * ppm });
+        this.lidarManager.ring(x, y, C.lidarHit.ring, C.color);
+        this.lidarManager.ring(x, y, C.deathReveal.ring, C.color);
+        this.lidarManager.revealArea(this.lidarSurface, x, y, C.deathReveal.radius, C.deathReveal.speed, C.color);
+        this.gentlyDestroyEntity(stalker);
     }
 
     private spawnGateDissolve(gate: Gate) {
@@ -338,5 +422,9 @@ export class Level implements LevelContext {
 
     entitiesNear(center: Readonly<Point>, radius: number, out: BaseEntity[], type?: EntityType): BaseEntity[] {
         return this.registry.near(center, radius, out, type);
+    }
+
+    isGameplayActive(): boolean {
+        return this.gameplayActive();
     }
 }

@@ -24,6 +24,10 @@ describe('parseAsciiRoom', () => {
         expect(() => parseAsciiRoom(['###', '#.#', '###'], 0)).toThrow(/spawn/);
         expect(() => parseAsciiRoom(['#####', '#PGE#', '#####'], 0)).toThrow(/switch/);
     });
+    it('parses K as a Stalker', () => {
+        const { skeleton } = parseAsciiRoom(['#####', '#P.K#', '#####'], 0);
+        expect(skeleton.stalkerPositions).toEqual([{ x: 3, y: 1 }]);
+    });
     it('allows an ungated exit with no switch', () => {
         const { skeleton } = parseAsciiRoom(['####', '#PE#', '####'], 0);
         expect(skeleton.exitGroups[0].switchPosition).toBeUndefined();
@@ -57,7 +61,7 @@ describe('practice rooms', () => {
             it('spawn reaches the exit, switch and all pickups', () => {
                 const reach = reachableFrom(map, skeleton.playerSpawnPosition);
                 const targets = [group.exitPosition, group.switchPosition, ...group.gatesPositions,
-                    ...skeleton.torchPositions, ...skeleton.antiPositions, ...skeleton.sentryPositions];
+                    ...skeleton.torchPositions, ...skeleton.antiPositions, ...skeleton.sentryPositions, ...skeleton.stalkerPositions];
                 for (const p of targets) if (p) expect(reach.has(`${p.x},${p.y}`), `${p.x},${p.y}`).toBe(true);
             });
             it('merged edges are closed (even vertex degree)', () => {

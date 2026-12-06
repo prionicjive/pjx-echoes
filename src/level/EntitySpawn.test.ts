@@ -18,9 +18,10 @@ describe('spawnListFromSkeleton', () => {
         torchPositions: [{ x: 3, y: 3 }],
         antiPositions: [{ x: 4, y: 4 }, { x: 4, y: 5 }],
         sentryPositions: [{ x: 5, y: 5 }],
+        stalkerPositions: [{ x: 6, y: 2 }],
     };
 
-    it('lists entities in creation order (exit groups, torches, antis, Sentries, player last)', () => {
+    it('lists entities in creation order (exit groups, torches, antis, Sentries, Stalkers, player last)', () => {
         expect(spawnListFromSkeleton(skeleton)).toEqual([
             { type: 'Exit', position: { x: 8, y: 8 }, props: { groupId: 0 } },
             { type: 'Gate', position: { x: 7, y: 8 }, props: { groupId: 0, color: 0xff0000 } },
@@ -31,6 +32,7 @@ describe('spawnListFromSkeleton', () => {
             { type: 'Anti', position: { x: 4, y: 4 }, props: {} },
             { type: 'Anti', position: { x: 4, y: 5 }, props: {} },
             { type: 'Sentry', position: { x: 5, y: 5 }, props: {} },
+            { type: 'Stalker', position: { x: 6, y: 2 }, props: {} },
             { type: 'Player', position: { x: 1, y: 1 }, props: {} },
         ]);
     });
@@ -45,6 +47,7 @@ describe('spawnListFromSkeleton', () => {
         const caves = [
             ...PracticeConfig.rooms.map((_, i) => buildPracticeRoom(i).skeleton),
             buildCave('spawn-list', 1).skeleton,
+            buildCave('spawn-list', 6).skeleton,
         ];
         for (const s of caves) {
             const types = typesOf(s);
@@ -57,6 +60,7 @@ describe('spawnListFromSkeleton', () => {
             expect(count(EntityType.Torch)).toBe(s.torchPositions.length);
             expect(count(EntityType.Anti)).toBe(s.antiPositions.length);
             expect(count(EntityType.Sentry)).toBe(s.sentryPositions.length);
+            expect(count(EntityType.Stalker)).toBe(s.stalkerPositions.length);
         }
     });
 

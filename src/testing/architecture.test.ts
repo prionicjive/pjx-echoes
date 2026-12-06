@@ -13,7 +13,7 @@ const PURE_MODULES = [
     'CaveContourUtils', 'WallRegions', 'ContourPath', 'SpatialGrid', 'LightCulling', 'GameFlow',
     'GlowChunkPacker', 'LevelLifecycle', 'FlowLabels', 'DepthScaling', 'ActionMapping', 'AsciiRoom', 'leakStats', 'rollingStats',
     'movementForce', 'FixedStep', 'AnimationSlot', 'LightPolygon', 'LidarScan', 'LidarSurface', 'LidarCoverage', 'EdgeReveal', 'LidarWavefront', 'ColorMath', 'LevelBlueprint', 'TileKind', 'MapUtils',
-    'EntityRegistry', 'EntitySpawn', 'DebugFlags', 'ContactRouting', 'Emitter', 'MenuNav', 'MenuPad', 'KeyEdges', 'ModeSettings', 'HardcoreMask', 'DebugReadout',
+    'EntityRegistry', 'EntitySpawn', 'DebugFlags', 'ContactRouting', 'Emitter', 'MenuNav', 'MenuPad', 'KeyEdges', 'ModeSettings', 'HardcoreMask', 'DebugReadout', 'NavGrid', 'StalkerBrain', 'PulseFront',
 ];
 
 /** Packages that need a renderer, a physics engine, an audio device or the DOM. */
@@ -125,15 +125,31 @@ describe('never stroke PIXI arcs (CLAUDE.md Gotchas: NaN stroke vertices; trace 
     });
 });
 
-describe('camera shake has one caller (CLAUDE.md Gotchas: only negative Anti hits shake, never gate unlocks)', () => {
-    it('the only `.shake()` call is World\'s onAntiCollected handler', () => {
+describe('camera shake has one caller (CLAUDE.md Gotchas: only negative hits (Anti, Stalker) shake, never gate unlocks)', () => {
+    it('the only `.shake()` call is World\'s onPlayerStung handler', () => {
         const calls = productionFiles().flatMap(({ file, sf }) => memberCalls(sf, file, name => name === 'shake'));
         expect(calls.map(describeSite)).toHaveLength(1);
         const [call] = calls;
         expect(rel(call.file)).toBe('src/core/World.ts');
         let owner: ts.Node | undefined = call.node.parent;
         while (owner && !ts.isPropertyAssignment(owner)) owner = owner.parent;
-        expect(owner && ts.isPropertyAssignment(owner) ? owner.name.getText() : null).toBe('onAntiCollected');
+        expect(owner && ts.isPropertyAssignment(owner) ? owner.name.getText() : null).toBe('onPlayerStung');
+    });
+});
+
+describe('Stalker AI is deterministic (no Math.random under src/ai/ or in the Stalker entity; seeded RandomGenerator only)', () => {
+    const isMathRandom = (name: string, receiver: ts.Expression) => name === 'random' && ts.isIdentifier(receiver) && receiver.text === 'Math';
+    const aiFiles = () => productionFiles().filter(({ file }) => rel(file).startsWith('src/ai/') || rel(file) === 'src/entities/Stalker.ts');
+
+    it('no `Math.random()` call in the AI', () => {
+        const files = aiFiles();
+        expect(files.length).toBeGreaterThan(0);
+        expect(files.flatMap(({ file, sf }) => memberCalls(sf, file, isMathRandom)).map(describeSite)).toEqual([]);
+    });
+
+    it('the detector finds Math.random and ignores seeded generators', () => {
+        const sf = fromSource('const a = Math.random(); const b = rng.random(); const c = this.random();');
+        expect(memberCalls(sf, 'inline.ts', isMathRandom)).toHaveLength(1);
     });
 });
 

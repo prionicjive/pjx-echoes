@@ -1,0 +1,164 @@
+import * as planck from 'planck';
+import type { NavPath } from '../ai/NavGrid';
+import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName, type StalkerView, type Steer } from '../ai/StalkerBrain';
+import { Config } from '../config/Config';
+import { EntitiesConfig } from '../config/EntitiesConfig';
+import type { LevelContext } from '../level/LevelContext';
+import { PulseFrontTracker, type PulseFront } from '../lidar/PulseFront';
+import type { GridRayHit } from '../utils/SpatialGrid';
+import type { Point } from '../utils/types';
+import { BaseEntity, type EntityContainers } from './BaseEntity';
+import { EntityType } from './types';
+
+export interface StalkerOptions {
+    spawnPoint: Point;
+    containers: EntityContainers;
+    levelContext: LevelContext;
+    nav: NavPath;
+    /** The pursuit strategy to run, read every step (the `?debug` toggle swaps it live). */
+    strategy(): StalkerStrategyName;
+    /** Seeded random source for wandering (never `Math.random`: AI stays deterministic). */
+    random: () => number;
+}
+
+/** What one pulse front did to a Stalker. */
+export type PulseOutcome = 'none' | 'hit' | 'killed';
+
+/**
+ * A dark hunter (no light of its own). The pure `StalkerBrain` decides where it wants to go once per physics step;
+ * this class feeds it what it sees (a wall raycast to the player), steers the body and draws the sprite. LIDAR
+ * pulses hurt it (`onPulseFront`, called by `Level` once per frame from `LidarManager`); touching the player stings
+ * once (`sting`, from `CollisionDispatcher`). Nothing here reaches a manager singleton.
+ */
+export class Stalker extends BaseEntity {
+    private readonly ctx: LevelContext;
+    private readonly nav: NavPath;
+    private readonly strategy: () => StalkerStrategyName;
+    private readonly brain: StalkerBrain;
+    private readonly tracker = new PulseFrontTracker();
+    private hp = Config.Stalker.hp;
+    /** Unit knockback direction queued by a LIDAR hit, applied on the next physics step (0, 0 = none). */
+    private knockX = 0;
+    private knockY = 0;
+    private tintedStunned = false;
+
+    // Per-step scratch (allocation-free)
+    private readonly view: StalkerView = { x: 0, y: 0, vx: 0, vy: 0, playerX: 0, playerY: 0, playerVisible: false };
+    private readonly steer: Steer = { vx: 0, vy: 0 };
+    private readonly origin: Point = { x: 0, y: 0 };
+    private readonly dir: Point = { x: 0, y: 0 };
+    private readonly rayHit: GridRayHit = { t: 0, index: 0 };
+    private readonly velocity = new planck.Vec2(0, 0);
+
+    constructor(options: StalkerOptions) {
+        const preset = EntitiesConfig.Stalker;
+        const center = Stalker.centerOf(options.spawnPoint, preset);
+        const sprite = Stalker.buildSprite(preset, options.spawnPoint);
+        const body = Stalker.buildBody(preset, center, options.levelContext.getPhysicsWorld());
+        super({ type: EntityType.Stalker, sprite, body, containers: options.containers });
+
+        this.ctx = options.levelContext;
+        this.nav = options.nav;
+        this.strategy = options.strategy;
+        this.brain = new StalkerBrain(options.strategy(), options.random);
+    }
+
+    /** What it is doing (`?debug` readout). */
+    get mode(): StalkerMode {
+        return this.brain.mode;
+    }
+
+    /** LIDAR hits left. */
+    get hitsLeft(): number {
+        return this.hp;
+    }
+
+    /** It touched the player: true when that is a sting (it then backs off), false while it is still backing off. */
+    sting(): boolean {
+        return this.brain.touched();
+    }
+
+    /**
+     * The current LIDAR pulse's front this frame. The first front of a pulse fired within hearing range alerts it;
+     * the frame the front reaches it, it is hit unless rock stands between it and the pulse's origin (decided once
+     * per pulse). A hit costs one HP, stuns it and knocks it away from the origin (on the next physics step).
+     */
+    onPulseFront(front: Readonly<PulseFront>): PulseOutcome {
+        if (this.destroyed || this.hp <= 0) return 'none';
+        const p = this.body!.getPosition();
+        if (this.tracker.isNew(front)) this.brain.heard(front.originX, front.originY, p.x, p.y);
+
+        const radius = Config.Stalker.radius;
+        if (!this.tracker.reached(front, p.x, p.y, radius)) return 'none';
+
+        const dx = p.x - front.originX, dy = p.y - front.originY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > radius) {
+            this.origin.x = front.originX;
+            this.origin.y = front.originY;
+            this.dir.x = dx / dist;
+            this.dir.y = dy / dist;
+            if (this.ctx.raycastWalls(this.origin, this.dir, dist - radius, this.rayHit)) return 'none';
+            this.knockX = this.dir.x;
+            this.knockY = this.dir.y;
+        }
+        this.hp--;
+        this.brain.hitBy(front.originX, front.originY);
+        return this.hp <= 0 ? 'killed' : 'hit';
+    }
+
+    /** Per physics step: queued knockback, then (only while playing) senses → brain → steering. */
+    protected override fixedUpdate(step: number): void {
+        const body = this.body!;
+        if (this.knockX !== 0 || this.knockY !== 0) {
+            const speed = Config.Stalker.lidarHit.knockbackSpeed;
+            body.setLinearVelocity(this.velocity.set(this.knockX * speed, this.knockY * speed));
+            this.knockX = 0;
+            this.knockY = 0;
+        }
+        // Physics also steps behind the exit card and while the new cave fades in: no head start, no chase there
+        if (!this.ctx.isGameplayActive()) return;
+
+        this.brain.setStrategy(this.strategy());
+        const p = body.getPosition();
+        const v = body.getLinearVelocity();
+        const player = this.ctx.getPlayerPosition();
+        const view = this.view;
+        view.x = p.x;
+        view.y = p.y;
+        view.vx = v.x;
+        view.vy = v.y;
+        view.playerX = player.x;
+        view.playerY = player.y;
+        view.playerVisible = this.canSee(p, player);
+
+        this.brain.step(view, step, this.nav, this.steer);
+        if (this.brain.stunned) return; // the knockback coasts out under damping
+        steerVelocity(v.x, v.y, this.steer.vx, this.steer.vy, Config.Stalker.maxAccel, step, this.steer);
+        body.setLinearVelocity(this.velocity.set(this.steer.vx, this.steer.vy));
+    }
+
+    /** Every rendered frame: the sprite at the interpolated pose, flashing while stunned. */
+    override update(_deltaTime: number, alpha: number): void {
+        const pose = this.renderPose(alpha);
+        const r = Config.Stalker.radius;
+        this.sprite.x = (pose.x - r) * Config.PixelsPerMeter;
+        this.sprite.y = (pose.y - r) * Config.PixelsPerMeter;
+        const stunned = this.brain.stunned;
+        if (stunned !== this.tintedStunned) {
+            this.sprite.tint = stunned ? Config.Stalker.stunTint : Config.Stalker.color;
+            this.tintedStunned = stunned;
+        }
+    }
+
+    /** A clear line to the player within sight range (thin ray against the contour walls). */
+    private canSee(p: Readonly<Point>, player: Readonly<Point>): boolean {
+        const dx = player.x - p.x, dy = player.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > Config.Stalker.senses.sightRange) return false;
+        if (dist < 1e-6) return true;
+        this.dir.x = dx / dist;
+        this.dir.y = dy / dist;
+        return this.ctx.raycastWalls(p, this.dir, dist, this.rayHit) === null;
+    }
+}

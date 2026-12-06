@@ -19,6 +19,10 @@ export interface DebugStateSample {
     hardcore: boolean;
     /** `AudioManager.getDebugLine()`. */
     audioLine: string;
+    /** Pursuit strategy every Stalker runs ('senses' or 'alwaysKnows'). */
+    stalkerStrategy: string;
+    /** Each live Stalker's mode and LIDAR hits left, in spawn order. */
+    stalkers: readonly { mode: string; hp: number }[];
     /** Last light update: average / max wall segments per light and ray x segment tests. */
     segsPerLightAvg: number;
     segsPerLightMax: number;
@@ -36,6 +40,7 @@ export interface OverlayToggleState {
     collisions: boolean;
     wireframe: boolean;
     mapReveal: boolean;
+    stalkerAlwaysKnows: boolean;
     hardcore: boolean;
 }
 
@@ -59,6 +64,7 @@ export function debugStateLines(s: DebugStateSample): string[] {
         playerLine,
         `camera ${Math.floor(s.camera.x)},${Math.floor(s.camera.y)}  skin ${s.skinName}  hardcore ${onOff(s.hardcore)}`,
         s.audioLine,
+        `stalkers ${s.stalkers.length} (${s.stalkerStrategy})${s.stalkers.length ? ': ' + s.stalkers.map(k => `${k.mode} ${k.hp}hp`).join(', ') : ''}`,
         `segs/light avg ${s.segsPerLightAvg.toFixed(1)} max ${s.segsPerLightMax}  ray×seg ${groupThousands(s.raySegmentTests)}/frame`,
     ];
 }
@@ -68,7 +74,7 @@ export function togglesLine(t: OverlayToggleState): string {
     return `toggles bloom ${onOff(t.bloomOn)} ${t.bloomHalf ? 'half' : 'full'}  crt ${onOff(t.crtOn)}  lights ${onOff(t.lightsOn)}` +
         `  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
         ` | rim ${onOff(t.wallRim)}  collisions ${onOff(t.collisions)}  wireframe ${onOff(t.wireframe)}` +
-        `  reveal ${onOff(t.mapReveal)}  hardcore ${onOff(t.hardcore)}`;
+        `  reveal ${onOff(t.mapReveal)}  stalker ${t.stalkerAlwaysKnows ? 'always' : 'senses'}  hardcore ${onOff(t.hardcore)}`;
 }
 
 /** What the Copy header records about the bundle and the device. */

@@ -6,6 +6,7 @@ export const EntityType = {
     Exit: 'Exit',
     Torch: 'Torch',
     Anti: 'Anti',
+    Stalker: 'Stalker',
 } as const;
 
 export type EntityType = (typeof EntityType)[keyof typeof EntityType];

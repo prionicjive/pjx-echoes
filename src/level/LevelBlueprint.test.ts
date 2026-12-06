@@ -27,7 +27,7 @@ function placedPoints(bp: LevelBlueprint) {
     return [
         s.playerSpawnPosition,
         ...s.exitGroups.flatMap(g => [g.exitPosition, ...g.gatesPositions, ...(g.switchPosition ? [g.switchPosition] : [])]),
-        ...s.torchPositions, ...s.antiPositions, ...s.sentryPositions,
+        ...s.torchPositions, ...s.antiPositions, ...s.sentryPositions, ...s.stalkerPositions,
     ];
 }
 
@@ -59,6 +59,32 @@ describe('buildProcGenBlueprint', () => {
     it('places every entity on its own tile', () => {
         const keys = placedPoints(buildProcGenBlueprint(options, 'bp-unique')).map(p => `${p.x},${p.y}`);
         expect(new Set(keys).size).toBe(keys.length);
+    });
+
+    it('places Stalkers far from the spawn, never inside a gated square (D2-D7, both golden seeds)', () => {
+        let placed = 0;
+        for (const seed of ['echoes-5', 'alpha']) {
+            for (let depth = 2; depth <= 7; depth++) {
+                const resolved = resolveProcGenForDepth(depth).options;
+                const s = buildProcGenBlueprint(resolved, seed).skeleton;
+                expect(s.stalkerPositions.length).toBeLessThanOrEqual(resolved.stalkerCount!);
+                for (const p of s.stalkerPositions) {
+                    placed++;
+                    const d = Math.hypot(p.x - s.playerSpawnPosition.x, p.y - s.playerSpawnPosition.y);
+                    expect(d).toBeGreaterThanOrEqual(resolved.minDistanceBetweenPlayerSpawnAndStalker);
+                    for (const g of s.exitGroups) {
+                        const chebyshev = Math.max(Math.abs(p.x - g.exitPosition.x), Math.abs(p.y - g.exitPosition.y));
+                        expect(chebyshev, `${seed} d${depth} ${p.x},${p.y}`).toBeGreaterThan(resolved.radiusAroundExitForGates);
+                    }
+                }
+            }
+        }
+        expect(placed).toBeGreaterThan(10);
+    });
+
+    it('skips a Stalker rather than place it near the spawn when no tile is far enough', () => {
+        const s = buildProcGenBlueprint({ ...options, minDistanceBetweenPlayerSpawnAndStalker: 1e4, stalkerCount: 3 }, 'bp-far').skeleton;
+        expect(s.stalkerPositions).toEqual([]);
     });
 
     it('builds the production contours from its map', () => {

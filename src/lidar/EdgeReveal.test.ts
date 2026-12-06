@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildCaveContours } from '../utils/CaveContourUtils';
 import { TileKind, type TileMap } from '../utils/TileKind';
-import { nearestEdge, pingAlpha, pingExpired, shouldMerge, wallRunRanges } from './EdgeReveal';
+import { edgesInCircle, nearestEdge, pingAlpha, pingExpired, revealStretches, shouldMerge, wallRunRanges } from './EdgeReveal';
 import { buildLidarSurface, openNormal, paramOnEdge } from './LidarSurface';
 
 const grid = (...rows: string[]): TileMap => rows.map(r => [...r].map(c => (c === '#' ? TileKind.Wall : TileKind.Open)));
@@ -162,5 +162,97 @@ describe('pingAlpha / pingExpired', () => {
     it('expires exactly when the fade reaches 0', () => {
         expect(pingExpired(2.09, 0.3, 1.8)).toBe(false);
         expect(pingExpired(2.1, 0.3, 1.8)).toBe(true);
+    });
+});
+
+describe('edgesInCircle: every wall within a radius, through rock', () => {
+    const circle = (cx: number, cy: number, r: number, collision = surface.collision) => {
+        const out: number[] = [];
+        const count = edgesInCircle({ ...surface, collision }, cx, cy, r, out, []);
+        expect(out.length).toBe(count * 3);
+        return out;
+    };
+    const ofLoop = (out: number[], k: number) => {
+        const triples: [number, number][] = [];
+        for (let i = 0; i < out.length; i += 3) if (out[i] === k) triples.push([out[i + 1], out[i + 2]]);
+        return triples;
+    };
+    const coversTriple = (out: number[], k: number, p: number) => {
+        const L = surface.loopLength[k];
+        return ofLoop(out, k).some(([from, len]) => (p >= from && p <= from + len) || (p + L >= from && p + L <= from + len));
+    };
+
+    it('takes a whole loop inside the circle as one range', () => {
+        const out = circle(7, 5, 3);
+        expect(out).toEqual([PILLAR, 0, surface.loopLength[PILLAR]]);
+    });
+
+    it('cuts a straight wall at the circle: 2 * sqrt(R^2 - d^2)', () => {
+        const room = ofLoop(circle(7, 3, 2.5), ROOM_LOOP);
+        expect(room).toHaveLength(1);
+        expect(room[0][1]).toBeCloseTo(2 * Math.sqrt(2.5 ** 2 - 2 ** 2), 9);
+    });
+
+    it('includes walls behind rock (the far face of the pillar)', () => {
+        const out = circle(7, 3, 3.5);
+        const bottom = nearestEdge(surface.collision, 7, 6, 0.5, []);
+        expect(coversTriple(out, PILLAR, paramOnEdge(surface, bottom, 7, 6))).toBe(true);
+    });
+
+    it('merges a run round a rounded corner into one range', () => {
+        const room = ofLoop(circle(2, 2, 1.5), ROOM_LOOP);
+        expect(room).toHaveLength(1);
+        expect(room[0][1]).toBeGreaterThan(2);
+    });
+
+    it('joins a run across the loop start into one wrapping range', () => {
+        const e = surface.loopStart[ROOM_LOOP];
+        const { a } = segs[e];
+        const n = openNormal(surface, e, { x: 0, y: 0 });
+        const room = ofLoop(circle(a.x + n.x * 0.5, a.y + n.y * 0.5, 1.2), ROOM_LOOP);
+        expect(room).toHaveLength(1);
+        const L = surface.loopLength[ROOM_LOOP];
+        expect(room[0][0]).toBeGreaterThan(L / 2);
+        expect(room[0][0] + room[0][1]).toBeGreaterThan(L);
+    });
+
+    it('agrees with a linear scan (grid: null)', () => {
+        const linear = { segments: segs, grid: null };
+        for (const [x, y, r] of [[7, 3, 2.5], [2, 2, 1.5], [7, 5, 3], [10, 7, 4]]) {
+            expect(circle(x, y, r, linear)).toEqual(circle(x, y, r));
+        }
+    });
+
+    it('appends nothing for a non-positive radius or open floor', () => {
+        expect(circle(7, 3, 0)).toEqual([]);
+        expect(circle(3, 2.5, 0.4)).toEqual([]);
+    });
+});
+
+describe('revealStretches', () => {
+    it('cuts ranges into short pieces, ascending by nearest distance, summing to the ranges', () => {
+        const ranges: number[] = [];
+        const count = edgesInCircle(surface, 7, 3, 2.5, ranges, []);
+        const stretches = revealStretches(surface, ranges, count, 7, 3, 0.5);
+        let total = 0;
+        for (let r = 0; r < count; r++) total += ranges[r * 3 + 2];
+        expect(stretches.reduce((sum, st) => sum + st.length, 0)).toBeCloseTo(total, 9);
+        for (let i = 0; i < stretches.length; i++) {
+            expect(stretches[i].length).toBeLessThanOrEqual(0.5 + 1e-9);
+            expect(stretches[i].triggerRadius).toBeLessThanOrEqual(2.5 + 1e-9);
+            if (i > 0) expect(stretches[i].triggerRadius).toBeGreaterThanOrEqual(stretches[i - 1].triggerRadius);
+        }
+        // The pillar's top face is 1 m straight below the centre
+        expect(stretches[0].triggerRadius).toBeCloseTo(1, 9);
+        expect(stretches[0].loop).toBe(PILLAR);
+    });
+
+    it('keeps a wrapping range whole and within the loop', () => {
+        const L = surface.loopLength[ROOM_LOOP];
+        const stretches = revealStretches(surface, [ROOM_LOOP, L - 0.3, 0.6], 1, 0, 0, Infinity);
+        expect(stretches).toHaveLength(1);
+        expect(stretches[0].from).toBeCloseTo(L - 0.3, 9);
+        expect(stretches[0].length).toBeCloseTo(0.6, 9);
+        expect(Number.isFinite(stretches[0].triggerRadius)).toBe(true);
     });
 });

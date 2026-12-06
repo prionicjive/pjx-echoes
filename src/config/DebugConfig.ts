@@ -9,4 +9,5 @@ export const DebugConfig = Object.freeze({
     showCollisionMarkers: false, // Collisions: edge-impact markers
     showContourWireframe: false, // Wireframe: the smooth contour wireframe
     showMapReveal: true, // Map Reveal: hides the Sentry map-reveal layer (via `renderable`, so reveal()/clear() cannot undo it)
+    stalkerAlwaysKnows: false, // Stalker: the 'always knows' pursuit strategy instead of 'senses' (read live every step)
 });

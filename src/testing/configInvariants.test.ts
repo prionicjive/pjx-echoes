@@ -164,6 +164,7 @@ describe('skin colors stay distinct from entity colors', () => {
         Switch: Config.Switch.color,
         Gate: Config.Gate.color,
         Exit: Config.Exit.color,
+        Stalker: Config.Stalker.color,
     };
 
     // Measured exceptions (CLAUDE.md allows "or a clear hue gap"). Format: `<skin id>.<field> vs <entity>`.
@@ -226,7 +227,7 @@ describe('collision masks', () => {
 
     it('finds the expected fixtures (guards against a silently empty parse)', () => {
         const names = fixtures.map(f => f.name);
-        for (const expected of ['Sentry', 'Player', 'Anti', 'Torch', 'Exit', 'Gate', 'Switch', 'Wall (Level.createLevelEdges)']) {
+        for (const expected of ['Sentry', 'Player', 'Anti', 'Torch', 'Exit', 'Gate', 'Switch', 'Stalker', 'Wall (Level.createLevelEdges)']) {
             expect(names).toContain(expected);
         }
         for (const f of fixtures) {
@@ -245,6 +246,37 @@ describe('collision masks', () => {
             }
         }
         expect(asymmetric).toEqual([]);
+    });
+});
+
+// ---- Stalker tuning ------------------------------------------------------------------------------
+
+describe('Stalker tuning', () => {
+    const S = Config.Stalker;
+
+    it('is slower than the player, so it can be outrun', () => {
+        expect(S.speed.hunt).toBeLessThan(Config.Movement.maxSpeed);
+        expect(S.speed.retreat).toBeLessThan(Config.Movement.maxSpeed);
+    });
+
+    it('takes a whole number of LIDAR hits, at least one', () => {
+        expect(Number.isInteger(S.hp)).toBe(true);
+        expect(S.hp).toBeGreaterThanOrEqual(1);
+    });
+
+    it('sees less far than it hears, and hears no farther than a pulse reaches', () => {
+        expect(S.senses.sightRange).toBeLessThan(S.senses.hearRange);
+        expect(S.senses.hearRange).toBeLessThanOrEqual(LidarConfig.maxRadius);
+    });
+
+    it('fits the nav grid: a body of this radius passes between tile-centre waypoints', () => {
+        expect(S.radius).toBeLessThanOrEqual(0.45);
+        expect(S.nav.clearance).toBeLessThanOrEqual(S.radius);
+    });
+
+    it('the death ring grows exactly as fast as the reveal maps the walls', () => {
+        expect(S.deathReveal.ring.to).toBe(S.deathReveal.radius);
+        expect(S.deathReveal.ring.grow).toBeCloseTo(S.deathReveal.radius / S.deathReveal.speed, 9);
     });
 });
 

@@ -25,5 +25,5 @@ export function caveDebugLine(
     const c = summary;
     if (!c) return practice ? `Practice ${practice.index + 1}/${practice.total} (next depth ${depth})` : 'Cave: n/a';
     return `Depth ${c.depth} | Cave ${c.width}x${c.height} | open ${c.percentOpen} | exits ${c.numExits} | ` +
-        `T${c.torches} A${c.antis} S${c.sentries} | reveal ${c.sentryTarget} | lights ${c.totalLights}`;
+        `T${c.torches} A${c.antis} S${c.sentries} K${c.stalkers} | reveal ${c.sentryTarget} | lights ${c.totalLights}`;
 }

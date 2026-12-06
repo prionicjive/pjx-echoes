@@ -21,6 +21,33 @@ export interface EntityPreset {
 }
 
 export const EntitiesConfig: Record<EntityType, EntityPreset> = {
+    Stalker: {
+        // Placeholder art: the Sentry disc, tinted (no Stalker frame in the spritesheet yet). No light (dark hunter).
+        sprite: {
+            texture: Config.Spritesheet.Textures.sentry,
+            widthInMeters: Config.Stalker.radius * 2,
+            heightInMeters: Config.Stalker.radius * 2,
+            color: Config.Stalker.color
+        },
+        body: {
+            type: 'dynamic',
+            linearDamping: Config.Stalker.linearDamping,
+            shape: {
+                type: 'circle',
+                radius: Config.Stalker.radius
+            },
+            fixture: {
+                friction: 0,
+                density: 1,
+                restitution: 0.2,
+                filterCategoryBits: Config.Physics.Collision.categoryStalker,
+                filterMaskBits: Config.Physics.Collision.categoryEdge
+                    | Config.Physics.Collision.categoryPlayer
+                    | Config.Physics.Collision.categoryGate
+                    | Config.Physics.Collision.categoryStalker
+            }
+        },
+    },
     Sentry: {
         sprite: {
             texture: Config.Spritesheet.Textures.sentry,
@@ -73,6 +100,7 @@ export const EntitiesConfig: Record<EntityType, EntityPreset> = {
                     | Config.Physics.Collision.categoryTorch
                     | Config.Physics.Collision.categoryGate
                     | Config.Physics.Collision.categorySwitch
+                    | Config.Physics.Collision.categoryStalker
             },
             linearDamping: Config.Physics.Player.linearDamping
         },
@@ -164,7 +192,9 @@ export const EntitiesConfig: Record<EntityType, EntityPreset> = {
                 restitution: Config.Physics.Gate.restitution,
                 friction: 0,
                 filterCategoryBits: Config.Physics.Collision.categoryGate,
-                filterMaskBits: Config.Physics.Collision.categoryPlayer | Config.Physics.Collision.categorySentry,
+                filterMaskBits: Config.Physics.Collision.categoryPlayer
+                    | Config.Physics.Collision.categorySentry
+                    | Config.Physics.Collision.categoryStalker,
             }
         },
     },

@@ -14,6 +14,7 @@ import { GameFeelConfig } from './GameFeelConfig';
 import { ContourConfig } from './ContourConfig';
 import { WallRenderConfig } from './WallRenderConfig';
 import { HardcoreConfig } from './HardcoreConfig';
+import { StalkerConfig } from './StalkerConfig';
 
 export const Config = {
     PixelsPerMeter: 16, // How many pixels represent one physics meter
@@ -34,6 +35,7 @@ export const Config = {
     Contour: ContourConfig,
     WallRender: WallRenderConfig,
     Hardcore: HardcoreConfig,
+    Stalker: StalkerConfig,
 
     // Entity type identifiers and visual/physics constants
     Player: {

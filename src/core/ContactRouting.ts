@@ -17,9 +17,13 @@ export const CONTACT_RULES = [
     [BodyType.Player, BodyType.Torch, 'torchPickup'],
     [BodyType.Player, BodyType.Anti, 'antiPickup'],
     [BodyType.Player, BodyType.Switch, 'switchPressed'],
+    [BodyType.Player, BodyType.Stalker, 'stalkerTouch'],
     [BodyType.Player, BodyType.Gate, 'ignore'], // solid wall tile: the solver handles it
     [BodyType.Sentry, BodyType.Gate, 'ignore'],
     [BodyType.Sentry, BodyType.Sentry, 'ignore'], // elastic bounce only
+    [BodyType.Stalker, BodyType.Edges, 'ignore'],
+    [BodyType.Stalker, BodyType.Gate, 'ignore'], // the nav grid already routes round closed gates
+    [BodyType.Stalker, BodyType.Stalker, 'ignore'],
 ] as const satisfies readonly (readonly [BodyType, BodyType, string])[];
 
 type ContactRule = (typeof CONTACT_RULES)[number];

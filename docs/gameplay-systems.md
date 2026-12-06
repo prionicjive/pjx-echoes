@@ -53,13 +53,13 @@ Depth scaling, Sentry map reveal and game-feel juice.
 ## Sentry Echoes (Modes drawer modifier)
 
 - Off by default (`ModeSettingsData.sentryEchoes`, one `Config.Intro.modes` row), so normal play and the OG capture are unchanged. Switching it off clears the live pings at once.
-- When a Sentry hits a wall, `CollisionDispatcher`'s `sentryHitWall` handler passes the contact point to `World.onSentryHitWall`, which queues it on `EdgeRevealLayer` while the mode is on. The handler runs inside the physics step, so the hit is only recorded there; the layer finds the wall and traces it in `update()`.
+- When a Sentry hits a wall, `CollisionDispatcher`'s `sentryHitWall` handler passes the contact point and the Sentry's centre to `World.onSentryHitWall`, which queues it on `EdgeRevealLayer` while the mode is on. The handler runs inside the physics step, so the hit is only recorded there; the layer finds the wall and traces it in `update()`.
 - Pure `lidar/EdgeReveal`:
   - `nearestEdge`: the wall edge nearest the contact point, by a grid query, not Planck's chain child index, since `loopsToVertexRings` may drop vertices.
-  - `revealRanges`: `LidarConfig.sentryEcho.halfLength` either side along the loop, split where it crosses the loop's start.
+  - `wallRunRanges`: the continuous wall the Sentry hit. It follows the loop both ways for up to `LidarConfig.sentryEcho.reach` (3 m), stops early at an outside corner (where the wall turns away from the Sentry's centre, LIDAR's silhouette rule), and carries on round inside corners, pockets and staircase diagonals. A stop lands on an edge boundary: at most one ~0.16 m chord past the exact silhouette on a rounded corner. The run is split where it crosses the loop's start.
   - `shouldMerge`: drops a hit near a ping that is still young. A Sentry grazing a wall fires a begin-contact for every chain edge it crosses.
   - `pingAlpha`: a short hold, then a linear fade.
-- A ping is a fading glow in the Sentry light's purple. It never touches LIDAR coverage, so it never maps the cave. At most `maxPings` are live; beyond that the oldest is dropped.
+- A ping is a fading glow in the Sentry light's purple (a 0.3 s hold, then a 1.8 s fade). It never touches LIDAR coverage, so it never maps the cave. At most `maxPings` are live; beyond that the oldest is dropped.
 - It is visible in Hardcore Mode, like LIDAR (rendering-and-input.md). `?debug` counts the live pings (`echoes N` on the LIDAR counter line).
 - Cleared on every level teardown (the lifecycle `levelEffects` detach step).
 

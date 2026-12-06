@@ -39,7 +39,7 @@ export const LidarConfig = {
     // Sentry Echoes (Modes drawer, off by default): a Sentry's wall hit lights that wall for a moment.
     // Drawn in the LIDAR layer (unmasked in Hardcore Mode), in the Sentry light's purple. See EdgeRevealLayer.
     sentryEcho: {
-        halfLength: 0.75,      // meters of wall lit either side of the hit
+        reach: 3,              // meters of wall lit either side of the hit at most; an outside corner stops it sooner
         hold: 0.3,             // seconds at full alpha
         fade: 1.8,             // seconds of linear fade after the hold
         alpha: 0.9,

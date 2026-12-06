@@ -2,7 +2,7 @@ import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
 import { LidarConfig } from '../config/LidarConfig';
 import { LightsConfig } from '../config/LightsConfig';
-import { nearestEdge, pingAlpha, pingExpired, revealRanges, shouldMerge } from './EdgeReveal';
+import { nearestEdge, pingAlpha, pingExpired, shouldMerge, wallRunRanges } from './EdgeReveal';
 import { traceLoopInterval, type LidarSurface, type TracedPoint } from './LidarSurface';
 
 interface Ping {
@@ -14,8 +14,8 @@ interface Ping {
 }
 
 /**
- * Sentry Echoes (a Modes drawer modifier): a Sentry's wall hit lights a short stretch of that wall in the Sentry
- * light's purple, held briefly and then faded. Pings never touch the LIDAR's coverage and never map the cave.
+ * Sentry Echoes (a Modes drawer modifier): a Sentry's wall hit lights the continuous wall it hit (`wallRunRanges`: up
+ * to `reach` each side, stopping at outside corners) in the Sentry light's purple, held briefly and then faded. Pings never touch the LIDAR's coverage and never map the cave.
  *
  * - `queue()` runs inside the physics step (Planck begin-contact), so it only records the hit point; `update()`
  *   finds the wall and traces the stretch outside the step.
@@ -27,7 +27,7 @@ interface Ping {
 export class EdgeRevealLayer {
     private readonly gfx = new PIXI.Graphics();
     private pings: Ping[] = [];
-    /** Hits recorded during the physics steps: x, y pairs, with the surface they were on. */
+    /** Hits recorded during the physics steps: contact x, y and the Sentry's centre x, y, with the surface they were on. */
     private readonly pending: number[] = [];
     private pendingSurface: LidarSurface | null = null;
     private readonly edgeScratch: number[] = [];
@@ -44,13 +44,16 @@ export class EdgeRevealLayer {
         return this.pings.length;
     }
 
-    /** A Sentry hit a wall at (x, y) meters on `surface` (the current level's walls). Safe inside the physics step. */
-    queue(x: number, y: number, surface: LidarSurface): void {
+    /**
+     * A Sentry centred at (ox, oy) hit a wall at (x, y), meters, on `surface` (the current level's walls). Safe inside
+     * the physics step: it only records the numbers.
+     */
+    queue(x: number, y: number, ox: number, oy: number, surface: LidarSurface): void {
         if (surface !== this.pendingSurface) {
             this.pending.length = 0;
             this.pendingSurface = surface;
         }
-        this.pending.push(x, y);
+        this.pending.push(x, y, ox, oy);
     }
 
     update(dt: number): void {
@@ -62,19 +65,20 @@ export class EdgeRevealLayer {
 
         const surface = this.pendingSurface;
         if (surface && this.pending.length > 0) {
-            for (let i = 0; i < this.pending.length; i += 2) this.startPing(surface, this.pending[i], this.pending[i + 1]);
+            const p = this.pending;
+            for (let i = 0; i < p.length; i += 4) this.startPing(surface, p[i], p[i + 1], p[i + 2], p[i + 3]);
             this.pending.length = 0;
         }
     }
 
-    private startPing(surface: LidarSurface, x: number, y: number): void {
+    private startPing(surface: LidarSurface, x: number, y: number, ox: number, oy: number): void {
         const C = LidarConfig.sentryEcho;
         if (shouldMerge(this.pings, x, y, C.mergeDistance, C.mergeWindow)) return;
         const edge = nearestEdge(surface.collision, x, y, C.edgeSearch, this.edgeScratch);
         if (edge < 0) return;
         const ranges = this.rangeScratch;
         ranges.length = 0;
-        const count = revealRanges(surface, edge, x, y, C.halfLength, ranges);
+        const count = wallRunRanges(surface, edge, x, y, ox, oy, C.reach, ranges);
         const lines: TracedPoint[][] = [];
         for (let r = 0; r < count; r++) {
             lines.push(traceLoopInterval(surface, surface.edgeLoop[edge], ranges[r * 2], ranges[r * 2 + 1]));

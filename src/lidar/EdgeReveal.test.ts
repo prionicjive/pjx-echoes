@@ -1,103 +1,134 @@
 import { describe, expect, it } from 'vitest';
 import { buildCaveContours } from '../utils/CaveContourUtils';
 import { TileKind, type TileMap } from '../utils/TileKind';
-import { nearestEdge, pingAlpha, pingExpired, revealRanges, shouldMerge } from './EdgeReveal';
+import { nearestEdge, pingAlpha, pingExpired, shouldMerge, wallRunRanges } from './EdgeReveal';
 import { buildLidarSurface, openNormal, paramOnEdge } from './LidarSurface';
 
 const grid = (...rows: string[]): TileMap => rows.map(r => [...r].map(c => (c === '#' ? TileKind.Wall : TileKind.Open)));
 const OPTS = { tileSize: 1, cornerRadius: 0.4, chordsPerQuarter: 4 };
 
-// A room with a pillar: two loops (room boundary and a small pillar)
+// A 12 x 8 room (open x 1..13, y 1..9) with a 2 x 2 pillar (x 6..8, y 4..6): the room boundary has only inside
+// corners (seen from the room), the pillar only outside ones.
 const ROOM = grid(
-    '#########',
-    '#.......#',
-    '#.......#',
-    '#...#...#',
-    '#.......#',
-    '#.......#',
-    '#########',
+    '##############',
+    '#............#',
+    '#............#',
+    '#............#',
+    '#.....##.....#',
+    '#.....##.....#',
+    '#............#',
+    '#............#',
+    '#............#',
+    '##############',
 );
 const contours = buildCaveContours(ROOM, OPTS);
 const surface = buildLidarSurface(contours);
 const segs = surface.collision.segments;
+const REACH = 3;
 
-/** The longest edge (a straight wall run), its midpoint and a point just off it on the open side. */
-function longestEdge() {
-    let e = 0;
-    for (let i = 1; i < segs.length; i++) if (surface.edgeLength[i] > surface.edgeLength[e]) e = i;
-    const { a, b } = segs[e];
-    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+/** Loops by length: the room boundary is the longest, the pillar the shortest. */
+const loopsByLength = [...surface.loopLength.keys()].sort((a, b) => surface.loopLength[a] - surface.loopLength[b]);
+const PILLAR = loopsByLength[0];
+const ROOM_LOOP = loopsByLength[loopsByLength.length - 1];
+
+const total = (out: number[]) => { let t = 0; for (let i = 0; i < out.length; i += 2) t += out[i + 1] - out[i]; return t; };
+const covers = (out: number[], p: number) => { for (let i = 0; i < out.length; i += 2) if (p >= out[i] && p <= out[i + 1]) return true; return false; };
+
+/** A Sentry (radius 0.25) touching the wall at (x, y): the hit edge, and the centre 0.25 m out on the open side. */
+function hitAt(x: number, y: number) {
+    const e = nearestEdge(surface.collision, x, y, 0.5, []);
+    expect(e).toBeGreaterThanOrEqual(0);
     const n = openNormal(surface, e, { x: 0, y: 0 });
-    return { e, mid, near: { x: mid.x + n.x * 0.1, y: mid.y + n.y * 0.1 } };
+    return { e, x, y, ox: x + n.x * 0.25, oy: y + n.y * 0.25 };
+}
+
+function run(h: ReturnType<typeof hitAt>, reach = REACH, centre = { x: h.ox, y: h.oy }) {
+    const out: number[] = [];
+    const count = wallRunRanges(surface, h.e, h.x, h.y, centre.x, centre.y, reach, out);
+    expect(out.length).toBe(count * 2);
+    return out;
 }
 
 describe('nearestEdge', () => {
     it('finds the wall a Sentry touched from a point just off it', () => {
-        const { e, near } = longestEdge();
-        expect(nearestEdge(surface.collision, near.x, near.y, 0.5, [])).toBe(e);
+        const e = nearestEdge(surface.collision, 7, 1.1, 0.5, []);
+        expect(e).toBeGreaterThanOrEqual(0);
+        expect(surface.edgeLoop[e]).toBe(ROOM_LOOP);
+        expect(Math.abs(segs[e].a.y - 1)).toBeLessThan(1e-9); // the top wall's straight run
     });
 
     it('agrees with a linear scan (grid: null)', () => {
-        const { near } = longestEdge();
         const linear = { segments: segs, grid: null };
-        expect(nearestEdge(linear, near.x, near.y, 0.5, [])).toBe(nearestEdge(surface.collision, near.x, near.y, 0.5, []));
+        for (const [x, y] of [[7, 1.1], [3, 8.9], [7, 3.9], [8.1, 5]]) {
+            expect(nearestEdge(linear, x, y, 0.5, [])).toBe(nearestEdge(surface.collision, x, y, 0.5, []));
+        }
     });
 
     it('returns -1 when no wall is within maxDist', () => {
-        // Open floor between the room wall and the pillar
-        expect(nearestEdge(surface.collision, 2.5, 1.5, 0.2, [])).toBe(-1);
-    });
-
-    it('reuses the scratch array', () => {
-        const scratch: number[] = [];
-        const { near } = longestEdge();
-        nearestEdge(surface.collision, near.x, near.y, 0.5, scratch);
-        const len = scratch.length;
-        nearestEdge(surface.collision, near.x, near.y, 0.5, scratch);
-        expect(scratch.length).toBe(len);
+        expect(nearestEdge(surface.collision, 3, 2.5, 0.4, [])).toBe(-1); // open floor
     });
 });
 
-describe('revealRanges', () => {
-    it('lights halfLength either side of the hit, along its loop', () => {
-        const { e, mid } = longestEdge();
-        const c = paramOnEdge(surface, e, mid.x, mid.y);
-        const out: number[] = [];
-        expect(revealRanges(surface, e, mid.x, mid.y, 0.75, out)).toBe(1);
-        expect(out[0]).toBeCloseTo(c - 0.75, 9);
-        expect(out[1]).toBeCloseTo(c + 0.75, 9);
+describe('wallRunRanges: the continuous wall a Sentry hit', () => {
+    it('along a straight wall: reach either side of the hit', () => {
+        const h = hitAt(7, 1);
+        const out = run(h);
+        expect(total(out)).toBeCloseTo(2 * REACH, 9);
+        const c = paramOnEdge(surface, h.e, h.x, h.y);
+        expect(covers(out, c)).toBe(true);
     });
 
-    it('splits a stretch that crosses the loop start into two non-wrapping pairs of the same total length', () => {
-        const k = surface.edgeLoop[0];
-        const L = surface.loopLength[k];
-        const { a } = segs[surface.loopStart[k]]; // the loop's first vertex: arc length 0
+    it('carries on round an inside corner (the wall still faces the Sentry)', () => {
+        const h = hitAt(2, 1); // 1 m from the room's top-left corner
+        expect(total(run(h))).toBeCloseTo(2 * REACH, 9);
+    });
+
+    it('stops at an outside corner where the wall turns away from the Sentry', () => {
+        const h = hitAt(7, 4); // middle of the pillar's top face
+        const out = run(h);
+        expect(surface.edgeLoop[h.e]).toBe(PILLAR);
+        const lit = total(out);
+        // The whole top face, a little way round each rounded corner, and nothing like 2 x reach
+        expect(lit).toBeGreaterThan(1.2);
+        expect(lit).toBeLessThan(1.2 + 2 * (Math.PI / 2) * 0.4);
+        // The pillar's bottom face (behind it) stays dark
+        const bottom = nearestEdge(surface.collision, 7, 6, 0.5, []);
+        expect(covers(out, paramOnEdge(surface, bottom, 7, 6))).toBe(false);
+        // Its side faces (turned 90 degrees away) stay dark
+        const side = nearestEdge(surface.collision, 8, 5, 0.5, []);
+        expect(covers(out, paramOnEdge(surface, side, 8, 5))).toBe(false);
+    });
+
+    it('lights at least the hit edge, even with the Sentry centre behind it', () => {
+        const h = hitAt(7, 4);
+        const out = run(h, REACH, { x: 7, y: 5 }); // inside the pillar
+        expect(total(out)).toBeCloseTo(surface.edgeLength[h.e], 9);
+    });
+
+    it('the whole loop when the run goes all the way round', () => {
+        const h = hitAt(7, 1);
+        expect(run(h, 1000)).toEqual([0, surface.loopLength[ROOM_LOOP]]);
+    });
+
+    it('splits a run that crosses the loop start into two non-wrapping pairs', () => {
+        const e = surface.loopStart[ROOM_LOOP];
+        const { a } = segs[e];
+        const n = openNormal(surface, e, { x: 0, y: 0 });
         const out: number[] = [];
-        expect(revealRanges(surface, surface.loopStart[k], a.x, a.y, 0.5, out)).toBe(2);
-        const [f0, t0, f1, t1] = out;
-        expect(t0).toBeCloseTo(L, 9);
-        expect(f1).toBe(0);
-        expect((t0 - f0) + (t1 - f1)).toBeCloseTo(1, 9);
+        expect(wallRunRanges(surface, e, a.x, a.y, a.x + n.x * 0.25, a.y + n.y * 0.25, 0.5, out)).toBe(2);
+        const L = surface.loopLength[ROOM_LOOP];
+        expect(out[1]).toBeCloseTo(L, 9);
+        expect(out[2]).toBe(0);
+        expect(total(out)).toBeCloseTo(1, 9);
         for (const v of out) {
             expect(v).toBeGreaterThanOrEqual(0);
             expect(v).toBeLessThanOrEqual(L);
         }
     });
 
-    it('lights a loop shorter than the stretch whole', () => {
-        let pillar = 0; // the shortest loop
-        for (let k = 1; k < surface.loopLength.length; k++) if (surface.loopLength[k] < surface.loopLength[pillar]) pillar = k;
-        const L = surface.loopLength[pillar];
-        const e = surface.loopStart[pillar];
-        const out: number[] = [];
-        expect(revealRanges(surface, e, segs[e].a.x, segs[e].a.y, L, out)).toBe(1);
-        expect(out).toEqual([0, L]);
-    });
-
-    it('appends nothing for a non-positive half length', () => {
-        const out: number[] = [];
-        expect(revealRanges(surface, 0, segs[0].a.x, segs[0].a.y, 0, out)).toBe(0);
-        expect(out).toEqual([]);
+    it('appends nothing for a non-positive reach', () => {
+        const h = hitAt(7, 1);
+        expect(run(h, 0)).toEqual([]);
     });
 });
 

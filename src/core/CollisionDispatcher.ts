@@ -23,8 +23,8 @@ export interface CollisionDispatcherOptions {
     onSentryCollected(): void;
     /** An Anti was picked up. */
     onAntiCollected(): void;
-    /** A Sentry hit a wall at (x, y) meters (inside the physics step): Sentry Echoes. */
-    onSentryHitWall(x: number, y: number): void;
+    /** A Sentry centred at (ox, oy) hit a wall at (x, y), meters (inside the physics step): Sentry Echoes. */
+    onSentryHitWall(x: number, y: number, ox: number, oy: number): void;
 }
 
 /** Receives the two bodies' userData in the rule's declared order (see CONTACT_RULES). */
@@ -53,9 +53,10 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
                 this.spawnEdgeImpactParticles(contact);
             }
         },
-        sentryHitWall: (_sentry, _wall, contact) => {
+        sentryHitWall: (sentry, _wall, contact) => {
             const point = this.contactPoint(contact);
-            if (point) this.options.onSentryHitWall(point.x, point.y);
+            const centre = sentry.body?.getPosition();
+            if (point && centre) this.options.onSentryHitWall(point.x, point.y, centre.x, centre.y);
             if (this.options.debug.showCollisionMarkers) {
                 this.spawnEdgeImpactParticles(contact);
             }

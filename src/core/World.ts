@@ -195,8 +195,8 @@ export class World {
             onSentryCollected: () => this.sentries.onPickup(this.level, this.player),
             // Anti sting: a micro-shake, but never while a transition is covering the cave
             onAntiCollected: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
-            onSentryHitWall: (x, y) => {
-                if (this.level && this.modeSettings.isOn('sentryEchoes')) this.edgeReveals.queue(x, y, this.level.getLidarSurface());
+            onSentryHitWall: (x, y, ox, oy) => {
+                if (this.level && this.modeSettings.isOn('sentryEchoes')) this.edgeReveals.queue(x, y, ox, oy, this.level.getLidarSurface());
             },
         });
 

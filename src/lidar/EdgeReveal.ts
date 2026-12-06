@@ -1,7 +1,8 @@
-// Pure (no PIXI / Planck / DOM): the math behind Sentry Echoes (a Sentry's wall hit lights a short stretch of that
-// wall for a moment). `EdgeRevealLayer` owns the drawing; this module finds the wall, the stretch and the fade.
+// Pure (no PIXI / Planck / DOM): the math behind Sentry Echoes (a Sentry's wall hit lights the continuous wall it
+// hit, out to a reach, for a moment). `EdgeRevealLayer` owns the drawing; this module finds the wall, the stretch and the fade.
 import type { LightCollisionData } from '../utils/SpatialGrid';
-import { paramOnEdge, type LidarSurface } from './LidarSurface';
+import type { Point } from '../utils/types';
+import { nextEdge, openNormal, paramOnEdge, prevEdge, type LidarSurface } from './LidarSurface';
 
 /** Squared distance from (px, py) to segment a-b. */
 function distSqToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
@@ -43,22 +44,54 @@ export function nearestEdge(collision: LightCollisionData, x: number, y: number,
     return best;
 }
 
+/** True when (ox, oy) is on the open side of edge e's line: the wall there faces that point. */
+function faces(s: LidarSurface, e: number, ox: number, oy: number, n: Point): boolean {
+    const { a } = s.collision.segments[e];
+    openNormal(s, e, n);
+    return n.x * (ox - a.x) + n.y * (oy - a.y) > 0;
+}
+
 /**
- * The wall to light around point (x, y) on edge `edge`: `halfLength` meters either side along its loop, as
- * non-wrapping [from, to] arc-length pairs appended to `out` (1, or 2 where it crosses the loop's start). A loop
- * shorter than 2 x `halfLength` is lit whole. Returns the number of pairs appended.
+ * The continuous wall a Sentry hit, to light around point (x, y) on edge `edge`: the wall is followed both ways from
+ * the hit along its loop for up to `reach` meters, and stops early at an outside corner, where the wall turns away
+ * from the Sentry's centre (ox, oy) (its silhouette, the rule LIDAR's wall walk uses). Inside corners and pockets,
+ * which still face the Sentry, carry on, and so do staircase diagonals. The hit edge is always lit. A stop lands on
+ * an edge boundary, so on a rounded corner it is at most one chord (~0.16 m) from the exact silhouette.
+ *
+ * Appends non-wrapping [from, to] arc-length pairs to `out` (1, or 2 where the run crosses the loop's start; the
+ * whole loop when the run goes all the way round) and returns how many.
  */
-export function revealRanges(surface: LidarSurface, edge: number, x: number, y: number, halfLength: number, out: number[]): number {
-    const k = surface.edgeLoop[edge];
-    const L = surface.loopLength[k];
-    if (!(L > 0) || !(halfLength > 0)) return 0;
-    if (2 * halfLength >= L) {
+export function wallRunRanges(
+    s: LidarSurface, edge: number, x: number, y: number, ox: number, oy: number, reach: number, out: number[],
+): number {
+    const k = s.edgeLoop[edge];
+    const L = s.loopLength[k];
+    if (!(L > 0) || !(reach > 0)) return 0;
+    const edgesInLoop = s.loopStart[k + 1] - s.loopStart[k];
+    const n = { x: 0, y: 0 };
+    const c = paramOnEdge(s, edge, x, y);
+
+    // Forward (travel direction): from the hit to the end of its edge, then whole edges while they face the Sentry
+    let fwd = s.edgeParam[edge] + s.edgeLength[edge] - c;
+    for (let e = nextEdge(s, edge), i = 1; fwd < reach && i < edgesInLoop; e = nextEdge(s, e), i++) {
+        if (s.edgeLength[e] > 0 && !faces(s, e, ox, oy, n)) break;
+        fwd += s.edgeLength[e];
+    }
+    // Backward: from the hit to the start of its edge, then whole edges the same way
+    let back = c - s.edgeParam[edge];
+    for (let e = prevEdge(s, edge), i = 1; back < reach && i < edgesInLoop; e = prevEdge(s, e), i++) {
+        if (s.edgeLength[e] > 0 && !faces(s, e, ox, oy, n)) break;
+        back += s.edgeLength[e];
+    }
+    fwd = Math.min(fwd, reach);
+    back = Math.min(back, reach);
+
+    if (fwd + back >= L) {
         out.push(0, L);
         return 1;
     }
-    const c = paramOnEdge(surface, edge, x, y);
-    const from = c - halfLength;
-    const to = c + halfLength;
+    const from = c - back;
+    const to = c + fwd;
     if (from < 0) {
         out.push(from + L, L, 0, to);
         return 2;

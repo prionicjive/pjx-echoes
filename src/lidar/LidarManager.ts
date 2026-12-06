@@ -139,27 +139,30 @@ export class LidarManager {
         this.retainedPoints += glow.points.length;
     }
 
+    /**
+     * Keeps `container`'s children attached across frames: any add / remove on the stage makes PIXI rebuild its whole
+     * instruction set. The glow layer is (re)attached only after a level teardown emptied the container, and a pulse's
+     * arc only when the pulse starts (under the glows); a dead pulse's `destroy()` takes its arc off again.
+     */
     render(container: PIXI.Container): void {
-        container.removeChildren();
+        const glows = this.isRetained() ? this.glowLayer : this.edgeGlowGraphics;
+        if (glows.parent !== container) container.addChild(glows);
 
-        // Render wavefront arc (pulse handles its own graphics)
-        if (this.activePulse && !this.activePulse.isDead()) {
-            this.activePulse.renderArc(container);
+        // Wavefront arc, redrawn in place
+        const pulse = this.activePulse;
+        if (pulse && !pulse.isDead()) {
+            if (pulse.arc.parent !== container) container.addChildAt(pulse.arc, 0);
+            pulse.renderArc();
         }
 
         // Persistent edge glows: retained chunks are static (nothing to do per frame), timed ones are re-stroked
-        if (this.isRetained()) {
-            container.addChild(this.glowLayer);
-            return;
-        }
+        if (this.isRetained()) return;
         this.edgeGlowGraphics.clear();
         const ppm = Config.PixelsPerMeter;
 
         for (const glow of this.activeGlows) {
             glow.render(this.edgeGlowGraphics, ppm);
         }
-
-        container.addChild(this.edgeGlowGraphics);
     }
 
     /** Edge-glow sub-segments (one stroke each) and their points, retained and timed (`?debug` overlay). */

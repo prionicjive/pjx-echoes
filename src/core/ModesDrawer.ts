@@ -3,6 +3,7 @@ import { Config } from '../config/Config';
 import type { ModeRow } from '../config/IntroConfig';
 import type { ModeFlag, ModeSettings } from '../storage/ModeSettings';
 import { AnimationSlot } from './AnimationSlot';
+import { el } from './dom';
 
 // Static, trusted markup (no user data); 24x24 viewBox, drawn with currentColor.
 export const ICON_MODES =
@@ -14,11 +15,15 @@ const ICON_CLOSE =
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
+/** The panel at rest while open (end of `open()`, and the rotate snap). */
+const PANEL_OPEN = { opacity: 1, xPercent: 0, yPercent: 0 } as const;
+
+/** Intro-root custom properties at the end of `open()` / `close()`, shared by the tweens and the rotate snap. */
+function hostVars(open: boolean): Record<string, number> {
+    const C = Config.Intro;
+    return open
+        ? { '--scrim-center': C.modes.scrimCenterAlpha, '--scrim-edge': C.modes.scrimEdgeAlpha, '--dim': C.modes.panelDimAlpha }
+        : { '--scrim-center': C.scrimCenterAlpha, '--scrim-edge': C.scrimEdgeAlpha, '--dim': 1 };
 }
 
 /**
@@ -120,15 +125,9 @@ export class ModesDrawer {
         const offset = this.slideOffset();
         return this.anim.run(onComplete => {
             const tl = gsap.timeline({ onComplete });
-            tl.fromTo(this.panel, { opacity: 0, ...offset }, { opacity: 1, xPercent: 0, yPercent: 0, duration: C.openDuration, ease: 'power3.out' }, 0);
+            tl.fromTo(this.panel, { opacity: 0, ...offset }, { ...PANEL_OPEN, duration: C.openDuration, ease: 'power3.out' }, 0);
             tl.to(this.backdrop, { opacity: 1, duration: C.openDuration, ease: 'power1.out' }, 0);
-            tl.to(this.host, {
-                '--scrim-center': C.scrimCenterAlpha,
-                '--scrim-edge': C.scrimEdgeAlpha,
-                '--dim': C.panelDimAlpha,
-                duration: C.openDuration,
-                ease: 'power1.out',
-            }, 0);
+            tl.to(this.host, { ...hostVars(true), duration: C.openDuration, ease: 'power1.out' }, 0);
             return tl;
         });
     }
@@ -143,21 +142,18 @@ export class ModesDrawer {
             const tl = gsap.timeline({ onComplete });
             tl.to(this.panel, { opacity: 0, ...offset, duration: C.closeDuration, ease: 'power2.in' }, 0);
             tl.to(this.backdrop, { opacity: 0, duration: C.closeDuration, ease: 'power1.in' }, 0);
-            tl.to(this.host, {
-                '--scrim-center': Config.Intro.scrimCenterAlpha,
-                '--scrim-edge': Config.Intro.scrimEdgeAlpha,
-                '--dim': 1,
-                duration: C.closeDuration,
-                ease: 'power1.inOut',
-            }, 0);
+            tl.to(this.host, { ...hostVars(false), duration: C.closeDuration, ease: 'power1.inOut' }, 0);
             return tl;
         }).then(finished => {
-            if (finished) {
-                this.root.hidden = true;
-                this.host.classList.remove('echoes-intro--drawer');
-            }
+            if (finished) this.hideClosed();
             return finished;
         });
+    }
+
+    /** The closed resting state once nothing is animating. */
+    private hideClosed(): void {
+        this.root.hidden = true;
+        this.host.classList.remove('echoes-intro--drawer');
     }
 
     /** Kills the in-flight animation and drops the media-query listener (the DOM leaves with the intro root). */
@@ -200,9 +196,23 @@ export class ModesDrawer {
         this.root.dataset.layout = this.sideSheet?.matches ? 'side' : 'bottom';
     }
 
-    /** Rotating / resizing while open swaps the sheet in place (no slide). */
+    /**
+     * Rotating / resizing swaps the sheet in place (no slide). A slide still in flight would finish along the old
+     * axis, so it is cut short at its end state: open, or closed and hidden (the cancelled `close()` resolves
+     * `false` and skips its own hide).
+     */
     private readonly onLayoutChange = () => {
         this.applyLayout();
-        if (this.openState) gsap.set(this.panel, { xPercent: 0, yPercent: 0 });
+        this.anim.cancel();
+        if (this.openState) {
+            gsap.set(this.panel, PANEL_OPEN);
+            gsap.set(this.backdrop, { opacity: 1 });
+            gsap.set(this.host, hostVars(true));
+        } else if (!this.root.hidden) {
+            gsap.set(this.panel, { opacity: 0 });
+            gsap.set(this.backdrop, { opacity: 0 });
+            gsap.set(this.host, hostVars(false));
+            this.hideClosed();
+        }
     };
 }

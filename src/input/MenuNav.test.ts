@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideIntroAction, intentForKey, moveFocus, type MenuKeyEvent, type Rect } from './MenuNav';
+import { decideIntroAction, intentForKey, moveFocus, tabStep, type MenuKeyEvent, type Rect } from './MenuNav';
 
 const CARD_W = 160, CARD_H = 120, GAP = 12;
 
@@ -208,5 +208,25 @@ describe('moveFocus: inside the Modes drawer (rows, then Close)', () => {
     it('Left / Right from the row go nowhere (no escape from the drawer scope)', () => {
         expect(moveFocus(DRAWER, 0, 'left')).toBeNull();
         expect(moveFocus(DRAWER, 0, 'right')).toBeNull();
+    });
+});
+
+describe('tabStep: Tab stays inside the open Modes drawer', () => {
+    it('Tab walks forward and wraps from the last item to the first', () => {
+        expect(tabStep(3, 0, false)).toBe(1);
+        expect(tabStep(3, 1, false)).toBe(2);
+        expect(tabStep(3, 2, false)).toBe(0);
+    });
+    it('Shift+Tab walks back and wraps from the first item to the last', () => {
+        expect(tabStep(3, 2, true)).toBe(1);
+        expect(tabStep(3, 0, true)).toBe(2);
+    });
+    it('from outside the items (panel focused after a pointer open): first, or last with Shift', () => {
+        expect(tabStep(3, -1, false)).toBe(0);
+        expect(tabStep(3, -1, true)).toBe(2);
+    });
+    it('a single item keeps focus', () => {
+        expect(tabStep(1, 0, false)).toBe(0);
+        expect(tabStep(1, 0, true)).toBe(0);
     });
 });

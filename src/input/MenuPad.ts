@@ -33,6 +33,10 @@ export interface MenuPadInput {
  * It keeps its own button baseline (from `isDown`) rather than trusting the poll's `justPressed`, so `arm()` can
  * make a button that is already held (the Start press that opened the pause menu, a stick still tilted) wait for
  * release before it can fire. Without that the menu would see the opening press as a new one and close at once.
+ *
+ * A pad that disconnects and comes back is re-armed the same way, so a button held through the reconnect (A
+ * pressed to wake a Bluetooth pad) is not a press. The first connection is not: browsers only expose a pad after
+ * a button press, and that press (Start on the boot screen) must still count.
  */
 export class MenuPad {
     private prevDown: boolean[] = [];
@@ -40,6 +44,9 @@ export class MenuPad {
     private heldDir: NavDir | null = null;
     private nextRepeatAt = 0;
     private blocked = false;
+    /** A pad has been connected at least once (so a later disconnect is a reconnect, not the first reveal). */
+    private seenConnected = false;
+    private rearmOnConnect = false;
 
     constructor(private readonly options: MenuPadOptions) {}
 
@@ -57,6 +64,13 @@ export class MenuPad {
             this.stickDir = null;
             this.heldDir = null;
             this.blocked = false;
+            if (this.seenConnected) this.rearmOnConnect = true;
+            return [];
+        }
+        this.seenConnected = true;
+        if (this.rearmOnConnect) {
+            this.rearmOnConnect = false;
+            this.arm(input);
             return [];
         }
         const out: MenuIntent[] = [];

@@ -114,6 +114,16 @@ export function intentForKey(e: MenuKeyEvent): MenuIntent | null {
     return null;
 }
 
+/**
+ * Tab / Shift+Tab inside a trapped focus scope (the open Modes drawer): the next index, wrapping at both ends.
+ * `from` is -1 when focus is outside the items (the drawer panel after a pointer open): Tab goes to the first,
+ * Shift+Tab to the last. `count` must be at least 1.
+ */
+export function tabStep(count: number, from: number, backwards: boolean): number {
+    if (from < 0 || from >= count) return backwards ? count - 1 : 0;
+    return (from + (backwards ? count - 1 : 1)) % count;
+}
+
 export interface IntroContext {
     /** Re-opened mid-cave (Play reads "Resume"): back / Start resume the cave. */
     resume: boolean;

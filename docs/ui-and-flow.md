@@ -39,10 +39,11 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - While the drawer is open the scrim lightens and the intro content dims (`--dim`), so the live cave previews the mode.
   - Rows come from `Config.Intro.modes` (`rows`). Each is a `role=switch` button bound to `ModeSettings` (`isOn` / `set`): a click persists the flag at once, and `World`'s existing `onChange` → `MaskingSystem` path updates the cave. `IntroOverlay` re-renders the switches and the dot on every `onChange`, so the `?debug` Hardcore button stays in sync (and that button follows the drawer the same way).
   - To add a modifier, add a `ModeSettingsData` boolean and one row. The drawer needs no code change.
-  - **Focus trap:** while the drawer is open, `IntroOverlay`'s cursor scope (`navItems`) is only the drawer's switches and Close, and the rest of the intro is `inert`.
+  - **Focus trap:** while the drawer is open, `IntroOverlay`'s cursor scope (`navItems`) is only the drawer's switches and Close, and the rest of the intro is `inert`. Tab / Shift+Tab wrap inside that scope (pure `tabStep` in `input/MenuNav`), so focus can't leave for the browser UI.
     - `decideIntroAction` with `drawerOpen` maps Esc / B / Start to `closeDrawer`, never `play`, so the intro stays open and nothing resumes. Focus returns to the Modes button with its ring.
     - A keyboard or gamepad open puts the ring on the first switch. A pointer open focuses the panel itself, with no ring, and the first Enter / Space / A there only reveals the ring (it never flips a mode unseen).
     - A pointer press inside the drawer parks the hidden cursor on the drawer's first control (never outside the scope). A pointer close (backdrop, ✕) hides the cursor as any pointer press does, but focus still returns to the Modes button (no ring), so Tab and assistive tech continue from the opener.
+  - Rotating or resizing across `sideSheetQuery` swaps the sheet in place. A slide still in flight is cut short at its end state (open, or closed and hidden), so it never finishes along the old axis.
   - `dismiss()` tears it down (`ModesDrawer.destroy()` cancels its animation and media listener; the `onChange` subscription is dropped). Every intro builds a fresh drawer. Play / Resume can't fire while the drawer is open.
 - `intro.css` is a real stylesheet (hover/focus/media queries), unlike `TransitionOverlay`'s inline styles.
   Per-skin colors are passed as CSS custom properties.

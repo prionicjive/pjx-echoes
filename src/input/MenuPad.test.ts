@@ -91,11 +91,24 @@ describe('MenuPad: buttons', () => {
         expect(mp.update(pad([START]), 64)).toEqual(['start']);
         expect(mp.update(pad([DOWN, A]), 80)).toEqual(['down', 'confirm']);
     });
-    it('a disconnected pad produces nothing and forgets its baseline', () => {
+    it('a disconnected pad produces nothing', () => {
         const mp = new MenuPad(OPTIONS);
         mp.update(pad([A]), 0);
         expect(mp.update(pad([], { x: 1, y: 0 }, false), 16)).toEqual([]);
-        expect(mp.update(pad([A]), 32)).toEqual(['confirm']); // reconnected with A down: a fresh press
+    });
+    it('a reconnect re-arms: buttons or a stick held through it must be released first', () => {
+        const mp = new MenuPad(OPTIONS);
+        mp.update(pad(), 0);
+        mp.update(pad([], { x: 0, y: 0 }, false), 16);
+        expect(mp.update(pad([A], { x: 0, y: 0.9 }), 32)).toEqual([]); // reconnected with A and the stick held
+        expect(mp.update(pad([A], { x: 0, y: 0.9 }), 1000)).toEqual([]); // no edge, no repeat
+        expect(mp.update(pad(), 1016)).toEqual([]);
+        expect(mp.update(pad([A]), 1032)).toEqual(['confirm']); // a fresh press works
+    });
+    it('the first connection is not re-armed: the press that revealed the pad counts', () => {
+        const mp = new MenuPad(OPTIONS);
+        expect(mp.update(pad([], { x: 0, y: 0 }, false), 0)).toEqual([]); // no pad exposed yet
+        expect(mp.update(pad([START]), 16)).toEqual(['start']);
     });
 });
 

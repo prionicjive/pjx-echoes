@@ -125,15 +125,15 @@ describe('never stroke PIXI arcs (CLAUDE.md Gotchas: NaN stroke vertices; trace 
     });
 });
 
-describe('camera shake has one caller (CLAUDE.md Gotchas: only negative Anti hits shake, never gate unlocks)', () => {
-    it('the only `.shake()` call is World\'s onAntiCollected handler', () => {
+describe('camera shake has one caller (CLAUDE.md Gotchas: only negative hits (Anti, Stalker) shake, never gate unlocks)', () => {
+    it('the only `.shake()` call is World\'s onPlayerStung handler', () => {
         const calls = productionFiles().flatMap(({ file, sf }) => memberCalls(sf, file, name => name === 'shake'));
         expect(calls.map(describeSite)).toHaveLength(1);
         const [call] = calls;
         expect(rel(call.file)).toBe('src/core/World.ts');
         let owner: ts.Node | undefined = call.node.parent;
         while (owner && !ts.isPropertyAssignment(owner)) owner = owner.parent;
-        expect(owner && ts.isPropertyAssignment(owner) ? owner.name.getText() : null).toBe('onAntiCollected');
+        expect(owner && ts.isPropertyAssignment(owner) ? owner.name.getText() : null).toBe('onPlayerStung');
     });
 });
 

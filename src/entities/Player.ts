@@ -287,6 +287,7 @@ export class Player extends BaseEntity {
                 );
                 break;
             case EntityType.Anti:
+            case EntityType.Stalker: // the Stalker's touch is the Anti sting
                 // Shrink the light
                 this.light?.decreaseBaseRadius(
                     this.light.options.baseRadius - Config.Player.lightRadiusDecrement,

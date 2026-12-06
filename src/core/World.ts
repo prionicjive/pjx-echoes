@@ -193,8 +193,9 @@ export class World {
                 this.levelServices.audio.playSfx('exit');
             },
             onSentryCollected: () => this.sentries.onPickup(this.level, this.player),
-            // Anti sting: a micro-shake, but never while a transition is covering the cave
-            onAntiCollected: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
+            // A sting (Anti, Stalker touch): a micro-shake, but never while a transition is covering the cave
+            onPlayerStung: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
+            acceptsGameplayEvents: () => this.flow.acceptsGameplayEvents(),
             onSentryHitWall: (x, y, ox, oy) => {
                 if (this.level && this.modeSettings.isOn('sentryEchoes')) this.edgeReveals.queue(x, y, ox, oy, this.level.getLidarSurface());
             },
@@ -205,6 +206,8 @@ export class World {
             this.levelServices.audio.playSfx('lidar');
             this.lidarFired.emit();
         };
+        // The pulse's front each frame: Stalkers hear it, take hits and die to it
+        this.lidarManager.onPulseFront = (front) => this.level?.onPulseFront(front);
 
         // Camera manager (moves the world container, keeps the lights container viewport-aligned)
         this.cameraManager = new CameraManager(this.stage.worldContainer, this.stage.lightsContainer, () => this.stage.viewport());
@@ -348,6 +351,7 @@ export class World {
             lidarManager: this.lidarManager,
             services: this.levelServices,
             debug: this.debug,
+            isGameplayActive: () => this.flow.acceptsGameplayEvents(),
         };
         const practiceRoom = this.currentPracticeRoom();
         this.caveSummary = null;

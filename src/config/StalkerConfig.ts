@@ -17,6 +17,8 @@ export interface PulseRingStyle {
 export const StalkerConfig = {
     /** Crimson: pure red sits too close to the Ember skin's light (skin ΔE test). */
     color: 0xff0040,
+    /** Sprite tint while stunned by a LIDAR hit. */
+    stunTint: 0xffffff,
     radius: 0.35,
     /** LIDAR pulses it takes to die. */
     hp: 3,

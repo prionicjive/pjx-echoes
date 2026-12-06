@@ -7,7 +7,8 @@ export const PhysicsConfig = {
         categoryExit: 0x0010,
         categoryAnti: 0x0020,
         categoryTorch: 0x0040,
-        categorySentry: 0x0080
+        categorySentry: 0x0080,
+        categoryStalker: 0x0100,
     },
     /**
      * Fixed physics timestep (T14, `FixedStepClock`). `hz` is the movement tuning's reference rate

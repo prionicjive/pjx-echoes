@@ -13,6 +13,9 @@ NOT in Safari/iOS. Missing files are fine: the game logs one warning and stays s
   exit.mp3     Reached the exit
   mapReveal.mp3  Sentry target reached, cave borders revealed (optional: a synthesized
                  chime plays until this file exists)
+  stalkerHit.mp3    A LIDAR pulse hit a Stalker (optional)
+  stalkerDeath.mp3  A Stalker died; the walls around it are mapped (optional)
+  (A Stalker touching the player plays anti.mp3: it is the same sting.)
 
 Volumes and throttle times: src/config/AudioConfig.ts
-Press ` in game to see audio status (which SFX failed to load).
+Open the game with ?debug to see audio status (which SFX failed to load).

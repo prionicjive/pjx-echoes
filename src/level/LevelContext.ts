@@ -38,5 +38,10 @@ export interface LevelContext {
      * Allocation-free: clears and fills the caller-owned `out` and returns it.
      */
     entitiesNear(center: Readonly<Point>, radius: number, out: BaseEntity[], type?: EntityType): BaseEntity[];
+    /**
+     * True while the game is actually being played (`GameFlow.acceptsGameplayEvents()`). Physics also steps behind
+     * the exit card and while a new cave fades in; enemy AI holds still then.
+     */
+    isGameplayActive(): boolean;
     readonly services: LevelServices;
 }

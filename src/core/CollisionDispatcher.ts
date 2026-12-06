@@ -4,6 +4,7 @@ import { AudioManager } from '../audio/AudioManager.ts';
 import { Config } from '../config/Config.ts';
 import { BaseEntity, EntityUserData } from '../entities/BaseEntity.ts';
 import { Player } from '../entities/Player.ts';
+import { Stalker } from '../entities/Stalker.ts';
 import { Level } from '../level/Level.ts';
 import type { DebugFlags } from './DebugFlags.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
@@ -21,8 +22,10 @@ export interface CollisionDispatcherOptions {
     onExitReached(): void;
     /** A Sentry was picked up for the first time. */
     onSentryCollected(): void;
-    /** An Anti was picked up. */
-    onAntiCollected(): void;
+    /** The player was stung (an Anti picked up, a Stalker's touch): the camera shake. */
+    onPlayerStung(): void;
+    /** `GameFlow.acceptsGameplayEvents()`: a Stalker only stings while the game is being played. */
+    acceptsGameplayEvents(): boolean;
     /** A Sentry centred at (ox, oy) hit a wall at (x, y), meters (inside the physics step): Sentry Echoes. */
     onSentryHitWall(x: number, y: number, ox: number, oy: number): void;
 }
@@ -86,9 +89,17 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
                 AudioManager.instance.playSfx('anti');
                 this.player!.onPickup(anti.type);
                 this.playPickupBurst('AntiBurst', anti.entity);
-                this.options.onAntiCollected();
+                this.options.onPlayerStung();
                 this.level!.gentlyDestroyEntity(anti.entity);
             }
+        },
+        stalkerTouch: (_player, stalker) => {
+            // Only while playing (physics also steps behind the exit card), and once per touch (it then backs off)
+            const entity = stalker.entity;
+            if (!(entity instanceof Stalker) || !this.options.acceptsGameplayEvents() || !entity.sting()) return;
+            AudioManager.instance.playSfx('anti');
+            this.player!.onPickup(stalker.type);
+            this.options.onPlayerStung();
         },
         switchPressed: (_player, switchData) => {
             if (switchData.entity && switchData.groupId !== undefined && switchData.groupId >= 0) {

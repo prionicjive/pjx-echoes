@@ -2,7 +2,7 @@
   "name": "pjx-echoes",
   "private": true,
   "license": "UNLICENSED",
-  "version": "0.3.0-alpha.2",
+  "version": "0.3.0-alpha.4",
   "type": "module",
   "scripts": {
     "dev": "vite",

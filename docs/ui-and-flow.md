@@ -4,7 +4,7 @@ Intro screen, HUD, practice mode, skins and level transitions.
 Linked from `CLAUDE.md`.
 
 Session state lives in `core/GameFlow` (pure, tested); `World` owns one instance as `flow`.
-Phases: `boot` → `playing` ⇄ `menu`; exit: `playing → exitPending → covering → covered → revealing → playing`.
+Phases: `boot` → `playing` ⇄ `menu`; exit: `playing → exitPending → covering → covered → revealing → playing`; light out (restart): `playing → deathPending → covering → covered → revealing → playing`. `flow.transitionKind` (`'exit'` or `'restart'`, null at rest) says which one is running.
 Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.isPhysicsHeld()` (`boot` and `menu` only), `flow.acceptsGameplayEvents()` (`playing` only), `flow.acceptsPickups()` (`playing` and `revealing`).
 
 ## Intro screen & boot flow
@@ -54,7 +54,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 ## HUD
 
 - `HudOverlay` (DOM + `hud.css`, z-index 900) sits above the canvas, below `TransitionOverlay` (1000) and the intro (1100).
-- It shows `DEPTH N` top-left and Mute + Title/Skins buttons top-right, padded by `env(safe-area-inset-*)`.
+- It shows `DEPTH N` top-left and Mute + Title/Skins buttons top-right, padded by `env(safe-area-inset-*)`. There is no health meter: the player's light is the readout (light as health, gameplay-systems.md).
   Copy lives in `Config.Hud`.
 - It owns no state:
   - `Game` shows/hides it from `World.onInputLockChanged` (an `Emitter` fed by `GameFlow`'s lock listener, which fires only when the lock flips).
@@ -142,5 +142,10 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   4. Still inside `update()`, `takeSwap()`: `covered → revealing`.
      It advances practice, returns the level to build, and the director has `World` rebuild the level via `reset()` (that frame ends early).
   5. `TransitionDirector` holds, restores the music, fades out, runs `InputManager.clearState()`, then `revealComplete()`: `revealing → playing` unlocks input.
+- Light-out restart (the player's light went out; gameplay-systems.md):
+  1. After the physics steps, `World.checkLightOut()` calls `requestDeath(cave)`: `playing → deathPending` (refused anywhere else, so an exit taken in the same frame wins). The `lightOut` SFX plays once.
+  2. `beginTransition()`: `deathPending → covering`; music ducks and the overlay fades in with `FlowLabels.restartCard` ("YOU FADED" over `DEPTH N` or `PRACTICE n / 3`) over `Config.Transition.death.fadeInDuration`, slower than an exit's, so the light visibly goes out first.
+  3. `coverComplete()`, then `takeSwap()` returns the current level: a practice room keeps its index; a procedural cave's seed and depth are re-armed as the one-shot overrides, so `World.buildLevel()` rebuilds it exactly. Nothing is recorded (`recordLevelCompleted` is for exits only).
+  4. The card holds `Config.Transition.death.holdDuration`, then reveals the fresh cave (light 7 m again, pips, pickups, Stalkers and LIDAR map all reset).
 - Input is discarded (edge flags drained) for the whole sequence, because `isInputLocked()` is true outside `playing`.
-- Depth shown is `levelsCompleted + 1`.
+- Depth shown on an exit card is `levelsCompleted + 1`; the restart card shows the cave's own depth (`World.getDepth()`, so a `?debug&depth=` cave keeps its number).

@@ -1,6 +1,6 @@
 # Gameplay systems
 
-Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker and game-feel juice.
+Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health and game-feel juice.
 
 ## Depth scaling
 
@@ -74,11 +74,23 @@ A dark hunter: no light of its own, slower than the player (3.5 vs 7 m/s), kille
   - `alwaysKnows`: hunts the live player position all the time. The `?debug` DEBUG-row `Stalker senses|always` button swaps every Stalker live.
   - The AI runs only while `LevelContext.isGameplayActive()` (`playing`): physics also steps for ~1.8 s behind the exit card and while a new cave fades in, so it gets no head start.
   - Stuck (it wants to move but barely does for 0.5 s): look-ahead drops to one tile.
-- **Touch:** the Anti sting (`Player.onPickup` Anti case: light −2 m and flicker, `anti` SFX) plus the camera shake (`onPlayerStung`), only in `playing`. It then retreats for 1.5 s, so one touch is one sting.
+- **Touch:** the Anti sting (`Player.onPickup` Anti case: light −2 m and flicker, `anti` SFX) plus the camera shake (`onPlayerStung`), only in `playing`. It then retreats for 1.5 s, so one touch is one sting. A touch can put the light out (light as health).
 - **LIDAR hits:** `LidarManager.onPulseFront` reports the live front of the current pulse once per frame (also on the frame it reaches its max radius) to `Level.onPulseFront`. Each Stalker's `PulseFrontTracker` decides once per pulse, the first frame the front's disc reaches it (so it can't slip through by moving toward the origin): rock between it and the origin (`raycastWalls`) shields it, otherwise it loses one of 3 HP, is stunned for 0.6 s (sprite flashes white), knocked away from the origin and starts hunting the shooter's spot. Each hit draws a short crimson ring on the LIDAR layer, visible in Hardcore Mode even outside the player light (the sprite itself is masked there).
 - **Death reveal:** the third hit bursts it (`StalkerBurst`), plays `stalkerDeath`, draws a ring growing to 6 m and calls `LidarManager.revealArea()`: every wall within 6 m of the death point, through rock, is mapped as LIDAR coverage by its own wavefront at 12 m/s (`edgesInCircle` + `revealStretches` in `EdgeReveal`). Coverage keeps the first colour, so only wall no pulse had revealed yet glows crimson; walls the killing pulse already lit keep their LIDAR colour.
 - **SFX:** `stalkerHit` and `stalkerDeath` are optional files (silent until they exist; the `?debug` audio line lists them as missing); the touch reuses `anti`.
 - **`?debug`:** the cave line shows `K<n>`; a state line lists the strategy and each Stalker's mode and hits left.
+
+## Light as health
+
+The player's light is their health: when it goes out, the cave restarts.
+
+- **Health** is the player light's `options.baseRadius` (meters): the target its tweens head for, a per-player copy (a shared object would carry the damage into every later cave). The drawn `light.radius` follows it (spawn jitter, the hit flicker and the torch overshoot are cosmetic). `Player.lightHealth()` / `Player.isLightOut()` read it; pure helpers in `LightHealth`.
+- **Hits** (an Anti, a Stalker's touch) cost `Config.Player.lightRadiusDecrement` (2 m) with no floor above out (`minLightRadius` 0); **torches** heal 2 m up to `maxLightRadius` (20). A fresh 7 m light survives three hits; the fourth puts it out.
+- **Fade:** `Config.Player.lightFade.perSecond` (0.05 m/s: a fresh light lasts 140 s without torches), applied by `DynamicLight.fadeBaseRadius()` in `Player.fixedUpdate`, only while `LevelContext.isGameplayActive()` (`playing`: never behind the exit card, the intro or the restart card). Practice rooms use `practicePerSecond` (0). World resolves the rate per level and passes it down (`LevelOptions` → `SpawnEnv` → Player).
+- **Light out** (`LightHealth.lightIsOut`: at most 0.01 m) is judged once per frame after the physics steps (`World.checkLightOut()`), so the fade (inside the steps) and hits (inside contacts) are one check, and an exit taken in the same frame wins. A light that is out stays out: a torch no longer relights it.
+- **Restart:** `GameFlow.requestDeath()` → the "YOU FADED" card → the same cave rebuilds (same seed and depth; a practice room stays the same room) with everything reset. Nothing is recorded. Sequence: ui-and-flow.md, Level transitions. Optional SFX `lightOut`.
+- `?debug`: the player line ends with `light X.X m`.
+- Visuals at 0: the drawn radius is clamped at 0 (a negative radius would flip the visibility polygon and mirror the sprite); in Hardcore Mode the entity mask then covers everything but the unmasked layers (checked frame by frame in a headless run: no unmasked flash).
 
 ## Game feel (gate/pickup juice)
 
@@ -107,6 +119,7 @@ A dark hunter: no light of its own, slower than the player (3.5 vs 7 m/s), kille
 - `DynamicLight.flickerSting()` uses them, so it never fights the base-radius tween (`radius`) or the endless flicker loop (`alpha`).
 - `DynamicLight.pulseBaseRadius()` (Torch) is an overshoot timeline in the same `changeRadiusTween` slot as plain radius changes.
   Targets come from `options.baseRadius`, so rapid pickups can't drift.
+- `DynamicLight.fadeBaseRadius()` (light as health) lowers `options.baseRadius` and scales the drawn radius by the same ratio, with no tween; while a hit or torch tween runs, GSAP sets the drawn radius each tick, so the two never fight.
 
 ### Camera shake convention
 

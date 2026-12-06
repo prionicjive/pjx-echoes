@@ -13,6 +13,7 @@ import { PhysicsConfig } from '../config/PhysicsConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
 import { DEFAULT_MODE_SETTINGS } from '../storage/ModeSettings';
+import { LIGHT_OUT_RADIUS } from '../light/LightHealth';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { collisionFixtures } from './collisionMasks';
 import { listSourceFiles, parseFile, rel } from './sourceGraph';
@@ -292,6 +293,36 @@ describe('Stalker tuning', () => {
     it('the death ring grows exactly as fast as the reveal maps the walls', () => {
         expect(S.deathReveal.ring.to).toBe(S.deathReveal.radius);
         expect(S.deathReveal.ring.grow).toBeCloseTo(S.deathReveal.radius / S.deathReveal.speed, 9);
+    });
+});
+
+// ---- light as health ------------------------------------------------------------------------------
+
+describe('light as health', () => {
+    const P = Config.Player;
+    const start = LightsConfig.PlayerLight.baseRadius;
+
+    it('a hit can put the light out (no floor above "out")', () => {
+        expect(P.minLightRadius).toBeLessThanOrEqual(LIGHT_OUT_RADIUS);
+    });
+
+    it('fades slowly: positive while playing, never negative in practice, a fresh light lasts a minute or more', () => {
+        expect(Number.isFinite(P.lightFade.perSecond)).toBe(true);
+        expect(P.lightFade.perSecond).toBeGreaterThan(0);
+        expect(P.lightFade.practicePerSecond).toBeGreaterThanOrEqual(0);
+        expect(start / P.lightFade.perSecond).toBeGreaterThanOrEqual(60);
+    });
+
+    it('one hit never puts a fresh light out, and torches can grow it past the start', () => {
+        expect(start).toBeGreaterThan(P.lightRadiusDecrement);
+        expect(P.maxLightRadius).toBeGreaterThanOrEqual(start);
+    });
+
+    it('the restart card has a title and positive timings', () => {
+        const D = Config.Transition.death;
+        expect(D.title.trim().length).toBeGreaterThan(0);
+        expect(D.fadeInDuration).toBeGreaterThan(0);
+        expect(D.holdDuration).toBeGreaterThan(0);
     });
 });
 

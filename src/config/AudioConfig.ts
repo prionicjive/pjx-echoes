@@ -5,7 +5,7 @@
 // browser supports (it does not fall back on a 404), so keep .mp3 first: it plays everywhere,
 // so dropping in only .mp3 files always works.
 
-export type SfxName = 'lidar' | 'bump' | 'torch' | 'anti' | 'sentry' | 'switch' | 'exit' | 'mapReveal' | 'stalkerHit' | 'stalkerDeath';
+export type SfxName = 'lidar' | 'bump' | 'torch' | 'anti' | 'sentry' | 'switch' | 'exit' | 'mapReveal' | 'stalkerHit' | 'stalkerDeath' | 'lightOut';
 
 export interface SfxDef {
     src: readonly string[];
@@ -38,6 +38,8 @@ export const AudioConfig = {
         // Optional (silent until the files exist); a Stalker's touch reuses 'anti'
         stalkerHit: sfx('stalkerHit', 0.6, 100),
         stalkerDeath: sfx('stalkerDeath', 0.8, 200),
+        // Optional: the player's light went out (the cave restarts)
+        lightOut: sfx('lightOut', 0.8, 1000),
     } satisfies Record<SfxName, SfxDef>,
 
     /** Wall bumps: ignored below this speed into the wall (m/s). Player max speed is ~7. */

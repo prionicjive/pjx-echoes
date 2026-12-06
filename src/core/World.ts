@@ -361,6 +361,8 @@ export class World {
     /** Builds the practice room or the depth-scaled procedural cave the flow points at. */
     private buildLevel() {
         this.debugOverlay?.beginBuild(); // the blueprint builders (via LevelFactory.markPhase) and Level add phase marks; endBuild closes it below
+        const practiceRoom = this.currentPracticeRoom();
+        const fade = Config.Player.lightFade;
         const deps = {
             physicsWorld: this.world!,
             physicsManager: this.physicsManager!,
@@ -369,8 +371,9 @@ export class World {
             services: this.levelServices,
             debug: this.debug,
             isGameplayActive: () => this.flow.acceptsGameplayEvents(),
+            // Practice rooms are the tutorial: their light doesn't fade (hits still count)
+            lightFadePerSecond: practiceRoom ? fade.practicePerSecond : fade.perSecond,
         };
-        const practiceRoom = this.currentPracticeRoom();
         this.caveSummary = null;
         this.caveDepth = null;
         if (practiceRoom) {
@@ -523,8 +526,12 @@ export class World {
             this.world!.step(step);
         }
 
-        // Exit transition (must run after the physics steps): starts the cover on a fresh exit; once covered it swaps
-        // the level (old one gone, so skip the rest of this frame)
+        // Light as health: judged after the steps (the fade runs in them, hits land inside contacts), so an exit taken
+        // anywhere in this frame wins
+        this.checkLightOut();
+
+        // Exit / restart transition (must run after the physics steps): starts the cover on a fresh exit or light-out;
+        // once covered it swaps the level (old one gone, so skip the rest of this frame)
         if (this.transitions.afterPhysicsStep()) return;
         perf?.lap(PerfStage.Physics);
         perf?.record(PerfStage.Steps, steps);
@@ -574,6 +581,17 @@ export class World {
 
         // Re-seed the CRT noise every frame
         this.postFx.reseedNoise();
+    }
+
+    /**
+     * The player's light (their health) went out: ask the flow for a restart of this cave (same seed and depth; a
+     * practice room is rebuilt from its index). Refused outside normal play, so an exit already taken wins; the light
+     * stays out, so nothing is lost by a refused request. Cheap when the light is lit: one comparison per frame.
+     */
+    private checkLightOut(): void {
+        if (!this.player?.isLightOut() || !this.flow.acceptsGameplayEvents() || !this.level) return;
+        const cave = this.caveDepth === null ? null : { seed: this.level.getSeed(), depth: this.caveDepth };
+        if (this.flow.requestDeath(cave)) this.levelServices.audio.playSfx('lightOut');
     }
 
     /**

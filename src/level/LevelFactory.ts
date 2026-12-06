@@ -6,7 +6,8 @@ import type { BlueprintPhase, LevelBlueprint } from './LevelBlueprint';
 
 /** What a Level needs besides its blueprint. */
 export type LevelDeps = Pick<LevelOptions,
-    'physicsWorld' | 'physicsManager' | 'containers' | 'lidarManager' | 'services' | 'debug' | 'isGameplayActive'>;
+    'physicsWorld' | 'physicsManager' | 'containers' | 'lidarManager' | 'services' | 'debug' | 'isGameplayActive'
+    | 'lightFadePerSecond'>;
 
 export class LevelFactory {
     static create(blueprint: LevelBlueprint, deps: LevelDeps): Level {

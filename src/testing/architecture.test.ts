@@ -13,7 +13,7 @@ const PURE_MODULES = [
     'CaveContourUtils', 'WallRegions', 'ContourPath', 'SpatialGrid', 'LightCulling', 'GameFlow',
     'GlowChunkPacker', 'LevelLifecycle', 'FlowLabels', 'DepthScaling', 'ActionMapping', 'AsciiRoom', 'leakStats', 'rollingStats',
     'movementForce', 'FixedStep', 'AnimationSlot', 'LightPolygon', 'LidarScan', 'LidarSurface', 'LidarCoverage', 'EdgeReveal', 'LidarWavefront', 'ColorMath', 'LevelBlueprint', 'TileKind', 'MapUtils',
-    'EntityRegistry', 'EntitySpawn', 'DebugFlags', 'ContactRouting', 'Emitter', 'MenuNav', 'MenuPad', 'KeyEdges', 'ModeSettings', 'HardcoreMask', 'DebugReadout', 'NavGrid',
+    'EntityRegistry', 'EntitySpawn', 'DebugFlags', 'ContactRouting', 'Emitter', 'MenuNav', 'MenuPad', 'KeyEdges', 'ModeSettings', 'HardcoreMask', 'DebugReadout', 'NavGrid', 'StalkerBrain',
 ];
 
 /** Packages that need a renderer, a physics engine, an audio device or the DOM. */
@@ -134,6 +134,22 @@ describe('camera shake has one caller (CLAUDE.md Gotchas: only negative Anti hit
         let owner: ts.Node | undefined = call.node.parent;
         while (owner && !ts.isPropertyAssignment(owner)) owner = owner.parent;
         expect(owner && ts.isPropertyAssignment(owner) ? owner.name.getText() : null).toBe('onAntiCollected');
+    });
+});
+
+describe('Stalker AI is deterministic (no Math.random under src/ai/ or in the Stalker entity; seeded RandomGenerator only)', () => {
+    const isMathRandom = (name: string, receiver: ts.Expression) => name === 'random' && ts.isIdentifier(receiver) && receiver.text === 'Math';
+    const aiFiles = () => productionFiles().filter(({ file }) => rel(file).startsWith('src/ai/') || rel(file) === 'src/entities/Stalker.ts');
+
+    it('no `Math.random()` call in the AI', () => {
+        const files = aiFiles();
+        expect(files.length).toBeGreaterThan(0);
+        expect(files.flatMap(({ file, sf }) => memberCalls(sf, file, isMathRandom)).map(describeSite)).toEqual([]);
+    });
+
+    it('the detector finds Math.random and ignores seeded generators', () => {
+        const sf = fromSource('const a = Math.random(); const b = rng.random(); const c = this.random();');
+        expect(memberCalls(sf, 'inline.ts', isMathRandom)).toHaveLength(1);
     });
 });
 

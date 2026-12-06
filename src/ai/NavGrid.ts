@@ -20,7 +20,7 @@ export interface WallRaycaster {
 }
 
 /** The queries a pursuit strategy makes (`NavGrid` implements it; tests can fake it). */
-interface NavPath {
+export interface NavPath {
     /**
      * Where to steer now to reach the point (tx, ty) from (x, y), meters: the target itself when it is in a clear
      * line, else the farthest of the next `lookAhead` path tile centres that is. False when the target is unreachable.

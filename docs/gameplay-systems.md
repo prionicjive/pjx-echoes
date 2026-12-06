@@ -1,12 +1,12 @@
 # Gameplay systems
 
-Depth scaling, Sentry map reveal and game-feel juice.
+Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker and game-feel juice.
 
 ## Depth scaling
 
 - Procedural caves are a pure function of depth (`levelsCompleted + 1`, via `World.currentDepth()`), so `(seed, depth)` fully determines a cave.
 - `DepthScalingConfig` (in `ProcGenLevelsConfig.ts`) holds:
-  - `ramp` keyframes (Depth 1 and 3): cave `size`, `percentOpen`, `maxWalkers`, `numExits` (= switch/gate groups), gate radius, torch/anti/sentry counts, `sentryTarget`;
+  - `ramp` keyframes (Depth 1 and 3): cave `size`, `percentOpen`, `maxWalkers`, `numExits` (= switch/gate groups), gate radius, torch/anti/sentry/stalker counts, `sentryTarget` (the rows are checked with `satisfies`, so a missing field fails tsc);
   - `fullSizeDepth` (6) and the `fullSize` counts;
   - `maxTotalLights` (40).
 - `utils/DepthScaling.ts` `resolveProcGenForDepth(depth)` linearly interpolates between keyframes.
@@ -16,11 +16,11 @@ Depth scaling, Sentry map reveal and game-feel juice.
   - Spawn/exit/switch distances keep Standard's ratios to the cave size.
 - It returns `{ options, sentryTarget, summary }`.
   - `LevelBlueprint.buildProcGenBlueprint` takes the resolved `ProcGenLevelOptions` (no tuning numbers in it).
-  - The optional `torchCount`/`antiCount`/`sentryCount` replace the density `*Chance` fields.
+  - The optional `torchCount`/`antiCount`/`sentryCount` replace the density `*Chance` fields; `stalkerCount` has no `*Chance` (absent = none).
 - **Light budget:** player + 2 per exit group + torches + antis + sentries ≤ `maxTotalLights`.
-  Sentries (dynamic lights) are trimmed first.
+  Sentries (dynamic lights) are trimmed first. Stalkers have no light, so they are not counted.
 - Tune the table in the config, not in code.
-- The `?debug` overlay's state block shows `Depth N | Cave WxH | … | reveal N | lights N` (built by `FlowLabels.caveDebugLine`).
+- The `?debug` overlay's state block shows `Depth N | Cave WxH | … | T A S K counts | reveal N | lights N` (built by `FlowLabels.caveDebugLine`).
 - Practice rooms never go through this.
 - **Changing Depth 1's tuning changes the OG screenshot** (see `build-and-deploy.md`).
 
@@ -63,6 +63,23 @@ Depth scaling, Sentry map reveal and game-feel juice.
 - It is visible in Hardcore Mode, like LIDAR (rendering-and-input.md). `?debug` counts the live pings (`echoes N` on the LIDAR counter line).
 - Cleared on every level teardown (the lifecycle `levelEffects` detach step).
 
+## Stalker
+
+A dark hunter: no light of its own, slower than the player (3.5 vs 7 m/s), killed by LIDAR. Tuning: `Config.Stalker` (`StalkerConfig.ts`); look and body: `EntitiesConfig.Stalker` (placeholder art: the Sentry disc tinted crimson `0xff0040`; pure red failed the skin ΔE test against Ember).
+
+- **Placement:** none at Depth 1 (the OG cave is unchanged), one at Depths 2-4, two from Depth 5 (`DepthScalingConfig`). The last RNG draw in `LevelBlueprint`, after the Sentries, so every earlier position is unchanged; each Stalker is at least `minDistanceBetweenPlayerSpawnAndStalker` (Standard 24 m, scaled with the cave) from the spawn, and a draw with no tile that far is skipped. The gated squares around exits are out of the pool, so a Stalker never starts behind a closed gate (`LevelBlueprint.test.ts`). Practice rooms have none; the ASCII legend has `K` for one.
+- **Navigation:** `Level` keeps the blueprint map as a pure `NavGrid`: breadth-first distance fields (8-connected, no corner cutting, out of bounds is wall) cached per target tile and shared by every Stalker. Gate tiles are blocked at build and unblocked in `Level.onSwitchPressed`, so a Stalker routes round closed gates and holds rather than ramming one. `NavGrid.steerTarget` looks a few path tiles ahead and aims at the farthest tile centre in a clear line (tile walk plus side rays against the rounded walls).
+- **Senses** (`StalkerBrain`, pure, swappable strategy):
+  - `senses` (default): wanders slowly (seeded `RandomGenerator` per Stalker, never Math.random) until it sees the player (a clear wall raycast within 12 m) or hears a LIDAR pulse fired within 20 m. Then it hunts the last known spot (the player, or the pulse's origin), holds there (`search`) if the player is gone, and gives up after 6 s without contact.
+  - `alwaysKnows`: hunts the live player position all the time. The `?debug` DEBUG-row `Stalker senses|always` button swaps every Stalker live.
+  - The AI runs only while `LevelContext.isGameplayActive()` (`playing`): physics also steps for ~1.8 s behind the exit card and while a new cave fades in, so it gets no head start.
+  - Stuck (it wants to move but barely does for 0.5 s): look-ahead drops to one tile.
+- **Touch:** the Anti sting (`Player.onPickup` Anti case: light −2 m and flicker, `anti` SFX) plus the camera shake (`onPlayerStung`), only in `playing`. It then retreats for 1.5 s, so one touch is one sting.
+- **LIDAR hits:** `LidarManager.onPulseFront` reports the live front of the current pulse once per frame (also on the frame it reaches its max radius) to `Level.onPulseFront`. Each Stalker's `PulseFrontTracker` decides once per pulse, the first frame the front's disc reaches it (so it can't slip through by moving toward the origin): rock between it and the origin (`raycastWalls`) shields it, otherwise it loses one of 3 HP, is stunned for 0.6 s (sprite flashes white), knocked away from the origin and starts hunting the shooter's spot. Each hit draws a short crimson ring on the LIDAR layer, visible in Hardcore Mode even outside the player light (the sprite itself is masked there).
+- **Death reveal:** the third hit bursts it (`StalkerBurst`), plays `stalkerDeath`, draws a ring growing to 6 m and calls `LidarManager.revealArea()`: every wall within 6 m of the death point, through rock, is mapped as LIDAR coverage by its own wavefront at 12 m/s (`edgesInCircle` + `revealStretches` in `EdgeReveal`). Coverage keeps the first colour, so only wall no pulse had revealed yet glows crimson; walls the killing pulse already lit keep their LIDAR colour.
+- **SFX:** `stalkerHit` and `stalkerDeath` are optional files (silent until they exist; the `?debug` audio line lists them as missing); the touch reuses `anti`.
+- **`?debug`:** the cave line shows `K<n>`; a state line lists the strategy and each Stalker's mode and hits left.
+
 ## Game feel (gate/pickup juice)
 
 - `Config.GameFeel` (`GameFeelConfig.ts`) holds durations/intensities.
@@ -82,7 +99,7 @@ Depth scaling, Sentry map reveal and game-feel juice.
 - Gate dissolve: `Level.onSwitchPressed` (tint = `Gate.color` lightened; no shake).
 - Torch/anti bursts: `CollisionDispatcher.playPickupBurst` at the body position.
 - Sentry pickups deliberately have no juice: it was invisible in playtesting.
-- `onAntiCollected` → `World` → `CameraManager.shake()`.
+- `onPlayerStung` (an Anti pickup, a Stalker's touch) → `World` → `CameraManager.shake()`.
 
 ### Light channels
 
@@ -100,4 +117,4 @@ Depth scaling, Sentry map reveal and game-feel juice.
 - Keep `frequencyHz` low (~20): at 60fps anything near 40Hz+ aliases into almost no visible motion.
 - It is skipped when `GameFeel.AntiSting.shake.enabled` is false or `prefers-reduced-motion: reduce`.
 - `CameraManager.detach()` (the lifecycle `camera` step) calls `clearShake()`, so no offset carries into the next cave.
-- Only negative Anti hits shake; never add shake to gate unlocks.
+- Only negative hits (an Anti, a Stalker's touch) shake, through the one `onPlayerStung` call site (`architecture.test.ts`); never add shake to gate unlocks.

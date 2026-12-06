@@ -34,6 +34,7 @@ export interface OverlayToggleState {
     bloomOn: boolean;
     crtOn: boolean;
     bloomHalf: boolean;
+    bloomSoftKnee: boolean;
     lightsOn: boolean;
     hiddenLayer: string;
     wallRim: boolean;
@@ -71,7 +72,7 @@ export function debugStateLines(s: DebugStateSample): string[] {
 
 /** One line with every switch (Copy only: on screen the buttons show it). */
 export function togglesLine(t: OverlayToggleState): string {
-    return `toggles bloom ${onOff(t.bloomOn)} ${t.bloomHalf ? 'half' : 'full'}  crt ${onOff(t.crtOn)}  lights ${onOff(t.lightsOn)}` +
+    return `toggles bloom ${onOff(t.bloomOn)} ${t.bloomHalf ? 'half' : 'full'} cut ${t.bloomSoftKnee ? 'soft' : 'hard'}  crt ${onOff(t.crtOn)}  lights ${onOff(t.lightsOn)}` +
         `  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
         ` | rim ${onOff(t.wallRim)}  collisions ${onOff(t.collisions)}  wireframe ${onOff(t.wireframe)}` +
         `  reveal ${onOff(t.mapReveal)}  stalker ${t.stalkerAlwaysKnows ? 'always' : 'senses'}  hardcore ${onOff(t.hardcore)}`;

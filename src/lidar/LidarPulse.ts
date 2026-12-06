@@ -52,6 +52,16 @@ export class LidarPulse {
         this.wave.drain(out);
     }
 
+    /** Meters the wavefront has reached. */
+    get radius(): number {
+        return this.wave.radius;
+    }
+
+    /** True while the wavefront still grows (false from the frame it reaches its max radius). */
+    isExpanding(): boolean {
+        return this.wave.phase === 'expanding';
+    }
+
     // ─── Arc rendering ──────────────────────────────────────────────────
 
     /**

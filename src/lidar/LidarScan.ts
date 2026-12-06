@@ -328,6 +328,11 @@ export function traceGlow(
     }));
 }
 
+/** Glow polyline for arc lengths `from`..`to` of loop k (no wrap) in one fixed colour (the Stalker's death reveal). */
+export function traceTintedGlow(s: LidarSurface, k: number, from: number, to: number, color: number): GlowPoint[] {
+    return traceLoopInterval(s, k, from, to).map(p => ({ x: p.x, y: p.y, nx: p.nx, ny: p.ny, color }));
+}
+
 /** Splits a stretch that may wrap past its loop's end into [from, to] pairs (no wrap) appended to `out`. */
 export function stretchRanges(s: LidarSurface, st: ScanStretch, out: number[]): number {
     const L = s.loopLength[st.loop];

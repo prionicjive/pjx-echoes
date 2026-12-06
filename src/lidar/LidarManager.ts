@@ -1,13 +1,26 @@
 import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
 import { LidarConfig } from '../config/LidarConfig';
+import type { PulseRingStyle } from '../config/StalkerConfig';
 import { Point } from '../utils/types';
+import { edgesInCircle, revealStretches } from './EdgeReveal';
 import { EdgeGlowSegment } from './EdgeGlowSegment';
 import { GlowChunkPacker } from './GlowChunkPacker';
 import { LidarCoverage } from './LidarCoverage';
 import { LidarPulse } from './LidarPulse';
-import { stretchRanges, traceGlow, type ScanStretch } from './LidarScan';
+import { stretchRanges, traceGlow, traceTintedGlow, type ScanStretch } from './LidarScan';
 import type { LidarSurface } from './LidarSurface';
+import { LidarWavefront } from './LidarWavefront';
+import type { PulseFront } from './PulseFront';
+import { PulseRings } from './PulseRings';
+
+/** A local reveal in progress (a Stalker's death): its own wavefront over the stretches within its radius. */
+interface AreaReveal {
+    readonly wave: LidarWavefront<ScanStretch>;
+    readonly cx: number;
+    readonly cy: number;
+    readonly color: number;
+}
 
 export class LidarManager {
     private activePulse: LidarPulse | null = null;
@@ -35,8 +48,26 @@ export class LidarManager {
     private readonly stretchScratch: ScanStretch[] = [];
     private readonly rangeScratch: number[] = [];
 
+    /** Pulse ids never reset, so they stay unique across levels (`PulseFrontTracker` compares them). */
+    private pulseSerial = 0;
+    /** Reused for every `onPulseFront` call. */
+    private readonly front = { id: 0, originX: 0, originY: 0, radius: 0 };
+    /** Area reveals in progress, each timed by its own wavefront (several may run at once). */
+    private readonly reveals: AreaReveal[] = [];
+    private readonly revealRanges: number[] = [];
+    private readonly queryScratch: number[] = [];
+    /** Hit / death rings on the LIDAR layer. */
+    private readonly rings = new PulseRings();
+
     /** Called only when a pulse actually starts (not on cooldown / active-pulse no-ops). */
     onFired: (() => void) | null = null;
+
+    /**
+     * Called once per frame while the current pulse's front expands, including the frame it reaches its max radius
+     * and dies (so this runs per frame here, not per physics step: a 144 Hz frame may run no step). The front object
+     * is reused: read it, never keep it. The listener may call `revealArea` and `ring`.
+     */
+    onPulseFront: ((front: PulseFront) => void) | null = null;
 
     constructor() {
         this.edgeGlowGraphics.blendMode = 'add';
@@ -56,17 +87,44 @@ export class LidarManager {
             this.activePulse = null;
         }
 
-        if (surface !== this.surface) {
-            // A new level's walls: glows of another surface must never outlive it (reset() normally did this)
-            this.activeGlows = [];
-            this.edgeGlowGraphics.clear();
-            this.clearRetainedGlows();
-            this.surface = surface;
-            this.coverage = new LidarCoverage(surface.loopLength);
-        }
+        this.useSurface(surface);
         this.activePulse = new LidarPulse(origin, surface);
+        this.front.id = ++this.pulseSerial;
         this.cooldownTimer = LidarConfig.cooldown;
         this.onFired?.();
+    }
+
+    /**
+     * Maps every wall within `radius` of (cx, cy), through rock, as a ring growing from there at `speed` m/s (a
+     * Stalker's death reveal). It claims coverage like a pulse, so only wall not revealed yet glows, in `color`.
+     */
+    revealArea(surface: LidarSurface, cx: number, cy: number, radius: number, speed: number, color: number): void {
+        this.useSurface(surface);
+        const ranges = this.revealRanges;
+        ranges.length = 0;
+        const count = edgesInCircle(surface, cx, cy, radius, ranges, this.queryScratch);
+        const stretches = revealStretches(surface, ranges, count, cx, cy, LidarConfig.maxRadialSpan);
+        ranges.length = 0;
+        if (stretches.length === 0) return;
+        const wave = new LidarWavefront(stretches, { expansionSpeed: speed, maxRadius: radius, fadeOutDuration: 0 });
+        this.reveals.push({ wave, cx, cy, color });
+    }
+
+    /** A short fading ring at (x, y), meters, on the LIDAR layer (visible in Hardcore Mode). */
+    ring(x: number, y: number, style: PulseRingStyle, color: number): void {
+        this.rings.add(x, y, style, color);
+    }
+
+    /** Makes `surface` the current walls: another level's glows, reveals and coverage never outlive their level. */
+    private useSurface(surface: LidarSurface): void {
+        if (surface === this.surface) return;
+        // reset() normally did this already
+        this.activeGlows = [];
+        this.edgeGlowGraphics.clear();
+        this.clearRetainedGlows();
+        this.reveals.length = 0;
+        this.surface = surface;
+        this.coverage = new LidarCoverage(surface.loopLength);
     }
 
     update(dt: number): void {
@@ -77,19 +135,45 @@ export class LidarManager {
         }
 
         // Update active pulse and turn newly activated stretches into glows
-        if (this.activePulse) {
-            this.activePulse.update(dt);
+        const pulse = this.activePulse;
+        if (pulse) {
+            const wasExpanding = pulse.isExpanding();
+            pulse.update(dt);
 
             const fresh = this.stretchScratch;
-            this.activePulse.drainNewStretches(fresh);
-            if (fresh.length > 0) this.addGlows(this.activePulse, fresh);
+            pulse.drainNewStretches(fresh);
+            if (fresh.length > 0) this.addGlows(pulse.originX, pulse.originY, fresh, null);
             fresh.length = 0;
 
-            if (this.activePulse.isDead()) {
-                this.activePulse.destroy();
+            if (wasExpanding && this.onPulseFront) {
+                const front = this.front;
+                front.originX = pulse.originX;
+                front.originY = pulse.originY;
+                front.radius = pulse.radius;
+                this.onPulseFront(front);
+            }
+
+            if (pulse.isDead()) {
+                pulse.destroy();
                 this.activePulse = null;
             }
         }
+
+        // Area reveals, by index: the pulse-front listener above may just have added one
+        if (this.reveals.length > 0) {
+            const fresh = this.stretchScratch;
+            for (let i = 0; i < this.reveals.length; i++) {
+                const reveal = this.reveals[i];
+                reveal.wave.update(dt);
+                reveal.wave.drain(fresh);
+                if (fresh.length > 0) this.addGlows(reveal.cx, reveal.cy, fresh, reveal.color);
+                fresh.length = 0;
+            }
+            let kept = 0;
+            for (const reveal of this.reveals) if (!reveal.wave.isDead()) this.reveals[kept++] = reveal;
+            this.reveals.length = kept;
+        }
+        this.rings.update(dt);
 
         // Age timed glows and remove expired ones (retained glows never change, so there is nothing to age)
         if (this.activeGlows.length > 0) {
@@ -107,8 +191,9 @@ export class LidarManager {
     /**
      * Retained: claims each stretch in the coverage and draws only the parts that were not covered yet.
      * Timed: every stretch (split where it wraps past its loop's start) becomes a fading glow.
+     * Coloured by distance from (ox, oy) on the LIDAR gradient, or in one `tint` (area reveals).
      */
-    private addGlows(pulse: LidarPulse, stretches: readonly ScanStretch[]): void {
+    private addGlows(ox: number, oy: number, stretches: readonly ScanStretch[], tint: number | null): void {
         const surface = this.surface!;
         const ranges = this.rangeScratch;
         const retained = this.isRetained();
@@ -116,7 +201,10 @@ export class LidarManager {
             ranges.length = 0;
             const count = retained ? this.coverage!.claim(st.loop, st.from, st.length, ranges) : stretchRanges(surface, st, ranges);
             for (let r = 0; r < count; r++) {
-                const glow = new EdgeGlowSegment(traceGlow(surface, st.loop, ranges[r * 2], ranges[r * 2 + 1], pulse.originX, pulse.originY));
+                const from = ranges[r * 2], to = ranges[r * 2 + 1];
+                const glow = new EdgeGlowSegment(tint === null
+                    ? traceGlow(surface, st.loop, from, to, ox, oy)
+                    : traceTintedGlow(surface, st.loop, from, to, tint));
                 if (retained) this.retainGlow(glow); else this.activeGlows.push(glow);
             }
         }
@@ -147,6 +235,7 @@ export class LidarManager {
     render(container: PIXI.Container): void {
         const glows = this.isRetained() ? this.glowLayer : this.edgeGlowGraphics;
         if (glows.parent !== container) container.addChild(glows);
+        this.rings.render(container);
 
         // Wavefront arc, redrawn in place
         const pulse = this.activePulse;
@@ -185,6 +274,8 @@ export class LidarManager {
         this.activeGlows = [];
         this.edgeGlowGraphics.clear();
         this.clearRetainedGlows();
+        this.reveals.length = 0;
+        this.rings.reset();
         this.surface = null;
         this.coverage = null;
         this.cooldownTimer = 0;
@@ -205,5 +296,6 @@ export class LidarManager {
         this.reset();
         this.edgeGlowGraphics.destroy();
         this.glowLayer.destroy();
+        this.rings.destroy();
     }
 }

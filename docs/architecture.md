@@ -5,7 +5,7 @@ Linked from `CLAUDE.md`, which keeps the short map and the extension checklists;
 
 ## Game loop
 
-`World.update`: player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`; then `MaskingSystem.clipToLight()` limits Hardcore Mode's entity filter to the player light's box) → LIDAR render → post-processing (`PostFx`). The `?debug` overlay laps each stage and samples everything else at 4 Hz.
+`World.update`: player input → deferred physics cleanup → 0-5 fixed 60 Hz steps (`FixedStepClock`; each: flush deferred destroys, `Level.fixedUpdate` → `BaseEntity.beginStep`, `world.step(1/60)`) → entity updates (`Level.update(dt, alpha)`: visuals interpolated between the last two steps) → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`; then `MaskingSystem.clipToLight()` limits Hardcore Mode's entity filter to the player light's box) → LIDAR render → post-processing (`PostFx`). The `?debug` overlay laps each stage and samples everything else at 4 Hz.
 
 ## World and its collaborators (`core/`)
 
@@ -64,7 +64,7 @@ Two halves.
 
 ## Input → intent
 
-`InputManager` collects raw device state (mouse, touch, keyboard, Gamepad API) into an `InputSnapshot`. `ActionMapping.resolvePlayerActions()` turns it into a device-independent `PlayerActions` (`moveVector`, `attractorScreenPos`, `swipeVelocityPx`, `fireLidar`, ...); bindings live in `ActionBindings`. `World.updateFromInput` hands them to `Player.handleInput()` after the `flow.isInputLocked()` guard. All movement funnels through `applyDirectionalForce(direction, intensity)`, which applies a constant `movementForce` per frame (never scaled by dt: `world.step(dt)` already integrates it, so acceleration matches at 30-144 Hz; no fixed timestep). Player never knows the device. Gamepad, zoom and focus-loss details: rendering-and-input.md.
+`InputManager` collects raw device state (mouse, touch, keyboard, Gamepad API) into an `InputSnapshot`. `ActionMapping.resolvePlayerActions()` turns it into a device-independent `PlayerActions` (`moveVector`, `attractorScreenPos`, `swipeVelocityPx`, `fireLidar`, ...); bindings live in `ActionBindings`. `World.updateFromInput` hands them to `Player.handleInput()` after the `flow.isInputLocked()` guard. Input only records a steering command (unit direction + intensity, cleared every input frame). `Player.fixedUpdate` applies it on every physics step through `applyDirectionalForce(direction, intensity)`: the velocity re-aim and cap, then a constant `movementForce` (never scaled by dt: `world.step` already integrates it). Planck clears forces after each step, which is why it is re-applied per step. Physics steps at a fixed 60 Hz, so every display rate integrates the same steps. One-shot velocity writes (swipe, pointer-release stop) stay immediate. Player never knows the device. Gamepad, zoom and focus-loss details: rendering-and-input.md.
 
 LIDAR firing (Space, double-tap, gamepad A/RB) is the pattern for abilities with side effects: `Player` calls its `onFireLidar(origin)` callback, wired in the `Player` factory via `SpawnEnv.fireLidar` to `LidarManager.fire`, so Player doesn't import LidarManager.
 

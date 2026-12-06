@@ -14,6 +14,7 @@ import type { LevelServices } from '../level/LevelContext.ts';
 import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint.ts';
 import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
+import { FixedStepClock } from '../physics/FixedStep.ts';
 import { LidarManager } from '../lidar/LidarManager.ts';
 import { createDebugFlags, type DebugFlags } from './DebugFlags.ts';
 import { MaskingSystem } from './MaskingSystem.ts';
@@ -51,6 +52,10 @@ export class World {
     // Physics related
     private physicsManager: PhysicsManager | null = null;
     private world: planck.World | null = null;
+    /** Fixed 60 Hz physics steps per frame and the render interpolation alpha (T14, `PhysicsConfig.Step`). */
+    private readonly clock = new FixedStepClock(
+        1 / Config.Physics.Step.hz, Config.Physics.Step.maxSubSteps, Config.Physics.Step.snapMs / 1000,
+    );
 
     // Input related
     private inputManager: InputManager;
@@ -451,6 +456,7 @@ export class World {
      * level the flow points at. The dev leak check samples in between, when nothing level-owned exists.
      */
     private reset() {
+        this.clock.reset(); // the new cave starts with no backlog of steps
         this.debugOverlay?.beginReset();
         this.lifecycle.rebuild(() => this.leakCheck?.sampleReset());
         this.debugOverlay?.endReset();
@@ -473,18 +479,28 @@ export class World {
         this.updateFromInput(deltaTime);
         perf?.lap(PerfStage.Input);
 
-        // Update and step the physics
+        // Fixed-step physics (T14): 0..maxSubSteps steps of exactly 1/60 s. Bodies queued for destruction are flushed
+        // before every step (Planck forbids destroying them inside one) and on frames that run no step. While the
+        // menu holds physics the clock is reset, so resuming never bursts.
         this.physicsManager?.update();
-        if (!this.flow.isPhysicsHeld()) this.world!.step(deltaTime);
+        const steps = this.flow.isPhysicsHeld() ? (this.clock.reset(), 0) : this.clock.advance(deltaTime);
+        const step = this.clock.stepSeconds;
+        for (let i = 0; i < steps; i++) {
+            if (i > 0) this.physicsManager?.update();
+            this.level!.fixedUpdate(step); // records each body's start pose, then per-step logic (steering, kicks)
+            this.world!.step(step);
+        }
 
-        // Exit transition (must run after world.step): starts the cover on a fresh exit; once covered it swaps
+        // Exit transition (must run after the physics steps): starts the cover on a fresh exit; once covered it swaps
         // the level (old one gone, so skip the rest of this frame)
         if (this.transitions.afterPhysicsStep()) return;
         perf?.lap(PerfStage.Physics);
+        perf?.record(PerfStage.Steps, steps);
+        perf?.record(PerfStage.Alpha, this.clock.alpha);
 
-        // Update level
+        // Update level visuals, interpolated between the last two steps
         // (For player, dynamic entities, static entities with effect, dynamic geometry, etc)
-        this.level!.update(deltaTime);
+        this.level!.update(deltaTime, this.clock.alpha);
         perf?.lap(PerfStage.Level);
 
         // Update particle effects
@@ -544,6 +560,8 @@ export class World {
 
     private updateFromInput(deltaTime: number) {
         if (!this.player || !this.player.sprite) return;
+        // Steering lasts one input frame: handleInput re-sets it, and a locked or pausing frame leaves it cleared
+        this.player.clearSteering();
 
         const levelPosition = { x: this.stage.worldContainer.x, y: this.stage.worldContainer.y };
         const scale = this.cameraManager.getScale();

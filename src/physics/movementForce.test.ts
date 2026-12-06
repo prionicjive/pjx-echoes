@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Config } from '../config/Config';
 import { EntitiesConfig } from '../config/EntitiesConfig';
+import { FixedStepClock } from './FixedStep';
 import { MOVEMENT_REFERENCE_HZ, movementForce } from './movementForce';
 
 const K = Config.Movement.forceFactorPerSecond;
@@ -8,18 +9,32 @@ const MASS = Math.PI * Config.Player.radius ** 2 * (EntitiesConfig.Player.body?.
 const DAMPING = Config.Physics.Player.linearDamping;
 
 /**
- * Speed after holding a direction from rest for `seconds` at `hz`, mirroring one frame of the game:
- * Player.applyDirectionalForce re-aims the velocity at min(speed, maxSpeed), then applies the force, then
- * world.step(h) integrates it the way Planck's solver does (semi-implicit Euler, then linear damping):
+ * One physics step of holding a direction, mirroring the game: Player.fixedUpdate re-aims the velocity at
+ * min(speed, maxSpeed), then applies the force, then world.step(h) integrates it the way Planck's solver does
+ * (semi-implicit Euler, then linear damping):
  *   v = (v + h * F / m) / (1 + h * linearDamping)
  * Analytic, because tests never step Planck (CLAUDE.md "Tests"). Motion stays on one axis, so speed = v.
  */
-function speedAfter(hz: number, forceAt: (dt: number) => number, seconds = 1): number {
+function step(v: number, h: number, force: number): number {
+    v = Math.min(v, Config.Movement.maxSpeed);
+    return (v + (h * force) / MASS) / (1 + h * DAMPING);
+}
+
+/** Before T14: one variable step of the frame's dt per frame, at `hz`. */
+function speedAfterVariable(hz: number, forceAt: (dt: number) => number, seconds = 1): number {
     const h = 1 / hz;
     let v = 0;
+    for (let i = 0; i < Math.round(hz * seconds); i++) v = step(v, h, forceAt(h));
+    return v;
+}
+
+/** Since T14: the game's `FixedStepClock` turns `hz` display frames into fixed 60 Hz steps. */
+function speedAfterFixed(hz: number, seconds = 1): number {
+    const { hz: stepHz, maxSubSteps, snapMs } = Config.Physics.Step;
+    const clock = new FixedStepClock(1 / stepHz, maxSubSteps, snapMs / 1000);
+    let v = 0;
     for (let i = 0; i < Math.round(hz * seconds); i++) {
-        v = Math.min(v, Config.Movement.maxSpeed);
-        v = (v + (h * forceAt(h)) / MASS) / (1 + h * DAMPING);
+        for (let n = clock.advance(1 / hz); n > 0; n--) v = step(v, 1 / stepHz, fixedForce());
     }
     return v;
 }
@@ -44,21 +59,34 @@ describe('movementForce', () => {
         expect(fixedForce()).toBeCloseTo(legacyForce(1 / 60), 12);
     });
 
-    it('reaches the same speed after 1 s at 30, 60, 120 and 144 Hz', () => {
-        const at60 = speedAfter(60, fixedForce);
+    it('physics steps at the tuning rate, so the 60 Hz feel is exact', () => {
+        expect(Config.Physics.Step.hz).toBe(MOVEMENT_REFERENCE_HZ);
+    });
+
+    it('fixed step (T14): exactly the same speed after 1 s at every display rate', () => {
+        const at60 = speedAfterFixed(60);
         // Still accelerating at 1 s (below maxSpeed), so this compares acceleration, not the cap
         expect(at60).toBeGreaterThan(1);
         expect(at60).toBeLessThan(Config.Movement.maxSpeed);
+        expect(at60).toBeCloseTo(speedAfterVariable(60, fixedForce), 12); // T14 changed nothing at 60 Hz
+        for (const hz of [30, 50, 120, 144]) {
+            // Every rate integrates the identical sequence of 60 Hz steps: no discretisation error is left
+            expect(speedAfterFixed(hz), `${hz} Hz`).toBeCloseTo(at60, 12);
+        }
+    });
+
+    it('variable step (before T14): the constant force matched to within Euler error', () => {
+        const at60 = speedAfterVariable(60, fixedForce);
         for (const hz of [30, 120, 144]) {
-            // Only semi-implicit Euler's O(dt) discretisation error is left (about 0.4% across 30-144 Hz)
-            expect(Math.abs(speedAfter(hz, fixedForce) - at60) / at60).toBeLessThan(0.01);
+            // Only semi-implicit Euler's O(dt) discretisation error (about 0.4% across 30-144 Hz)
+            expect(Math.abs(speedAfterVariable(hz, fixedForce) - at60) / at60).toBeLessThan(0.01);
         }
     });
 
     it('pins the bug: the dt-scaled force was frame-rate dependent', () => {
-        const at60 = speedAfter(60, legacyForce);
-        expect(at60).toBeCloseTo(speedAfter(60, fixedForce), 9);
-        expect(speedAfter(144, legacyForce) / at60).toBeLessThan(0.5);
-        expect(speedAfter(30, legacyForce) / at60).toBeGreaterThan(1.2);
+        const at60 = speedAfterVariable(60, legacyForce);
+        expect(at60).toBeCloseTo(speedAfterVariable(60, fixedForce), 9);
+        expect(speedAfterVariable(144, legacyForce) / at60).toBeLessThan(0.5);
+        expect(speedAfterVariable(30, legacyForce) / at60).toBeGreaterThan(1.2);
     });
 });

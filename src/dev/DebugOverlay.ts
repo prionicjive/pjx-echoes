@@ -27,8 +27,9 @@ import { RollingStats } from './rollingStats';
 export const PerfStage = {
     Frame: 0, Input: 1, Physics: 2, Level: 3, Particles: 4, LidarUpdate: 5, Camera: 6, Lights: 7,
     Raycast: 8, LightRender: 9, LidarRender: 10, Render: 11, Unaccounted: 12, DrawCalls: 13,
+    Steps: 14, Alpha: 15,
 } as const;
-const STAGE_COUNT = 14;
+const STAGE_COUNT = 16;
 
 /** Level-build buckets (`markBuild`). Map generation and entity placement share the first one. */
 export const BuildPhase = { Map: 0, Contours: 1, Physics: 2, Visuals: 3 } as const;
@@ -71,11 +72,14 @@ type PerfLayer = typeof PERF_LAYERS[number];
 const WINDOW_FRAMES = 120;
 const REFRESH_MS = 250;
 
-// Rows of the text table: [stage, label, unit]. Indented labels are sub-timings of the row above them.
-const ROWS: [number, string, 'ms' | 'n'][] = [
+// Rows of the text table: [stage, label, unit]. Indented labels are sub-lines of the row above them.
+// `n` is a whole count, `f` a fraction: under physics, the fixed steps run per frame and the interpolation alpha.
+const ROWS: [number, string, 'ms' | 'n' | 'f'][] = [
     [PerfStage.Frame, 'frame', 'ms'],
     [PerfStage.Input, 'input', 'ms'],
     [PerfStage.Physics, 'physics', 'ms'],
+    [PerfStage.Steps, ' steps', 'n'],
+    [PerfStage.Alpha, ' alpha', 'f'],
     [PerfStage.Level, 'level', 'ms'],
     [PerfStage.Particles, 'particles', 'ms'],
     [PerfStage.LidarUpdate, 'lidar upd', 'ms'],
@@ -511,7 +515,7 @@ export class DebugOverlay {
                 lines.push(`${label.padEnd(10)}${'n/a'.padStart(6)}`);
                 continue;
             }
-            const digits = unit === 'ms' ? 1 : 0;
+            const digits = unit === 'ms' ? 1 : unit === 'f' ? 2 : 0;
             lines.push(`${label.padEnd(10)}${num(st[stage].p50(), digits)}${num(st[stage].p95(), digits)}${num(st[stage].max(), digits)}`);
         }
         const fs = st[PerfStage.Frame];

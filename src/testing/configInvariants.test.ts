@@ -9,6 +9,7 @@ import { FiltersConfig } from '../config/FiltersConfig';
 import { HardcoreConfig } from '../config/HardcoreConfig';
 import { LidarConfig } from '../config/LidarConfig';
 import { LightsConfig } from '../config/LightsConfig';
+import { PhysicsConfig } from '../config/PhysicsConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
 import { DEFAULT_MODE_SETTINGS } from '../storage/ModeSettings';
@@ -271,6 +272,17 @@ describe('light options', () => {
         expect(o.baseAlpha + o.alphaVariance).toBeLessThanOrEqual(1);
         expect(Number.isInteger(o.numRays)).toBe(true);
         expect(o.numRays).toBeGreaterThan(0);
+    });
+});
+
+describe('fixed physics step (T14)', () => {
+    it('the most steps one frame can run fit inside the ticker 100 ms frame cap (PIXI minFPS 10)', () => {
+        const { hz, maxSubSteps, snapMs } = PhysicsConfig.Step;
+        expect(Number.isInteger(maxSubSteps)).toBe(true);
+        expect(maxSubSteps).toBeGreaterThanOrEqual(2); // a 30 Hz display needs two per frame
+        expect(maxSubSteps / hz).toBeLessThanOrEqual(0.1);
+        expect(snapMs).toBeGreaterThan(0);
+        expect(snapMs / 1000).toBeLessThan(0.5 / hz); // the snap can never move a frame across a half step
     });
 });
 

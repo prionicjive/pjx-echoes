@@ -56,11 +56,8 @@ export class Sentry extends BaseEntity {
         }
     }
 
-    /**
-     * Keeps the Sentry bouncing (kicks it off any axis it has stopped moving along) and syncs its sprite
-     * and light to the physics body. Called every frame.
-     */
-    override update(_deltaTime: number) {
+    /** Per physics step: keeps the Sentry bouncing (kicks it off any axis it has stopped moving along). */
+    protected override fixedUpdate(_step: number) {
         // Check to see if the sentry is locked to a certain axis and if so, nudge it away
         const epsilon = 0.01;
         const kick = 1;
@@ -79,13 +76,16 @@ export class Sentry extends BaseEntity {
                 sign * kick
             ));
         }
-        
-        // Keep the sprite visually synced with the physics body
-        this.sprite.x = (this.body!.getPosition().x - Config.Sentry.radius) * Config.PixelsPerMeter;
-        this.sprite.y = (this.body!.getPosition().y - Config.Sentry.radius) * Config.PixelsPerMeter;
-        this.sprite.rotation = this.body!.getAngle();
+    }
 
-        EntityUtils.syncLightToBody(this);
+    /** Every rendered frame: sprite, light and trail at the body's interpolated pose. */
+    override update(_deltaTime: number, alpha: number) {
+        const pose = this.renderPose(alpha);
+        this.sprite.x = (pose.x - Config.Sentry.radius) * Config.PixelsPerMeter;
+        this.sprite.y = (pose.y - Config.Sentry.radius) * Config.PixelsPerMeter;
+        this.sprite.rotation = pose.angle;
+
+        EntityUtils.syncLightTo(this, pose);
         EntityUtils.syncEffectToSprite(this);
     }
 }

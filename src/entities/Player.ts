@@ -35,6 +35,14 @@ export class Player extends BaseEntity {
     private readonly onFireLidar: (origin: Point) => void;
     private readonly dynamicLight: DynamicLight;
 
+    /**
+     * Steering command from the latest input frame (unit direction, intensity 0..1; 0 = none). Input frames and
+     * physics steps run at different rates, so input only records it and `fixedUpdate` applies it on every step.
+     */
+    private steerX = 0;
+    private steerY = 0;
+    private steerIntensity = 0;
+
     constructor(options: PlayerOptions) {
         const preset = EntitiesConfig.Player;
         const center = Player.centerOf(options.spawnPoint, preset);
@@ -103,6 +111,7 @@ export class Player extends BaseEntity {
             scale: number
         }
     ) {
+        this.clearSteering(); // re-set below while a direction or the pointer is held
         this.handleLidar(actions);
         if (actions.attractorScreenPos) {
             this.handleAttractorMove(actions.attractorScreenPos, context);
@@ -126,10 +135,7 @@ export class Player extends BaseEntity {
     private handleDirectionalMove(moveVector: Point) {
         const magnitude = Math.hypot(moveVector.x, moveVector.y);
         if (magnitude === 0) return;
-        this.applyDirectionalForce(
-            new planck.Vec2(moveVector.x / magnitude, moveVector.y / magnitude),
-            Math.min(1, magnitude)
-        );
+        this.steer(moveVector.x / magnitude, moveVector.y / magnitude, Math.min(1, magnitude));
     }
 
     /** Touch / mouse held: pull toward (or push away from) the pointer. */
@@ -204,14 +210,36 @@ export class Player extends BaseEntity {
             levelRelativePositionInPixels.x / Config.PixelsPerMeter - playerPos.x,
             levelRelativePositionInPixels.y / Config.PixelsPerMeter - playerPos.y
         ));
-        this.applyDirectionalForce(direction, 1);
+        this.steer(direction.x, direction.y, 1);
+    }
+
+    /** Records this input frame's steering; `fixedUpdate` applies it on every physics step until input changes it. */
+    private steer(dirX: number, dirY: number, intensity: number) {
+        this.steerX = dirX;
+        this.steerY = dirY;
+        this.steerIntensity = intensity;
+    }
+
+    /** Drops the steering command (each input frame starts here; World also calls it while input is locked). */
+    clearSteering() {
+        this.steerIntensity = 0;
+    }
+
+    /**
+     * Per physics step: Planck clears forces after every step, so the held steering force is re-applied on each
+     * one (at 60 Hz exactly one step per frame, as before T14).
+     */
+    protected override fixedUpdate(_step: number) {
+        if (this.steerIntensity > 0) {
+            this.applyDirectionalForce(new planck.Vec2(this.steerX, this.steerY), this.steerIntensity);
+        }
     }
 
     /**
      * Shared movement physics: applies force along a unit direction and
      * (optionally) re-aims the current velocity at it, capped at max speed.
-     * The force is constant per frame (`movementForce`), never scaled by dt: world.step(dt) already
-     * integrates it, so acceleration is the same at any refresh rate.
+     * The force is constant per physics step (`movementForce`), never scaled by dt: world.step(dt) already
+     * integrates it, and the step is fixed (`FixedStepClock`), so acceleration is the same at any refresh rate.
      *
      * @param direction - Unit vector of desired movement.
      * @param intensity - 0..1 scale on the force (stick magnitude).
@@ -233,16 +261,16 @@ export class Player extends BaseEntity {
     }
 
     /**
-     * Updates the player's sprite position to match the physics body.
-     * Should be called every frame.
+     * Every rendered frame: draws the sprite, light and trail at the body's interpolated pose (the camera follows the
+     * sprite). LIDAR still fires from the body's real position.
      */
-    override update(_deltaTime: number) {
-        // Keep the sprite visually synced with the physics body
-        this.sprite.x = (this.body!.getPosition().x - Config.Player.radius) * Config.PixelsPerMeter;
-        this.sprite.y = (this.body!.getPosition().y - Config.Player.radius) * Config.PixelsPerMeter;
-        this.sprite.rotation = this.body!.getAngle();
+    override update(_deltaTime: number, alpha: number) {
+        const pose = this.renderPose(alpha);
+        this.sprite.x = (pose.x - Config.Player.radius) * Config.PixelsPerMeter;
+        this.sprite.y = (pose.y - Config.Player.radius) * Config.PixelsPerMeter;
+        this.sprite.rotation = pose.angle;
 
-        EntityUtils.syncLightToBody(this);
+        EntityUtils.syncLightTo(this, pose);
         EntityUtils.syncEffectToSprite(this);
     }
 

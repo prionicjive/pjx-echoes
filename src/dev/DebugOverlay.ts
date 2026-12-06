@@ -41,6 +41,8 @@ export interface DebugSample {
     lightsDrawn: number;
     glowSegments: number;
     glowPoints: number;
+    /** Live Sentry Echoes pings. */
+    echoPings: number;
     particlesAlive: number;
     particlesCapacity: number;
     effectsActive: number;
@@ -522,7 +524,7 @@ export class DebugOverlay {
         const pct = (t: number) => (100 * fs.fractionAbove(t)).toFixed(0).padStart(3);
         lines.push(`jank >17.5ms${pct(17.5)}%  >25ms${pct(25)}%  >34ms${pct(34)}%`);
         extra.push(`lights ${s.lightsDrawn} drawn / ${s.lightsCulled} culled / ${s.lightsTotal} total`);
-        extra.push(`lidar glow ${s.glowSegments} segs, ${s.glowPoints} pts`);
+        extra.push(`lidar glow ${s.glowSegments} segs, ${s.glowPoints} pts  echoes ${s.echoPings}`);
         extra.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} sprites`);
         extra.push(`effects ${s.effectsActive} active / ${s.effectsPooled} pooled  ents ${s.entities}`);
         const b = this.buildMs;

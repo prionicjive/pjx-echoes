@@ -23,6 +23,8 @@ export interface CollisionDispatcherOptions {
     onSentryCollected(): void;
     /** An Anti was picked up. */
     onAntiCollected(): void;
+    /** A Sentry hit a wall at (x, y) meters (inside the physics step): Sentry Echoes. */
+    onSentryHitWall(x: number, y: number): void;
 }
 
 /** Receives the two bodies' userData in the rule's declared order (see CONTACT_RULES). */
@@ -52,6 +54,8 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
             }
         },
         sentryHitWall: (_sentry, _wall, contact) => {
+            const point = this.contactPoint(contact);
+            if (point) this.options.onSentryHitWall(point.x, point.y);
             if (this.options.debug.showCollisionMarkers) {
                 this.spawnEdgeImpactParticles(contact);
             }
@@ -145,6 +149,13 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
             ? Math.abs(velocity.x * normal.x + velocity.y * normal.y)
             : velocity.length();
         AudioManager.instance.playBump(impactSpeed);
+    }
+
+    /** First world point of the contact manifold (meters), or null when the shapes only overlap by AABB. */
+    private contactPoint(contact: planck.Contact): { x: number; y: number } | null {
+        if (contact.getManifold().pointCount <= 0) return null;
+        const p = contact.getWorldManifold(null)?.points[0];
+        return p ? { x: p.x, y: p.y } : null;
     }
 
     private spawnEdgeImpactParticles(contact: planck.Contact): void {

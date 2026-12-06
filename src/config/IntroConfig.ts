@@ -48,6 +48,7 @@ export const IntroConfig = {
         /** Add a modifier: a `ModeSettingsData` boolean + one row here. Order = drawer order. */
         rows: [
             { key: 'hardcore', label: 'Hardcore Mode', description: 'World hidden outside your light; LIDAR persists' },
+            { key: 'sentryEchoes', label: 'Sentry Echoes', description: 'Walls glow where Sentries bounce' },
         ] as const satisfies readonly ModeRow[],
         /** Drawer slide in / out (reduced motion: a fade only). */
         openDuration: 0.35,

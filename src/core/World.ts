@@ -16,6 +16,7 @@ import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { FixedStepClock } from '../physics/FixedStep.ts';
 import { LidarManager } from '../lidar/LidarManager.ts';
+import { EdgeRevealLayer } from '../lidar/EdgeRevealLayer.ts';
 import { createDebugFlags, type DebugFlags } from './DebugFlags.ts';
 import { MaskingSystem } from './MaskingSystem.ts';
 import { CameraManager } from './CameraManager.ts';
@@ -86,6 +87,8 @@ export class World {
 
     // LIDAR
     private lidarManager: LidarManager = new LidarManager();
+    // Sentry Echoes (Modes drawer): brief purple glows where Sentries hit walls, drawn in the LIDAR layer
+    private readonly edgeReveals = new EdgeRevealLayer();
 
     // Sentry-collection reward (HUD pips + glowy-borders-only map reveal); the count itself lives in GameFlow
     private readonly sentries: SentryReward;
@@ -154,6 +157,7 @@ export class World {
         this.debugOverlay = DebugOverlay.create(app, debugSetup, {
             sample: () => sampleWorldDebug({
                 overlay: this.debugOverlay!, stage: this.stage, lightPipeline: this.lightRenderPipeline, lidar: this.lidarManager,
+                echoPings: this.edgeReveals.liveCount,
                 camera: this.cameraManager, particles: this.levelServices.particles,
                 practice: this.flow.practiceProgress(), depth: this.getDepth(), seed: this.level?.getSeed() ?? '',
                 player: this.player,
@@ -191,6 +195,9 @@ export class World {
             onSentryCollected: () => this.sentries.onPickup(this.level, this.player),
             // Anti sting: a micro-shake, but never while a transition is covering the cave
             onAntiCollected: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
+            onSentryHitWall: (x, y) => {
+                if (this.level && this.modeSettings.isOn('sentryEchoes')) this.edgeReveals.queue(x, y, this.level.getLidarSurface());
+            },
         });
 
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
@@ -218,7 +225,10 @@ export class World {
             () => this.lightRenderPipeline.getHardcorePeak(),
         );
         this.maskingSystem.setEnabled(this.modeSettings.hardcore);
-        this.modeSettings.onChange(({ hardcore }) => this.maskingSystem.setEnabled(hardcore));
+        this.modeSettings.onChange(({ hardcore, sentryEchoes }) => {
+            this.maskingSystem.setEnabled(hardcore);
+            if (!sentryEchoes) this.edgeReveals.reset(); // switching the mode off clears the live pings at once
+        });
 
         // A resize recreates the lightmap texture, then snaps the camera back onto the player
         this.stage.onLightmapChanged(texture => this.lightRenderPipeline.setLightmapTexture(texture));
@@ -287,6 +297,7 @@ export class World {
                     LightManager.instance.removeAllLights(); // also kills mid-fade tweens
                     this.sentries.clearReveal(); // kills the map reveal's timeline
                     this.lidarManager.reset(); // keeps the shared glow Graphics
+                    this.edgeReveals.reset(); // Sentry Echoes pings (keeps its Graphics)
                     ParticleEffectManager.instance.removeAllEffects(); // recycles pooled bursts
                 },
             },
@@ -509,6 +520,7 @@ export class World {
 
         // Update LIDAR
         this.lidarManager.update(deltaTime);
+        this.edgeReveals.update(deltaTime);
         perf?.lap(PerfStage.LidarUpdate);
 
         // Update camera
@@ -536,6 +548,7 @@ export class World {
 
         // Render LIDAR (uses camera offset, same as lights)
         this.lidarManager.render(this.stage.lidarContainer);
+        this.edgeReveals.render(this.stage.lidarContainer);
         perf?.lap(PerfStage.LidarRender);
 
         // Re-seed the CRT noise every frame

@@ -35,4 +35,18 @@ export const LidarConfig = {
 
     // Cooldown
     cooldown: 0.5,             // seconds before another pulse can fire
+
+    // Sentry Echoes (Modes drawer, off by default): a Sentry's wall hit lights that wall for a moment.
+    // Drawn in the LIDAR layer (unmasked in Hardcore Mode), in the Sentry light's purple. See EdgeRevealLayer.
+    sentryEcho: {
+        halfLength: 0.75,      // meters of wall lit either side of the hit
+        hold: 0.3,             // seconds at full alpha
+        fade: 1.8,             // seconds of linear fade after the hold
+        alpha: 0.9,
+        thickness: 2,          // px stroke width
+        maxPings: 64,          // live pings; the oldest is dropped beyond this
+        mergeDistance: 0.75,   // meters: a hit this close to a young ping is dropped (a Sentry grazing a wall)...
+        mergeWindow: 0.3,      // ...while that ping is younger than this (seconds)
+        edgeSearch: 0.5,       // meters around the contact point searched for the wall edge
+    },
 };

@@ -12,6 +12,8 @@ export interface WorldDebugSources {
     stage: StageLayers;
     lightPipeline: LightRenderPipeline;
     lidar: LidarManager;
+    /** Live Sentry Echoes pings. */
+    echoPings: number;
     camera: CameraManager;
     particles: ParticleEffectManager;
     practice: { index: number; total: number } | null;
@@ -48,6 +50,7 @@ export function sampleWorldDebug(s: WorldDebugSources): DebugSample {
         lightsDrawn: s.overlay.lightsOn ? s.lightPipeline.getDrawnLightCount() : 0,
         glowSegments: lidar.glowSegments,
         glowPoints: lidar.glowPoints,
+        echoPings: s.echoPings,
         particlesAlive: particles.alive,
         particlesCapacity: particles.capacity,
         effectsActive: effects.active,

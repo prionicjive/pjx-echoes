@@ -9,6 +9,8 @@ import { Emitter, type Unsubscribe } from '../core/Emitter.ts';
 export interface ModeSettingsData {
     /** LIDAR persists, everything else only shows inside the player's light (soft falloff). */
     hardcore: boolean;
+    /** Sentry Echoes: a Sentry's wall hit lights that wall for a moment (`EdgeRevealLayer`). */
+    sentryEchoes: boolean;
 }
 
 /** A boolean mode / modifier: one Modes drawer row each (`IntroConfig.modes`). */
@@ -22,13 +24,15 @@ export interface ModeSettingsStore {
 
 export const MODE_SETTINGS_KEY = 'pjx-echoes:settings:v1';
 
-export const DEFAULT_MODE_SETTINGS: Readonly<ModeSettingsData> = Object.freeze({ hardcore: false });
+export const DEFAULT_MODE_SETTINGS: Readonly<ModeSettingsData> = Object.freeze({ hardcore: false, sentryEchoes: false });
 
 /** Whatever was parsed from disk -> valid settings (unknown or mistyped fields fall back to the defaults). */
 export function sanitizeModeSettings(raw: unknown, defaults: Readonly<ModeSettingsData>): ModeSettingsData {
     const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const flag = (key: ModeFlag) => (typeof r[key] === 'boolean' ? r[key] as boolean : defaults[key]);
     return {
-        hardcore: typeof r.hardcore === 'boolean' ? r.hardcore : defaults.hardcore,
+        hardcore: flag('hardcore'),
+        sentryEchoes: flag('sentryEchoes'),
     };
 }
 

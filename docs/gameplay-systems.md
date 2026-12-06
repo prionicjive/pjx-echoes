@@ -50,6 +50,19 @@ Depth scaling, Sentry map reveal and game-feel juice.
   - Until it is loaded, `AudioManager` plays a synthesized three-note sine chime.
   - The chime goes through `Howler.masterGain`, so mute/master volume apply.
 
+## Sentry Echoes (Modes drawer modifier)
+
+- Off by default (`ModeSettingsData.sentryEchoes`, one `Config.Intro.modes` row), so normal play and the OG capture are unchanged. Switching it off clears the live pings at once.
+- When a Sentry hits a wall, `CollisionDispatcher`'s `sentryHitWall` handler passes the contact point to `World.onSentryHitWall`, which queues it on `EdgeRevealLayer` while the mode is on. The handler runs inside the physics step, so the hit is only recorded there; the layer finds the wall and traces it in `update()`.
+- Pure `lidar/EdgeReveal`:
+  - `nearestEdge`: the wall edge nearest the contact point, by a grid query, not Planck's chain child index, since `loopsToVertexRings` may drop vertices.
+  - `revealRanges`: `LidarConfig.sentryEcho.halfLength` either side along the loop, split where it crosses the loop's start.
+  - `shouldMerge`: drops a hit near a ping that is still young. A Sentry grazing a wall fires a begin-contact for every chain edge it crosses.
+  - `pingAlpha`: a short hold, then a linear fade.
+- A ping is a fading glow in the Sentry light's purple. It never touches LIDAR coverage, so it never maps the cave. At most `maxPings` are live; beyond that the oldest is dropped.
+- It is visible in Hardcore Mode, like LIDAR (rendering-and-input.md). `?debug` counts the live pings (`echoes N` on the LIDAR counter line).
+- Cleared on every level teardown (the lifecycle `levelEffects` detach step).
+
 ## Game feel (gate/pickup juice)
 
 - `Config.GameFeel` (`GameFeelConfig.ts`) holds durations/intensities.

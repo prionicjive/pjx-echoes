@@ -69,7 +69,7 @@ One overlay for measuring and debugging: open `/?debug` on any build (production
 - **Zero cost when off.** `createDebugFlags` (`core/DebugFlags`, pure) is the only `?debug` parser; without the param it returns no writer, `DebugOverlay.create` returns null and `DebugOverlay.current` stays null: no DOM, no stats buffers, no interval, no ticker callback, no GL wrapper, no `PIXI.Text`. `World.update` keeps one null check per timed stage. The module has no top-level `window` / `document` access (`Level` and `LevelFactory` import it).
 - **Read-only flags.** Every reader takes `DebugFlags`. Without `?debug` it is the frozen `DebugConfig` defaults; with it, only `DebugOverlay` holds the `DebugToggles` writer. `Config.Debug` is never mutated. A new level re-reads the flags on build (`Level.applyDebugGeometryVisibility()`, `StageLayers.syncMapRevealVisibility()`), so toggles survive level swaps.
 - **Panel.** Plain DOM (never `PIXI.Text`), bottom-left inside the safe areas, refreshed at 4 Hz. Only its buttons take pointer events (and never keyboard focus, so Space stays LIDAR), so the canvas stays playable. It sits above the HUD (z-index 950) but below the transition cover and the intro / pause menu, so a menu always owns input (the panel can never cover Play, Practice or Modes). Two columns that wrap on narrow screens: game state + timings | counters + buttons. Buttons come in three labelled rows; on/off buttons show their state filled (`aria-pressed`), cycling buttons show their value.
-  - **PERF:** `Bloom`, `CRT`, `Bloom half/full`, `Lights`, `Lightmap 1.00x`, `Layer: all` (A/B toggles, below).
+  - **PERF:** `Bloom`, `CRT`, `Bloom half/full`, `Lights`, `Layer: all` (A/B toggles, below).
   - **DEBUG:** `Wall Rim`, `Collisions` (edge-impact markers), `Wireframe` (smooth contour wireframe), `Map Reveal` (sets the map-reveal container's `renderable`, not `visible`: `MapRevealLayer` owns `visible` and its `clear()` runs on every level teardown, so the toggle survives level swaps), `Hardcore` (the persisted `ModeSettings` Hardcore Mode, not a debug flag: same `toggleHardcore()` path as the Modes drawer, and the button follows the drawer through `ModeSettings.onChange`).
   - **PANEL:** `Freeze` holds the readout, `Copy` puts the whole readout on the clipboard in one block, `Reset` clears the 120-frame windows, `Stats` (on by default) hides just the readouts so only the buttons remain (about 260 px tall: the compact phone layout), `Hide` collapses the panel to a single `Show` pill. Both pause the refresh. On a plain `http://` LAN preview Copy falls back to a selected textarea, since the async clipboard API needs a secure context. Safari rounds its high-resolution timer to whole milliseconds, so on an iPad only the big stages are trustworthy.
 - **Game state** (`DebugReadout`, pure and unit-tested; sampled by `WorldDebugProbe`): full seed, the cave line (`FlowLabels.caveDebugLine`), player position (px and tile) and velocity (m/s), camera offset, skin, Hardcore on/off, the audio line (`AudioManager.getDebugLine()`), average / max wall segments per light and ray x segment tests per frame.
@@ -82,14 +82,13 @@ One overlay for measuring and debugging: open `/?debug` on any build (production
 - **Counters.** Lights drawn / culled / total, LIDAR glow segments and points, particle sprites alive vs preallocated, active and pooled effects, entity count.
 - **Level build.** Last build total and its buckets (`map+place`, `contours`, `physics`, `visuals`), plus the last full detach + attach (`reset`). Windows are cleared after each build, so percentiles describe the new cave. The swap frame of an exit transition (`DebugOverlay.skipFrame()`) records no `render*` or `draws` sample: its render time would also span the physics step and the whole rebuild, and sit in the new cave's `render*` max for 120 frames.
   - Placement (the `place` half of `map+place`) works on a pool parsed once from `openSpaces` (`LevelBlueprint`), not on the `"x,y"` strings. On a desktop Mac (Node, 40 seeds) Depth 6 placement went from 6.7 ms median / 12.4 ms max to 2.7 / 3.6 ms, with RNG draws and every tile choice unchanged (`Placement.golden.test.ts` pins the fallback paths).
-- **Copy output.** A device header (`debug WxH dpr … | user agent`), the game state, the timing table, the counters, then a `toggles …` line with every A/B and debug switch, so a pasted reading records the setup it was taken with.
+- **Copy output.** A `commit <sha> <branch> (<preview | production | local>)` line naming the build the reading came from (`__BUILD_ID__`, set in `vite.config.ts` from Vercel's build variables, else local git; `DebugReadout.copyHeaderLines()`), a device header (`debug WxH dpr … | user agent`), the game state, the timing table, the counters, then a `toggles …` line with every A/B and debug switch, so a pasted reading records the setup it was taken with.
 - **Reproducing a cave.** A cave depends on its seed and its depth, and the depth comes from the device's saved progress, so `?seed=` alone rebuilds a different cave on another device. The game state shows both: open `/?debug&seed=<seed>&depth=<N>` to build that first procedural cave anywhere. The depth override needs `?debug` (`createDebugFlags` parses it), is taken once by the first procedural cave (`GameFlow.takeDepthOverride()`) and is never saved; finishing that cave still counts as one completed level.
 - **A/B toggles.**
   - `Bloom` / `CRT`: switch that half of the merged `BloomCrtFilter` off (bloom off skips its extract and blur passes); skin cycling cannot undo them. With both off the whole filter pass is skipped. Filter `resolution` stays 1.
   - `Lights`: skips the light update and lightmap render entirely and hides the lightmap layer.
   - `Bloom half` / `Bloom full`: the bloom blur at half resolution (shipped, `FiltersConfig.bloom.halfRes`) against full resolution, for same-session A/B on a device.
   - `Layer: all` / `Layer: -lightmap` / `-walls` / `-entities` / `-lidar`: hides one layer at a time (`entities` includes particles) to see where the GPU time goes; each tap moves to the next layer. `-lightmap` still renders the lightmap but hides its composite sprite.
-  - `Lightmap 1.00x -> 0.75x -> 0.50x`: the lightmap `RenderTexture` is recreated at that fraction of the viewport (via the same `StageLayers.recreateLightmap()` path as a window resize, so resizes keep it; the toggle itself applies immediately) and `LightRenderPipeline.setLightmapScale()` draws the lights at zoom * scale; the sprite stays viewport-sized and is upscaled. At 1.00x nothing differs from normal play.
 - **Recording a baseline.** Use Depth 6 and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
 - The always-on clock reads inside `LightRenderPipeline` (raycast, lightmap render) predate the overlay and are reused, not duplicated.
 
@@ -107,19 +106,24 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
 - **The phone holds 60 fps** in a fresh cave and with about 8,800 retained LIDAR glows. `render*` grows with many
   glows (7.4 ms against about 2 ms fresh), not yet explained (see the open questions).
 - **Decided; reopen only with new readings:** `PIXI.Mesh` lights (T12) no-go, because lights are 2 to 4 ms of CPU and
-  the iPad is not CPU-bound. Lightmap scale (T13) no-go: no gain and visibly softer (the `?debug` button stays as a
-  diagnostic). Particle-count tuning (T13) no-go. Fewer bloom blur passes rejected on looks (the tester prefers four).
+  the iPad is not CPU-bound. Lightmap scale (T13) no-go: no gain and visibly softer (its `?debug` button was removed
+  on 2026-12-05). Particle-count tuning (T13) no-go. Fewer bloom blur passes rejected on looks (the tester prefers four).
   Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur.
+- **Hardcore Mode costs about 2 to 3 ms of GPU on the iPad.** In portrait 810x954 at `seed=echo1` (2026-12-05), GPU
+  wait (`unacct`) p50 / p95 read 11 / 13 ms with Hardcore off and 14 / 17 ms with Hardcore on, before the clip. The
+  filter is now clipped to the player light's box (`MaskingSystem.clipToLight()`, see rendering-and-input.md), and
+  read 13 / 15 to 13 / 16 ms on. That is at most about 1 ms saved, inside the iPad's 1 ms timer noise, and one of
+  those clipped readings was a heavier cave (each preview origin keeps its own saved depth: pin it with `&depth=1`).
+  The clip is kept: it is correct and skips a per-frame bounds walk. Next hypothesis, unmeasured: the rest is the
+  Hardcore lightmap's extra render passes (stencil clip, eraser), plus the mid-frame switch to the filter's own
+  render target, which a tile-based GPU pays whatever the area. To split them, read four Copies in the same spot:
+  Hardcore off / on with the `?debug` Lights toggle on, and off / on with Lights off.
 
 ## Open questions (measure in `?debug` before acting)
 
 From the 2026-12-05 audit: each is a mechanism read from the code (and the PIXI 8.9 source) whose cost has not been
 measured yet.
 
-- **Hardcore Mode's filter area.** `LightFalloffFilter` on `entityContainerGroup` has no `filterArea`, so PIXI
-  computes the group's bounds every frame and shades about the whole viewport, though only the player light's box can
-  ever be visible (the Hardcore lightmap is 0 outside its radius). Read Hardcore on vs off on the iPad in the same
-  spot; if it costs 1.5 ms or more, set `filterArea` to the player light's box each frame.
 - **Instruction rebuilds.** The whole stage is one PIXI render group, and any `addChild` / `removeChild` or `visible`
   change rebuilds its entire instruction list. `LidarManager.render` no longer re-adds its layers every frame (a
   pulse's arc is attached once, when it starts), but particle sprites still flip `visible` on every emit and death.

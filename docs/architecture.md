@@ -5,13 +5,13 @@ Linked from `CLAUDE.md`, which keeps the short map and the extension checklists;
 
 ## Game loop
 
-`World.update`: player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`; Hardcore Mode's entity filter needs no per-frame step) → LIDAR render → post-processing (`PostFx`). The `?debug` overlay laps each stage and samples everything else at 4 Hz.
+`World.update`: player input → deferred physics cleanup → `world.step()` → entity updates → particles → LIDAR → camera (`CameraManager`) → light rendering (`LightRenderPipeline`; then `MaskingSystem.clipToLight()` limits Hardcore Mode's entity filter to the player light's box) → LIDAR render → post-processing (`PostFx`). The `?debug` overlay laps each stage and samples everything else at 4 Hz.
 
 ## World and its collaborators (`core/`)
 
 `World` keeps the loop, input routing, level build wiring and lifecycle coordination, and delegates the rest:
 
-- `StageLayers`: every container and the render order, the lightmap `RenderTexture` + sprite, masks, window resize (renderer resized per event; lightmap rebuilt at once when the viewport grows, debounced on shrink), and the `?debug` Lights / Layer / Lightmap-scale / Map Reveal toggles.
+- `StageLayers`: every container and the render order, the lightmap `RenderTexture` + sprite, masks, window resize (renderer resized per event; lightmap rebuilt at once when the viewport grows, debounced on shrink), and the `?debug` Lights / Layer / Map Reveal toggles.
 - `PostFx`: the single `BloomCrtFilter`, the skin filter look, the `?debug` Bloom / CRT / half-full toggles (rendering-and-input.md).
 - `TransitionDirector`: the exit sequence on `GameFlow` + `TransitionOverlay`, the card, music ducking (ui-and-flow.md).
 - `SentryReward`: pickup count → HUD progress, map reveal (gameplay-systems.md).

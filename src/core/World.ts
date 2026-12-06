@@ -215,11 +215,8 @@ export class World {
         this.maskingSystem.setEnabled(this.modeSettings.hardcore);
         this.modeSettings.onChange(({ hardcore }) => this.maskingSystem.setEnabled(hardcore));
 
-        // Resize / `?debug` Lightmap scale recreate the texture; a window resize then snaps the camera back onto the player
-        this.stage.onLightmapChanged(({ texture, scale }) => {
-            this.lightRenderPipeline.setLightmapScale(scale);
-            this.lightRenderPipeline.setLightmapTexture(texture);
-        });
+        // A resize recreates the lightmap texture, then snaps the camera back onto the player
+        this.stage.onLightmapChanged(texture => this.lightRenderPipeline.setLightmapTexture(texture));
         this.stage.onResized(() => this.cameraManager.instantlyCenterCamera());
 
         // Create post-processing and apply the saved skin's filter look
@@ -503,18 +500,17 @@ export class World {
         perf?.lap(PerfStage.Camera);
 
         // Update and render the lights (the `?debug` Lights toggle can switch them off entirely to measure their cost)
+        const viewport = this.stage.viewport();
+        const cameraOffset = this.cameraManager.getCameraOffset();
+        const scale = this.cameraManager.getScale();
         if (!perf || perf.lightsOn) {
-            const viewport = this.stage.viewport();
-            this.lightRenderPipeline.updateAndRenderLights(
-                this.cameraManager.getCameraOffset(),
-                viewport.width,
-                viewport.height,
-                this.cameraManager.getScale()
-            );
+            this.lightRenderPipeline.updateAndRenderLights(cameraOffset, viewport.width, viewport.height, scale);
         } else if (this.modeSettings.hardcore) {
             // `?debug` Lights off: Hardcore's entity filter must not read the last lit frame (it would stay put on screen)
             this.lightRenderPipeline.clearLightmap();
         }
+        // Hardcore Mode: the entity filter only covers the player light's box (no-op when Hardcore is off)
+        this.maskingSystem.clipToLight(this.player?.light, cameraOffset, viewport.width, viewport.height, scale);
         perf?.lap(PerfStage.Lights);
         if (perf && perf.lightsOn) {
             // Already measured inside the pipeline: shown as sub-lines under "lights", not timed again
@@ -599,6 +595,6 @@ export class World {
         if (!this.debugOverlay) return;
         if (toggle === 'filters') this.postFx.applySkin(SkinManager.instance.getActiveSkin());
         else if (toggle === 'geometry') this.level?.applyDebugGeometryVisibility(); // wall rim / wireframe
-        else this.stage.applyOverlayToggle(toggle); // lights / layers / lightmap scale / map reveal
+        else this.stage.applyOverlayToggle(toggle); // lights / layers / map reveal
     }
 }

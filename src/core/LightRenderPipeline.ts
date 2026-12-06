@@ -15,7 +15,6 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     private player: Player | null = null;
     private lightRenderTime: number = 0;
     private raycastTime: number = 0;
-    private lightmapScale = 1;
     private lightUpdateStats: LightUpdateStats = {
         activeLightCount: 0,
         culledLightCount: 0,
@@ -30,8 +29,8 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     private readonly playerLightPolygonMask: PIXI.Graphics;
     /** Hardcore Mode: scratch list of the lights overlapping the player light (reused, never reallocated per frame). */
     private readonly overlappingLights: Light[] = [];
-    /** Hardcore Mode: erases the non-player light outside the player light's falloff (built on first use). */
-    private falloffEraser: PIXI.Sprite | null = null;
+    /** Hardcore Mode: fades the non-player light out toward the player light's edge (built on first use). */
+    private visibilityEraser: PIXI.Sprite | null = null;
     /** Hardcore Mode: the player light's lightmap peak this frame (`LightFalloffFilter` normalises by it). */
     private hardcorePeak = lightmapPeak(1);
     /** Lights drawn into the lightmap last frame (`?debug` counter). */
@@ -61,15 +60,6 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
 
     detach(): void {
         this.player = null;
-    }
-
-    /**
-     * Lightmap texture size relative to the viewport (1 = full size; the `?debug` overlay cycles 1 / 0.75 / 0.5).
-     * StageLayers recreates the texture at that size; lights are drawn at zoom * scale so they still land on the
-     * right pixels. Only the lightmap RenderTexture is affected, never a filter's resolution.
-     */
-    setLightmapScale(scale: number): void {
-        this.lightmapScale = scale;
     }
 
     /** Called (via StageLayers.onLightmapChanged) whenever the lightmap texture is recreated. */
@@ -133,8 +123,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
 
         // cameraOffset is the visible area's top-left in world pixels; the visible area spans
         // viewport / scale world pixels. Lights are positioned in (unscaled) world px relative to
-        // that origin, and the container scale maps them onto the lightmap (viewport-sized, or smaller
-        // by lightmapScale: culling bounds below stay in viewport / zoom terms either way).
+        // that origin, and the container scale maps them onto the viewport-sized lightmap.
         const screenBounds = {
             left: cameraOffset.x,
             top: cameraOffset.y,
@@ -142,7 +131,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
             bottom: cameraOffset.y + viewportHeight / scale
         };
 
-        this.tempLightmapContainer.scale.set(scale * this.lightmapScale);
+        this.tempLightmapContainer.scale.set(scale);
         this.tempLightmapContainer.removeChildren();
 
         if (this.modes.hardcore) {
@@ -159,13 +148,14 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     }
 
     /**
-     * Hardcore Mode lightmap: non-player light x player falloff, with the player light composited over it
-     * (normal blend, as every light is in normal play). Non-player lights overlapping the player light are drawn
-     * clipped to the player's polygon, then an `'erase'` sprite (alpha = d / r, see
-     * `GraphicsUtils.getInverseRadialGradientTexture`) scales them by the player light's linear falloff, then the
-     * player light is drawn. Entities (via `LightFalloffFilter`) and torch light therefore both fade with the
-     * player light. Reuses this frame's polygons (no extra raycast) and allocates nothing beyond what normal play's
-     * `getAllLights()` / `getPosition()` already do (the overlap list is a reused scratch array).
+     * Hardcore Mode lightmap: normal play's lights, but only inside the player's view. Non-player lights overlapping
+     * the player light are drawn at full strength, clipped to the player's polygon. Then an `'erase'` sprite
+     * (`GraphicsUtils.getLightVisibilityEraserTexture`) keeps them whole out to 60% of the player light's radius and
+     * fades them to 0 at the radius, along the curve entities fade on (`HardcoreMask.lightVisibility`). Then the
+     * player light is drawn over them (normal blend and on top, as in normal play, where the player spawns last).
+     * Entities (via `LightFalloffFilter`) and other lights therefore vanish at the same edge. Reuses this frame's
+     * polygons (no extra raycast) and allocates nothing beyond what normal play's `getAllLights()` /
+     * `getPosition()` already do (the overlap list is a reused scratch array).
      */
     private renderPlayerViewModeLights(
         cameraOffset: { x: number; y: number },
@@ -182,7 +172,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
             clear: true
         });
 
-        // === PASS 1: non-player lights overlapping the player light, clipped to its polygon, faded by its falloff ===
+        // === PASS 1: non-player lights overlapping the player light, clipped to its polygon, faded out at its edge ===
         const playerPos = playerLight.getPosition();
         const playerRadius = playerLight.radius;
         const polygon = playerLight.getPolygon();
@@ -205,11 +195,11 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
             this.renderMaskedLights(overlapping, cameraOffset, screenBounds);
             // Off-screen lights add nothing; the polygon mask Graphics is the one extra child
             drawn += (this.tempLightmapContainer.children.length - 1) >> 1;
-            this.eraseOutsidePlayerFalloff(playerPos, playerRadius, cameraOffset);
+            this.eraseOutsidePlayerView(playerPos, playerRadius, cameraOffset);
         }
         overlapping.length = 0; // drop the refs until next frame
 
-        // === PASS 2: the player light (normal blend over the faded torch light, clipped to its own polygon) ===
+        // === PASS 2: the player light (normal blend over the other lights, as in normal play; clipped to its own polygon) ===
         this.tempLightmapContainer.removeChildren();
         LightUtils.renderLight(playerLight, cameraOffset, screenBounds, this.tempLightmapContainer);
         this.drawnLights = drawn + (this.tempLightmapContainer.children.length >> 1);
@@ -220,18 +210,18 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         });
     }
 
-    /** Multiplies what is already in the lightmap by the player light's falloff (1 at its centre, 0 at its radius and beyond). */
-    private eraseOutsidePlayerFalloff(
+    /** Multiplies what is already in the lightmap by `HardcoreMask.lightVisibility` (1 out to 60% of the player light's radius, 0 at it and beyond). */
+    private eraseOutsidePlayerView(
         playerPos: { x: number; y: number },
         playerRadius: number,
         cameraOffset: { x: number; y: number }
     ): void {
-        let eraser = this.falloffEraser;
+        let eraser = this.visibilityEraser;
         if (!eraser) {
-            eraser = new PIXI.Sprite(GraphicsUtils.getInverseRadialGradientTexture());
+            eraser = new PIXI.Sprite(GraphicsUtils.getLightVisibilityEraserTexture());
             eraser.anchor.set(0.5);
             eraser.blendMode = 'erase';
-            this.falloffEraser = eraser;
+            this.visibilityEraser = eraser;
         }
         const ppm = Config.PixelsPerMeter;
         eraser.position.set(playerPos.x * ppm - cameraOffset.x, playerPos.y * ppm - cameraOffset.y);

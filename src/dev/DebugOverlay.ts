@@ -3,7 +3,7 @@ import type * as PIXI from 'pixi.js';
 import { FiltersConfig } from '../config/FiltersConfig.ts';
 import type { DebugSetup, DebugToggleKey, DebugToggles, DebugFlags } from '../core/DebugFlags.ts';
 import type { ModeSettings } from '../storage/ModeSettings.ts';
-import { debugStateLines, togglesLine, type DebugStateSample } from './DebugReadout.ts';
+import { copyHeaderLines, debugStateLines, togglesLine, type DebugStateSample } from './DebugReadout.ts';
 import { RollingStats } from './rollingStats';
 
 /**
@@ -56,7 +56,7 @@ export interface DebugSample {
  * What a toggle changed, so World can re-apply just that part: 'filters' -> PostFx, 'geometry' -> the level's wall
  * rim / wireframe, the rest -> StageLayers. Collision markers are read live and Hardcore goes through `ModeSettings`.
  */
-export type OverlayToggle = 'filters' | 'lights' | 'lightmap' | 'layers' | 'geometry' | 'mapReveal';
+export type OverlayToggle = 'filters' | 'lights' | 'layers' | 'geometry' | 'mapReveal';
 
 export interface DebugOverlayHooks {
     sample: () => DebugSample;
@@ -65,7 +65,6 @@ export interface DebugOverlayHooks {
     modeSettings: ModeSettings;
 }
 
-const LIGHTMAP_SCALES = [1, 0.75, 0.5];
 /** Diagnostic: hide one layer at a time to see where the GPU time goes. */
 const PERF_LAYERS = ['all', 'lightmap', 'walls', 'entities', 'lidar'] as const;
 type PerfLayer = typeof PERF_LAYERS[number];
@@ -103,11 +102,10 @@ export class DebugOverlay {
         return DebugOverlay.current;
     }
 
-    // A/B toggles, read by StageLayers / PostFx / World. All on / 1x is the unmodified game.
+    // A/B toggles, read by StageLayers / PostFx / World. All on is the unmodified game.
     bloomOn = true;
     crtOn = true;
     lightsOn = true;
-    lightmapScale = 1;
     /** Which layer is hidden for the GPU-cost probe ('all' = nothing hidden). `lightmap` is only the composite sprite; `entities` includes particles. */
     hiddenLayer: PerfLayer = 'all';
     /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. Starts at the shipped config, so the button label is right from the first draw. */
@@ -322,11 +320,6 @@ export class DebugOverlay {
             this.toggleButton('CRT', () => this.crtOn, () => { this.crtOn = !this.crtOn; this.hooks.onToggle('filters'); }),
             this.button(() => `Bloom ${this.bloomHalf ? 'half' : 'full'}`, () => { this.bloomHalf = !this.bloomHalf; this.hooks.onToggle('filters'); }),
             this.toggleButton('Lights', () => this.lightsOn, () => { this.lightsOn = !this.lightsOn; this.hooks.onToggle('lights'); }),
-            this.button(() => `Lightmap ${this.lightmapScale.toFixed(2)}x`, () => {
-                const i = LIGHTMAP_SCALES.indexOf(this.lightmapScale);
-                this.lightmapScale = LIGHTMAP_SCALES[(i + 1) % LIGHTMAP_SCALES.length];
-                this.hooks.onToggle('lightmap');
-            }),
             this.button(() => `Layer: ${this.hiddenLayer === 'all' ? 'all' : '-' + this.hiddenLayer}`, () => {
                 const i = PERF_LAYERS.indexOf(this.hiddenLayer);
                 this.hiddenLayer = PERF_LAYERS[(i + 1) % PERF_LAYERS.length];
@@ -429,18 +422,23 @@ export class DebugOverlay {
     private toggleState() {
         return {
             bloomOn: this.bloomOn, crtOn: this.crtOn, bloomHalf: this.bloomHalf, lightsOn: this.lightsOn,
-            lightmapScale: this.lightmapScale, hiddenLayer: this.hiddenLayer,
+            hiddenLayer: this.hiddenLayer,
             wallRim: this.flags.showWallRim, collisions: this.flags.showCollisionMarkers,
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
             hardcore: this.hooks.modeSettings.hardcore,
         };
     }
 
-    /** The whole readout as one pasteable block: device header, game state, timing table, counters, then every toggle. */
+    /** The whole readout as one pasteable block: build + device header, game state, timing table, counters, then every toggle. */
     private readoutText(): string {
-        const header = `debug ${window.innerWidth}x${window.innerHeight} dpr ${window.devicePixelRatio} | ${navigator.userAgent}`;
         return [
-            header,
+            ...copyHeaderLines({
+                buildId: __BUILD_ID__,
+                width: window.innerWidth,
+                height: window.innerHeight,
+                dpr: window.devicePixelRatio,
+                userAgent: navigator.userAgent,
+            }),
             this.state.textContent ?? '',
             this.text.textContent ?? '',
             this.counters.textContent ?? '',

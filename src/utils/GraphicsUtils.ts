@@ -1,5 +1,6 @@
 import * as PIXI from 'pixi.js';
-import { LIGHT_GRADIENT_PEAK } from '../core/HardcoreMask.ts';
+import { HardcoreConfig } from '../config/HardcoreConfig.ts';
+import { LIGHT_GRADIENT_PEAK, visibilityEraserStops } from '../core/HardcoreMask.ts';
 
 export class GraphicsUtils {
     static gradientLightTexture: PIXI.Texture;
@@ -33,15 +34,16 @@ export class GraphicsUtils {
         return this.gradientLightTexture;
     }
 
-    private static inverseRadialTexture: PIXI.Texture | null = null;
+    private static visibilityEraserTexture: PIXI.Texture | null = null;
 
     /**
-     * Hardcore Mode's falloff eraser (`LightRenderPipeline`, drawn with the `'erase'` blend mode): alpha rises
-     * linearly from 0 at the centre to 1 at the edge, the inverse of `getRadialGradientTexture`'s linear falloff,
-     * and stays 1 in the corners outside the disc. Built once and kept for the page, like the light gradient.
+     * Hardcore Mode's light-visibility eraser (`LightRenderPipeline`, drawn with the `'erase'` blend mode) over a
+     * disc the size of the player light: alpha 0 out to 60% of the radius, then rising to 1 just inside it along the
+     * entity mask's curve (`HardcoreMask.visibilityEraserStops` / `lightVisibility`, from `Config.Hardcore`), and 1
+     * in the corners outside the disc. Built once and kept for the page, like the light gradient.
      */
-    static getInverseRadialGradientTexture(): PIXI.Texture {
-        if (this.inverseRadialTexture) return this.inverseRadialTexture;
+    static getLightVisibilityEraserTexture(): PIXI.Texture {
+        if (this.visibilityEraserTexture) return this.visibilityEraserTexture;
 
         const size = 256;
         const canvas = document.createElement('canvas');
@@ -50,12 +52,14 @@ export class GraphicsUtils {
         if (!ctx) return PIXI.Texture.EMPTY; // erases nothing
 
         const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-        gradient.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        gradient.addColorStop(1, 'rgba(255, 255, 255, 1)'); // the last stop also fills beyond the radius
+        // The last stop (offset 1, alpha 1) also fills beyond the radius
+        for (const [offset, alpha] of visibilityEraserStops(HardcoreConfig.maskFadeStart, HardcoreConfig.maskFadeEnd)) {
+            gradient.addColorStop(offset, `rgba(255, 255, 255, ${alpha})`);
+        }
         ctx.fillStyle = gradient;
         ctx.fillRect(0, 0, size, size);
 
-        this.inverseRadialTexture = PIXI.Texture.from(canvas);
-        return this.inverseRadialTexture;
+        this.visibilityEraserTexture = PIXI.Texture.from(canvas);
+        return this.visibilityEraserTexture;
     }
 }

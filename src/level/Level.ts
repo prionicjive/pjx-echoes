@@ -134,6 +134,11 @@ export class Level implements LevelContext {
         DebugOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
 
+    /** The walls as the LIDAR (and Sentry Echoes) walk them. */
+    getLidarSurface(): LidarSurface {
+        return this.lidarSurface;
+    }
+
     private createLevelEdges(world: planck.World) {
         // One closed chain per smooth contour loop (ghost-vertex smoothing at every joint)
         const body = PhysicsUtils.createChainsBodyFromLoops(world, { 

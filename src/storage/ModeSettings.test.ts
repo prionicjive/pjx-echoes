@@ -14,24 +14,33 @@ function memoryStore(initial: ModeSettingsData = { ...DEFAULT_MODE_SETTINGS }) {
 }
 
 describe('sanitizeModeSettings', () => {
-    it('defaults to Hardcore off', () => {
-        expect(DEFAULT_MODE_SETTINGS.hardcore).toBe(false);
+    it('defaults every mode off (normal play and the OG capture are unmodified)', () => {
+        expect(DEFAULT_MODE_SETTINGS).toEqual({ hardcore: false, sentryEchoes: false });
         expect(Object.isFrozen(DEFAULT_MODE_SETTINGS)).toBe(true);
     });
 
-    it.each([null, undefined, 42, 'x', [], {}, { hardcore: 'true' }, { hardcore: 1 }, { hardcore: null }])(
-        'falls back to the defaults for %j', raw => {
-            expect(sanitizeModeSettings(raw, DEFAULT_MODE_SETTINGS)).toEqual({ hardcore: false });
-        });
+    it.each([
+        null, undefined, 42, 'x', [], {},
+        { hardcore: 'true' }, { hardcore: 1 }, { hardcore: null }, { sentryEchoes: 'yes' }, { sentryEchoes: 0 },
+    ])('falls back to the defaults for %j', raw => {
+        expect(sanitizeModeSettings(raw, DEFAULT_MODE_SETTINGS)).toEqual({ hardcore: false, sentryEchoes: false });
+    });
 
-    it('keeps a valid boolean and drops unknown fields', () => {
-        expect(sanitizeModeSettings({ hardcore: true, extra: 5 }, DEFAULT_MODE_SETTINGS)).toEqual({ hardcore: true });
+    it('keeps valid booleans and drops unknown fields', () => {
+        expect(sanitizeModeSettings({ hardcore: true, sentryEchoes: true, extra: 5 }, DEFAULT_MODE_SETTINGS))
+            .toEqual({ hardcore: true, sentryEchoes: true });
+    });
+
+    it('sanitizes each field on its own (a settings file from before Sentry Echoes keeps Hardcore)', () => {
+        expect(sanitizeModeSettings({ hardcore: true }, DEFAULT_MODE_SETTINGS)).toEqual({ hardcore: true, sentryEchoes: false });
+        expect(sanitizeModeSettings({ hardcore: 'x', sentryEchoes: true }, DEFAULT_MODE_SETTINGS))
+            .toEqual({ hardcore: false, sentryEchoes: true });
     });
 });
 
 describe('ModeSettings', () => {
     it('reads the stored value', () => {
-        expect(new ModeSettings(memoryStore({ hardcore: true }).store).hardcore).toBe(true);
+        expect(new ModeSettings(memoryStore({ ...DEFAULT_MODE_SETTINGS, hardcore: true }).store).hardcore).toBe(true);
         expect(new ModeSettings(memoryStore().store).hardcore).toBe(false);
     });
 

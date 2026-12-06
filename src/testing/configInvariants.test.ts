@@ -8,6 +8,7 @@ import { DebugConfig } from '../config/DebugConfig';
 import { FiltersConfig } from '../config/FiltersConfig';
 import { HardcoreConfig } from '../config/HardcoreConfig';
 import { LidarConfig } from '../config/LidarConfig';
+import { LightsConfig } from '../config/LightsConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
 import { DEFAULT_MODE_SETTINGS } from '../storage/ModeSettings';
@@ -254,6 +255,22 @@ describe('light budget', () => {
             const { summary } = resolveProcGenForDepth(depth);
             expect(summary.totalLights, `depth ${depth}`).toBeLessThanOrEqual(DepthScalingConfig.maxTotalLights);
         }
+    });
+});
+
+// ---- light options -------------------------------------------------------------------------------
+
+describe('light options', () => {
+    // Light's constructor does not validate its options: these pins replace those runtime checks
+    it.each(Object.entries(LightsConfig))('%s: radius, alpha and ray count are in range', (_name, o) => {
+        expect(Number.isFinite(o.baseRadius)).toBe(true);
+        expect(o.radiusVariance).toBeGreaterThanOrEqual(0);
+        expect(o.baseRadius).toBeGreaterThan(o.radiusVariance); // the smallest spawn radius stays positive
+        expect(o.alphaVariance).toBeGreaterThanOrEqual(0);
+        expect(o.baseAlpha - o.alphaVariance).toBeGreaterThanOrEqual(0); // spawn alpha is baseAlpha ± alphaVariance
+        expect(o.baseAlpha + o.alphaVariance).toBeLessThanOrEqual(1);
+        expect(Number.isInteger(o.numRays)).toBe(true);
+        expect(o.numRays).toBeGreaterThan(0);
     });
 });
 

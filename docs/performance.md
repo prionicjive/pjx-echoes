@@ -109,6 +109,8 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
   the iPad is not CPU-bound. Lightmap scale (T13) no-go: no gain and visibly softer (its `?debug` button was removed
   on 2026-12-05). Particle-count tuning (T13) no-go. Fewer bloom blur passes rejected on looks (the tester prefers four).
   Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur.
+  Closed on the iPad (2026-12-05), not seen: a LIDAR fire spike (`scanLidar()` runs synchronously in the `input`
+  stage) and Hardcore banding at a dim spawn (lights still start at baseAlpha ± alphaVariance by design).
 - **Hardcore Mode costs about 2 to 3 ms of GPU on the iPad.** In portrait 810x954 at `seed=echo1` (2026-12-05), GPU
   wait (`unacct`) p50 / p95 read 11 / 13 ms with Hardcore off and 14 / 17 ms with Hardcore on, before the clip. The
   filter is now clipped to the player light's box (`MaskingSystem.clipToLight()`, see rendering-and-input.md), and
@@ -131,10 +133,5 @@ measured yet.
   many glows, and check that everything still renders under the Bloom / CRT and Hardcore filters.
 - **World filter bounds.** `worldContainer` (Bloom / CRT) has no `filterArea` either: a per-frame bounds walk over
   the walls, glow chunks and particles. Minor CPU.
-- **LIDAR fire spike.** `scanLidar()` runs synchronously when a pulse fires, inside the `input` stage: check the
-  `input` max on the iPad while pulsing.
-- **Hardcore banding at a dim spawn.** A light starts at any alpha in baseAlpha ± alphaVariance (0.1 to 0.9 for the
-  player light) but only flickers within baseAlpha + [0, alphaVariance]. At alpha 0.1 Hardcore's fade band spans about
-  6 levels of the 8-bit lightmap: look for stepped opacity on Sentries crossing the fade edge right after a spawn.
 - **Missing readings:** the iPad with the Sentry map reveal live, and the shipped half-resolution build with Bloom
   OFF / CRT OFF (the new floor).

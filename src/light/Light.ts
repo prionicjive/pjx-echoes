@@ -18,7 +18,6 @@ export interface LightOptions {
     alphaVariance: number;
     numRays: number;
 
-    // TODO Put properties for tween durations somewhere else?
     flickerAlphaDuration: number;
     flickerAlphaDurationVariance: number;
     oscillateColorDuration: number;
@@ -28,9 +27,10 @@ export interface LightOptions {
 }
 
 /**
- * Base Light class. isFadingOut is true if the light is in the process of being faded out and destroyed.
+ * Base Light class (abstract: use DynamicLight or StaticLight). Options are not validated at runtime:
+ * `configInvariants.test.ts` pins every `LightsConfig` entry instead.
  */
-export class Light {
+export abstract class Light {
     /**
      * True if this light is currently fading out and should not be updated or rendered.
      */
@@ -71,35 +71,6 @@ export class Light {
     private _destroyed = false;
 
     constructor(pos: Point, collisionData: LightCollisionData, options: LightOptions) {
-        if (new.target === Light) {
-            throw new Error("Light cannot be instantiated directly");
-        }
-
-        // Validate input parameters
-        if (!pos || typeof pos.x !== 'number' || typeof pos.y !== 'number') {
-            throw new Error("Invalid position: pos must be a Point with x and y number properties");
-        }
-        
-        if (!collisionData || !Array.isArray(collisionData.segments)) {
-            throw new Error("Invalid collisionData: must provide a segments array");
-        }
-        
-        if (!options || typeof options !== 'object') {
-            throw new Error("Invalid options: must be a valid LightOptions object");
-        }
-        
-        if (options.baseRadius <= 0 || !isFinite(options.baseRadius)) {
-            throw new Error("Invalid baseRadius: must be a positive finite number");
-        }
-        
-        if (options.baseAlpha < 0 || options.baseAlpha > 1 || !isFinite(options.baseAlpha)) {
-            throw new Error("Invalid baseAlpha: must be between 0 and 1");
-        }
-        
-        if (options.numRays <= 0 || !Number.isInteger(options.numRays)) {
-            throw new Error("Invalid numRays: must be a positive integer");
-        }
-
         this.pos = pos;
         this.collisionData = collisionData;
         this.options = options;
@@ -127,15 +98,14 @@ export class Light {
     
         // Plain object used as tween target — avoids GSAP PixiPlugin detecting Light as a DisplayObject
         this.tweenables = { radius: this.radius, alpha: this.alpha, tint: this.tint, radiusMul: 1, alphaMul: 1 };
-        this.setupTweens();
+        // Every light flickers and oscillates. Only base fields are touched here: subclass fields are not
+        // initialised until super() returns (useDefineForClassFields).
+        this.flickerAlpha();
+        this.oscillateColor(this.options.startColor, this.options.endColor);
 
         // Generated unique Id
         this.id = EntityUtils.generateRandomId("Light");
-
-        // TODO Any additional setup / initialization
-   };
-
-   public setupTweens(): void { };
+    }
 
     // duration is accepted here for API compatibility with DynamicLight's override, but is not used
     // by the base class (StaticLight doesn't animate radius changes)
@@ -315,20 +285,6 @@ export class DynamicLight extends Light {
     /** Segment count after AABB filter on the most recent update — used for profiling. */
     public lastNearbySegmentCount: number = 0;
 
-    constructor(
-        pos: Point,
-        collisionData: LightCollisionData,
-        options: LightOptions
-    ) {
-        super(pos, collisionData, options);
-        // TODO Any additional setup / initialization
-    }
-
-    public override setupTweens() {
-        this.flickerAlpha();
-        this.oscillateColor(this.options.startColor, this.options.endColor);
-    }
-
     /** True when the last update skipped raycasting because the light was outside the view. */
     public culled: boolean = false;
 
@@ -424,21 +380,6 @@ export class StaticLight extends Light {
         super(pos, collisionData, options);
 
         // Compute the light points once; they only change if the polygon is explicitly rebuilt
-        this.computePolygon(pos);
-    }
-
-    // Compute the light polygon only once
-    private computePolygon(pos: Point) {
         this.rebuildPolygon(pos);
     }
-
-    public override update(pos: Point | null = null) {
-        super.update(pos);
-    }
-
-    public override setupTweens() {
-        this.flickerAlpha();
-        this.oscillateColor(this.options.startColor, this.options.endColor);      
-    }
-
 }

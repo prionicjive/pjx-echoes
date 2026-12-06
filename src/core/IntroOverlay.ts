@@ -5,8 +5,9 @@ import type { SkinPreset } from '../config/SkinsConfig';
 import { SkinManager } from './SkinManager';
 import { AudioManager } from '../audio/AudioManager';
 import { AnimationSlot } from './AnimationSlot';
-import { decideIntroAction, intentForKey, isNavDir, moveFocus, type MenuIntent, type NavDir } from '../input/MenuNav';
+import { decideIntroAction, intentForKey, isNavDir, moveFocus, tabStep, type MenuIntent, type NavDir } from '../input/MenuNav';
 import type { ModeSettings } from '../storage/ModeSettings';
+import { el } from './dom';
 import { ICON_MODES, ModesDrawer } from './ModesDrawer';
 
 const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
@@ -18,15 +19,6 @@ export const ICON_SOUND_ON =
 export const ICON_SOUND_OFF =
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/>' +
     '<path d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-
-function el<K extends keyof HTMLElementTagNameMap>(
-    tag: K, className: string, text?: string
-): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-}
 
 export interface IntroOptions {
     /** True when re-opened mid-cave from the HUD: Play then reads "Resume — Depth N". */
@@ -57,7 +49,8 @@ export interface IntroOptions {
  * screen has no ring and nothing is focused until a nav input. Mouse and touch go through the plain click handlers.
  *
  * Modes drawer (`ModesDrawer`, when `modeSettings` is given): while it is open the cursor's scope is the drawer's
- * controls only, the rest of the intro is `inert`, and Esc / B / Start close just the drawer (`closeDrawer`),
+ * controls only, the rest of the intro is `inert`, Tab / Shift+Tab wrap inside it (`tabStep`), and Esc / B / Start
+ * close just the drawer (`closeDrawer`),
  * putting the cursor back on the Modes button. A pointer close hides the cursor, as any pointer press does.
  */
 export class IntroOverlay {
@@ -481,6 +474,13 @@ export class IntroOverlay {
 
     private readonly onKeyDown = (e: KeyboardEvent) => {
         this.pointerLast = false;
+        if (e.key === 'Tab' && this.drawer?.isOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            // Hard Tab trap: the rest of the intro is inert, but native Tab could still leave for the browser UI
+            e.preventDefault();
+            const items = this.navItems;
+            this.setCursor(tabStep(items.length, items.indexOf(document.activeElement as HTMLElement), e.shiftKey));
+            return;
+        }
         const intent = intentForKey(e);
         if (!intent) {
             // A held Enter / Space on a focused button would otherwise click it over and over

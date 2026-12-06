@@ -61,6 +61,7 @@ Bloom/CRT, camera zoom, gamepad handling and the LIDAR pipeline (contour walk, c
     A first move is immediate, then it repeats after `repeatDelayMs` every `repeatIntervalMs`.
   - A (0) confirms, B (1) goes back, Start (9) is `start`; all fire once per press.
   - **`MenuPad.arm()` runs on the frame the menu opens**, with whatever is held at that moment as its baseline. The Start press that paused the game is still down a frame later and would otherwise count as a new press and resume at once. Held buttons and a tilted stick must return to neutral first. `InputManager.clearState()` keeps the button baseline, so it never synthesises an edge either.
+  - **A reconnect re-arms too:** a pad that disconnects and comes back takes its first connected frame as the baseline, so A held through a Bluetooth wake is not a press. The first connection is not re-armed: browsers expose a pad only after a button press, and that press (Start on the boot screen) must count.
   - In play, Start is `ActionBindings.pause` (with Esc).
 - **Audio on a pure-gamepad boot:** `AudioManager.nudge()` only resumes the context. It counts the press as a gesture (so music can start) once the context is really running; otherwise nothing happens and nothing throws, and the first click / key unlocks audio as before.
 - **Quick taps:** a key that goes down and up within one frame keeps its `justPressed` edge (`InputManager`), so a short Esc / Space / M tap is not lost.

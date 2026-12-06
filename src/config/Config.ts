@@ -44,7 +44,10 @@ export const Config = {
         lightRadiusIncrement: 2,
         lightRadiusDecrement: 2,
         maxLightRadius: 20,
-        minLightRadius: 2,
+        // The light is the player's health: a hit can put it out (0 = out, the cave restarts)
+        minLightRadius: 0,
+        /** The light slowly fades while playing (meters per second); practice rooms (the tutorial) don't fade. */
+        lightFade: { perSecond: 0.05, practicePerSecond: 0 },
         lightChangeDuration: 0.75,
         particleTrailMaxAgeIncrement: 0.42,
         particleTrailMaxAgeCap: 7.5,

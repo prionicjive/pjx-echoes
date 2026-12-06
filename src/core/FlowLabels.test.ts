@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Config } from '../config/Config';
-import { transitionCard, caveDebugLine } from './FlowLabels';
+import { transitionCard, caveDebugLine, restartCard } from './FlowLabels';
 
 const rooms = Config.Practice.rooms;
 
@@ -21,6 +21,24 @@ describe('transitionCard', () => {
             expect(transitionCard({ kind: 'practice', index }, 2)).toEqual({
                 title: `${Config.Practice.label} ${index + 1} / ${rooms.length}`,
                 subtitle: room.subtitle,
+            });
+        });
+    });
+});
+
+describe('restartCard', () => {
+    it('a procedural cave: the death title over its depth', () => {
+        expect(restartCard({ kind: 'depth', handoff: false }, 4)).toEqual({
+            title: Config.Transition.death.title,
+            subtitle: `${Config.Transition.depthLabel} 4`,
+        });
+    });
+
+    it('a practice room: the death title over "label n / total", for every room', () => {
+        rooms.forEach((_, index) => {
+            expect(restartCard({ kind: 'practice', index }, 9)).toEqual({
+                title: Config.Transition.death.title,
+                subtitle: `${Config.Practice.label} ${index + 1} / ${rooms.length}`,
             });
         });
     });

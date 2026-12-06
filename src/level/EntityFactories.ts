@@ -30,6 +30,8 @@ export interface SpawnEnv {
     containers: LevelContainers;
     /** Player LIDAR trigger (body position in meters). */
     fireLidar(origin: Point): void;
+    /** How fast the player's light (their health) fades while playing, meters per second. */
+    lightFadePerSecond: number;
     stalker: StalkerEnv;
 }
 
@@ -46,14 +48,15 @@ interface StalkerEnv {
 type EntityFactory<K extends EntityType> = (spawn: SpawnDescriptor<K>, env: SpawnEnv) => BaseEntity;
 
 const ENTITY_FACTORIES: { [K in EntityType]: EntityFactory<K> } = {
-    Player: (spawn, { ctx, containers, fireLidar }) => new Player({
+    Player: (spawn, { ctx, containers, fireLidar, lightFadePerSecond }) => new Player({
         spawnPoint: spawn.position,
         containers: {
             containerForEntity: containers.entitiesContainer,
-            containerForParticleEffects: containers.preEntitiesContainer,
+            containerForParticleEffects: containers.playerTrailContainer,
         },
         levelContext: ctx,
         onFireLidar: fireLidar,
+        lightFadePerSecond,
     }),
     Sentry: (spawn, { ctx, containers }) => new Sentry({
         spawnPoint: spawn.position,

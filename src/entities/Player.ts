@@ -14,6 +14,7 @@ import { SkinManager } from '../core/SkinManager';
 import { PlayerActions } from '../input/ActionMapping';
 import { LevelContext } from '../level/LevelContext';
 import { DynamicLight } from '../light/Light';
+import { lightIsOut } from '../light/LightHealth';
 import { ParticleEffect } from '../particles/ParticleEffect';
 import { movementForce } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
@@ -29,11 +30,15 @@ export interface PlayerOptions {
     levelContext: LevelContext,
     /** Called with the player's body position (meters) when LIDAR should fire. */
     onFireLidar: (origin: Point) => void,
+    /** How fast the light (the player's health) fades while playing, meters per second (0 = never). */
+    lightFadePerSecond: number,
 }
 
 export class Player extends BaseEntity {
     private readonly onFireLidar: (origin: Point) => void;
     private readonly dynamicLight: DynamicLight;
+    private readonly ctx: LevelContext;
+    private readonly lightFadePerSecond: number;
 
     /**
      * Steering command from the latest input frame (unit direction, intensity 0..1; 0 = none). Input frames and
@@ -50,7 +55,9 @@ export class Player extends BaseEntity {
         const sprite = Player.buildSprite(preset, options.spawnPoint, skin.ballColor);
         const body = Player.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
-        // Create the light (colors come from the active skin)
+        // Create the light (colors come from the active skin). Its options must stay this per-player copy: the light
+        // is the player's health, and the fade and hits write `options.baseRadius` (a shared object would carry the
+        // damage into every later cave).
         const light = new DynamicLight(
             {...body.getPosition()},
             options.levelContext.getLightCollision(),
@@ -80,6 +87,8 @@ export class Player extends BaseEntity {
 
         this.onFireLidar = options.onFireLidar;
         this.dynamicLight = light;
+        this.ctx = options.levelContext;
+        this.lightFadePerSecond = options.lightFadePerSecond;
 
         // Set initial position
         EntityUtils.syncEffectToSprite(this);
@@ -227,12 +236,26 @@ export class Player extends BaseEntity {
 
     /**
      * Per physics step: Planck clears forces after every step, so the held steering force is re-applied on each
-     * one (at 60 Hz exactly one step per frame, as before T14).
+     * one (at 60 Hz exactly one step per frame, as before T14). The light (the player's health) fades, only while the
+     * game is being played (not behind the exit card or the intro).
      */
-    protected override fixedUpdate(_step: number) {
+    protected override fixedUpdate(step: number) {
         if (this.steerIntensity > 0) {
             this.applyDirectionalForce(new planck.Vec2(this.steerX, this.steerY), this.steerIntensity);
         }
+        if (this.lightFadePerSecond > 0 && this.ctx.isGameplayActive()) {
+            this.dynamicLight.fadeBaseRadius(this.lightFadePerSecond * step);
+        }
+    }
+
+    /** The player's health: the light's base radius in meters (the target its tweens head for). */
+    lightHealth(): number {
+        return this.dynamicLight.options.baseRadius;
+    }
+
+    /** True once the light is out (World then restarts the cave; a torch no longer relights it). */
+    isLightOut(): boolean {
+        return lightIsOut(this.dynamicLight.options.baseRadius);
     }
 
     /**
@@ -277,6 +300,8 @@ export class Player extends BaseEntity {
     onPickup(type: BodyType) {
         switch (type) {
             case EntityType.Torch:
+                // A light that is out stays out: the restart card is already on its way
+                if (this.isLightOut()) break;
                 // Grow the light, overshooting the new size slightly before settling
                 this.dynamicLight.pulseBaseRadius(
                     this.dynamicLight.options.baseRadius + Config.Player.lightRadiusIncrement,

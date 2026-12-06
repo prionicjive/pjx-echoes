@@ -116,3 +116,15 @@ export function distinctColors(): number[] {
         0xFF3D00  // Deep Orange
     ];
 }
+
+/**
+ * Bloom extract weight: the JS twin of `BloomCrtFilter`'s extract shader, pinned in plain-Node tests. `brightness` is
+ * the pixel's HSL lightness ((max + min) / 2 of its channels). With `knee` 0 it is the hard cutoff (1 strictly above
+ * `threshold`, else 0); with a positive knee it eases in over [threshold - knee, threshold + knee], so a region that
+ * crosses the threshold (two lights overlapping, a flickering light) glows gradually instead of all at once.
+ */
+export function bloomWeight(brightness: number, threshold: number, knee: number): number {
+    if (!(knee > 0)) return brightness > threshold ? 1 : 0;
+    const t = Math.min(1, Math.max(0, (brightness - (threshold - knee)) / (2 * knee)));
+    return t * t * (3 - 2 * t);
+}

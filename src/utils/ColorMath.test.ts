@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { distinctColors, hslToRgb, randomColor, rgbToHex, rgbToHsl } from './ColorMath';
+import { bloomWeight, distinctColors, hslToRgb, randomColor, rgbToHex, rgbToHsl } from './ColorMath';
 import { hexToRgb } from '../testing/colorHelpers';
 
 afterEach(() => vi.restoreAllMocks());
@@ -30,6 +30,27 @@ describe('ColorMath palette + HSL', () => {
             const { h, s, l } = rgbToHsl(r, g, b);
             const back = hslToRgb(h, s, l);
             expect(rgbToHex(back.r, back.g, back.b)).toBe(c);
+        }
+    });
+});
+
+describe('bloomWeight (BloomCrtFilter extract twin)', () => {
+    it('knee 0 is the hard cutoff: strictly above the threshold', () => {
+        expect(bloomWeight(0.49, 0.5, 0)).toBe(0);
+        expect(bloomWeight(0.5, 0.5, 0)).toBe(0);
+        expect(bloomWeight(0.5001, 0.5, 0)).toBe(1);
+    });
+
+    it('a soft knee eases in around the threshold, continuously and monotonically', () => {
+        expect(bloomWeight(0.39, 0.5, 0.1)).toBe(0);
+        expect(bloomWeight(0.5, 0.5, 0.1)).toBeCloseTo(0.5, 12);
+        expect(bloomWeight(0.61, 0.5, 0.1)).toBe(1);
+        let prev = 0;
+        for (let b = 0.38; b <= 0.62; b += 0.005) {
+            const w = bloomWeight(b, 0.5, 0.1);
+            expect(w).toBeGreaterThanOrEqual(prev);
+            expect(w - prev).toBeLessThan(0.06); // no jump: the hard cutoff jumps by 1
+            prev = w;
         }
     });
 });

@@ -51,13 +51,17 @@ export interface LevelOptions {
     services: LevelServices;
     /** `?debug` flags (read-only): wall rim and contour wireframe visibility. */
     debug: DebugFlags;
-    /** `GameFlow.acceptsGameplayEvents()`: enemy AI only runs while this is true. */
+    /** `GameFlow.acceptsGameplayEvents()`: enemy AI and the light's fade only run while this is true. */
     isGameplayActive(): boolean;
+    /** How fast the player's light fades while playing (meters per second; World picks the practice rate in rooms). */
+    lightFadePerSecond: number;
 }
 
 export interface LevelContainers {
     levelGeometryContainer: PIXI.Container;
     wallsContainer: PIXI.Container;
+    /** The player's trail: outside the entity group, so Hardcore Mode never masks it. */
+    playerTrailContainer: PIXI.Container;
     preEntitiesContainer: PIXI.Container;
     entitiesContainer: PIXI.Container;
     postEntitiesContainer: PIXI.Container;
@@ -144,6 +148,7 @@ export class Level implements LevelContext {
             ctx: this,
             containers: this.containers,
             fireLidar: (origin) => this.lidarManager.fire(origin, this.lidarSurface),
+            lightFadePerSecond: options.lightFadePerSecond,
             stalker: {
                 nav: this.nav,
                 strategy: () => (this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses'),

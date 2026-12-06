@@ -35,6 +35,7 @@ out vec4 finalColor;
 
 uniform sampler2D uTexture;
 uniform float uThreshold;
+uniform float uKnee;
 uniform float uDownscale;
 uniform vec4 uInputPixel;
 uniform vec4 uInputClamp;
@@ -44,7 +45,11 @@ vec4 extractBright(vec2 coord) {
     float _max = max(max(color.r, color.g), color.b);
     float _min = min(min(color.r, color.g), color.b);
     float brightness = (_max + _min) * 0.5;
-    return brightness > uThreshold ? color : vec4(0.0, 0.0, 0.0, 0.0);
+    // Twin: ColorMath.bloomWeight. Knee 0 = the hard cutoff; a positive knee eases the glow in around the threshold
+    float w = uKnee > 0.0
+        ? smoothstep(uThreshold - uKnee, uThreshold + uKnee, brightness)
+        : (brightness > uThreshold ? 1.0 : 0.0);
+    return color * w;
 }
 
 void main() {
@@ -171,6 +176,8 @@ void main(void)
 export interface BloomCrtFilterOptions {
     // Bloom (AdvancedBloomFilter names)
     threshold?: number;
+    /** Half-width of the soft threshold (0 = hard cutoff): see `ColorMath.bloomWeight`. */
+    knee?: number;
     bloomScale?: number;
     brightness?: number;
     /** Kawase blur kernels, one full-resolution pass each. Must be contiguous (0,1,2,3...): see FiltersConfig. */
@@ -190,17 +197,18 @@ export interface BloomCrtFilterOptions {
 }
 
 const DEFAULTS: Required<Omit<BloomCrtFilterOptions, 'kernels'>> = {
-    threshold: 0.5, bloomScale: 1, brightness: 1,
+    threshold: 0.5, knee: 0, bloomScale: 1, brightness: 1,
     curvature: 1, lineWidth: 1, lineContrast: 0.25, verticalLine: false,
     noise: 0, noiseSize: 1, seed: 0, time: 0,
     vignetting: 0.3, vignettingAlpha: 1, vignettingBlur: 0.3,
 };
 
-function createExtractFilter(threshold: number): Filter {
+function createExtractFilter(threshold: number, knee: number): Filter {
     return new Filter({
         glProgram: GlProgram.from({ vertex, fragment: EXTRACT_FRAGMENT, name: 'bloom-crt-extract' }),
         resources: { extractUniforms: {
             uThreshold: { value: threshold, type: 'f32' },
+            uKnee: { value: knee, type: 'f32' },
             uDownscale: { value: 1, type: 'f32' },
         } },
         compatibleRenderers: RendererType.WEBGL,
@@ -257,7 +265,7 @@ export class BloomCrtFilter extends Filter {
         this.seed = o.seed;
         this.time = o.time;
 
-        this.extract = createExtractFilter(o.threshold);
+        this.extract = createExtractFilter(o.threshold, o.knee);
         // Kernels are assigned after construction, exactly as the World did for AdvancedBloomFilter (the
         // constructor path for custom kernels is overridden by default blur/quality options)
         this.blur = new KawaseBlurFilter();
@@ -318,6 +326,8 @@ export class BloomCrtFilter extends Filter {
 
     get threshold(): number { return this.extract.resources.extractUniforms.uniforms.uThreshold; }
     set threshold(value: number) { this.extract.resources.extractUniforms.uniforms.uThreshold = value; }
+    get knee(): number { return this.extract.resources.extractUniforms.uniforms.uKnee; }
+    set knee(value: number) { this.extract.resources.extractUniforms.uniforms.uKnee = value; }
 
     get kernels(): number[] { return this.blur.kernels; }
     set kernels(value: number[]) { this.blur.kernels = value; }

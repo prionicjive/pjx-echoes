@@ -9,10 +9,12 @@
  *
  *   boot ──startPlay──▶ playing ◀──startPlay── menu
  *                         │  ▲ └──pauseForMenu──▲
- *               requestExit  revealComplete
+ *     requestExit / requestDeath  revealComplete
  *                         ▼  │
- *   exitPending ─beginExitTransition─▶ covering ─coverComplete─▶ covered ─takeSwap─▶ revealing
+ *   exitPending | deathPending ─beginTransition─▶ covering ─coverComplete─▶ covered ─takeSwap─▶ revealing
  *
+ * An exit leads on (next practice room or the next depth); a death (the player's light went out) restarts the same
+ * cave: `takeSwap()` keeps the practice index and re-arms the seed / depth overrides with that cave's.
  * startPractice / leavePractice are only accepted while the intro is open (boot or menu).
  */
 
@@ -23,6 +25,8 @@ export type FlowPhase =
     | 'playing'
     /** Exit contact registered during world.step(); the transition starts right after the step. */
     | 'exitPending'
+    /** The player's light went out (judged after the physics steps); the restart cover starts this frame. */
+    | 'deathPending'
     /** Transition overlay fading in. */
     | 'covering'
     /** Overlay fully opaque: swap the level this frame. */
@@ -37,6 +41,15 @@ export type NextLevel =
     | { kind: 'practice'; index: number }
     /** `handoff`: true when leaving the last practice room for normal procedural play. */
     | { kind: 'depth'; handoff: boolean };
+
+/** What the running transition does: lead on to the next level, or rebuild the current one. */
+type TransitionKind = 'exit' | 'restart';
+
+/** A procedural cave as built: rebuilding from it reproduces the cave (`World.buildLevel` takes the overrides). */
+export interface CaveKey {
+    seed: string;
+    depth: number;
+}
 
 export type SentryPickupResult = 'ignored' | 'counted' | 'completed';
 
@@ -64,6 +77,9 @@ export class GameFlow {
     private readonly practiceRoomCount: number;
     private seedOverride: string | null;
     private depthOverride: number | null;
+    private _transitionKind: TransitionKind | null = null;
+    /** The procedural cave a light-out restart rebuilds (null in practice rooms). */
+    private restartCave: CaveKey | null = null;
 
     private sentriesCollected = 0;
     private sentryTarget = 0;
@@ -76,8 +92,12 @@ export class GameFlow {
         }
         this.practiceRoomCount = options.practiceRoomCount;
         this.seedOverride = options.seedOverride || null;
-        const depth = options.depthOverride;
-        this.depthOverride = typeof depth === 'number' && Number.isInteger(depth) && depth >= 1 ? depth : null;
+        this.depthOverride = GameFlow.validDepth(options.depthOverride);
+    }
+
+    /** A positive integer depth, else null. */
+    private static validDepth(depth: number | null | undefined): number | null {
+        return typeof depth === 'number' && Number.isInteger(depth) && depth >= 1 ? depth : null;
     }
 
     // ------------------------------------------------------------------
@@ -98,7 +118,10 @@ export class GameFlow {
         return this._phase === 'boot' || this._phase === 'menu';
     }
 
-    /** The Anti shake only plays during normal play (exits have their own `requestExit()` phase check). */
+    /**
+     * Normal play only: the sting shake, the Stalker's sting and AI, the light's fade (exits and deaths have their own
+     * `requestExit()` / `requestDeath()` phase checks).
+     */
     acceptsGameplayEvents(): boolean {
         return this._phase === 'playing';
     }
@@ -111,6 +134,11 @@ export class GameFlow {
      */
     acceptsPickups(): boolean {
         return this._phase === 'playing' || this._phase === 'revealing';
+    }
+
+    /** The running transition's kind, from the exit or death request until the reveal ends; null otherwise. */
+    get transitionKind(): TransitionKind | null {
+        return this._transitionKind;
     }
 
     /** Index (0-based) of the practice room being played, or null in normal procedural play. */
@@ -197,12 +225,26 @@ export class GameFlow {
      */
     requestExit(): boolean {
         if (this._phase !== 'playing') return false;
+        this._transitionKind = 'exit';
         return this.setPhase('exitPending');
     }
 
-    /** After world.step(): exitPending -> covering (the caller fades the overlay in). */
-    beginExitTransition(): boolean {
-        if (this._phase !== 'exitPending') return false;
+    /**
+     * The player's light went out (judged after the physics steps): playing -> deathPending. Refused anywhere else, so
+     * an exit taken in the same frame wins. `cave` is the procedural cave to rebuild (kept only outside practice,
+     * where the room index already says it); an empty seed or a bad depth drops it. True exactly once per death.
+     */
+    requestDeath(cave: CaveKey | null): boolean {
+        if (this._phase !== 'playing') return false;
+        const depth = GameFlow.validDepth(cave?.depth);
+        this.restartCave = this._practiceIndex === null && cave && cave.seed && depth !== null ? { seed: cave.seed, depth } : null;
+        this._transitionKind = 'restart';
+        return this.setPhase('deathPending');
+    }
+
+    /** After the physics steps: exitPending | deathPending -> covering (the caller fades the overlay in). */
+    beginTransition(): boolean {
+        if (this._phase !== 'exitPending' && this._phase !== 'deathPending') return false;
         return this.setPhase('covering');
     }
 
@@ -213,13 +255,25 @@ export class GameFlow {
     }
 
     /**
-     * Swap time: covered -> revealing. Advances practice (next room, or null after the last one, handing
-     * off to procedural play) and returns the level to build, or null when not covered.
+     * Swap time: covered -> revealing. Returns the level to build, or null when not covered.
+     * - Exit: advances practice (next room, or null after the last one, handing off to procedural play).
+     * - Restart: the current level again. The practice index stays; a procedural cave's seed and depth are re-armed
+     *   as the one-shot overrides, so the next build reproduces it.
      */
     takeSwap(): NextLevel | null {
         if (this._phase !== 'covered') return null;
-        const next = this.nextLevel();
-        this._practiceIndex = next.kind === 'practice' ? next.index : null;
+        let next: NextLevel;
+        if (this._transitionKind === 'restart') {
+            next = this.currentLevel();
+            if (this.restartCave) {
+                this.seedOverride = this.restartCave.seed;
+                this.depthOverride = this.restartCave.depth;
+                this.restartCave = null;
+            }
+        } else {
+            next = this.nextLevel();
+            this._practiceIndex = next.kind === 'practice' ? next.index : null;
+        }
         this.setPhase('revealing');
         return next;
     }
@@ -227,6 +281,7 @@ export class GameFlow {
     /** Overlay faded out on the new level: revealing -> playing. */
     revealComplete(): boolean {
         if (this._phase !== 'revealing') return false;
+        this._transitionKind = null;
         return this.setPhase('playing');
     }
 

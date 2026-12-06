@@ -4,7 +4,7 @@ import { copyHeaderLines, debugStateLines, groupThousands, togglesLine, type Deb
 const STATE: DebugStateSample = {
     seed: 'abc123def456ghi789',
     caveLine: 'Depth 6 | Cave 120x80',
-    player: { x: 330.7, y: 161.2, vx: 2.345, vy: -0.06 },
+    player: { x: 330.7, y: 161.2, vx: 2.345, vy: -0.06, light: 5.37 },
     camera: { x: -812.4, y: -300.9 },
     skinName: 'Ember',
     hardcore: false,
@@ -17,7 +17,7 @@ const STATE: DebugStateSample = {
 };
 
 const TOGGLES: OverlayToggleState = {
-    bloomOn: true, crtOn: true, bloomHalf: true, lightsOn: true, hiddenLayer: 'all',
+    bloomOn: true, crtOn: true, bloomHalf: true, bloomSoftKnee: false, lightsOn: true, hiddenLayer: 'all',
     wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, hardcore: false,
 };
 
@@ -32,7 +32,7 @@ describe('debugStateLines', () => {
         expect(debugStateLines(STATE)).toEqual([
             'seed abc123def456ghi789',
             'Depth 6 | Cave 120x80',
-            'player px 330,161  tile 20,10  vel 2.3,-0.1 m/s',
+            'player px 330,161  tile 20,10  vel 2.3,-0.1 m/s  light 5.4 m',
             'camera -813,-301  skin Ember  hardcore off',
             'Audio: ON (M) | Music: playing',
             'stalkers 2 (senses): hunt 3hp, idle 1hp',
@@ -55,17 +55,17 @@ describe('debugStateLines', () => {
 describe('togglesLine', () => {
     it('is the unmodified game by default', () => {
         expect(togglesLine(TOGGLES)).toBe(
-            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  hardcore off',
+            'toggles bloom on half cut hard  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  hardcore off',
         );
     });
 
     it('records every changed switch', () => {
         const line = togglesLine({
-            bloomOn: false, crtOn: false, bloomHalf: false, lightsOn: false, hiddenLayer: 'walls',
+            bloomOn: false, crtOn: false, bloomHalf: false, bloomSoftKnee: true, lightsOn: false, hiddenLayer: 'walls',
             wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, hardcore: true,
         });
         expect(line).toBe(
-            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  hardcore on',
+            'toggles bloom off full cut soft  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  hardcore on',
         );
     });
 });

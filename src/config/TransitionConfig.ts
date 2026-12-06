@@ -8,6 +8,14 @@ export const TransitionConfig = {
 
     depthLabel: 'DEPTH',
 
+    // The player's light went out: this card covers, the same cave rebuilds behind it, then it reveals. A slower fade
+    // in than an exit's, so the light visibly goes out first; fade out reuses `fadeOutDuration`.
+    death: {
+        title: 'YOU FADED',
+        fadeInDuration: 1.0,
+        holdDuration: 1.4,
+    },
+
     // Rotating atmospheric subtitles (never repeats the same line back to back)
     flavorText: [
         'The dark remembers your footsteps.',

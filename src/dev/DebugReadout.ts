@@ -11,8 +11,8 @@ export interface DebugStateSample {
     seed: string;
     /** `FlowLabels.caveDebugLine` for the active cave. */
     caveLine: string;
-    /** Player sprite position (px) and body velocity (m/s); null between levels. */
-    player: { x: number; y: number; vx: number; vy: number } | null;
+    /** Player sprite position (px), body velocity (m/s) and light (their health, meters); null between levels. */
+    player: { x: number; y: number; vx: number; vy: number; light: number } | null;
     /** World container offset (px). */
     camera: { x: number; y: number };
     skinName: string;
@@ -34,6 +34,7 @@ export interface OverlayToggleState {
     bloomOn: boolean;
     crtOn: boolean;
     bloomHalf: boolean;
+    bloomSoftKnee: boolean;
     lightsOn: boolean;
     hiddenLayer: string;
     wallRim: boolean;
@@ -56,7 +57,7 @@ export function debugStateLines(s: DebugStateSample): string[] {
     const ppm = Config.PixelsPerMeter;
     const p = s.player;
     const playerLine = p
-        ? `player px ${Math.floor(p.x)},${Math.floor(p.y)}  tile ${Math.floor(p.x / ppm)},${Math.floor(p.y / ppm)}  vel ${p.vx.toFixed(1)},${p.vy.toFixed(1)} m/s`
+        ? `player px ${Math.floor(p.x)},${Math.floor(p.y)}  tile ${Math.floor(p.x / ppm)},${Math.floor(p.y / ppm)}  vel ${p.vx.toFixed(1)},${p.vy.toFixed(1)} m/s  light ${p.light.toFixed(1)} m`
         : 'player n/a';
     return [
         `seed ${s.seed || 'n/a'}`,
@@ -71,7 +72,7 @@ export function debugStateLines(s: DebugStateSample): string[] {
 
 /** One line with every switch (Copy only: on screen the buttons show it). */
 export function togglesLine(t: OverlayToggleState): string {
-    return `toggles bloom ${onOff(t.bloomOn)} ${t.bloomHalf ? 'half' : 'full'}  crt ${onOff(t.crtOn)}  lights ${onOff(t.lightsOn)}` +
+    return `toggles bloom ${onOff(t.bloomOn)} ${t.bloomHalf ? 'half' : 'full'} cut ${t.bloomSoftKnee ? 'soft' : 'hard'}  crt ${onOff(t.crtOn)}  lights ${onOff(t.lightsOn)}` +
         `  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
         ` | rim ${onOff(t.wallRim)}  collisions ${onOff(t.collisions)}  wireframe ${onOff(t.wireframe)}` +
         `  reveal ${onOff(t.mapReveal)}  stalker ${t.stalkerAlwaysKnows ? 'always' : 'senses'}  hardcore ${onOff(t.hardcore)}`;

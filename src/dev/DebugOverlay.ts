@@ -116,6 +116,8 @@ export class DebugOverlay {
     hiddenLayer: PerfLayer = 'all';
     /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. Starts at the shipped config, so the button label is right from the first draw. */
     bloomHalf: boolean = FiltersConfig.bloom.halfRes;
+    /** Bloom threshold A/B: hard cutoff (shipped) vs `FiltersConfig.bloom.softKnee`. */
+    bloomSoftKnee = false;
 
     private readonly stats: RollingStats[];
     private lastFrameStart = 0;
@@ -325,6 +327,7 @@ export class DebugOverlay {
             this.toggleButton('Bloom', () => this.bloomOn, () => { this.bloomOn = !this.bloomOn; this.hooks.onToggle('filters'); }),
             this.toggleButton('CRT', () => this.crtOn, () => { this.crtOn = !this.crtOn; this.hooks.onToggle('filters'); }),
             this.button(() => `Bloom ${this.bloomHalf ? 'half' : 'full'}`, () => { this.bloomHalf = !this.bloomHalf; this.hooks.onToggle('filters'); }),
+            this.button(() => `Bloom cut ${this.bloomSoftKnee ? 'soft' : 'hard'}`, () => { this.bloomSoftKnee = !this.bloomSoftKnee; this.hooks.onToggle('filters'); }),
             this.toggleButton('Lights', () => this.lightsOn, () => { this.lightsOn = !this.lightsOn; this.hooks.onToggle('lights'); }),
             this.button(() => `Layer: ${this.hiddenLayer === 'all' ? 'all' : '-' + this.hiddenLayer}`, () => {
                 const i = PERF_LAYERS.indexOf(this.hiddenLayer);
@@ -428,7 +431,7 @@ export class DebugOverlay {
 
     private toggleState() {
         return {
-            bloomOn: this.bloomOn, crtOn: this.crtOn, bloomHalf: this.bloomHalf, lightsOn: this.lightsOn,
+            bloomOn: this.bloomOn, crtOn: this.crtOn, bloomHalf: this.bloomHalf, bloomSoftKnee: this.bloomSoftKnee, lightsOn: this.lightsOn,
             hiddenLayer: this.hiddenLayer,
             wallRim: this.flags.showWallRim, collisions: this.flags.showCollisionMarkers,
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,

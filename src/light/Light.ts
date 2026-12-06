@@ -8,6 +8,7 @@ import { Point, Segment } from '../utils/types';
 import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
 import { ViewBounds, isLightInView } from './LightCulling';
 import { EntityUtils } from '../utils/EntityUtils';
+import { fadeRadius, scaleDrawnRadius } from './LightHealth';
 
 export interface LightOptions {
     baseRadius: number;
@@ -114,7 +115,8 @@ export abstract class Light {
     }
 
     public decreaseBaseRadius(newRadius: number, minRadius?: number, _duration?: number) {
-        this.options.baseRadius = minRadius !== undefined ? Math.max(newRadius, minRadius) : newRadius;
+        // Never below 0: the player's light is their health and a hit can put it out, but never past out
+        this.options.baseRadius = Math.max(newRadius, minRadius ?? 0, 0);
     }
     
     // `view` (world meters) is only used by DynamicLight to skip off-screen raycasts
@@ -125,7 +127,8 @@ export abstract class Light {
         }
 
         // Copy tweened values back to properties (tweenables is a plain object — avoids PixiPlugin interference)
-        this.radius = this.tweenables.radius * this.tweenables.radiusMul;
+        // Never negative: a negative radius flips the visibility polygon (walls ignored) and mirrors the sprite
+        this.radius = Math.max(0, this.tweenables.radius * this.tweenables.radiusMul);
         this.alpha = this.tweenables.alpha * this.tweenables.alphaMul;
         this.tint = this.tweenables.tint;
 
@@ -346,6 +349,20 @@ export class DynamicLight extends Light {
         this.changeRadiusTween = gsap.timeline()
             .to(this.tweenables, { radius: target * (1 + overshoot), duration: riseDuration, ease: 'power2.out' })
             .to(this.tweenables, { radius: target, duration: settleDuration, ease: 'power2.inOut' });
+    }
+
+    /**
+     * Light as health: fades the base radius by `delta` meters (never below 0) and scales the drawn radius by the
+     * same ratio, so spawn jitter shrinks with it and both reach 0 together (`LightHealth`). No tween: while a hit or
+     * torch tween runs in `changeRadiusTween`, GSAP sets the drawn radius each tick and its target is a few
+     * hundredths of a meter above the faded base, a gap the ratio then carries down to 0. Allocation-free.
+     */
+    public fadeBaseRadius(delta: number) {
+        const before = this.options.baseRadius;
+        const after = fadeRadius(before, delta);
+        if (after === before) return;
+        this.options.baseRadius = after;
+        this.tweenables.radius = scaleDrawnRadius(this.tweenables.radius, before, after);
     }
 
     /**

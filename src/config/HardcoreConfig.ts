@@ -6,8 +6,13 @@
  * spawn alpha or Anti sting dip. The player gradient is linear (1 at the centre, 0 at the radius): with these
  * values entities are fully opaque out to 60% of the radius and fade out over the last 40% (pinned in
  * `HardcoreMask.test.ts`). Other lights fade on the same curve in Hardcore Mode (`HardcoreMask.lightVisibility`).
+ *
+ * Hardcore Mode is otherwise normal play with these values: every Hardcore cave starts zoomed in at `startZoom`
+ * (`Config.Camera.Zoom` range unchanged, so the player can still pull back until the next cave).
  */
 export const HardcoreConfig = Object.freeze({
     maskFadeStart: 0.03,
     maskFadeEnd: 0.4,
+    /** Camera zoom every Hardcore cave starts at (near `Config.Camera.Zoom.maxZoom`). */
+    startZoom: 1.8,
 });

@@ -26,6 +26,11 @@ export class StageLayers {
     readonly postEntitiesContainer = new PIXI.Container();
     readonly mapRevealContainer = new PIXI.Container(); // Glowy cave borders after the Sentry reward
     readonly lidarContainer = new PIXI.Container();
+    /**
+     * The player's particle trail, right under the entity layers but outside `entityContainerGroup`, so Hardcore Mode
+     * never masks it: like LIDAR, it shows where the player has been. Identical to the old placement in normal play.
+     */
+    readonly playerTrailContainer = new PIXI.Container();
     readonly uiContainer = new PIXI.Container(); // Added lastly to the stage directly
 
     // Scratch container never added anywhere: lights are rendered into it, then into the lightmap texture
@@ -95,6 +100,7 @@ export class StageLayers {
         return {
             levelGeometryContainer: this.levelGeometryContainer,
             wallsContainer: this.wallsContainer,
+            playerTrailContainer: this.playerTrailContainer,
             preEntitiesContainer: this.preEntitiesContainer,
             entitiesContainer: this.entitiesContainer,
             postEntitiesContainer: this.postEntitiesContainer,
@@ -158,9 +164,10 @@ export class StageLayers {
         this.mapRevealContainer.renderable = this.debug.showMapReveal;
     }
 
-    /** Display objects across the three entity layers. */
+    /** Display objects across the entity layers (the player trail included). */
     entityCount(): number {
-        return this.preEntitiesContainer.children.length
+        return this.playerTrailContainer.children.length
+            + this.preEntitiesContainer.children.length
             + this.entitiesContainer.children.length
             + this.postEntitiesContainer.children.length;
     }
@@ -241,6 +248,7 @@ export class StageLayers {
         this.postEntitiesContainer.removeChildren();
         this.entitiesContainer.removeChildren();
         this.preEntitiesContainer.removeChildren();
+        this.playerTrailContainer.removeChildren();
 
         // The Hardcore filter on the group is page-lifetime (MaskingSystem) and stays across resets
         this.entityContainerGroup.removeChildren();
@@ -272,6 +280,7 @@ export class StageLayers {
         this.worldContainer.addChild(this.mapRevealContainer); // Under LIDAR so pulses draw on top
         this.syncMapRevealVisibility();
         this.worldContainer.addChild(this.lidarContainer);
+        this.worldContainer.addChild(this.playerTrailContainer); // Unmasked in Hardcore Mode (outside the entity group)
 
         // Group the three entity layers so a single mask can be applied to all of them
         this.entityContainerGroup.addChild(this.preEntitiesContainer);
@@ -290,6 +299,7 @@ export class StageLayers {
         this.lightmapSprite.visible = hidden !== 'lightmap';
         this.wallsContainer.visible = hidden !== 'walls';
         this.entityContainerGroup.visible = hidden !== 'entities';
+        this.playerTrailContainer.visible = hidden !== 'entities';
         this.lidarContainer.visible = hidden !== 'lidar';
     }
 }

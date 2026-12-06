@@ -31,12 +31,12 @@ export interface WorldDebugSources {
     stalkers: readonly { mode: string; hp: number }[];
 }
 
-/** Player sprite position (px) and body velocity (m/s), or null before the body exists. */
+/** Player sprite position (px), body velocity (m/s) and light (meters), or null before the body exists. */
 function playerState(player: Player | null): DebugSample['state']['player'] {
     const sprite = player?.sprite;
     if (!player || !sprite) return null;
     const v = player.body?.getLinearVelocity();
-    return { x: sprite.x, y: sprite.y, vx: v?.x ?? 0, vy: v?.y ?? 0 };
+    return { x: sprite.x, y: sprite.y, vx: v?.x ?? 0, vy: v?.y ?? 0, light: player.lightHealth() };
 }
 
 /** Low-rate counters for the `?debug` overlay (4 Hz): reads live objects, never per-frame work. */

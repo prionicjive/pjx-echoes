@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import type { AudioManager } from '../audio/AudioManager.ts';
 import { Config } from '../config/Config.ts';
-import { transitionCard } from './FlowLabels.ts';
+import { restartCard, transitionCard } from './FlowLabels.ts';
 import type { GameFlow } from './GameFlow.ts';
 import type { TransitionOverlay } from './TransitionOverlay.ts';
 
@@ -9,8 +9,10 @@ export interface TransitionDirectorDeps {
     flow: GameFlow;
     overlay: TransitionOverlay;
     audio: AudioManager;
-    /** Depth of the cave being entered (for the card). */
+    /** Depth of the cave an exit leads to (levels completed + 1, for the card). */
     currentDepth(): number;
+    /** Depth of the cave being played (`World.getDepth()`): the restart card's. */
+    caveDepth(): number;
     /** Rebuild the level the flow now points at (runs while the overlay is fully opaque). */
     swapLevel(): void;
     /** The overlay has faded out on the new level, just before input unlocks (drop buffered input). */
@@ -18,24 +20,25 @@ export interface TransitionDirectorDeps {
 }
 
 /**
- * Level-exit transition sequencing on top of `GameFlow` and the DOM `TransitionOverlay`:
- * `exitPending` → covering (music ducks, card fades in) → covered → level swap → revealing (hold, music
- * restores, overlay fades out) → playing. GameFlow refuses out-of-phase calls, so overlapping requests are
- * harmless.
+ * Level transition sequencing on top of `GameFlow` and the DOM `TransitionOverlay`:
+ * `exitPending` | `deathPending` → covering (music ducks, card fades in) → covered → level swap → revealing (hold,
+ * music restores, overlay fades out) → playing. An exit shows the next level's card; a light-out restart shows the
+ * death card over the same cave, with its own fade-in and hold (`Config.Transition.death`). GameFlow refuses
+ * out-of-phase calls, so overlapping requests are harmless.
  */
 export class TransitionDirector {
     constructor(private readonly deps: TransitionDirectorDeps) {}
 
     /**
-     * Call once per frame right after `world.step()` (an exit contact from inside the step starts the cover).
-     * Returns true when the level was swapped this frame: the old level is gone, so skip the rest of the frame.
+     * Call once per frame right after the physics steps (an exit contact from inside a step, or the light going out,
+     * starts the cover). Returns true when the level was swapped this frame: the old level is gone, so skip the rest.
      */
     afterPhysicsStep(): boolean {
         const { flow } = this.deps;
-        if (flow.beginExitTransition()) void this.cover();
+        if (flow.beginTransition()) void this.cover();
 
-        // Overlay is fully opaque: swap the level out of sight. takeSwap() advances practice first
-        // (next room, or hand off to normal procedural play after the last one).
+        // Overlay is fully opaque: swap the level out of sight. takeSwap() advances practice first on an exit
+        // (next room, or hand off to normal procedural play after the last one); a restart rebuilds the same level.
         if (flow.takeSwap()) {
             this.deps.swapLevel();
             void this.reveal();
@@ -45,14 +48,18 @@ export class TransitionDirector {
     }
 
     /**
-     * Level exit (input already locked by the flow): fade in; the swap happens in afterPhysicsStep() once covered.
+     * Exit or restart (input already locked by the flow): fade in; the swap happens in afterPhysicsStep() once covered.
      * A failing overlay is logged and the flow still advances: a visible level swap beats a soft-lock behind the cover.
      */
     private async cover() {
         const { flow, overlay, audio } = this.deps;
         try {
             audio.duckMusic();
-            await overlay.show(transitionCard(flow.nextLevel(), this.deps.currentDepth()));
+            if (flow.transitionKind === 'restart') {
+                await overlay.show(restartCard(flow.currentLevel(), this.deps.caveDepth()), Config.Transition.death.fadeInDuration);
+            } else {
+                await overlay.show(transitionCard(flow.nextLevel(), this.deps.currentDepth()));
+            }
         } catch (err) {
             console.error('Transition cover failed; continuing the exit', err);
         }
@@ -65,7 +72,7 @@ export class TransitionDirector {
         const T = Config.Transition;
         try {
             try {
-                await this.wait(T.holdDuration);
+                await this.wait(flow.transitionKind === 'restart' ? T.death.holdDuration : T.holdDuration);
                 audio.restoreMusic(); // Music swells back as the next cave fades in
                 await overlay.hide(T.fadeOutDuration);
             } catch (err) {

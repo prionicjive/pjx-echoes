@@ -17,6 +17,8 @@ export interface DepthSummary {
     antis: number;
     sentries: number;
     sentryTarget: number;
+    /** Stalkers have no light: not part of `totalLights`. */
+    stalkers: number;
     /** player + (exit + switch) per group + torches + antis + sentries */
     totalLights: number;
 }
@@ -70,6 +72,7 @@ function interpolateTuning(depth: number): DepthTuning {
         antis: int('antis'),
         sentries: int('sentries'),
         sentryTarget: int('sentryTarget'),
+        stalkers: int('stalkers'),
     };
 }
 
@@ -98,11 +101,13 @@ export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
         minDistanceBetweenPlayerSpawnAndExit: scaled(standard.minDistanceBetweenPlayerSpawnAndExit),
         minDistanceBetweenSwitchAndExit: scaled(standard.minDistanceBetweenSwitchAndExit),
         minDistanceBetweenExits: scaled(standard.minDistanceBetweenExits),
+        minDistanceBetweenPlayerSpawnAndStalker: scaled(standard.minDistanceBetweenPlayerSpawnAndStalker),
         radiusAroundExitForGates: tuning.radiusAroundExitForGates,
         numExits: tuning.numExits,
         torchCount: tuning.torches,
         antiCount: tuning.antis,
         sentryCount: sentries,
+        stalkerCount: tuning.stalkers,
         MapGeneration: {
             type: 'DrunkardsWalkWithSmoothing',
             Options: {
@@ -126,6 +131,7 @@ export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
             antis: tuning.antis,
             sentries,
             sentryTarget: Math.min(tuning.sentryTarget, sentries),
+            stalkers: tuning.stalkers,
             totalLights: fixedLights + sentries,
         },
     };

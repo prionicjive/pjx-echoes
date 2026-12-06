@@ -18,6 +18,7 @@ describe('spawnListFromSkeleton', () => {
         torchPositions: [{ x: 3, y: 3 }],
         antiPositions: [{ x: 4, y: 4 }, { x: 4, y: 5 }],
         sentryPositions: [{ x: 5, y: 5 }],
+        stalkerPositions: [],
     };
 
     it('lists entities in creation order (exit groups, torches, antis, Sentries, player last)', () => {

@@ -8,6 +8,8 @@ export interface ProcGenLevelOptions {
     minDistanceBetweenPlayerSpawnAndExit: number;
     minDistanceBetweenSwitchAndExit: number;
     minDistanceBetweenExits: number;
+    /** Stalkers never spawn closer than this (straight line) to the player spawn. */
+    minDistanceBetweenPlayerSpawnAndStalker: number;
     radiusAroundExitForGates: number;
     numExits: number;
     /** How many random candidates to try before falling back to unconstrained exit placement. */
@@ -21,6 +23,8 @@ export interface ProcGenLevelOptions {
     torchCount?: number;
     antiCount?: number;
     sentryCount?: number;
+    /** Stalkers placed (absent = none; they have no `*Chance`). */
+    stalkerCount?: number;
     seed?: string | number; // Optional seed for deterministic generation
     MapGeneration: {
         type: 'DrunkardsWalkWithSmoothing';
@@ -45,6 +49,7 @@ export const ProcGenLevelsConfig: Record<ProcGenLevelType, ProcGenLevelOptions> 
         minDistanceBetweenPlayerSpawnAndExit: 48,
         minDistanceBetweenSwitchAndExit: 32,
         minDistanceBetweenExits: 36,
+        minDistanceBetweenPlayerSpawnAndStalker: 24,
         radiusAroundExitForGates: 3,
         numExits: 3,
         exitPlacementRetries: 10,
@@ -86,6 +91,8 @@ export interface DepthTuning {
     sentries: number;
     /** Sentries needed for the map reveal (clamped to those that spawned) */
     sentryTarget: number;
+    /** Stalkers (no light, so outside the light budget) */
+    stalkers: number;
 }
 
 export interface DepthKeyframe extends DepthTuning {
@@ -98,12 +105,12 @@ export const DepthScalingConfig = {
 
     /** Early keyframes, ascending by depth and all below `fullSizeDepth`. */
     ramp: [
-        { depth: 1, size: 48, percentOpen: 0.60, maxWalkers: 8,  numExits: 1, radiusAroundExitForGates: 2, torches: 3, antis: 1, sentries: 7,  sentryTarget: 3 },
-        { depth: 3, size: 64, percentOpen: 0.58, maxWalkers: 12, numExits: 2, radiusAroundExitForGates: 2, torches: 4, antis: 2, sentries: 12, sentryTarget: 4 },
-    ] as readonly DepthKeyframe[],
+        { depth: 1, size: 48, percentOpen: 0.60, maxWalkers: 8,  numExits: 1, radiusAroundExitForGates: 2, torches: 3, antis: 1, sentries: 7,  sentryTarget: 3, stalkers: 0 },
+        { depth: 3, size: 64, percentOpen: 0.58, maxWalkers: 12, numExits: 2, radiusAroundExitForGates: 2, torches: 4, antis: 2, sentries: 12, sentryTarget: 4, stalkers: 1 },
+    ] satisfies readonly DepthKeyframe[] as readonly DepthKeyframe[],
 
     /** Entity counts at full size (the rest of the full-size cave comes from `Standard`). */
-    fullSize: { torches: 5, antis: 4, sentries: 20, sentryTarget: 7 },
+    fullSize: { torches: 5, antis: 4, sentries: 20, sentryTarget: 7, stalkers: 2 },
 
     /**
      * Tablet safety cap on light-emitting entities per cave: player + (exit + switch) per group +

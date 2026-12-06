@@ -16,6 +16,7 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
         torchPositions: [],
         antiPositions: [],
         sentryPositions: [],
+        stalkerPositions: [],
     };
     let spawn: Point | null = null;
     let exit: Point | null = null;
@@ -36,6 +37,7 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
                 case 'T': skeleton.torchPositions.push(point); break;
                 case 'A': skeleton.antiPositions.push(point); break;
                 case 'S': skeleton.sentryPositions.push(point); break;
+                case 'K': skeleton.stalkerPositions.push(point); break;
                 case 'E': exit = point; break;
                 case 's': switchPos = point; break;
                 case 'G': gates.push(point); break;

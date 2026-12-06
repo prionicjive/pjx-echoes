@@ -4,7 +4,7 @@
 //
 // Determinism: every random choice flows through one seeded RandomGenerator, in this order: map generation,
 // then (contours, no RNG) placement: player spawn, exits + gate rings, switches + exit colours, torches, antis,
-// Sentries. Golden-pinned in src/testing/blueprintGolden.test.ts; any reordering changes every cave.
+// Sentries, Stalkers. Golden-pinned in src/testing/blueprintGolden.test.ts; any reordering changes every cave.
 
 import { Config } from '../config/Config';
 import type { ProcGenLevelOptions } from '../config/ProcGenLevelsConfig';
@@ -149,6 +149,10 @@ function createSkeleton(map: TileMap, openSpaces: readonly string[], levelOption
     const torchPositions = createEntityPositions(pool, levelOptions.torchChance, rng, levelOptions.torchCount);
     const antiPositions = createEntityPositions(pool, levelOptions.antiChance, rng, levelOptions.antiCount);
     const sentryPositions = createEntityPositions(pool, levelOptions.sentryChance, rng, levelOptions.sentryCount);
+    // Last draw (appended, so every earlier position is unchanged): far from the spawn
+    const stalkerPositions = createFarPositions(
+        pool, playerSpawnPosition, levelOptions.minDistanceBetweenPlayerSpawnAndStalker, rng, levelOptions.stalkerCount ?? 0,
+    );
 
     return {
         dimensions,
@@ -156,8 +160,24 @@ function createSkeleton(map: TileMap, openSpaces: readonly string[], levelOption
         exitGroups,
         torchPositions,
         antiPositions,
-        sentryPositions
+        sentryPositions,
+        stalkerPositions,
     };
+}
+
+/**
+ * Places up to `count` entities at least `minDistance` (straight line) from `from`, one draw each, taking each
+ * chosen tile. A draw that finds no tile that far is skipped rather than placed next to the player.
+ */
+function createFarPositions(pool: OpenTilePool, from: Point, minDistance: number, rng: RandomGenerator, count: number): Point[] {
+    const positions: Point[] = [];
+    for (let i = 0; i < count; i++) {
+        const pos = getRandomValidPointWithMinDistance(pool, from, minDistance, rng);
+        if (!pos || Math.hypot(pos.x - from.x, pos.y - from.y) < minDistance) continue;
+        pool.remove(pos);
+        positions.push(pos);
+    }
+    return positions;
 }
 
 /**

@@ -37,6 +37,13 @@ describe('Hardcore Mode soft mask', () => {
         // Normalised brightness is 1 - d / r: opaque at least out to half the radius (behaviour: HardcoreMask.test.ts)
         expect(maskFadeEnd).toBeLessThanOrEqual(0.5);
     });
+
+    it('starts every cave zoomed in, inside the normal zoom range', () => {
+        const { minZoom, maxZoom, defaultZoom } = Config.Camera.Zoom;
+        expect(HardcoreConfig.startZoom).toBeGreaterThan(defaultZoom);
+        expect(HardcoreConfig.startZoom).toBeGreaterThanOrEqual(minZoom);
+        expect(HardcoreConfig.startZoom).toBeLessThanOrEqual(maxZoom);
+    });
 });
 
 describe('Modes drawer rows', () => {

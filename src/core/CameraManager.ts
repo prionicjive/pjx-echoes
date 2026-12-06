@@ -106,6 +106,18 @@ export class CameraManager implements LevelBound<Level, Player> {
         this.setTargetZoom(Config.Camera.Zoom.defaultZoom);
     }
 
+    /** Eases to `zoom` (clamped to the configured bounds), like a zoom input would. */
+    zoomTo(zoom: number): void {
+        this.setTargetZoom(zoom);
+    }
+
+    /** Jumps straight to `zoom` (clamped), no easing: for a new cave, before `attach` centres the camera. */
+    snapZoom(zoom: number): void {
+        this.setTargetZoom(zoom);
+        this.currentZoom = this.targetZoom;
+        this.worldContainer.scale.set(this.getScale());
+    }
+
     private setTargetZoom(zoom: number): void {
         const Z = Config.Camera.Zoom;
         this.targetZoom = Math.min(Z.maxZoom, Math.max(Z.minZoom, zoom));

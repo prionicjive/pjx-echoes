@@ -230,8 +230,15 @@ export class World {
             () => this.lightRenderPipeline.getHardcorePeak(),
         );
         this.maskingSystem.setEnabled(this.modeSettings.hardcore);
+        let hardcoreWas = this.modeSettings.hardcore;
         this.modeSettings.onChange(({ hardcore, sentryEchoes }) => {
             this.maskingSystem.setEnabled(hardcore);
+            if (hardcore !== hardcoreWas) {
+                // Switching Hardcore on or off previews it in the live cave: ease to its start zoom, or back to default
+                hardcoreWas = hardcore;
+                if (hardcore) this.cameraManager.zoomTo(Config.Hardcore.startZoom);
+                else this.cameraManager.resetZoom();
+            }
             if (!sentryEchoes) this.edgeReveals.reset(); // switching the mode off clears the live pings at once
         });
 
@@ -320,7 +327,14 @@ export class World {
                 },
             },
             collisions: bind(this.collisionDispatcher),
-            camera: bind(this.cameraManager), // attach snaps the camera onto the new player
+            camera: {
+                attach: () => {
+                    // Hardcore Mode: every cave starts zoomed in; otherwise the zoom carries over between caves
+                    if (this.modeSettings.hardcore) this.cameraManager.snapZoom(Config.Hardcore.startZoom);
+                    this.cameraManager.attach(this.session()); // snaps the camera onto the new player
+                },
+                detach: () => this.cameraManager.detach(),
+            },
             lightPipeline: bind(this.lightRenderPipeline),
             session: {
                 attach: () => {

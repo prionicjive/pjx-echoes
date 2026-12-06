@@ -258,6 +258,7 @@ export class World {
             overlay,
             audio: this.levelServices.audio,
             currentDepth: () => this.currentDepth(),
+            caveDepth: () => this.getDepth(),
             swapLevel: () => {
                 this.debugOverlay?.skipFrame();
                 this.reset();

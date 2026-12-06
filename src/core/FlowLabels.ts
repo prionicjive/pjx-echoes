@@ -7,13 +7,25 @@ import type { NextLevel } from './GameFlow.ts';
  * debug overlay's cave line. `depth` is the depth of the next procedural cave (levels completed + 1).
  */
 
+/** `PRACTICE n / total` for a 0-based room index. */
+function practiceLabel(index: number): string {
+    return `${Config.Practice.label} ${index + 1} / ${Config.Practice.rooms.length}`;
+}
+
 /** Transition card for the level about to be entered (practice room, hand-off, or next depth). */
 export function transitionCard(next: NextLevel, depth: number): { title: string; subtitle?: string } {
     const depthCard = { title: `${Config.Transition.depthLabel} ${depth}` };
     if (next.kind === 'depth') return next.handoff ? { ...depthCard, subtitle: Config.Practice.handoffSubtitle } : depthCard;
+    return { title: practiceLabel(next.index), subtitle: Config.Practice.rooms[next.index].subtitle };
+}
 
-    const rooms = Config.Practice.rooms;
-    return { title: `${Config.Practice.label} ${next.index + 1} / ${rooms.length}`, subtitle: rooms[next.index].subtitle };
+/**
+ * Card for a light-out restart of `level` (the cave being rebuilt): the death title, and the cave under it.
+ * `depth` is that cave's depth (`World.getDepth()`, so a `?debug&depth=` cave shows its own).
+ */
+export function restartCard(level: NextLevel, depth: number): { title: string; subtitle: string } {
+    const subtitle = level.kind === 'practice' ? practiceLabel(level.index) : `${Config.Transition.depthLabel} ${depth}`;
+    return { title: Config.Transition.death.title, subtitle };
 }
 
 /** Debug overlay line: the active cave's depth, resolved size and entity counts (or the practice room). */

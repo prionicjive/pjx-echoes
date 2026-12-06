@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GameFlow, FlowPhase } from './GameFlow';
+import { GameFlow, FlowPhase, type CaveKey } from './GameFlow';
 
 const ROOMS = 3;
 
@@ -19,9 +19,10 @@ function flowIn(phase: FlowPhase) {
         playing: [() => flow.startPlay()],
         menu: [() => flow.startPlay(), () => flow.pauseForMenu()],
         exitPending: [() => flow.startPlay(), () => flow.requestExit()],
-        covering: [() => flow.startPlay(), () => flow.requestExit(), () => flow.beginExitTransition()],
-        covered: [() => flow.startPlay(), () => flow.requestExit(), () => flow.beginExitTransition(), () => flow.coverComplete()],
-        revealing: [() => flow.startPlay(), () => flow.requestExit(), () => flow.beginExitTransition(), () => flow.coverComplete(), () => flow.takeSwap()],
+        deathPending: [() => flow.startPlay(), () => flow.requestDeath(null)],
+        covering: [() => flow.startPlay(), () => flow.requestExit(), () => flow.beginTransition()],
+        covered: [() => flow.startPlay(), () => flow.requestExit(), () => flow.beginTransition(), () => flow.coverComplete()],
+        revealing: [() => flow.startPlay(), () => flow.requestExit(), () => flow.beginTransition(), () => flow.coverComplete(), () => flow.takeSwap()],
     };
     for (const step of path[phase]) step();
     expect(flow.phase).toBe(phase);
@@ -32,14 +33,24 @@ function flowIn(phase: FlowPhase) {
 /** Runs one full exit transition from playing back to playing; returns the swap descriptor. */
 function runExit(flow: GameFlow) {
     expect(flow.requestExit()).toBe(true);
-    expect(flow.beginExitTransition()).toBe(true);
+    expect(flow.beginTransition()).toBe(true);
     expect(flow.coverComplete()).toBe(true);
     const next = flow.takeSwap();
     expect(flow.revealComplete()).toBe(true);
     return next;
 }
 
-const ALL_PHASES: FlowPhase[] = ['boot', 'playing', 'exitPending', 'covering', 'covered', 'revealing', 'menu'];
+/** Runs one full light-out restart from playing back to playing; returns the swap descriptor. */
+function runDeath(flow: GameFlow, cave: CaveKey | null) {
+    expect(flow.requestDeath(cave)).toBe(true);
+    expect(flow.beginTransition()).toBe(true);
+    expect(flow.coverComplete()).toBe(true);
+    const next = flow.takeSwap();
+    expect(flow.revealComplete()).toBe(true);
+    return next;
+}
+
+const ALL_PHASES: FlowPhase[] = ['boot', 'playing', 'exitPending', 'deathPending', 'covering', 'covered', 'revealing', 'menu'];
 
 describe('GameFlow: initial state', () => {
     it('boots locked with physics held, in procedural play', () => {
@@ -65,6 +76,7 @@ describe('GameFlow: phase properties', () => {
         boot: { locked: true, held: true },
         playing: { locked: false, held: false },
         exitPending: { locked: true, held: false },
+        deathPending: { locked: true, held: false },
         covering: { locked: true, held: false },
         covered: { locked: true, held: false },
         revealing: { locked: true, held: false },
@@ -87,7 +99,8 @@ describe('GameFlow: transition table', () => {
         ['startPlay', f => f.startPlay(), ['boot', 'menu'], 'playing'],
         ['pauseForMenu', f => f.pauseForMenu(), ['playing'], 'menu'],
         ['requestExit', f => f.requestExit(), ['playing'], 'exitPending'],
-        ['beginExitTransition', f => f.beginExitTransition(), ['exitPending'], 'covering'],
+        ['requestDeath', f => f.requestDeath(null), ['playing'], 'deathPending'],
+        ['beginTransition', f => f.beginTransition(), ['exitPending', 'deathPending'], 'covering'],
         ['coverComplete', f => f.coverComplete(), ['covering'], 'covered'],
         ['takeSwap', f => f.takeSwap() !== null, ['covered'], 'revealing'],
         ['revealComplete', f => f.revealComplete(), ['revealing'], 'playing'],
@@ -114,17 +127,25 @@ describe('GameFlow: input-lock notifications', () => {
         flow.pauseForMenu();          // -> menu: lock
         flow.startPlay();             // resume: unlock
         flow.requestExit();           // -> exitPending: lock
-        flow.beginExitTransition();   // still locked: no event
+        flow.beginTransition();   // still locked: no event
         flow.coverComplete();         // still locked: no event
         flow.takeSwap();              // still locked: no event
         flow.revealComplete();        // unlock
         expect(locks).toEqual([false, true, false, true, false]);
     });
 
+    it('a light-out restart locks once and unlocks on the reveal', () => {
+        const { flow, locks } = makeFlow();
+        flow.startPlay();
+        runDeath(flow, null);
+        expect(locks).toEqual([false, true, false]);
+    });
+
     it('does not fire on refused transitions', () => {
         const { flow, locks } = flowIn('covering');
         flow.pauseForMenu();
         flow.requestExit();
+        flow.requestDeath({ seed: 'x', depth: 2 });
         flow.startPlay();
         flow.revealComplete();
         expect(locks).toEqual([]);
@@ -206,7 +227,7 @@ describe('GameFlow: practice progression', () => {
         flow.startPractice();
         flow.startPlay();
         flow.requestExit();
-        flow.beginExitTransition();
+        flow.beginTransition();
         flow.coverComplete();
         expect(flow.practiceIndex).toBe(0);
         flow.takeSwap();
@@ -376,5 +397,127 @@ describe('GameFlow: depth override (?debug&depth=)', () => {
         expect(flow.startPractice()).toBe(true);
         expect(flow.startPlay()).toBe(true);
         expect(flow.takeDepthOverride()).toBe(4);
+    });
+});
+
+describe('GameFlow: light out (restart)', () => {
+    it('accepts one death per cave, only while playing', () => {
+        const { flow } = flowIn('playing');
+        expect(flow.requestDeath(null)).toBe(true);
+        expect(flow.requestDeath(null)).toBe(false);
+        expect(flow.phase).toBe('deathPending');
+    });
+
+    for (const from of ALL_PHASES.filter(p => p !== 'playing')) {
+        it(`is refused in ${from}: phase, kind and overrides unchanged`, () => {
+            const { flow } = flowIn(from);
+            const kind = flow.transitionKind;
+            expect(flow.requestDeath({ seed: 'abc', depth: 4 })).toBe(false);
+            expect(flow.phase).toBe(from);
+            expect(flow.transitionKind).toBe(kind);
+            expect(flow.takeSeedOverride()).toBeNull();
+            expect(flow.takeDepthOverride()).toBeNull();
+        });
+    }
+
+    it('an exit first wins: the death is refused and the exit leads on', () => {
+        const { flow } = flowIn('playing');
+        expect(flow.requestExit()).toBe(true);
+        expect(flow.requestDeath({ seed: 'abc', depth: 4 })).toBe(false);
+        expect(flow.transitionKind).toBe('exit');
+        flow.beginTransition();
+        flow.coverComplete();
+        expect(flow.takeSwap()).toEqual({ kind: 'depth', handoff: false });
+        expect(flow.takeSeedOverride()).toBeNull();
+    });
+
+    it('a death first wins: a later exit is refused and the swap rebuilds the current level', () => {
+        const { flow } = makeFlow();
+        flow.startPractice();
+        flow.startPlay();
+        expect(flow.requestDeath(null)).toBe(true);
+        expect(flow.requestExit()).toBe(false);
+        flow.beginTransition();
+        flow.coverComplete();
+        expect(flow.takeSwap()).toEqual({ kind: 'practice', index: 0 });
+    });
+
+    it('transitionKind is null at rest and stays set from the request until the reveal ends', () => {
+        const { flow } = makeFlow();
+        expect(flow.transitionKind).toBeNull();
+        flow.startPlay();
+        expect(flow.transitionKind).toBeNull();
+        flow.requestDeath(null);
+        expect(flow.transitionKind).toBe('restart');
+        flow.beginTransition();
+        flow.coverComplete();
+        flow.takeSwap();
+        expect(flow.phase).toBe('revealing');
+        expect(flow.transitionKind).toBe('restart');
+        flow.revealComplete();
+        expect(flow.transitionKind).toBeNull();
+        flow.pauseForMenu();
+        expect(flow.transitionKind).toBeNull();
+    });
+
+    it('keeps the practice room (Room 2 stays Room 2; the last room never hands off)', () => {
+        const { flow } = makeFlow();
+        flow.startPractice();
+        flow.startPlay();
+        runExit(flow); // -> Room 2
+        expect(runDeath(flow, null)).toEqual({ kind: 'practice', index: 1 });
+        expect(flow.practiceIndex).toBe(1);
+        expect(flow.nextLevel()).toEqual({ kind: 'practice', index: 2 });
+        runExit(flow); // -> Room 3 (last)
+        expect(runDeath(flow, null)).toEqual({ kind: 'practice', index: 2 });
+        expect(flow.practiceIndex).toBe(2);
+        expect(flow.nextLevel()).toEqual({ kind: 'depth', handoff: true });
+    });
+
+    it('re-arms a procedural cave as the one-shot overrides at the swap, used once', () => {
+        const { flow } = flowIn('playing');
+        expect(flow.requestDeath({ seed: 'abc', depth: 4 })).toBe(true);
+        expect(flow.takeSeedOverride()).toBeNull(); // nothing before the swap
+        flow.beginTransition();
+        flow.coverComplete();
+        expect(flow.takeSwap()).toEqual({ kind: 'depth', handoff: false });
+        expect(flow.takeSeedOverride()).toBe('abc');
+        expect(flow.takeDepthOverride()).toBe(4);
+        expect(flow.takeSeedOverride()).toBeNull();
+        expect(flow.takeDepthOverride()).toBeNull();
+    });
+
+    it('stores no cave in practice, nor an empty seed or a bad depth', () => {
+        const cases: [boolean, CaveKey][] = [
+            [true, { seed: 'abc', depth: 2 }],
+            [false, { seed: '', depth: 2 }],
+            [false, { seed: 'abc', depth: 0 }],
+            [false, { seed: 'abc', depth: 2.5 }],
+        ];
+        for (const [practice, cave] of cases) {
+            const { flow } = makeFlow();
+            if (practice) flow.startPractice();
+            flow.startPlay();
+            runDeath(flow, cave);
+            expect(flow.takeSeedOverride(), JSON.stringify(cave)).toBeNull();
+            expect(flow.takeDepthOverride(), JSON.stringify(cave)).toBeNull();
+        }
+    });
+
+    it('a refused death leaves nothing behind for a later exit', () => {
+        const { flow } = flowIn('exitPending');
+        expect(flow.requestDeath({ seed: 'abc', depth: 4 })).toBe(false);
+        flow.beginTransition();
+        flow.coverComplete();
+        flow.takeSwap();
+        expect(flow.takeSeedOverride()).toBeNull();
+        expect(flow.takeDepthOverride()).toBeNull();
+    });
+
+    it('does not count Sentry pickups while the light goes out', () => {
+        const { flow } = flowIn('playing');
+        flow.beginCave(2);
+        flow.requestDeath(null);
+        expect(flow.recordSentryPickup()).toBe('ignored');
     });
 });

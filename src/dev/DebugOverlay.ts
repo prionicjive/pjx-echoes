@@ -527,7 +527,7 @@ export class DebugOverlay {
         lines.push(`jank >17.5ms${pct(17.5)}%  >25ms${pct(25)}%  >34ms${pct(34)}%`);
         extra.push(`lights ${s.lightsDrawn} drawn / ${s.lightsCulled} culled / ${s.lightsTotal} total`);
         extra.push(`lidar glow ${s.glowSegments} segs, ${s.glowPoints} pts  echoes ${s.echoPings}`);
-        extra.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} sprites`);
+        extra.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} preallocated`);
         extra.push(`effects ${s.effectsActive} active / ${s.effectsPooled} pooled  ents ${s.entities}`);
         const b = this.buildMs;
         extra.push(`build ${this.buildTotalMs.toFixed(1)} ms (reset ${this.resetTotalMs.toFixed(1)})`);

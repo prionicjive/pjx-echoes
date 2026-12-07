@@ -31,35 +31,6 @@ describe('findDriftingMetrics', () => {
         const samples = [1, 2, 3].map(v => ({ pooled: v, gfx: v === 2 ? null : v, tweens: v }));
         expect(findDriftingMetrics(samples, 3, ['pooled'])).toEqual(['tweens']);
     });
-
-    describe('driven metrics (spriteCache follows pooled)', () => {
-        const drivenBy = { spriteCache: 'pooled' };
-        const run = (spriteCache: number[], pooled: number[]) =>
-            findDriftingMetrics(spriteCache.map((c, i) => ({ spriteCache: c, pooled: pooled[i] })), 5, ['pooled'], drivenBy);
-
-        it('ignores pool warm-up (the real reset log that tripped the warning)', () => {
-            expect(run([1, 19, 40, 40, 110], [0, 2, 5, 5, 15])).toEqual([]);
-            expect(run([19, 40, 40, 110, 187], [2, 5, 5, 15, 26])).toEqual([]);
-        });
-
-        it('still flags a climb once the driver has levelled off', () => {
-            expect(run([170, 172, 175, 180, 190], [26, 26, 26, 26, 26])).toEqual(['spriteCache']);
-        });
-
-        it('does not flag a flat driven metric after warm-up', () => {
-            expect(run([173, 175, 170, 177, 173], [26, 26, 26, 26, 26])).toEqual([]);
-        });
-
-        it('judges the metric normally when the driver is unavailable', () => {
-            const samples = [1, 2, 3, 4, 5].map(v => ({ spriteCache: v, pooled: null }));
-            expect(findDriftingMetrics(samples, 5, ['pooled'], drivenBy)).toEqual(['spriteCache']);
-        });
-
-        it('does not shield other metrics', () => {
-            const samples = [1, 2, 3, 4, 5].map(v => ({ spriteCache: v, pooled: v, tweens: v }));
-            expect(findDriftingMetrics(samples, 5, ['pooled'], drivenBy)).toEqual(['tweens']);
-        });
-    });
 });
 
 describe('formatLeakLine', () => {

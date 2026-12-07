@@ -41,4 +41,11 @@ describe('ColorUtils', () => {
             expect(ColorUtils.lerpRgb01([0.1, 0.2, 0.3], [0.5, 0.6, 0.7], 0.5)).toBe((77 << 16) | (102 << 8) | 128);
         });
     });
+
+    it('rgbToBgr swaps the red and blue bytes and keeps green', () => {
+        expect(ColorUtils.rgbToBgr(0x123456)).toBe(0x563412);
+        expect(ColorUtils.rgbToBgr(0xff0000)).toBe(0x0000ff);
+        expect(ColorUtils.rgbToBgr(0xffffff)).toBe(0xffffff);
+        expect(ColorUtils.rgbToBgr(ColorUtils.rgbToBgr(0xabcdef))).toBe(0xabcdef);
+    });
 });

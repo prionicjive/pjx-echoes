@@ -31,6 +31,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - Read it with `light.getPolygon()` -> `{ buffer, count }`; never keep it across frames.
   - Its inner ray/segment test is an inlined variant of `CollisionUtils.raySegmentT` (calling it was ~1.7x slower). Not bit-identical: it multiplies by `1/cross`; tests check it against `findClosestIntersection` to 1e-4.
   - A hit exactly at the radius doesn't count (`t < closest`), unlike `raycast` (`t <= maxT`). Don't unify them; that moves shadow edges.
+- Particles (#106): each `ParticleEffect` is a `ParticleContainer` of PIXI `Particle`s (one texture per effect, position / size / colour uploaded every frame) holding only its live particles, in emission order. The stage is one render group, so every `Sprite` `visible` flip on an emit or death used to rebuild its whole draw list once a frame (0.15 ms at Depth 1, 0.3 to 0.4 ms at Depth 6 after 20 pulses on desktop); now it rebuilds about 1 frame in 30. The trade: each effect with live particles is its own draw call (sprites batched across effects), about 10 more draws at Depth 1 and 25 at Depth 6. Desktop `render*` still fell: 0.95 to 0.82 ms at Depth 1, 1.47 to 1.13 ms at Depth 6. `isRenderGroup` per effect was tried first (#93): the same extra draws and no saving. PIXI's particle `tint` setter takes a number as BGR, so tints go through `ColorUtils.rgbToBgr`. A `ParticleContainer` computes no bounds; nothing needs them (the world filter has a fixed `filterArea`, Hardcore's entity filter uses `clipToLight()`).
 - Light masks (#93): each light's stencil mask is a `PIXI.Mesh` triangle fan around the light (`lightFanIndices`, fixed per light; `Light.render()` rewrites only the positions with `writeLightFanPositions`). The polygon is star-shaped around its origin, so the fan covers it exactly, with no triangulation: a `Graphics` fill ran earcut on every moving light every frame (about 40% of the lightmap's CPU). The mesh is `no-batch`: a batched mesh or Graphics whose geometry changes makes PIXI rebuild its container's whole draw list. Normal play keeps each on-screen light's sprite and mask attached to `tempLightmapContainer` (`LightRenderPipeline.syncAttachedLights()`), so the list is rebuilt only when the on-screen set changes (about 1 frame in 10 after LIDAR pulses at Depth 6), not every frame. Masks drawn both ways matched to within 6 edge pixels per light (Depths 1, 4, 6, 8).
 - LIDAR scan (pure `lidar/LidarScan`, `scanLidar()`, once per pulse):
   - One `SpatialGrid.raycast` per ray (360 rays to 25 m, `getRayDirections` table, one reused hit object). A hit counts only when `t < maxRadius`: the original scan ignored a wall exactly at reach, and `raycast` alone would accept it.
@@ -60,7 +61,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - PIXI `textures` / `gfxCtx` / `spriteCache`: private PIXI fields, `n/a` if renamed.
   - `lights` / `effects`: must be 0.
   - `pooled` bursts: grow to their caps by design.
-- It warns when a metric rises across 5 resets in a row; `window.__echoesLeak()` prints a snapshot. `spriteCache` is only judged once `pooled` has levelled off over the same window (each pooled burst keeps its particle sprites in PIXI's sprite cache), so pool warm-up no longer trips it.
+- It warns when a metric rises across 5 resets in a row; `window.__echoesLeak()` prints a snapshot. Particles live in each effect's `ParticleContainer`, not in PIXI's sprite cache (#106), so pool warm-up doesn't move `spriteCache`.
 - Built only behind `import.meta.env.DEV`, so it is absent from production bundles.
 
 ## Debug overlay (`?debug`)
@@ -80,7 +81,7 @@ One overlay for measuring and debugging: open `/?debug` on any build (production
   - `render*` is CPU submit time of PIXI's render, measured by a ticker callback that runs after it. `unacct**` is frame minus all CPU stages: a proxy for GPU / vsync wait. True GPU time is not measurable on tablets, so use the A/B toggles and compare `frame` p50 / p95.
   - `draws` is GL draw calls per frame (a counter wrapped around the WebGL context only under `?debug`; `n/a` if the renderer is not WebGL).
 - **Jank line.** Share of frames in the window over 17.5, 25 and 34 ms (`RollingStats.fractionAbove`). On a 60 Hz display a frame takes one refresh (16.7 ms) or two (33 ms), so a frame time near 20 ms flips between smooth and choppy; p50 and p95 hide that, the share over 25 ms shows it (aim for under about 5%).
-- **Counters.** Lights drawn / culled / total, LIDAR glow segments and points, particle sprites alive vs preallocated, active and pooled effects, entity count.
+- **Counters.** Lights drawn / culled / total, LIDAR glow segments and points, particles alive vs preallocated, active and pooled effects, entity count.
 - **Level build.** Last build total and its buckets (`map+place`, `contours`, `physics`, `visuals`), plus the last full detach + attach (`reset`). Windows are cleared after each build, so percentiles describe the new cave. The swap frame of an exit transition (`DebugOverlay.skipFrame()`) records no `render*` or `draws` sample: its render time would also span the physics step and the whole rebuild, and sit in the new cave's `render*` max for 120 frames.
   - Placement (the `place` half of `map+place`) works on a pool parsed once from `openSpaces` (`LevelBlueprint`), not on the `"x,y"` strings. On a desktop Mac (Node, 40 seeds) Depth 6 placement went from 6.7 ms median / 12.4 ms max to 2.7 / 3.6 ms, with RNG draws and every tile choice unchanged (`Placement.golden.test.ts` pins the fallback paths).
 - **Copy output.** A `commit <sha> <branch> (<preview | production | local>)` line naming the build the reading came from (`__BUILD_ID__`, set in `vite.config.ts` from Vercel's build variables, else local git; `DebugReadout.copyHeaderLines()`), a device header (`debug WxH dpr … | user agent`), the game state, the timing table, the counters, then a `toggles …` line with every A/B and debug switch, so a pasted reading records the setup it was taken with.
@@ -111,7 +112,7 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
   on 2026-12-05). Particle-count tuning (T13) no-go. Fewer bloom blur passes rejected on looks (the tester prefers four).
   Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur, fan-mesh light masks
   kept attached between frames (desktop: the lightmap's render 1.0 to 0.36 ms at Depth 1 and 1.3 to 0.45 ms at Depth 6;
-  only the masks became meshes, not T12's whole lights; #93), the world filter's
+  only the masks became meshes, not T12's whole lights; #93), particles on `ParticleContainer` (#106, below), the world filter's
   fixed `filterArea` (skips a per-frame bounds walk: 0.07 / 0.25 ms on desktop at Depth 1 / 6; on the iPad `render*`
   read the same before and after, inside its 1 ms timer noise, 2026-12-07; rendering-and-input.md).
   Closed on the iPad (2026-12-05), not seen: a LIDAR fire spike (`scanLidar()` runs synchronously in the `input`
@@ -131,13 +132,5 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
 From the 2026-12-05 audit: each is a mechanism read from the code (and the PIXI 8.9 source) whose cost has not been
 measured yet.
 
-- **Instruction rebuilds (#93, measured 2026-12-07).** The whole stage is one PIXI render group, and any
-  `addChild` / `removeChild` or `visible` change rebuilds its entire instruction list. On desktop the stage rebuilds
-  once a frame (particle sprites flip `visible` on every emit and death): 0.14 ms at Depth 1, 0.3 to 0.4 ms at Depth 6
-  after 20 pulses. `isRenderGroup` does not help: on each particle effect it adds about 25 draw calls at Depth 6 and
-  saves nothing (the rebuild cost moves into each group's own rebuild, since an effect pools at least 100 sprites); on
-  the three particle layers it read the same as without. The remaining candidate is PIXI's `ParticleContainer`, which
-  has no per-sprite scene graph (a `ParticleEffect` rewrite). The lightmap's own per-frame rebuild is gone (see the
-  light masks above).
 - **Missing readings:** the iPad with the Sentry map reveal live, and the shipped half-resolution build with Bloom
   OFF / CRT OFF (the new floor).

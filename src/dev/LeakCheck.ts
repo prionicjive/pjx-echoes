@@ -15,8 +15,8 @@ import { LeakSample, findDriftingMetrics, formatLeakLine } from './leakStats';
  *   GPU caches (private fields, `n/a` if PIXI renames them); entries for objects that were never destroyed
  *   pile up here.
  * - lights / effects: LightManager / ParticleEffectManager registries (0 between levels). pooled: pooled
- *   burst effects, which grow to their caps by design and are ignored by the drift warning. Their particle
- *   sprites live in spriteCache, so spriteCache is not judged while pooled is still rising (warm-up).
+ *   burst effects, which grow to their caps by design and are ignored by the drift warning. Their particles
+ *   live in each effect's `ParticleContainer`, not in spriteCache (#106), so spriteCache is judged on its own.
  *
  * After 5 resets a warning names any metric that rose at every one of the last 5 samples.
  * `window.__echoesLeak()` logs a snapshot on demand. World only constructs this behind
@@ -51,9 +51,8 @@ export class LeakCheck {
         this.samples.push(sample);
         if (this.samples.length > 50) this.samples.shift();
 
-        // Pooled bursts grow to their caps by design, and each one keeps its particle sprites in PIXI's
-        // sprite cache, so spriteCache is only judged once pooled has levelled off.
-        const drifting = findDriftingMetrics(this.samples, LeakCheck.DRIFT_WINDOW, ['pooled'], { spriteCache: 'pooled' });
+        // Pooled bursts grow to their caps by design
+        const drifting = findDriftingMetrics(this.samples, LeakCheck.DRIFT_WINDOW, ['pooled']);
         if (drifting.length > 0) {
             console.warn(`[leak] rising across the last ${LeakCheck.DRIFT_WINDOW} resets: ${drifting.join(', ')}`);
         }

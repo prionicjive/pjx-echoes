@@ -27,7 +27,7 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Installable PWA:** add it to your home screen and play offline
 - **Hardcore Mode:** every cave starts zoomed in, and LIDAR persists while everything else is only visible inside your light, which fades out softly at its edge (saved setting; toggle it in the **Modes** drawer on the title / pause screen)
 - **Sentry Echoes:** an optional **Modes** drawer setting (off by default): the wall a Sentry bounces off glows briefly in its purple, so Sentries read as moving sonar
-- **Debug mode** (`?debug`): one tappable overlay on any device: live frame timings, counters and game state, A/B toggles (bloom, CRT, lights, layers) and debug toggles (wall rim, collision markers, contour wireframe, Sentry map reveal, Hardcore Mode), plus Copy for a pasteable snapshot
+- **Debug mode** (`?debug`): one tappable overlay on any device: live frame timings, counters and game state, A/B toggles (bloom, CRT, bloom resolution, bloom cut, lights, layers) and debug toggles (wall rim, collision markers, contour wireframe, Sentry map reveal, Stalker senses / always, Hardcore Mode), plus Copy for a pasteable snapshot
 
 ## Performance & stability
 

@@ -177,50 +177,52 @@ describe('hand-crafted grids', () => {
         expect(buildCaveContours(cases['pillar'], OPTS)).toEqual(buildCaveContours(cases['pillar'], OPTS));
     });
 
-    describe('edge -> piece mapping', () => {
-        /** Every edge maps back to the piece that tessellates it, and lies on that piece. */
-        function assertRoundTrip(geo: ReturnType<typeof buildCaveContours>) {
-            expect(geo.edgePiece).toHaveLength(geo.edges.length);
-            expect(geo.pieces).toHaveLength(geo.stats.lineCount + geo.stats.arcCount);
-            expect(geo.pieces).toEqual(geo.loops.flatMap(l => l.pieces));
-            let next = 0;
-            geo.pieces.forEach((p, k) => {
-                expect(geo.loops[p.loop].pieces).toContain(p);
-                expect(p.edgeStart).toBe(next); // contiguous, in piece order, tiling [0, edges.length)
-                expect(p.edgeCount).toBeGreaterThanOrEqual(1);
-                next += p.edgeCount;
-                const edges = geo.edges.slice(p.edgeStart, p.edgeStart + p.edgeCount);
-                for (let e = p.edgeStart; e < p.edgeStart + p.edgeCount; e++) expect(geo.edgePiece[e]).toBe(k);
-                expect(edges[0].a).toBe(p.a);
-                expect(edges[edges.length - 1].b).toBe(p.b);
-                if (p.kind === 'line') {
-                    expect(edges).toHaveLength(1);
-                    return;
+    describe('pieces and their tessellation', () => {
+        /** Each loop's edges walk its pieces in order: a line is one edge from `a` to `b`, an arc's chords run from `a` to `b` on its circle. */
+        function assertTessellation(geo: ReturnType<typeof buildCaveContours>) {
+            expect(geo.loops.reduce((n, l) => n + l.vertices.length, 0)).toBe(geo.edges.length);
+            expect(geo.loops.reduce((n, l) => n + l.pieces.length, 0)).toBe(geo.stats.lineCount + geo.stats.arcCount);
+            let offset = 0;
+            for (const loop of geo.loops) {
+                const edges = geo.edges.slice(offset, offset + loop.vertices.length);
+                offset += loop.vertices.length;
+                expect(edges.map(s => s.a)).toEqual(loop.vertices);
+                let i = 0;
+                for (const p of loop.pieces) {
+                    expect(edges[i].a).toBe(p.a);
+                    if (p.kind === 'line') {
+                        expect(edges[i].b).toBe(p.b);
+                        i++;
+                        continue;
+                    }
+                    const sweep = p.endAngle - p.startAngle;
+                    do {
+                        const q = edges[i].b;
+                        expect(Math.abs(Math.hypot(q.x - p.center.x, q.y - p.center.y) - p.radius)).toBeLessThan(1e-9);
+                        let d = Math.atan2(q.y - p.center.y, q.x - p.center.x) - p.startAngle;
+                        d = Math.atan2(Math.sin(d), Math.cos(d)); // (-pi, pi]
+                        const along = d * Math.sign(sweep);
+                        expect(along).toBeGreaterThanOrEqual(-1e-9);
+                        expect(along).toBeLessThanOrEqual(Math.abs(sweep) + 1e-9);
+                        i++;
+                    } while (i < edges.length && edges[i - 1].b !== p.b);
+                    expect(edges[i - 1].b).toBe(p.b);
                 }
-                const sweep = p.endAngle - p.startAngle;
-                for (const q of edges.flatMap(s => [s.a, s.b])) {
-                    expect(Math.abs(Math.hypot(q.x - p.center.x, q.y - p.center.y) - p.radius)).toBeLessThan(1e-9);
-                    let d = Math.atan2(q.y - p.center.y, q.x - p.center.x) - p.startAngle;
-                    d = Math.atan2(Math.sin(d), Math.cos(d)); // (-pi, pi]
-                    const along = d * Math.sign(sweep);
-                    expect(along).toBeGreaterThanOrEqual(-1e-9);
-                    expect(along).toBeLessThanOrEqual(Math.abs(sweep) + 1e-9);
-                }
-            });
-            expect(next).toBe(geo.edges.length);
+                expect(i).toBe(edges.length);
+            }
         }
 
-        it.each(Object.keys(cases))('round-trips on %s', name => {
-            assertRoundTrip(buildCaveContours(cases[name], OPTS));
+        it.each(Object.keys(cases))('tessellates %s', name => {
+            assertTessellation(buildCaveContours(cases[name], OPTS));
         });
 
-        it('round-trips with blocky corners (no arcs)', () => {
-            assertRoundTrip(buildCaveContours(cases['pillar'], { ...OPTS, cornerRadius: 0 }));
+        it('tessellates blocky corners (no arcs)', () => {
+            assertTessellation(buildCaveContours(cases['pillar'], { ...OPTS, cornerRadius: 0 }));
         });
 
-        it.each([1, 3, 6])('round-trips on a Depth %i cave', depth => {
+        it.each([1, 3, 6])('tessellates a Depth %i cave', depth => {
             const { map } = buildCave(`edge-piece-${depth}`, depth);
-            assertRoundTrip(buildCaveContours(map, { tileSize: 1, ...ContourConfig }));
+            assertTessellation(buildCaveContours(map, { tileSize: 1, ...ContourConfig }));
         });
     });
 });

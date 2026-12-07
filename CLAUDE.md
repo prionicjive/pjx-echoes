@@ -58,7 +58,6 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 - **Seeded RNG order** (`LevelBlueprint`): map → spawn → exits + gates → switches + exit colours → torches → antis → Sentries → Stalkers. Adding or reordering a draw changes every cave.
 - **Teardown:** anything a level creates must be destroyed, not only removed via `removeChildren()`; destroys are idempotent (docs/architecture.md).
 - **Particle pool cap:** `ParticleEffectManager.playEffect()` can return `null`; handle it.
-- **`edgePiece`** (`buildCaveContours`) is read only by tests: kept for AI wall feelers (#53), decision open; don't move it to `src/testing/`.
 - **Intro focus:** never focus a control on boot or add the `echoes-intro--nav` class before a keyboard/gamepad nav input (the OG capture would get a ring); `MenuPad.arm()` must run when the menu opens (a held Start would resume instantly).
 - **Depth 1 tuning** changes the OG screenshot (docs/build-and-deploy.md).
 - **Game feel:** only negative hits (an Anti, a Stalker's touch) shake, through World's one `onPlayerStung` call; never gate unlocks (docs/gameplay-systems.md).

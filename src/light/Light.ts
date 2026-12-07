@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { SpriteUtils } from '../utils/SpriteUtils';
 import { Config } from '../config/Config';
 import { GraphicsUtils } from '../utils/GraphicsUtils';
-import { buildLightPolygon } from '../utils/LightPolygon';
+import { buildLightPolygon, lightFanIndices, writeLightFanPositions } from '../utils/LightPolygon';
 import { Point, Segment } from '../utils/types';
 import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
 import { ViewBounds, isLightInView } from './LightCulling';
@@ -37,7 +37,8 @@ export abstract class Light {
      */
     public isFadingOut: boolean = false;
     public sprite: PIXI.Sprite;
-    public mask: PIXI.Graphics;
+    /** Stencil mask: the visibility polygon as a triangle fan around the light (`lightFanIndices`). */
+    public mask: PIXI.Mesh<PIXI.MeshGeometry, PIXI.Shader>;
     protected pos: Point;
     public id: string = "";
     protected collisionData: LightCollisionData;
@@ -94,7 +95,20 @@ export abstract class Light {
         });
             
         // Set up the light mask
-        this.mask = new PIXI.Graphics();
+        // A mesh, not a Graphics fill: the fan needs no triangulation, and only its positions change per frame.
+        // Never batched: a batched mesh whose buffers change makes PIXI rebuild its container's whole draw list,
+        // and a stencil mask is its own draw call either way (#93).
+        const fanPositions = new Float32Array((options.numRays + 1) * 2);
+        this.mask = new PIXI.Mesh({
+            geometry: new PIXI.MeshGeometry({
+                positions: fanPositions,
+                uvs: new Float32Array(fanPositions.length),
+                indices: lightFanIndices(options.numRays),
+                shrinkBuffersToFit: true,
+            }),
+            texture: PIXI.Texture.WHITE,
+        });
+        this.mask.geometry.batchMode = 'no-batch';
         this.sprite.mask = this.mask;
     
         // Plain object used as tween target — avoids GSAP PixiPlugin detecting Light as a DisplayObject
@@ -145,24 +159,10 @@ export abstract class Light {
         if (!this.isDirty) return;
         this.isDirty = false;
 
-        // Assume this.pos is the light's world position in meters
-        const centerX = this.pos.x * Config.PixelsPerMeter;
-        const centerY = this.pos.y * Config.PixelsPerMeter;
-
-        // Draw mask
-        this.mask.clear();
-
-        const n = this.polygonCount;
-        if (n === 0) return;
-
-        const ppm = Config.PixelsPerMeter;
-        const buf = this.polygon;
-        this.mask.moveTo(0, 0);
-        for (let i = 0; i < n; i++) {
-            this.mask.lineTo(buf[i * 2] * ppm - centerX, buf[i * 2 + 1] * ppm - centerY);
-        }
-        this.mask.lineTo(buf[0] * ppm - centerX, buf[1] * ppm - centerY);
-        this.mask.fill();
+        // Write the mask fan's positions in place (pixels relative to the light; the mask sits at its centre)
+        const positions = this.mask.geometry.positions;
+        writeLightFanPositions(this.polygon, this.polygonCount, this.pos.x, this.pos.y, Config.PixelsPerMeter, positions);
+        this.mask.geometry.getBuffer('aPosition').update();
     };
 
     /** Recomputes the visibility polygon into the reusable buffer. Returns the nearby segment count. */
@@ -261,7 +261,10 @@ export abstract class Light {
         this.sprite.removeFromParent();
         this.mask.removeFromParent();
         this.sprite.destroy();
+        // Mesh.destroy() leaves its geometry (and the GPU buffers behind it) alone; the shared WHITE texture stays
+        const fan = this.mask.geometry;
         this.mask.destroy();
+        fan.destroy();
     }
 
     public setPosition(pos: Point) {

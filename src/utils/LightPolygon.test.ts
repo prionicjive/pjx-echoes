@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLightPolygon, getRayDirections } from './LightPolygon';
+import { buildLightPolygon, getRayDirections, lightFanIndices, writeLightFanPositions } from './LightPolygon';
 import { findClosestIntersection } from '../testing/rayReference';
 import type { Segment } from './types';
 
@@ -94,6 +94,53 @@ describe('buildLightPolygon', () => {
             const hit = findClosestIntersection(ray, segs, 8).point;
             expect(poly[i].x).toBeCloseTo(hit.x, 4);
             expect(poly[i].y).toBeCloseTo(hit.y, 4);
+        }
+    });
+});
+
+describe('light mask fan (#93)', () => {
+    it('lightFanIndices: one (centre, ray i, ray i + 1) triangle per ray, the last one closing back to ray 0', () => {
+        expect([...lightFanIndices(4)]).toEqual([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1]);
+    });
+
+    it('lightFanIndices: every ray vertex is used by exactly two triangles', () => {
+        const n = 360;
+        const uses = new Array(n + 1).fill(0);
+        for (const i of lightFanIndices(n)) uses[i]++;
+        expect(uses[0]).toBe(n);
+        expect(uses.slice(1).every(u => u === 2)).toBe(true);
+    });
+
+    it('writeLightFanPositions: centre at 0,0, then each vertex in pixels relative to the light', () => {
+        const out = new Float32Array(4 * 2).fill(99);
+        writeLightFanPositions([11, 20, 10, 21, 9, 20], 3, 10, 20, 16, out);
+        expect([...out]).toEqual([0, 0, 16, 0, 0, 16, -16, 0]);
+    });
+
+    it('writeLightFanPositions: with no polygon every vertex collapses onto the centre (covers nothing)', () => {
+        const out = new Float32Array(4 * 2).fill(99);
+        writeLightFanPositions([], 0, 10, 20, 16, out);
+        expect([...out].every(v => v === 0)).toBe(true);
+    });
+
+    it('a real light polygon is star-shaped around its origin, so the fan covers it with no overlap', () => {
+        // Clutter around the light: the fan's triangles must all wind the same way (no fold-over)
+        const segs: Segment[] = [
+            { a: { x: 2, y: -3 }, b: { x: 2, y: 3 } },
+            { a: { x: -4, y: 1 }, b: { x: -1, y: 4 } },
+            { a: { x: -3, y: -2 }, b: { x: 1, y: -2.5 } },
+        ];
+        const numRays = 90;
+        const poly = new Float32Array(numRays * 2);
+        const count = buildLightPolygon(0.25, 0.5, segs, segs.length, numRays, 6, poly);
+        const pos = new Float32Array((numRays + 1) * 2);
+        writeLightFanPositions(poly, count, 0.25, 0.5, 16, pos);
+        const idx = lightFanIndices(numRays);
+        for (let t = 0; t < idx.length; t += 3) {
+            const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]];
+            const cross = (pos[b * 2] - pos[a * 2]) * (pos[c * 2 + 1] - pos[a * 2 + 1])
+                - (pos[b * 2 + 1] - pos[a * 2 + 1]) * (pos[c * 2] - pos[a * 2]);
+            expect(cross).toBeGreaterThan(0);
         }
     });
 });

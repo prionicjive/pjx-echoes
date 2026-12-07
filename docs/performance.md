@@ -31,6 +31,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
   - Read it with `light.getPolygon()` -> `{ buffer, count }`; never keep it across frames.
   - Its inner ray/segment test is an inlined variant of `CollisionUtils.raySegmentT` (calling it was ~1.7x slower). Not bit-identical: it multiplies by `1/cross`; tests check it against `findClosestIntersection` to 1e-4.
   - A hit exactly at the radius doesn't count (`t < closest`), unlike `raycast` (`t <= maxT`). Don't unify them; that moves shadow edges.
+- Light masks (#93): each light's stencil mask is a `PIXI.Mesh` triangle fan around the light (`lightFanIndices`, fixed per light; `Light.render()` rewrites only the positions with `writeLightFanPositions`). The polygon is star-shaped around its origin, so the fan covers it exactly, with no triangulation: a `Graphics` fill ran earcut on every moving light every frame (about 40% of the lightmap's CPU). The mesh is `no-batch`: a batched mesh or Graphics whose geometry changes makes PIXI rebuild its container's whole draw list. Normal play keeps each on-screen light's sprite and mask attached to `tempLightmapContainer` (`LightRenderPipeline.syncAttachedLights()`), so the list is rebuilt only when the on-screen set changes (about 1 frame in 10 after LIDAR pulses at Depth 6), not every frame. Masks drawn both ways matched to within 6 edge pixels per light (Depths 1, 4, 6, 8).
 - LIDAR scan (pure `lidar/LidarScan`, `scanLidar()`, once per pulse):
   - One `SpatialGrid.raycast` per ray (360 rays to 25 m, `getRayDirections` table, one reused hit object). A hit counts only when `t < maxRadius`: the original scan ignored a wall exactly at reach, and `raycast` alone would accept it.
   - Hits are stored per ray (`hitT`, `hitEdge`). Each neighbouring ray pair then walks the contour loop between its hits (at most 256 edges per walk; which walls are joined: the LIDAR section in rendering-and-input.md), so the result is a list of arc-length stretches per loop, not per-edge glows.
@@ -108,7 +109,9 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
 - **Decided; reopen only with new readings:** `PIXI.Mesh` lights (T12) no-go, because lights are 2 to 4 ms of CPU and
   the iPad is not CPU-bound. Lightmap scale (T13) no-go: no gain and visibly softer (its `?debug` button was removed
   on 2026-12-05). Particle-count tuning (T13) no-go. Fewer bloom blur passes rejected on looks (the tester prefers four).
-  Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur, the world filter's
+  Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur, fan-mesh light masks
+  kept attached between frames (desktop: the lightmap's render 1.0 to 0.36 ms at Depth 1 and 1.3 to 0.45 ms at Depth 6;
+  only the masks became meshes, not T12's whole lights; #93), the world filter's
   fixed `filterArea` (skips a per-frame bounds walk: 0.07 / 0.25 ms on desktop at Depth 1 / 6; on the iPad `render*`
   read the same before and after, inside its 1 ms timer noise, 2026-12-07; rendering-and-input.md).
   Closed on the iPad (2026-12-05), not seen: a LIDAR fire spike (`scanLidar()` runs synchronously in the `input`
@@ -128,10 +131,13 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
 From the 2026-12-05 audit: each is a mechanism read from the code (and the PIXI 8.9 source) whose cost has not been
 measured yet.
 
-- **Instruction rebuilds.** The whole stage is one PIXI render group, and any `addChild` / `removeChild` or `visible`
-  change rebuilds its entire instruction list. `LidarManager.render` no longer re-adds its layers every frame (a
-  pulse's arc is attached once, when it starts), but particle sprites still flip `visible` on every emit and death.
-  Candidate: `isRenderGroup` on the particle effect containers and `lidarContainer`. A/B `render*` on the phone with
-  many glows, and check that everything still renders under the Bloom / CRT and Hardcore filters.
+- **Instruction rebuilds (#93, measured 2026-12-07).** The whole stage is one PIXI render group, and any
+  `addChild` / `removeChild` or `visible` change rebuilds its entire instruction list. On desktop the stage rebuilds
+  once a frame (particle sprites flip `visible` on every emit and death): 0.14 ms at Depth 1, 0.3 to 0.4 ms at Depth 6
+  after 20 pulses. `isRenderGroup` does not help: on each particle effect it adds about 25 draw calls at Depth 6 and
+  saves nothing (the rebuild cost moves into each group's own rebuild, since an effect pools at least 100 sprites); on
+  the three particle layers it read the same as without. The remaining candidate is PIXI's `ParticleContainer`, which
+  has no per-sprite scene graph (a `ParticleEffect` rewrite). The lightmap's own per-frame rebuild is gone (see the
+  light masks above).
 - **Missing readings:** the iPad with the Sentry map reveal live, and the shipped half-resolution build with Bloom
   OFF / CRT OFF (the new floor).

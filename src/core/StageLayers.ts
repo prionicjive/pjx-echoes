@@ -36,9 +36,8 @@ export class StageLayers {
     // Scratch container never added anywhere: lights are rendered into it, then into the lightmap texture
     readonly tempLightmapContainer = new PIXI.Container();
 
-    // Hardcore Mode: MaskingSystem filters the group, LightRenderPipeline clips non-player lights with the polygon mask
+    // Hardcore Mode: MaskingSystem filters the group
     readonly entityContainerGroup = new PIXI.Container(); // Groups pre/main/post entity containers for one filter
-    readonly playerLightPolygonMask = new PIXI.Graphics();
 
     // Lightmap used for our render-to-texture'ing and post processing of lights
     private _lightmapTexture!: PIXI.RenderTexture;
@@ -252,7 +251,6 @@ export class StageLayers {
 
         // The Hardcore filter on the group is page-lifetime (MaskingSystem) and stays across resets
         this.entityContainerGroup.removeChildren();
-        this.playerLightPolygonMask.clear();
 
         this.lidarContainer.removeChildren();
         this.levelGeometryContainer.removeChildren();

@@ -220,7 +220,6 @@ export class World {
             this.stage.tempLightmapContainer,
             this.stage.lightmapTexture,
             this.stage.transparentBgRect,
-            this.stage.playerLightPolygonMask,
             this.modeSettings,
         );
         // Hardcore Mode: soft player-view mask on the entity layers, following the persisted setting

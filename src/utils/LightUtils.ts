@@ -1,33 +1,8 @@
-import * as PIXI from "pixi.js";
 import { Config } from "../config/Config";
 import { Light } from "../light/Light";
 
 /** PIXI side of light rendering. The pure polygon math lives in LightPolygon. */
 export class LightUtils {
-    // Take in an array of lights and render them all at once
-    static renderLightsBatch(
-        lights: Light[],
-        cameraOffset: { x: number; y: number },
-        screenBounds: { left: number; top: number; right: number; bottom: number },
-        container: PIXI.Container
-    ) {
-        for (const light of lights) {
-            LightUtils.renderLight(light, cameraOffset, screenBounds, container);
-        }
-    }
-
-    static renderLight(
-        light: Light,
-        cameraOffset: { x: number; y: number },
-        screenBounds: { left: number; top: number; right: number; bottom: number },
-        container: PIXI.Container
-    ) {
-        if (LightUtils.prepareLight(light, cameraOffset, screenBounds)) {
-            container.addChild(light.sprite);
-            container.addChild(light.mask);
-        }
-    }
-
     /**
      * Places an on-screen light's sprite and mask at its screen position and redraws its mask; hides an off-screen
      * one. Returns whether it is on screen. Adds nothing to any container (`LightRenderPipeline` keeps normal play's
@@ -63,7 +38,7 @@ export class LightUtils {
 
     /**
      * True if the light's bounding box overlaps the visible area. Bounds are WORLD pixels (camera offset ..
-     * offset + viewport / zoom), so the test uses the light's world position, never `sprite.x/y`: renderLight
+     * offset + viewport / zoom), so the test uses the light's world position, never `sprite.x/y`: prepareLight
      * moves the sprite to screen pixels, and a fading light skips Light.update() (which would put it back in
      * world pixels), so its sprite would be tested in the wrong space and hidden far from the cave origin.
      */

@@ -122,10 +122,14 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
   filter is now clipped to the player light's box (`MaskingSystem.clipToLight()`, see rendering-and-input.md), and
   read 13 / 15 to 13 / 16 ms on. That is at most about 1 ms saved, inside the iPad's 1 ms timer noise, and one of
   those clipped readings was a heavier cave (each preview origin keeps its own saved depth: pin it with `&depth=1`).
-  The clip is kept: it is correct and skips a per-frame bounds walk. Next hypothesis, unmeasured: the rest is the
+  The clip is kept: it is correct and skips a per-frame bounds walk. Next hypothesis: the rest is the
   Hardcore lightmap's extra render passes (stencil clip, eraser), plus the mid-frame switch to the filter's own
-  render target, which a tile-based GPU pays whatever the area. To split them, read four Copies in the same spot:
-  Hardcore off / on with the `?debug` Lights toggle on, and off / on with Lights off.
+  render target, which a tile-based GPU pays whatever the area. The passes are now merged (#98): the Hardcore
+  lightmap went from four render passes to one and normal play's from two to one, pixel-identical (desktop: Hardcore
+  `render*` 1.05 to 1.13 ms -> 0.71 to 0.85 ms, framebuffer switches 14 -> 11 per frame). The tile load / store
+  saving only shows on the device: re-read Hardcore off / on on the iPad at `&depth=1`. If a gap remains, it is the
+  filter's own render target; to confirm, read four Copies in the same spot: Hardcore off / on with the `?debug`
+  Lights toggle on, and off / on with Lights off.
 
 ## Open questions (measure in `?debug` before acting)
 

@@ -56,10 +56,21 @@ Open http://localhost:5173. To play on another device on your network (e.g. a ph
 
 To build for production: `npm run build`. Before opening a PR, run `npm run check` (types, tests, unused-code check, build).
 
-## Roadmap (v0.3)
+## Roadmap to 1.0.0
 
-- Special cave surfaces (new tile types)
-- Active Echo Trail powers
+**Done (v0.3 alphas):** Hardcore Mode, Modes drawer, fixed-timestep physics, Sentry Echoes, Stalker, light as health.
+
+**Next (v0.3 beta):**
+- [ ] Special cave surfaces (new tile types)
+- [ ] Active Echo Trail powers
+
+**Before 1.0.0:**
+- [ ] Final art and sound for the Stalker and the "YOU FADED" card (placeholders today)
+- [ ] Performance pass on older tablets (Hardcore GPU cost)
+- [ ] Playtest every feature on phone, tablet and gamepad, then fix what turns up
+- [ ] Tune difficulty across Depths 1-6+
+
+**1.0.0:** a stable, polished release with no known bugs.
 
 ## Contributing
 

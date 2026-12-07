@@ -25,10 +25,9 @@ export const FiltersConfig = {
     // half-res bloom blurs and shimmers the entire world.
     bloom: {
         threshold: 0.5,
-        // Soft threshold half-width: 0 is the hard cutoff (the shipped look). `softKnee` is the `?debug` "Bloom cut soft"
-        // A/B: a region crossing the threshold (two lights overlapping, a flicker) then glows in gradually.
+        // Soft threshold half-width: 0 is the hard cutoff (the shipped look). A positive knee eases the glow in over
+        // threshold ± knee; a soft knee of 0.1 made no visible difference on device (#91), so it stays hard.
         knee: 0,
-        softKnee: 0.1,
         bloomScale: 1,
         brightness: 1,
         kernels: [0, 1, 2, 3],

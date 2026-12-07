@@ -17,7 +17,7 @@ const STATE: DebugStateSample = {
 };
 
 const TOGGLES: OverlayToggleState = {
-    bloomOn: true, crtOn: true, bloomHalf: true, bloomSoftKnee: false, lightsOn: true, hiddenLayer: 'all',
+    bloomOn: true, crtOn: true, bloomHalf: true, lightsOn: true, hiddenLayer: 'all',
     wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, hardcore: false,
 };
 
@@ -55,17 +55,17 @@ describe('debugStateLines', () => {
 describe('togglesLine', () => {
     it('is the unmodified game by default', () => {
         expect(togglesLine(TOGGLES)).toBe(
-            'toggles bloom on half cut hard  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  hardcore off',
+            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  hardcore off',
         );
     });
 
     it('records every changed switch', () => {
         const line = togglesLine({
-            bloomOn: false, crtOn: false, bloomHalf: false, bloomSoftKnee: true, lightsOn: false, hiddenLayer: 'walls',
+            bloomOn: false, crtOn: false, bloomHalf: false, lightsOn: false, hiddenLayer: 'walls',
             wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, hardcore: true,
         });
         expect(line).toBe(
-            'toggles bloom off full cut soft  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  hardcore on',
+            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  hardcore on',
         );
     });
 });

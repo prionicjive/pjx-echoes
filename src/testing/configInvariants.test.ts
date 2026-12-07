@@ -113,12 +113,8 @@ describe('filters', () => {
         expect(bad).toEqual([]);
     });
 
-    it('the bloom threshold knee: hard by default, the soft A/B stays a narrow band around the threshold', () => {
-        const { knee, softKnee, threshold } = FiltersConfig.bloom;
-        expect(knee).toBe(0);
-        expect(softKnee).toBeGreaterThan(0);
-        expect(softKnee).toBeLessThanOrEqual(0.25);
-        expect(threshold - softKnee).toBeGreaterThan(0);
+    it('the bloom threshold knee is the hard cutoff (#91)', () => {
+        expect(FiltersConfig.bloom.knee).toBe(0);
     });
 
     it('Kawase bloom kernels (full and half resolution) are contiguous integers starting at 0', () => {

@@ -15,7 +15,7 @@ export class PostFx {
 
     constructor(private readonly target: PIXI.Container, private readonly overlay: DebugOverlay | null) {
         // Bloom + CRT as ONE filter (see BloomCrtFilter): two chained filters cost an extra full-resolution pass
-        const { kernels, halfRes, halfKernels, halfPixelSize, softKnee: _softKnee, ...bloomOptions } = FiltersConfig.bloom;
+        const { kernels, halfRes, halfKernels, halfPixelSize, ...bloomOptions } = FiltersConfig.bloom;
         this.fx = new BloomCrtFilter({ ...bloomOptions, ...FiltersConfig.crt, kernels });
         if (halfRes) this.fx.setBlurResolution(2, halfKernels, halfPixelSize);
 
@@ -41,7 +41,6 @@ export class PostFx {
         fx.crtEnabled = crtOn;
         fx.enabled = bloomOn || crtOn;
         fx.threshold = bloom.threshold;
-        fx.knee = this.overlay?.bloomSoftKnee ? FiltersConfig.bloom.softKnee : FiltersConfig.bloom.knee;
         fx.bloomScale = bloom.bloomScale;
         // `?debug` Bloom full/half A/B; without `?debug` the config decides (set once at construction)
         if (this.overlay) {

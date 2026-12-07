@@ -1,8 +1,20 @@
+import { Rectangle } from 'pixi.js';
 import type * as PIXI from 'pixi.js';
 import { FiltersConfig } from '../config/FiltersConfig';
 import type { SkinPreset } from '../config/SkinsConfig';
 import type { DebugOverlay } from '../dev/DebugOverlay.ts';
 import { BloomCrtFilter } from './BloomCrtFilter.ts';
+
+/**
+ * Fixed `filterArea` for the world filter, in the world container's local pixels: far larger than any cave or zoom,
+ * so after PIXI clips it to the viewport (`clipToViewport`, on by default) the filter covers exactly the screen, the
+ * same area its automatic bounds gave (the viewport-sized lightmap is always inside them). Setting it skips PIXI's
+ * per-frame bounds walk over every wall, glow chunk and particle (#94). Never reallocated, never updated.
+ */
+const WORLD_FILTER_HALF_SIZE = 1e6;
+const WORLD_FILTER_AREA = new Rectangle(
+    -WORLD_FILTER_HALF_SIZE, -WORLD_FILTER_HALF_SIZE, 2 * WORLD_FILTER_HALF_SIZE, 2 * WORLD_FILTER_HALF_SIZE,
+);
 
 /**
  * World post-processing: the single Bloom + CRT filter on the world container, the skin's filter look and the
@@ -21,6 +33,7 @@ export class PostFx {
 
         // Apply bloom and CRT to the world (We might not want any of this on UI layer)
         target.filters = [this.fx];
+        target.filterArea = WORLD_FILTER_AREA;
     }
 
     /**

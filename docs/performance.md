@@ -108,7 +108,9 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
 - **Decided; reopen only with new readings:** `PIXI.Mesh` lights (T12) no-go, because lights are 2 to 4 ms of CPU and
   the iPad is not CPU-bound. Lightmap scale (T13) no-go: no gain and visibly softer (its `?debug` button was removed
   on 2026-12-05). Particle-count tuning (T13) no-go. Fewer bloom blur passes rejected on looks (the tester prefers four).
-  Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur.
+  Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur, the world filter's
+  fixed `filterArea` (skips a per-frame bounds walk: 0.07 / 0.25 ms on desktop at Depth 1 / 6, no device reading yet;
+  rendering-and-input.md).
   Closed on the iPad (2026-12-05), not seen: a LIDAR fire spike (`scanLidar()` runs synchronously in the `input`
   stage) and Hardcore banding at a dim spawn (lights still start at baseAlpha ± alphaVariance by design).
 - **Hardcore Mode costs about 2 to 3 ms of GPU on the iPad.** In portrait 810x954 at `seed=echo1` (2026-12-05), GPU
@@ -131,7 +133,5 @@ measured yet.
   pulse's arc is attached once, when it starts), but particle sprites still flip `visible` on every emit and death.
   Candidate: `isRenderGroup` on the particle effect containers and `lidarContainer`. A/B `render*` on the phone with
   many glows, and check that everything still renders under the Bloom / CRT and Hardcore filters.
-- **World filter bounds.** `worldContainer` (Bloom / CRT) has no `filterArea` either: a per-frame bounds walk over
-  the walls, glow chunks and particles. Minor CPU.
 - **Missing readings:** the iPad with the Sentry map reveal live, and the shipped half-resolution build with Bloom
   OFF / CRT OFF (the new floor).

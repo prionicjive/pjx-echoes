@@ -32,6 +32,7 @@ An exploration game rooted in navigating the unknown and unseen.
 ## Performance & stability
 
 - **One-pass bloom + CRT** with the bloom blur at half resolution: same look, about 20% faster frames on an iPad 7th gen
+- **Lighter lighting and particles:** light masks need no triangulation, lights stay attached between frames, and particles draw without rebuilding the scene: about half the render time per frame on desktop
 - **Retained LIDAR glow:** revealed walls are drawn once instead of every frame, so phones stay at 60 fps no matter how many pulses you fire
 - **Fast raycasts:** a spatial grid plus off-screen light culling keep lighting and LIDAR scans cheap in full-size caves
 - **Mobile fixes:** no more stray lines during the map reveal on some Android phones; held keys and drags release cleanly on focus loss
@@ -60,9 +61,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 **Done (v0.3 alphas):** Hardcore Mode, Modes drawer, fixed-timestep physics, Sentry Echoes, Stalker, light as health.
 
-**Next (v0.3 beta):**
-- [ ] Check the menus on a physical gamepad
-- [ ] Rendering performance checks and code cleanup
+**Done (v0.3 beta):** menus checked on a physical gamepad; rendering performance pass (light masks, particles, the world filter) and code cleanup.
 
 **Before 1.0.0:**
 - [ ] Final art and sound for the Stalker and the "YOU FADED" card (placeholders today)

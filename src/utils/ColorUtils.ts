@@ -44,4 +44,12 @@ export class ColorUtils {
         const bv = Math.round(Math.max(0, Math.min(1, a[2] + (b[2] - a[2]) * t)) * 255);
         return (r << 16) | (g << 8) | bv;
     }
+
+    /**
+     * 0xRRGGBB -> 0xBBGGRR. PIXI's `Particle.tint` setter stores a number as-is and its shader reads it as BGR, so
+     * a plain 0xRRGGBB would swap red and blue (`ParticleEffect`).
+     */
+    public static rgbToBgr(rgb: number): number {
+        return ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff);
+    }
 }

@@ -1,4 +1,4 @@
-import { Color, Container, Sprite } from 'pixi.js';
+import { Color, Particle as PixiParticle, ParticleContainer, Texture } from 'pixi.js';
 import { Point } from '../utils/types';
 import { MathUtils } from '../utils/MathUtils';
 import { ColorUtils } from '../utils/ColorUtils';
@@ -71,7 +71,8 @@ interface ParticleOptions {
 type RgbTuple = [number, number, number];
 
 interface Particle {
-    sprite: Sprite;
+    /** Drawn only while alive: the effect's `ParticleContainer` holds exactly its live particles. */
+    view: PixiParticle;
     alive: boolean;
     age: number;
     maxAge: number;
@@ -96,10 +97,20 @@ export class ParticleEffect {
 
     private timeElapsed: number = 0;
     private accum: number = 0;
-    public container: Container;
+    /**
+     * A `ParticleContainer` (no per-sprite scene graph, #106): emits and deaths change only its particle list, never
+     * the stage's draw list, which every `Sprite` `visible` flip used to rebuild.
+     */
+    public container: ParticleContainer;
     public template: ParticleOptions;
     private particlePool: Particle[] = [];
-    private activeParticles: Set<Particle> = new Set();
+    /** Live particles in emission order (the container's `particleChildren` mirror it). */
+    private activeParticles: Particle[] = [];
+    /** Set when a particle is emitted or dies: the container's list is resynced at the end of `update()`. */
+    private particlesChanged = false;
+    /** Texture width / height in px: a particle's scale is its size in px over these. */
+    private readonly texWidth: number;
+    private readonly texHeight: number;
     private maxParticles: number;
     private position: Point = { x: 0, y: 0 };
     private numAliveParticles: number = 0;
@@ -114,7 +125,7 @@ export class ParticleEffect {
         return this.numAliveParticles;
     }
 
-    /** Preallocated particle sprites (`?debug` overlay counter). */
+    /** Preallocated particles (`?debug` overlay counter). */
     get particleCapacity(): number {
         return this.maxParticles;
     }
@@ -127,7 +138,12 @@ export class ParticleEffect {
     private burstCount: number;
 
     constructor(options: ParticleEffectOptions) {
-        this.container = new Container();
+        // Position, size and colour change every frame; the texture and anchor never do
+        this.container = new ParticleContainer({ dynamicProperties: { position: true, vertex: true, color: true } });
+        const texture = Texture.from(options.texture);
+        this.texWidth = texture.orig.width;
+        this.texHeight = texture.orig.height;
+        this.container.texture = texture;
         this.burstCount = options.burstCount ?? 0;
         this.maxParticles = options.maxParticles ?? Math.max(100, this.burstCount);
         this.template = { ...options.particleOptions };
@@ -141,16 +157,11 @@ export class ParticleEffect {
 
         for (let i = 0; i < this.maxParticles; i++) {
 
-            const sprite = Sprite.from(options.texture);
-            sprite.visible = false;
-            sprite.anchor.set(0.5); // TODO May we want a different anchor somepoint in the future?
-
-            // Add our particle sprite to the container
-            this.container.addChild(sprite);
+            const view = new PixiParticle({ texture, anchorX: 0.5, anchorY: 0.5 });
 
             // Make a default particle, considering it will have its internals changed upon emission
             this.particlePool.push({
-                sprite,
+                view,
                 alive: false,
                 age: 0,
                 maxAge: 0,
@@ -193,6 +204,7 @@ export class ParticleEffect {
       if (this.burstCount > 0) {
           for (let i = 1; i < this.burstCount; i++) this._emitOne();
           this.stopEmission();
+          this.syncContainer(); // draw the burst this frame, even if update() runs after the render
           return;
       }
 
@@ -212,15 +224,11 @@ export class ParticleEffect {
       // As a precaution, stop emission
       this.stopEmission();
 
-      // Hide all active particles and mark them dead so the pool can reuse them
-      this.activeParticles.forEach(particle => {
-        particle.alive = false;
-        particle.sprite.visible = false;
-      });
-
-      // Clear out the active particles
-      this.activeParticles.clear();
+      // Mark all active particles dead so the pool can reuse them, and draw none
+      for (const particle of this.activeParticles) particle.alive = false;
+      this.activeParticles.length = 0;
       this.numAliveParticles = 0;
+      this.syncContainer();
     }
 
     isPlaying(): boolean {
@@ -261,10 +269,13 @@ export class ParticleEffect {
         }
 
         // For all active particles...
-        for (const particle of this.activeParticles) {
+        const active = this.activeParticles;
+        let kept = 0;
+        for (let i = 0; i < active.length; i++) {
+            const particle = active[i];
             if (!particle.alive) {
-              this.activeParticles.delete(particle);
-              continue;
+                this.particlesChanged = true;
+                continue;
             }
             particle.age += dt;
             const t = particle.age / particle.maxAge;
@@ -272,11 +283,12 @@ export class ParticleEffect {
             if (t >= 1) {
                 particle.alive = false;
                 this.numAliveParticles--;
-                particle.sprite.visible = false;
+                this.particlesChanged = true;
                 continue;
             }
+            active[kept++] = particle;
 
-            const s = particle.sprite;
+            const s = particle.view;
 
             // Lerp speed and direction
             const speed = this.lerp(particle.startSpeed, particle.endSpeed, t);
@@ -291,10 +303,12 @@ export class ParticleEffect {
             s.alpha = this.lerp(particle.startAlpha, particle.endAlpha, t);
             const scaleX = this.lerp(particle.startScaleX, particle.endScaleX, t);
             const scaleY = this.lerp(particle.startScaleY, particle.endScaleY, t);
-            s.width = particle.width * scaleX;
-            s.height = particle.height * scaleY;
-            s.tint = ColorUtils.lerpRgb01(particle.startTint, particle.endTint, t);
+            s.scaleX = particle.width * scaleX / this.texWidth;
+            s.scaleY = particle.height * scaleY / this.texHeight;
+            s.tint = ColorUtils.rgbToBgr(ColorUtils.lerpRgb01(particle.startTint, particle.endTint, t));
         }
+        active.length = kept;
+        if (this.particlesChanged) this.syncContainer();
 
         // If the emission has stopped and all particles are dead, call the callback
         if (this.emissionStopped && this.numAliveParticles === 0 && this.emptyCallback) {
@@ -303,9 +317,19 @@ export class ParticleEffect {
     }
 
     destroy() {
-      this.container.destroy({ children: true });
+      // The texture is the shared spritesheet frame: never destroy it here
+      this.container.destroy();
       this.particlePool = [];
-      this.activeParticles.clear();
+      this.activeParticles.length = 0;
+    }
+
+    /** Makes the container draw exactly the live particles, in emission order. */
+    private syncContainer(): void {
+        this.particlesChanged = false;
+        const views = this.container.particleChildren;
+        views.length = 0;
+        for (let i = 0; i < this.activeParticles.length; i++) views.push(this.activeParticles[i].view);
+        this.container.update();
     }
 
     /**
@@ -339,7 +363,8 @@ export class ParticleEffect {
       for (const p of this.particlePool) {
           if (!p.alive) {
               p.alive = true;
-              this.activeParticles.add(p);
+              this.activeParticles.push(p);
+              this.particlesChanged = true;
               return p;
           }
       }
@@ -387,15 +412,15 @@ export class ParticleEffect {
         particle.width = this.applyVariance(this.template.width, this.template.widthVariance);
         particle.height = this.applyVariance(this.template.height, this.template.heightVariance);
 
-        // Init the sprite using the per-particle variance values computed above
-        const s = particle.sprite;
+        // Init the particle using the per-particle variance values computed above
+        const s = particle.view;
 
-        s.visible = true;
         s.alpha = particle.startAlpha;
-        s.position.set(this.position.x, this.position.y);
-        s.width = particle.width * particle.startScaleX;
-        s.height = particle.height * particle.startScaleY;
-        s.tint = this.packRgb(particle.startTint);
+        s.x = this.position.x;
+        s.y = this.position.y;
+        s.scaleX = particle.width * particle.startScaleX / this.texWidth;
+        s.scaleY = particle.height * particle.startScaleY / this.texHeight;
+        s.tint = ColorUtils.rgbToBgr(this.packRgb(particle.startTint));
     }
 
     private applyVariance(base: number, variance?: Variance): number {

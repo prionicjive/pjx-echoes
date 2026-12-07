@@ -12,19 +12,22 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Progressive depths:** caves start small and grow with each depth until they reach full size (Depth 6)
 - **Dynamic lighting:** raycasted occlusion against the rounded wall contours, so you only see what your light reaches
 - **LIDAR pulse:** ping from the player and the wave traces every wall it reaches, following curves continuously; revealed walls keep the colour of the first pulse that found them
-- **Physics movement:** force-based control via mouse, touch (swipe/flick), keyboard, or gamepad, tuned to feel the same at 30-144 Hz
+- **Physics movement:** force-based control via mouse, touch (swipe/flick), keyboard, or gamepad; physics steps at a fixed 60 Hz and drawing is interpolated between steps, so it feels the same at 30-144 Hz
 - **Zoom:** pinch or scroll to zoom from 0.6x to 2.0x
 - **Progression:** find a switch to open gates and unlock the exit, then descend to the next depth
 - **Practice mode:** a short 3-room tutorial sequence that teaches movement, LIDAR, switches, and Sentries
-- **Entities:** torches (grow light), anti pickups (shrink light), sentries (bouncing enemies), gates, switches, and exits
+- **Entities:** torches (grow light), anti pickups (shrink light), sentries (bouncing enemies), stalkers (dark hunters), gates, switches, and exits
+- **Stalker:** a dark enemy with no light that hunts you by sight and by the sound of your LIDAR; its touch stings, three LIDAR hits kill it, and its death maps the walls around it (from Depth 2)
+- **Light as health:** your light is your health. Hits shrink it, torches restore it, and it fades slowly; when it goes out you restart the same cave
 - **Sentry map reveal:** collect enough Sentries and the cave's walls stay lit for the rest of that depth
 - **HUD:** minimal depth label, Sentry progress, and mute and title/skins buttons
 - **Skins:** cosmetic presets, picked on the intro screen, with saved progress
 - **Audio:** sound effects and looping music, with a mute toggle (**M**)
 - **Visuals:** particle effects, bloom and CRT post-processing, soft-follow camera, and subtle game-feel juice for gates and pickups
 - **Installable PWA:** add it to your home screen and play offline
-- **Hardcore Mode:** LIDAR persists while everything else is only visible inside your light, which fades out softly at its edge (saved setting; toggle it in the **Modes** drawer on the title / pause screen)
-- **Debug mode** (`?debug`): one tappable overlay on any device: live frame timings, counters and game state, A/B toggles (bloom, CRT, lights, lightmap scale, layers) and debug toggles (wall rim, collision markers, contour wireframe, Sentry map reveal, Hardcore Mode), plus Copy for a pasteable snapshot
+- **Hardcore Mode:** every cave starts zoomed in, and LIDAR persists while everything else is only visible inside your light, which fades out softly at its edge (saved setting; toggle it in the **Modes** drawer on the title / pause screen)
+- **Sentry Echoes:** an optional **Modes** drawer setting (off by default): the wall a Sentry bounces off glows briefly in its purple, so Sentries read as moving sonar
+- **Debug mode** (`?debug`): one tappable overlay on any device: live frame timings, counters and game state, A/B toggles (bloom, CRT, lights, layers) and debug toggles (wall rim, collision markers, contour wireframe, Sentry map reveal, Hardcore Mode), plus Copy for a pasteable snapshot
 
 ## Performance & stability
 

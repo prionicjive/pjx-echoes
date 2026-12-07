@@ -4,9 +4,9 @@ import type { ContourLoop } from '../utils/CaveContourUtils';
 
 const loop: ContourLoop = {
     pieces: [
-        { kind: 'line', a: { x: 0, y: 0 }, b: { x: 2, y: 0 }, loop: 0, edgeStart: 0, edgeCount: 1 },
-        { kind: 'arc', a: { x: 2, y: 0 }, b: { x: 3, y: 1 }, center: { x: 2, y: 1 }, radius: 1, startAngle: -Math.PI / 2, endAngle: 0, loop: 0, edgeStart: 1, edgeCount: 1 },
-        { kind: 'arc', a: { x: 3, y: 1 }, b: { x: 2, y: 2 }, center: { x: 2, y: 1 }, radius: 1, startAngle: 0, endAngle: -Math.PI, loop: 0, edgeStart: 2, edgeCount: 1 },
+        { kind: 'line', a: { x: 0, y: 0 }, b: { x: 2, y: 0 } },
+        { kind: 'arc', a: { x: 2, y: 0 }, b: { x: 3, y: 1 }, center: { x: 2, y: 1 }, radius: 1, startAngle: -Math.PI / 2, endAngle: 0 },
+        { kind: 'arc', a: { x: 3, y: 1 }, b: { x: 2, y: 2 }, center: { x: 2, y: 1 }, radius: 1, startAngle: 0, endAngle: -Math.PI },
     ],
     vertices: [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 1 }, { x: 2, y: 2 }],
     signedArea: 1,

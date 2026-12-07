@@ -35,6 +35,14 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     private hardcorePeak = lightmapPeak(1);
     /** Lights drawn into the lightmap last frame (`?debug` counter). */
     private drawnLights = 0;
+    /**
+     * Normal play: the lights whose sprite and mask are children of `tempLightmapContainer`, in draw order. They stay
+     * attached across frames, so PIXI rebuilds the lightmap's draw list only when this set changes (#93), not every
+     * frame. Emptied whenever Hardcore Mode or a teardown changes the container's children.
+     */
+    private readonly attachedLights: Light[] = [];
+    /** Normal play: this frame's on-screen lights (scratch, reused). */
+    private readonly onScreenLights: Light[] = [];
 
     // Mutable — replaced on every resize via setLightmapTexture()
     private lightmapTexture: PIXI.RenderTexture;
@@ -132,9 +140,10 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         };
 
         this.tempLightmapContainer.scale.set(scale);
-        this.tempLightmapContainer.removeChildren();
 
         if (this.modes.hardcore) {
+            this.attachedLights.length = 0;
+            this.tempLightmapContainer.removeChildren();
             // Without a player light nothing is visible in Hardcore Mode (never fall back to every light)
             if (this.player?.light) this.renderPlayerViewModeLights(cameraOffset, screenBounds);
             else this.clearLightmap();
@@ -240,11 +249,15 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         cameraOffset: { x: number; y: number },
         screenBounds: { left: number; top: number; right: number; bottom: number }
     ): void {
-        LightUtils.renderLightsBatch(
-            LightManager.instance.getAllLights(),
-            cameraOffset, screenBounds, this.tempLightmapContainer
-        );
-        this.drawnLights = this.tempLightmapContainer.children.length >> 1; // each light adds its sprite and mask
+        const onScreen = this.onScreenLights;
+        onScreen.length = 0;
+        const lights = LightManager.instance.getAllLights();
+        for (let i = 0; i < lights.length; i++) {
+            if (LightUtils.prepareLight(lights[i], cameraOffset, screenBounds)) onScreen.push(lights[i]);
+        }
+        this.syncAttachedLights(onScreen);
+        this.drawnLights = onScreen.length;
+        onScreen.length = 0; // drop the refs until next frame
 
         this.renderer.render({
             container: this.transparentBgRect,
@@ -256,6 +269,28 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
             target: this.lightmapTexture,
             clear: false
         });
+    }
+
+    /**
+     * Makes `tempLightmapContainer` hold exactly `lights` (each light's sprite, then its mask, in order). Touches the
+     * children only when the list differs from last frame's, or something else (a teardown, a destroyed light)
+     * changed them: adding or removing a child makes PIXI rebuild the container's whole draw list.
+     */
+    private syncAttachedLights(lights: Light[]): void {
+        const attached = this.attachedLights;
+        const container = this.tempLightmapContainer;
+        let same = attached.length === lights.length && container.children.length === lights.length * 2;
+        for (let i = 0; same && i < lights.length; i++) {
+            same = attached[i] === lights[i] && container.children[i * 2] === lights[i].sprite;
+        }
+        if (same) return;
+
+        container.removeChildren();
+        attached.length = 0;
+        for (let i = 0; i < lights.length; i++) {
+            container.addChild(lights[i].sprite, lights[i].mask);
+            attached.push(lights[i]);
+        }
     }
 
     private drawScreenSpaceMask(

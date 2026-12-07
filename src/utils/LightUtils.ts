@@ -22,7 +22,23 @@ export class LightUtils {
         screenBounds: { left: number; top: number; right: number; bottom: number },
         container: PIXI.Container
     ) {
-        if (!light) return;
+        if (LightUtils.prepareLight(light, cameraOffset, screenBounds)) {
+            container.addChild(light.sprite);
+            container.addChild(light.mask);
+        }
+    }
+
+    /**
+     * Places an on-screen light's sprite and mask at its screen position and redraws its mask; hides an off-screen
+     * one. Returns whether it is on screen. Adds nothing to any container (`LightRenderPipeline` keeps normal play's
+     * lights attached across frames, so the lightmap's draw list is rebuilt only when the on-screen set changes).
+     */
+    static prepareLight(
+        light: Light,
+        cameraOffset: { x: number; y: number },
+        screenBounds: { left: number; top: number; right: number; bottom: number }
+    ): boolean {
+        if (!light) return false;
 
         if (LightUtils.isLightOnScreen(light, screenBounds.left, screenBounds.top, screenBounds.right, screenBounds.bottom)) {
             light.sprite.visible = true;
@@ -31,20 +47,18 @@ export class LightUtils {
             const pos = light.getPosition();
             const screenX = (pos.x * Config.PixelsPerMeter) - cameraOffset.x;
             const screenY = (pos.y * Config.PixelsPerMeter) - cameraOffset.y;
-    
+
             light.sprite.x = screenX;
             light.sprite.y = screenY;
             light.mask.x = screenX;
             light.mask.y = screenY;
-    
+
             light.render();
-    
-            container.addChild(light.sprite);
-            container.addChild(light.mask);
-        } else {
-            light.sprite.visible = false;
-            light.mask.visible = false;
+            return true;
         }
+        light.sprite.visible = false;
+        light.mask.visible = false;
+        return false;
     }
 
     /**

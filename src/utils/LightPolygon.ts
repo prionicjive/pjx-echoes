@@ -63,3 +63,43 @@ export function buildLightPolygon(
     }
     return numRays;
 }
+
+/**
+ * Triangle indices for a light's mask mesh: vertex 0 is the light's centre and vertices 1..numRays the polygon, so
+ * triangle i is (centre, ray i, ray i + 1), wrapping at the end. A radial fan is star-shaped around its centre, so
+ * this covers it exactly, with no ear clipping (PIXI's Graphics fill ran earcut on every light every frame, #93).
+ */
+export function lightFanIndices(numRays: number): Uint32Array {
+    const out = new Uint32Array(numRays * 3);
+    for (let i = 0; i < numRays; i++) {
+        out[i * 3] = 0;
+        out[i * 3 + 1] = i + 1;
+        out[i * 3 + 2] = i + 1 < numRays ? i + 2 : 1;
+    }
+    return out;
+}
+
+/**
+ * Writes a light's mask mesh positions (pixels, relative to the light at `ox`, `oy` meters): the centre at 0,0, then
+ * each of the `count` polygon vertices. With no polygon (`count` 0) every vertex collapses onto the centre, so the
+ * mesh covers nothing, as an empty mask did. `out` holds (numRays + 1) * 2 floats.
+ */
+export function writeLightFanPositions(
+    polygon: ArrayLike<number>,
+    count: number,
+    ox: number,
+    oy: number,
+    ppm: number,
+    out: Float32Array
+): void {
+    out[0] = 0;
+    out[1] = 0;
+    if (count === 0) {
+        out.fill(0);
+        return;
+    }
+    for (let i = 0; i < count; i++) {
+        out[(i + 1) * 2] = (polygon[i * 2] - ox) * ppm;
+        out[(i + 1) * 2 + 1] = (polygon[i * 2 + 1] - oy) * ppm;
+    }
+}

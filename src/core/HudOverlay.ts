@@ -24,7 +24,6 @@ export class HudOverlay {
     private readonly root: HTMLDivElement;
     private readonly depthEl: HTMLParagraphElement;
     private readonly pipsEl: HTMLDivElement;
-    private readonly lowLightEl: HTMLDivElement;
     private pips: HTMLSpanElement[] = [];
     private pipsFilled = 0;
     private readonly muteBtn: HTMLButtonElement;
@@ -52,12 +51,6 @@ export class HudOverlay {
         this.pipsEl.style.display = 'none';
         this.pipsEl.style.setProperty('--pip-color', C.pipColor);
 
-        // Low-light warning: an edge vignette behind the HUD's content, opacity set per change by `setLowLight`
-        this.lowLightEl = document.createElement('div');
-        this.lowLightEl.className = 'echoes-hud__lowlight';
-        this.lowLightEl.setAttribute('aria-hidden', 'true');
-        this.lowLightEl.style.setProperty('--low-light-color', C.lowLightColor);
-
         const left = document.createElement('div');
         left.className = 'echoes-hud__left';
         left.append(this.depthEl, this.pipsEl);
@@ -74,7 +67,7 @@ export class HudOverlay {
         this.titleBtn.addEventListener('click', () => this.onTitle());
 
         actions.append(this.muteBtn, this.titleBtn);
-        this.root.append(this.lowLightEl, left, actions);
+        this.root.append(left, actions);
         document.body.appendChild(this.root);
 
         this.renderMute(AudioManager.instance.isMuted());
@@ -85,11 +78,6 @@ export class HudOverlay {
     /** Top-left label: "DEPTH N" in normal play, "PRACTICE n / 3" in practice. */
     setLabel(label: string) {
         this.depthEl.textContent = label;
-    }
-
-    /** Low-light warning vignette opacity, 0..1 (World's `onLowLightEdge`). */
-    setLowLight(alpha: number) {
-        this.lowLightEl.style.opacity = alpha > 0 ? alpha.toFixed(3) : '0';
     }
 
     /**

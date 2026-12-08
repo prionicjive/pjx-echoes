@@ -4,9 +4,8 @@ import { createLowLight, gutterDip, lowLightLevel, stepLowLight, type LowLightFr
 const T: LowLightTuning = {
     threshold: 2,
     gutter: { maxDip: 0.6, radiusShare: 0.3, busyness: 0.8 },
-    pulse: { minHz: 0.6, maxHz: 1.6, maxAlpha: 0.5 },
 };
-const frame = (): LowLightFrame => ({ radiusMul: 1, alphaMul: 1, edgeAlpha: 0 });
+const frame = (): LowLightFrame => ({ radiusMul: 1, alphaMul: 1 });
 
 /** Share of `seconds` (sampled at 60 Hz) that the light spends dipped below 95% alpha. */
 function dippedShare(base: number, seconds = 30): number {
@@ -31,8 +30,8 @@ describe('low-light warning', () => {
         const s = createLowLight(), out = frame();
         stepLowLight(s, 0.5, 1, T, out);
         expect(s.time).toBeGreaterThan(0);
-        expect(stepLowLight(s, 1 / 60, 3, T, out)).toEqual({ radiusMul: 1, alphaMul: 1, edgeAlpha: 0 });
-        expect(s).toEqual({ time: 0, phase: 0 });
+        expect(stepLowLight(s, 1 / 60, 3, T, out)).toEqual({ radiusMul: 1, alphaMul: 1 });
+        expect(s).toEqual({ time: 0 });
     });
 
     it('never dips past maxDip, and the radius dips less than the alpha', () => {
@@ -42,8 +41,6 @@ describe('low-light warning', () => {
             expect(out.alphaMul).toBeGreaterThanOrEqual(1 - T.gutter.maxDip - 1e-9);
             expect(out.alphaMul).toBeLessThanOrEqual(1);
             expect(out.radiusMul).toBeGreaterThanOrEqual(out.alphaMul);
-            expect(out.edgeAlpha).toBeGreaterThanOrEqual(0);
-            expect(out.edgeAlpha).toBeLessThanOrEqual(T.pulse.maxAlpha);
         }
     });
 
@@ -55,21 +52,4 @@ describe('low-light warning', () => {
         expect(gutterDip(1.23, 0, T.gutter)).toBe(0);
     });
 
-    it('pulses the edges brighter and quicker as the light nears out', () => {
-        const peakAndCycles = (base: number) => {
-            const s = createLowLight(), out = frame();
-            let peak = 0, wraps = 0, last = 0;
-            for (let i = 0; i < 600; i++) {
-                stepLowLight(s, 1 / 60, base, T, out);
-                peak = Math.max(peak, out.edgeAlpha);
-                if (s.phase < last) wraps++;
-                last = s.phase;
-            }
-            return { peak, wraps };
-        };
-        const mid = peakAndCycles(1), near = peakAndCycles(0.1);
-        expect(near.peak).toBeGreaterThan(mid.peak);
-        expect(near.wraps).toBeGreaterThan(mid.wraps);
-        expect(near.peak).toBeCloseTo(T.pulse.maxAlpha * 0.95 * 0.95, 2);
-    });
 });

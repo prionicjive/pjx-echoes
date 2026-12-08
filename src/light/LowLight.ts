@@ -1,6 +1,6 @@
 // Pure (no PIXI / GSAP / DOM): the low-light warning. Once the player's light (their health) drops below a threshold,
-// it gutters (irregular dips in its radius and alpha) and the screen edges pulse, both stronger and quicker as it
-// nears out. Player steps it once per frame and applies the result; the HUD draws the edge pulse.
+// it gutters (irregular dips in its radius and alpha), more often and deeper as it nears out. Player steps it once per
+// frame and applies the result to its light.
 
 export interface LowLightTuning {
     /** Base radius (meters) below which the warning starts; it is full strength at 0. */
@@ -12,13 +12,6 @@ export interface LowLightTuning {
         radiusShare: number;
         /** How much of the time it can be dipping near out: 0 never, 1 always. */
         busyness: number;
-    };
-    pulse: {
-        /** Edge pulses per second just below the threshold, and near out. */
-        minHz: number;
-        maxHz: number;
-        /** Edge vignette opacity at the top of a pulse near out. */
-        maxAlpha: number;
     };
 }
 
@@ -43,44 +36,36 @@ export function gutterDip(time: number, level: number, tuning: Readonly<LowLight
     return Math.min(1, (n - gate) / (1 - gate)) * l * tuning.maxDip;
 }
 
-/** The warning's running state: seconds since it started, and the edge pulse's phase in cycles. */
+/** The warning's running state: seconds since it started. */
 export interface LowLightState {
     time: number;
-    phase: number;
 }
 
 export function createLowLight(): LowLightState {
-    return { time: 0, phase: 0 };
+    return { time: 0 };
 }
 
-/** One frame's output: radius / alpha multipliers for the light (1 = untouched) and the edge vignette's opacity. */
+/** One frame's output: radius / alpha multipliers for the light (1 = untouched). */
 export interface LowLightFrame {
     radiusMul: number;
     alphaMul: number;
-    edgeAlpha: number;
 }
 
 /**
  * Advances the warning by `dt` seconds for a light of base radius `base`, writing into `out` (allocation-free). Above
- * the threshold everything is neutral and the clocks rest at 0, so every warning starts the same way.
+ * the threshold it is neutral and its clock rests at 0, so every warning starts the same way.
  */
 export function stepLowLight(s: LowLightState, dt: number, base: number, t: Readonly<LowLightTuning>, out: LowLightFrame): LowLightFrame {
     const level = lowLightLevel(base, t.threshold);
     if (level === 0) {
-        s.time = s.phase = 0;
+        s.time = 0;
         out.radiusMul = out.alphaMul = 1;
-        out.edgeAlpha = 0;
         return out;
     }
-    const step = dt > 0 ? dt : 0;
-    s.time += step;
-    s.phase = (s.phase + step * (t.pulse.minHz + (t.pulse.maxHz - t.pulse.minHz) * level)) % 1;
+    if (dt > 0) s.time += dt;
 
     const dip = gutterDip(s.time, level, t.gutter);
     out.alphaMul = 1 - dip;
     out.radiusMul = 1 - dip * t.gutter.radiusShare;
-    // A soft swell (0 at the start of a cycle): squared so the dark between pulses lasts
-    const wave = 0.5 - 0.5 * Math.cos(2 * Math.PI * s.phase);
-    out.edgeAlpha = t.pulse.maxAlpha * level * level * wave * wave;
     return out;
 }

@@ -23,17 +23,6 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-/* Low-light warning (HudOverlay.setLowLight): a dying-ember glow at the screen edges, behind the HUD's content */
-.echoes-hud__lowlight {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    opacity: 0;
-    background: radial-gradient(ellipse at center, transparent 50%, rgba(var(--low-light-color), 0.35) 78%,
-        rgba(var(--low-light-color), 0.9) 100%);
-}
-
 .echoes-hud__left {
     display: flex;
     flex-direction: column;

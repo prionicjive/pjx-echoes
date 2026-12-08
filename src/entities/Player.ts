@@ -42,9 +42,9 @@ export class Player extends BaseEntity {
     private readonly lightFadePerSecond: number;
     /** Stalker stings taken by this light (`stingsTaken()`). */
     private stings = 0;
-    /** Low-light warning (guttering + edge pulse), stepped once per frame in `update`. */
+    /** Low-light warning (guttering), stepped once per frame in `update`. */
     private readonly lowLight = createLowLight();
-    private readonly lowLightFrame: LowLightFrame = { radiusMul: 1, alphaMul: 1, edgeAlpha: 0 };
+    private readonly lowLightFrame: LowLightFrame = { radiusMul: 1, alphaMul: 1 };
 
     /**
      * Steering command from the latest input frame (unit direction, intensity 0..1; 0 = none). Input frames and
@@ -257,11 +257,6 @@ export class Player extends BaseEntity {
     /** The player's health: the light's base radius in meters (the target its tweens head for). */
     lightHealth(): number {
         return this.dynamicLight.options.baseRadius;
-    }
-
-    /** The low-light warning's edge vignette opacity this frame (0 while the light is above the threshold). */
-    lowLightEdge(): number {
-        return this.lowLightFrame.edgeAlpha;
     }
 
     /** Stalker stings taken since this light was lit (a restart builds a new Player, so a new light starts at 0). */

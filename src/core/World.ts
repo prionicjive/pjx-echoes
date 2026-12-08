@@ -107,8 +107,6 @@ export class World {
     private readonly transitions: TransitionDirector;
     private readonly lidarFired = new Emitter();
     private readonly inputLockChanged = new Emitter<boolean>(); // HUD visibility
-    private readonly lowLightEdge = new Emitter<number>();     // HUD low-light vignette opacity
-    private lastLowLightEdge = 0;
     private readonly pauseRequested = new Emitter();            // Esc / Start during play
     private readonly menuIntent = new Emitter<MenuIntent>();    // Gamepad menu input while the intro is open
     private readonly menuPad = new MenuPad(Config.Intro.nav);
@@ -482,11 +480,6 @@ export class World {
         return this.sentries.onProgress(cb);
     }
 
-    /** Subscribe to the low-light warning's edge vignette opacity (HUD). Fires when it changes visibly, and on 0. */
-    onLowLightEdge(cb: (alpha: number) => void): Unsubscribe {
-        return this.lowLightEdge.on(cb);
-    }
-
     getSentryProgress(): SentryProgress {
         return this.sentries.progress();
     }
@@ -558,7 +551,6 @@ export class World {
         // Update level visuals, interpolated between the last two steps
         // (For player, dynamic entities, static entities with effect, dynamic geometry, etc)
         this.level!.update(deltaTime, this.clock.alpha);
-        this.emitLowLightEdge();
         perf?.lap(PerfStage.Level);
 
         // Update particle effects
@@ -611,14 +603,6 @@ export class World {
         if (!this.player?.isLightOut() || !this.flow.acceptsGameplayEvents() || !this.level) return;
         const cave = this.caveDepth === null ? null : { seed: this.level.getSeed(), depth: this.caveDepth };
         if (this.flow.requestDeath(cave)) this.levelServices.audio.playSfx('lightOut');
-    }
-
-    /** The low-light vignette follows the player light only in normal play; it is 0 behind a card or the menu. */
-    private emitLowLightEdge(): void {
-        const edge = this.flow.acceptsGameplayEvents() ? (this.player?.lowLightEdge() ?? 0) : 0;
-        if (edge === this.lastLowLightEdge || (edge !== 0 && Math.abs(edge - this.lastLowLightEdge) < 0.004)) return;
-        this.lastLowLightEdge = edge;
-        this.lowLightEdge.emit(edge);
     }
 
     /**

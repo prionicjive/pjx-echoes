@@ -1,10 +1,13 @@
+import * as PIXI from 'pixi.js';
 import * as planck from 'planck';
 import type { NavPath } from '../ai/NavGrid';
+import { createGlow, glowPhaseFor, stepGlow, type GlowState } from '../ai/StalkerGlow';
 import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName, type StalkerView, type Steer } from '../ai/StalkerBrain';
 import { Config } from '../config/Config';
 import { EntitiesConfig } from '../config/EntitiesConfig';
 import type { LevelContext } from '../level/LevelContext';
 import { PulseFrontTracker, type PulseFront } from '../lidar/PulseFront';
+import type { PhysicsManager } from '../physics/PhysicsManager';
 import type { GridRayHit } from '../utils/SpatialGrid';
 import type { Point } from '../utils/types';
 import { BaseEntity, type EntityContainers } from './BaseEntity';
@@ -41,6 +44,11 @@ export class Stalker extends BaseEntity {
     private knockX = 0;
     private knockY = 0;
     private tintedStunned = false;
+    /** The ominous glow (#122): an additive halo under the body, breathing with its mode. Not a light. */
+    private readonly halo: PIXI.Sprite;
+    private readonly glow: GlowState;
+    /** The halo's scale at its configured size (the breath swells it from here). */
+    private readonly haloBaseScale: number;
 
     // Per-step scratch (allocation-free)
     private readonly view: StalkerView = { x: 0, y: 0, vx: 0, vy: 0, playerX: 0, playerY: 0, playerVisible: false };
@@ -61,6 +69,19 @@ export class Stalker extends BaseEntity {
         this.nav = options.nav;
         this.strategy = options.strategy;
         this.brain = new StalkerBrain(options.strategy(), options.random);
+
+        const g = Config.Stalker.glow;
+        this.glow = createGlow(glowPhaseFor(options.spawnPoint.x, options.spawnPoint.y), g);
+        this.halo = new PIXI.Sprite({ texture: PIXI.Texture.from(Config.Spritesheet.Textures.Particles.circleSoft), anchor: 0.5 });
+        this.halo.blendMode = 'add';
+        this.halo.tint = g.color;
+        this.halo.width = this.halo.height = g.size * Config.PixelsPerMeter;
+        this.haloBaseScale = this.halo.scale.x;
+        this.halo.position.set(center.x * Config.PixelsPerMeter, center.y * Config.PixelsPerMeter);
+        this.halo.alpha = this.glow.alpha;
+        // Under the body, in the same (Hardcore-masked) container: it shows only where the player's light reaches
+        const parent = options.containers.containerForEntity;
+        parent.addChildAt(this.halo, parent.getChildIndex(this.sprite));
     }
 
     /** What it is doing (`?debug` readout). */
@@ -138,8 +159,8 @@ export class Stalker extends BaseEntity {
         body.setLinearVelocity(this.velocity.set(this.steer.vx, this.steer.vy));
     }
 
-    /** Every rendered frame: the sprite at the interpolated pose, flashing while stunned. */
-    override update(_deltaTime: number, alpha: number): void {
+    /** Every rendered frame: the sprite and its glow at the interpolated pose, flashing while stunned. */
+    override update(deltaTime: number, alpha: number): void {
         const pose = this.renderPose(alpha);
         const r = Config.Stalker.radius;
         this.sprite.x = (pose.x - r) * Config.PixelsPerMeter;
@@ -149,6 +170,29 @@ export class Stalker extends BaseEntity {
             this.sprite.tint = stunned ? Config.Stalker.stunTint : Config.Stalker.color;
             this.tintedStunned = stunned;
         }
+
+        const glow = this.glow;
+        stepGlow(glow, this.brain.mode, deltaTime, Config.Stalker.glow);
+        this.halo.position.set(pose.x * Config.PixelsPerMeter, pose.y * Config.PixelsPerMeter);
+        this.halo.alpha = glow.alpha;
+        this.halo.scale.set(this.haloBaseScale * glow.scale);
+    }
+
+    /** The halo goes with the body (teardown: destroyed, not only detached). */
+    override destroy(physicsManager: PhysicsManager): void {
+        this.destroyHalo();
+        super.destroy(physicsManager);
+    }
+
+    override gentlyDestroy(physicsManager: PhysicsManager): void {
+        this.destroyHalo();
+        super.gentlyDestroy(physicsManager);
+    }
+
+    private destroyHalo(): void {
+        if (this.halo.destroyed) return;
+        this.halo.removeFromParent();
+        this.halo.destroy();
     }
 
     /** A clear line to the player within sight range (thin ray against the contour walls). */

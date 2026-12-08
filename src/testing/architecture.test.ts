@@ -13,7 +13,7 @@ const PURE_MODULES = [
     'CaveContourUtils', 'WallRegions', 'ContourPath', 'SpatialGrid', 'LightCulling', 'GameFlow',
     'GlowChunkPacker', 'LevelLifecycle', 'FlowLabels', 'DepthScaling', 'ActionMapping', 'AsciiRoom', 'leakStats', 'rollingStats',
     'movementForce', 'FixedStep', 'AnimationSlot', 'LightPolygon', 'LidarScan', 'LidarSurface', 'LidarCoverage', 'EdgeReveal', 'LidarWavefront', 'ColorMath', 'LevelBlueprint', 'TileKind', 'MapUtils',
-    'EntityRegistry', 'EntitySpawn', 'DebugFlags', 'ContactRouting', 'Emitter', 'MenuNav', 'MenuPad', 'KeyEdges', 'ModeSettings', 'HardcoreMask', 'DebugReadout', 'NavGrid', 'StalkerBrain', 'PulseFront', 'LightHealth',
+    'EntityRegistry', 'EntitySpawn', 'DebugFlags', 'ContactRouting', 'Emitter', 'MenuNav', 'MenuPad', 'KeyEdges', 'ModeSettings', 'HardcoreMask', 'DebugReadout', 'NavGrid', 'StalkerBrain', 'StalkerGlow', 'PulseFront', 'LightHealth',
 ];
 
 /** Packages that need a renderer, a physics engine, an audio device or the DOM. */

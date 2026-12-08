@@ -102,11 +102,11 @@ export const DepthScalingConfig = {
     /** Early keyframes, ascending by depth and all below `fullSizeDepth`. */
     ramp: [
         { depth: 1, size: 48, percentOpen: 0.60, maxWalkers: 8,  numExits: 1, radiusAroundExitForGates: 2, torches: 3, sentries: 7,  sentryTarget: 3, stalkers: 0 },
-        { depth: 3, size: 64, percentOpen: 0.58, maxWalkers: 12, numExits: 2, radiusAroundExitForGates: 2, torches: 4, sentries: 12, sentryTarget: 4, stalkers: 1 },
+        { depth: 3, size: 64, percentOpen: 0.58, maxWalkers: 12, numExits: 2, radiusAroundExitForGates: 2, torches: 4, sentries: 12, sentryTarget: 4, stalkers: 2 },
     ] satisfies readonly DepthKeyframe[] as readonly DepthKeyframe[],
 
     /** Entity counts at full size (the rest of the full-size cave comes from `Standard`). */
-    fullSize: { torches: 5, sentries: 20, sentryTarget: 7, stalkers: 2 },
+    fullSize: { torches: 5, sentries: 20, sentryTarget: 7, stalkers: 3 },
 
     /**
      * Tablet safety cap on light-emitting entities per cave: player + (exit + switch) per group +

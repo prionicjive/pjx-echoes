@@ -6,6 +6,7 @@
 import gsap from 'gsap';
 import { PixiPlugin } from "gsap/PixiPlugin";
 import * as PIXI from 'pixi.js';
+import { patchParticleFilterOffset } from './PixiPatches';
 import { Config } from '../config/Config.ts';
 import { World } from './World.ts';
 import { TransitionOverlay } from './TransitionOverlay.ts';
@@ -32,6 +33,9 @@ export class Game {
      * @returns {Promise<void>}
      */
     async init() {
+        // Local PIXI fixes (before any render); see PixiPatches
+        patchParticleFilterOffset();
+
         // Set up PIXI application
         this.app = new PIXI.Application();
         await this.app.init({ 

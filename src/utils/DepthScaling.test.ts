@@ -47,9 +47,9 @@ describe('resolveProcGenForDepth', () => {
         expect(resolveProcGenForDepth(NaN).summary).toEqual(one);
     });
 
-    it('Stalkers: none at Depth 1, one from Depth 2, two from Depth 5 (no lights, so the light total ignores them)', () => {
+    it('Stalkers: none at Depth 1, one at Depth 2, two at Depths 3-4, three from Depth 5 (no lights, so the light total ignores them)', () => {
         const counts = Array.from({ length: 10 }, (_, i) => resolveProcGenForDepth(i + 1));
-        expect(counts.map(r => r.summary.stalkers)).toEqual([0, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
+        expect(counts.map(r => r.summary.stalkers)).toEqual([0, 1, 2, 2, 3, 3, 3, 3, 3, 3]);
         expect(counts.map(r => r.options.stalkerCount)).toEqual(counts.map(r => r.summary.stalkers));
         for (const { summary } of counts) {
             expect(summary.totalLights).toBe(1 + 2 * summary.numExits + summary.torches + summary.sentries);

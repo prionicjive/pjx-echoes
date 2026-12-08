@@ -65,7 +65,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 **Before 1.0.0:**
 - [ ] Final art and sound for the Stalker and the "YOU FADED" card (placeholders today)
-- [ ] Performance pass on older tablets (Hardcore GPU cost)
+- [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)
 - [ ] Playtest every feature on phone, tablet and gamepad, then fix what turns up
 - [ ] Tune difficulty across Depths 1-6+
 

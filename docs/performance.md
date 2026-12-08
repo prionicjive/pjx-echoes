@@ -117,7 +117,8 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
   read the same before and after, inside its 1 ms timer noise, 2026-12-07; rendering-and-input.md).
   Closed on the iPad (2026-12-05), not seen: a LIDAR fire spike (`scanLidar()` runs synchronously in the `input`
   stage) and Hardcore banding at a dim spawn (lights still start at baseAlpha ± alphaVariance by design).
-- **Hardcore Mode costs about 2 to 3 ms of GPU on the iPad.** In portrait 810x954 at `seed=echo1` (2026-12-05), GPU
+- **Hardcore Mode cost about 2 to 3 ms of GPU on the iPad; since the one-pass lightmap it costs nothing measurable
+  (#98, closed).** In portrait 810x954 at `seed=echo1` (2026-12-05), GPU
   wait (`unacct`) p50 / p95 read 11 / 13 ms with Hardcore off and 14 / 17 ms with Hardcore on, before the clip. The
   filter is now clipped to the player light's box (`MaskingSystem.clipToLight()`, see rendering-and-input.md), and
   read 13 / 15 to 13 / 16 ms on. That is at most about 1 ms saved, inside the iPad's 1 ms timer noise, and one of
@@ -126,10 +127,14 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
   Hardcore lightmap's extra render passes (stencil clip, eraser), plus the mid-frame switch to the filter's own
   render target, which a tile-based GPU pays whatever the area. The passes are now merged (#98): the Hardcore
   lightmap went from four render passes to one and normal play's from two to one, pixel-identical (desktop: Hardcore
-  `render*` 1.05 to 1.13 ms -> 0.71 to 0.85 ms, framebuffer switches 14 -> 11 per frame). The tile load / store
-  saving only shows on the device: re-read Hardcore off / on on the iPad at `&depth=1`. If a gap remains, it is the
-  filter's own render target; to confirm, read four Copies in the same spot: Hardcore off / on with the `?debug`
-  Lights toggle on, and off / on with Lights off.
+  `render*` 1.05 to 1.13 ms -> 0.71 to 0.85 ms, framebuffer switches 14 -> 11 per frame). On the iPad (2026-12-08,
+  build 84d16d7, `seed=echo1&depth=1`, standing at spawn, 13 lights) both modes now hold 59 fps: Hardcore off read
+  frame 17 / 18 ms (p50 / p95), `unacct` 13 / 15, `render*` 1 / 1, 60 draws, jank >17.5 ms 17%; Hardcore on read
+  frame 17 / 18, `unacct` 13 / 15, `render*` 1 / 1, 31 draws (2 lights drawn at zoom 1.8), jank 13%. Both are
+  vsync-bound, so the GPU wait is the same and any remaining gap is under the iPad's 1 ms timer resolution; the
+  Lights-off split was not needed. Caveat: the off reading was portrait 810x954 and the on reading landscape
+  1080x684 (4% fewer pixels), small beside the 3 ms gap it replaces. If Hardcore ever costs again, the next suspect
+  is `LightFalloffFilter`'s own render target: read Hardcore off / on with the `?debug` Lights toggle on, then off.
 
 ## Open questions (measure in `?debug` before acting)
 

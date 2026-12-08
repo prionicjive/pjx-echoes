@@ -352,6 +352,17 @@ export class World {
         return { level: this.level!, player: this.player! };
     }
 
+    /**
+     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`). Hardcore Mode rewards it (#123): the whole
+     * cave is mapped from the death point in the Stalker's reveal gradient, and the view eases out to `clearZoom`.
+     */
+    private onStalkersCleared(x: number, y: number): void {
+        if (!this.modeSettings.hardcore || !this.flow.acceptsGameplayEvents()) return;
+        this.level?.revealCleared(x, y);
+        this.cameraManager.zoomOutTo(Config.Hardcore.clearZoom);
+        this.levelServices.audio.playSfx('mapReveal');
+    }
+
     private currentPracticeRoom() {
         const index = this.flow.practiceIndex;
         return index === null ? null : Config.Practice.rooms[index];
@@ -372,6 +383,7 @@ export class World {
             isGameplayActive: () => this.flow.acceptsGameplayEvents(),
             // Practice rooms are the tutorial: their light doesn't fade (hits still count)
             lightFadePerSecond: practiceRoom ? fade.practicePerSecond : fade.perSecond,
+            onStalkersCleared: (x: number, y: number) => this.onStalkersCleared(x, y),
         };
         this.caveSummary = null;
         this.caveDepth = null;

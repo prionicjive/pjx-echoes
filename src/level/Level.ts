@@ -55,6 +55,11 @@ export interface LevelOptions {
     isGameplayActive(): boolean;
     /** How fast the player's light fades while playing (meters per second; World picks the practice rate in rooms). */
     lightFadePerSecond: number;
+    /**
+     * The last Stalker of a cave that spawned any just died at (x, y) meters (once per level). World decides the
+     * reward (Hardcore Mode: `revealCleared` and a wider view).
+     */
+    onStalkersCleared?(x: number, y: number): void;
 }
 
 export interface LevelContainers {
@@ -99,6 +104,9 @@ export class Level implements LevelContext {
     private containers: LevelContainers;
     private seed: string;
     private readonly initialSentryCount: number;
+    private readonly initialStalkerCount: number;
+    private readonly onStalkersCleared?: (x: number, y: number) => void;
+    private stalkersClearedFired = false;
     private readonly debug: DebugFlags;
 
     constructor(
@@ -116,6 +124,7 @@ export class Level implements LevelContext {
         this.services = options.services;
         this.debug = options.debug;
         this.gameplayActive = options.isGameplayActive;
+        this.onStalkersCleared = options.onStalkersCleared;
         this.nav = new NavGrid(options.map, {
             walls: this.wallGrid,
             clearance: Config.Stalker.nav.clearance,
@@ -167,6 +176,7 @@ export class Level implements LevelContext {
         if (!player) throw new Error('Level: the skeleton spawned no player');
         this.player = player;
         this.initialSentryCount = this.registry.count(EntityType.Sentry);
+        this.initialStalkerCount = this.registry.count(EntityType.Stalker);
         DebugOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
 
@@ -304,8 +314,31 @@ export class Level implements LevelContext {
             this.services.audio.playSfx('stalkerHit');
         }
         // Collected first because removal splices the live bucket
-        for (const stalker of killed) this.killStalker(stalker);
+        let lastX = 0, lastY = 0;
+        for (const stalker of killed) {
+            const p = stalker.body!.getPosition();
+            lastX = p.x;
+            lastY = p.y;
+            this.killStalker(stalker);
+        }
+        const any = killed.length > 0;
         killed.length = 0;
+        if (any && !this.stalkersClearedFired && this.initialStalkerCount > 0 && this.registry.count(EntityType.Stalker) === 0) {
+            this.stalkersClearedFired = true;
+            this.onStalkersCleared?.(lastX, lastY);
+        }
+    }
+
+    /**
+     * Maps the whole cave from (x, y) meters, through rock, as one LIDAR-style wave on the Stalker's reveal gradient
+     * (#123): its radius reaches the farthest corner of the cave, so every wall not mapped yet lights up.
+     */
+    revealCleared(x: number, y: number): void {
+        const C = Config.Stalker;
+        const { width, height } = this.dimensions; // tiles are 1 m
+        const radius = Math.max(Math.hypot(x, y), Math.hypot(width - x, y), Math.hypot(x, height - y), Math.hypot(width - x, height - y));
+        this.lidarManager.ring(x, y, C.clearReveal.ring, C.revealGradient.start.color);
+        this.lidarManager.revealArea(this.lidarSurface, x, y, radius, C.clearReveal.speed, C.revealGradient);
     }
 
     /** Each live Stalker's mode and hits left, in spawn order (`?debug` readout, 4 Hz). */
@@ -325,7 +358,7 @@ export class Level implements LevelContext {
         this.services.particles.playBurst(this.containers.postEntitiesContainer, 'StalkerBurst', { x: x * ppm, y: y * ppm });
         this.lidarManager.ring(x, y, C.lidarHit.ring, C.color);
         this.lidarManager.ring(x, y, C.deathReveal.ring, C.color);
-        this.lidarManager.revealArea(this.lidarSurface, x, y, C.deathReveal.radius, C.deathReveal.speed, C.color);
+        this.lidarManager.revealArea(this.lidarSurface, x, y, C.deathReveal.radius, C.deathReveal.speed, C.revealGradient);
         this.gentlyDestroyEntity(stalker);
     }
 

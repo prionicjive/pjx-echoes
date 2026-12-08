@@ -125,7 +125,7 @@ describe('never stroke PIXI arcs (CLAUDE.md Gotchas: NaN stroke vertices; trace 
     });
 });
 
-describe('camera shake has one caller (CLAUDE.md Gotchas: only negative hits (Anti, Stalker) shake, never gate unlocks)', () => {
+describe('camera shake has one caller (CLAUDE.md Gotchas: only negative hits (a Stalker touch) shake, never gate unlocks)', () => {
     it('the only `.shake()` call is World\'s onPlayerStung handler', () => {
         const calls = productionFiles().flatMap(({ file, sf }) => memberCalls(sf, file, name => name === 'shake'));
         expect(calls.map(describeSite)).toHaveLength(1);

@@ -22,7 +22,7 @@ export interface CollisionDispatcherOptions {
     onExitReached(): void;
     /** A Sentry was picked up for the first time. */
     onSentryCollected(): void;
-    /** The player was stung (an Anti picked up, a Stalker's touch): the camera shake. */
+    /** The player was stung (a Stalker's touch): the camera shake. */
     onPlayerStung(): void;
     /** `GameFlow.acceptsGameplayEvents()`: a Stalker only stings while the game is being played. */
     acceptsGameplayEvents(): boolean;
@@ -84,20 +84,11 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
                 this.level!.gentlyDestroyEntity(torch.entity);
             }
         },
-        antiPickup: (_player, anti) => {
-            if (anti.entity) {
-                AudioManager.instance.playSfx('anti');
-                this.player!.onPickup(anti.type);
-                this.playPickupBurst('AntiBurst', anti.entity);
-                this.options.onPlayerStung();
-                this.level!.gentlyDestroyEntity(anti.entity);
-            }
-        },
         stalkerTouch: (_player, stalker) => {
             // Only while playing (physics also steps behind the exit card), and once per touch (it then backs off)
             const entity = stalker.entity;
             if (!(entity instanceof Stalker) || !this.options.acceptsGameplayEvents() || !entity.sting()) return;
-            AudioManager.instance.playSfx('anti');
+            AudioManager.instance.playSfx('sting');
             this.player!.onPickup(stalker.type);
             this.options.onPlayerStung();
         },
@@ -137,7 +128,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
     }
 
     /** One-shot burst centered on the pickup's physics body (still alive here; destruction is deferred). */
-    private playPickupBurst(type: 'TorchBurst' | 'AntiBurst', entity: BaseEntity): void {
+    private playPickupBurst(type: 'TorchBurst', entity: BaseEntity): void {
         const pos = entity.body?.getPosition();
         if (!pos) return;
         ParticleEffectManager.instance.playBurst(

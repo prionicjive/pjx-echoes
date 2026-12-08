@@ -195,7 +195,7 @@ export class World {
                 this.levelServices.audio.playSfx('exit');
             },
             onSentryCollected: () => this.sentries.onPickup(this.level, this.player),
-            // A sting (Anti, Stalker touch): a micro-shake, but never while a transition is covering the cave
+            // A sting (a Stalker's touch): a micro-shake, but never while a transition is covering the cave
             onPlayerStung: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
             acceptsGameplayEvents: () => this.flow.acceptsGameplayEvents(),
             onSentryHitWall: (x, y, ox, oy) => {

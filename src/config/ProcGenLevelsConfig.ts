@@ -17,11 +17,9 @@ export interface ProcGenLevelOptions {
     /** How many random candidates to try before falling back to unconstrained switch placement. */
     switchPlacementRetries: number;
     torchChance: number;
-    antiChance: number;
     sentryChance: number;
     /** Exact entity counts. When set they replace the matching `*Chance` (used by depth scaling). */
     torchCount?: number;
-    antiCount?: number;
     sentryCount?: number;
     /** Stalkers placed (absent = none; they have no `*Chance`). */
     stalkerCount?: number;
@@ -55,7 +53,6 @@ export const ProcGenLevelsConfig: Record<ProcGenLevelType, ProcGenLevelOptions> 
         exitPlacementRetries: 10,
         switchPlacementRetries: 20,
         torchChance: 0.00087,
-        antiChance: 0.00065,
         sentryChance: 0.0052,
         MapGeneration: {   
             type: 'DrunkardsWalkWithSmoothing',
@@ -87,7 +84,6 @@ export interface DepthTuning {
     numExits: number;
     radiusAroundExitForGates: number;
     torches: number;
-    antis: number;
     sentries: number;
     /** Sentries needed for the map reveal (clamped to those that spawned) */
     sentryTarget: number;
@@ -105,16 +101,16 @@ export const DepthScalingConfig = {
 
     /** Early keyframes, ascending by depth and all below `fullSizeDepth`. */
     ramp: [
-        { depth: 1, size: 48, percentOpen: 0.60, maxWalkers: 8,  numExits: 1, radiusAroundExitForGates: 2, torches: 3, antis: 1, sentries: 7,  sentryTarget: 3, stalkers: 0 },
-        { depth: 3, size: 64, percentOpen: 0.58, maxWalkers: 12, numExits: 2, radiusAroundExitForGates: 2, torches: 4, antis: 2, sentries: 12, sentryTarget: 4, stalkers: 1 },
+        { depth: 1, size: 48, percentOpen: 0.60, maxWalkers: 8,  numExits: 1, radiusAroundExitForGates: 2, torches: 3, sentries: 7,  sentryTarget: 3, stalkers: 0 },
+        { depth: 3, size: 64, percentOpen: 0.58, maxWalkers: 12, numExits: 2, radiusAroundExitForGates: 2, torches: 4, sentries: 12, sentryTarget: 4, stalkers: 1 },
     ] satisfies readonly DepthKeyframe[] as readonly DepthKeyframe[],
 
     /** Entity counts at full size (the rest of the full-size cave comes from `Standard`). */
-    fullSize: { torches: 5, antis: 4, sentries: 20, sentryTarget: 7, stalkers: 2 },
+    fullSize: { torches: 5, sentries: 20, sentryTarget: 7, stalkers: 2 },
 
     /**
      * Tablet safety cap on light-emitting entities per cave: player + (exit + switch) per group +
-     * torches + antis + sentries. Sentries (dynamic lights) are trimmed first if a tuning edit exceeds it.
+     * torches + sentries. Sentries (dynamic lights) are trimmed first if a tuning edit exceeds it.
      */
     maxTotalLights: 40,
 } as const;

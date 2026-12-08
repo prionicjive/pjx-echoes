@@ -12,7 +12,7 @@ export class CameraManager implements LevelBound<Level, Player> {
     private targetZoom: number = Config.Camera.Zoom.defaultZoom;
     private currentZoom: number = Config.Camera.Zoom.defaultZoom;
 
-    // Transient shake (Anti sting). Lives only as an offset on top of worldContainer: it is stripped at the
+    // Transient shake (the sting). Lives only as an offset on top of worldContainer: it is stripped at the
     // start of updateCamera, so zoom, soft-follow and clamping always operate on the unshaken position.
     private shakeElapsed = 0;
     private shakeActive = false;
@@ -52,7 +52,7 @@ export class CameraManager implements LevelBound<Level, Player> {
      * No-op when disabled in config or when the OS requests reduced motion.
      */
     shake(): void {
-        const cfg = Config.GameFeel.AntiSting.shake;
+        const cfg = Config.GameFeel.Sting.shake;
         if (!cfg.enabled || CameraManager.prefersReducedMotion()) return;
         this.shakeElapsed = 0;
         this.shakeActive = true;
@@ -79,7 +79,7 @@ export class CameraManager implements LevelBound<Level, Player> {
     /** Advances the shake and returns this frame's screen-pixel offset (zero once it has decayed). */
     private computeShakeOffset(deltaTime: number): { x: number; y: number } {
         if (!this.shakeActive) return { x: 0, y: 0 };
-        const cfg = Config.GameFeel.AntiSting.shake;
+        const cfg = Config.GameFeel.Sting.shake;
         this.shakeElapsed += deltaTime;
         if (this.shakeElapsed >= cfg.durationSeconds) {
             this.shakeActive = false;

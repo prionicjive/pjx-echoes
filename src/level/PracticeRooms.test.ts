@@ -61,7 +61,7 @@ describe('practice rooms', () => {
             it('spawn reaches the exit, switch and all pickups', () => {
                 const reach = reachableFrom(map, skeleton.playerSpawnPosition);
                 const targets = [group.exitPosition, group.switchPosition, ...group.gatesPositions,
-                    ...skeleton.torchPositions, ...skeleton.antiPositions, ...skeleton.sentryPositions, ...skeleton.stalkerPositions];
+                    ...skeleton.torchPositions, ...skeleton.sentryPositions, ...skeleton.stalkerPositions];
                 for (const p of targets) if (p) expect(reach.has(`${p.x},${p.y}`), `${p.x},${p.y}`).toBe(true);
             });
             it('merged edges are closed (even vertex degree)', () => {

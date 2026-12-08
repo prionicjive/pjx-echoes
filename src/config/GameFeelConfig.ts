@@ -1,7 +1,7 @@
 /**
  * Tunables for the restrained "game feel" juice on gates and pickups.
  * Particle burst looks (counts, colors, speeds, lifetimes) live in ParticleEffectsConfig
- * (GateDissolve / TorchBurst / AntiBurst); this file holds durations and intensities.
+ * (GateDissolve / TorchBurst / StalkerBurst); this file holds durations and intensities.
  * Standalone (no Config import) so the Config barrel can include it without a cycle.
  */
 export const GameFeelConfig = {
@@ -18,8 +18,8 @@ export const GameFeelConfig = {
         settleDuration: 0.55,   // Seconds to ease back to the target
     },
 
-    /** Anti pickup (negative hit): camera micro-shake + brief light stutter. */
-    AntiSting: {
+    /** A Stalker's touch (negative hit): camera micro-shake + brief light stutter. */
+    Sting: {
         shake: {
             enabled: true,          // Also skipped when the OS asks for reduced motion
             amplitudePx: 9,         // Screen pixels at the start of the shake: a sharp jerk, not a rumble

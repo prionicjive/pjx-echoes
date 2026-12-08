@@ -300,7 +300,6 @@ export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOpt
     // Gate color is supplied per play (the pair's color); Config.Gate.color is only the fallback.
     GateDissolve: burst({ count: 7, tint: Config.Gate.color, maxAge: 0.45, speed: [38, 6], sizePx: 7, maxPoolSize: 40 }),
     TorchBurst: burst({ count: 10, tint: Config.Torch.color, endTint: 0xfff0a0, maxAge: 0.6, speed: [46, 8], sizePx: 8 }),
-    AntiBurst: burst({ count: 8, tint: 0xff3b6b, endTint: Config.Anti.color, maxAge: 0.45, speed: [40, 6], sizePx: 7 }),
     // A Stalker killed by LIDAR
     StalkerBurst: burst({ count: 14, tint: 0xffffff, endTint: Config.Stalker.color, maxAge: 0.6, speed: [52, 6], sizePx: 8 }),
 };

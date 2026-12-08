@@ -27,7 +27,7 @@ function placedPoints(bp: LevelBlueprint) {
     return [
         s.playerSpawnPosition,
         ...s.exitGroups.flatMap(g => [g.exitPosition, ...g.gatesPositions, ...(g.switchPosition ? [g.switchPosition] : [])]),
-        ...s.torchPositions, ...s.antiPositions, ...s.sentryPositions, ...s.stalkerPositions,
+        ...s.torchPositions, ...s.sentryPositions, ...s.stalkerPositions,
     ];
 }
 

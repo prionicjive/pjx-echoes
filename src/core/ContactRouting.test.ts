@@ -46,7 +46,7 @@ describe('routeContact', () => {
     });
 
     it('returns null for pairs no rule covers', () => {
-        expect(routeContact(table, BodyType.Torch, BodyType.Anti)).toBeNull();
+        expect(routeContact(table, BodyType.Torch, BodyType.Sentry)).toBeNull();
         expect(routeContact(table, BodyType.Edges, BodyType.Edges)).toBeNull();
         expect(routeContact(table, BodyType.Player, BodyType.Player)).toBeNull();
     });

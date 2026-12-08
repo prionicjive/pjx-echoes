@@ -85,14 +85,14 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - Skins are picked on the intro screen; **K** (`ActionBindings.cycleSkin`, temporary preview control) still cycles them in gameplay.
 - **Skin color rule:** skins recolor only the player.
   - Keep each skin's ball / light start / trail start at roughly CIELAB ΔE ≥ 30 (or a clear hue gap) from every entity color.
-    Entity colors: Torch gold, Anti pink/red, Sentry purple, Switch/Gate blue, Exit green/aqua, Stalker crimson.
-  - The hue wheel is nearly full, so clear space is cool cyan, orange, and low-chroma near-whites.
+    Entity colors: Torch gold, Sentry purple, Switch/Gate blue, Exit green/aqua, Stalker crimson.
+  - Clear space: cool cyan, orange, hot pink (between Stalker crimson and Sentry purple; e.g. `0xff3399` is ΔE 47 from crimson) and low-chroma near-whites. Pure red is the Stalker's.
   - Never change entity colors to make room for a skin.
 
 ## Practice mode (3-room tutorial)
 
 - `PracticeConfig` (`Config.Practice`) defines three hand-crafted rooms as ASCII grids.
-  - Legend: `#` wall, `.` floor, `P` spawn, `T` torch, `A` anti, `S` sentry, `K` stalker, `s` switch, `G` gate, `E` exit.
+  - Legend: `#` wall, `.` floor, `P` spawn, `T` torch, `S` sentry, `K` stalker, `s` switch, `G` gate, `E` exit.
   - Rows are equal width and the room is fully walled.
 - `LevelBlueprint.buildPracticeBlueprint` (called by `World` and the tests) runs `LevelBlueprint.buildAsciiBlueprint`, which parses a room (via `AsciiRoom`) into the same `LevelSkeleton`.
   - It builds the same rounded cave contours as procgen; `World` then hands the blueprint to the shared `LevelFactory.create`.

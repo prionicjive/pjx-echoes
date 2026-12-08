@@ -96,7 +96,6 @@ export const EntitiesConfig: Record<EntityType, EntityPreset> = {
                 filterMaskBits: Config.Physics.Collision.categoryEdge
                     | Config.Physics.Collision.categorySentry
                     | Config.Physics.Collision.categoryExit
-                    | Config.Physics.Collision.categoryAnti
                     | Config.Physics.Collision.categoryTorch
                     | Config.Physics.Collision.categoryGate
                     | Config.Physics.Collision.categorySwitch
@@ -106,28 +105,6 @@ export const EntitiesConfig: Record<EntityType, EntityPreset> = {
         },
         light: LightsConfig.PlayerLight,
         particleEffect: ParticleEffectsConfig.PlayerTrail
-    },
-    Anti: {
-        sprite: {
-            texture: Config.Spritesheet.Textures.anti,
-            widthInMeters: Config.Anti.width,
-            heightInMeters: Config.Anti.height,
-            color: Config.Anti.color
-        },
-        body: {
-            type: 'static',
-            shape: { 
-                type: 'box', 
-                width: Config.Anti.width, 
-                height: Config.Anti.height 
-            },
-            fixture: {
-                isSensor: true,
-                filterCategoryBits: Config.Physics.Collision.categoryAnti,
-                filterMaskBits: Config.Physics.Collision.categoryPlayer,
-            }
-        },
-        light: LightsConfig.AntiLight,
     },
     Torch: {
         sprite: {

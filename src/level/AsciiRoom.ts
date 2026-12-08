@@ -14,7 +14,6 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
         playerSpawnPosition: { x: 0, y: 0 },
         exitGroups: [],
         torchPositions: [],
-        antiPositions: [],
         sentryPositions: [],
         stalkerPositions: [],
     };
@@ -35,7 +34,6 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
                 case '#': break; // walls live in `map` only
                 case 'P': spawn = point; break;
                 case 'T': skeleton.torchPositions.push(point); break;
-                case 'A': skeleton.antiPositions.push(point); break;
                 case 'S': skeleton.sentryPositions.push(point); break;
                 case 'K': skeleton.stalkerPositions.push(point); break;
                 case 'E': exit = point; break;

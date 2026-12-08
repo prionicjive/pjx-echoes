@@ -16,12 +16,11 @@ describe('spawnListFromSkeleton', () => {
             { id: 1, exitPosition: { x: 8, y: 1 }, gatesPositions: [], color: 0x00ff00 }, // ungated
         ],
         torchPositions: [{ x: 3, y: 3 }],
-        antiPositions: [{ x: 4, y: 4 }, { x: 4, y: 5 }],
         sentryPositions: [{ x: 5, y: 5 }],
         stalkerPositions: [{ x: 6, y: 2 }],
     };
 
-    it('lists entities in creation order (exit groups, torches, antis, Sentries, Stalkers, player last)', () => {
+    it('lists entities in creation order (exit groups, torches, Sentries, Stalkers, player last)', () => {
         expect(spawnListFromSkeleton(skeleton)).toEqual([
             { type: 'Exit', position: { x: 8, y: 8 }, props: { groupId: 0 } },
             { type: 'Gate', position: { x: 7, y: 8 }, props: { groupId: 0, color: 0xff0000 } },
@@ -29,8 +28,6 @@ describe('spawnListFromSkeleton', () => {
             { type: 'Switch', position: { x: 2, y: 5 }, props: { groupId: 0, color: 0xff0000 } },
             { type: 'Exit', position: { x: 8, y: 1 }, props: { groupId: 1 } },
             { type: 'Torch', position: { x: 3, y: 3 }, props: {} },
-            { type: 'Anti', position: { x: 4, y: 4 }, props: {} },
-            { type: 'Anti', position: { x: 4, y: 5 }, props: {} },
             { type: 'Sentry', position: { x: 5, y: 5 }, props: {} },
             { type: 'Stalker', position: { x: 6, y: 2 }, props: {} },
             { type: 'Player', position: { x: 1, y: 1 }, props: {} },
@@ -58,7 +55,6 @@ describe('spawnListFromSkeleton', () => {
             expect(count(EntityType.Gate)).toBe(s.exitGroups.reduce((n, g) => n + g.gatesPositions.length, 0));
             expect(count(EntityType.Switch)).toBe(s.exitGroups.filter(g => g.switchPosition).length);
             expect(count(EntityType.Torch)).toBe(s.torchPositions.length);
-            expect(count(EntityType.Anti)).toBe(s.antiPositions.length);
             expect(count(EntityType.Sentry)).toBe(s.sentryPositions.length);
             expect(count(EntityType.Stalker)).toBe(s.stalkerPositions.length);
         }

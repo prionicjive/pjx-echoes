@@ -6,9 +6,9 @@ import { FILTER_AREA_PAD_PX, LIGHT_GRADIENT_PEAK, lightFilterArea, lightmapPeak,
 
 const { maskFadeStart, maskFadeEnd } = HardcoreConfig;
 const { baseAlpha, alphaVariance } = LightsConfig.PlayerLight;
-const dip = GameFeelConfig.AntiSting.flicker.alphaDip;
+const dip = GameFeelConfig.Sting.flicker.alphaDip;
 
-/** Every player light alpha the game can produce: spawn range (base ± variance) and the Anti sting dip on it. */
+/** Every player light alpha the game can produce: spawn range (base ± variance) and the sting dip on it. */
 const ALPHAS = [
     (baseAlpha - alphaVariance) * dip, // spawned at the bottom of the range, then stung
     baseAlpha - alphaVariance,         // spawn minimum (0.1)

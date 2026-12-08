@@ -1,7 +1,7 @@
 // Hand-crafted practice rooms (see GameFlow.practiceIndex / LevelBlueprint.buildAsciiBlueprint) and the
 // copy for the practice HUD label, transition cards and the Room 1 LIDAR hint.
 //
-// Legend:  # wall   . floor   P player spawn   T torch   A anti   S sentry
+// Legend:  # wall   . floor   P player spawn   T torch   S sentry
 //          K stalker   s switch   G gate  E exit
 // Design rule: every corridor/doorway/shaft is at least 2 tiles wide (3 for main routes), so the
 // momentum-based ball never has to thread a 1-tile gap. All rows of a room must be the same width and fully enclosed by walls. Each room holds at most
@@ -16,14 +16,14 @@ interface PracticeRoom {
 }
 
 const rooms: readonly PracticeRoom[] = [
-    // Room 1: light & pickups. Torch right ahead of spawn, then a 3-high lane (sentries, an anti tucked
-    // against one wall so there is a 2-tile gap to steer through, a second torch beside it), open exit.
+    // Room 1: light & pickups. Torch right ahead of spawn, then a 3-high lane (sentries and a second
+    // torch), open exit.
     {
         sentryTarget: 0,
         rows: [
             '##############################',
             '#.......##############.......#',
-            '#..........S..A.....S........#',
+            '#..........S........S........#',
             '#.P.T...........T.........E..#',
             '#...............S............#',
             '#.......##############.......#',
@@ -56,7 +56,7 @@ const rooms: readonly PracticeRoom[] = [
             '################################',
             '#.......######...........#######',
             '#.P.............S....S...#######',
-            '#...T..............A.....#######',
+            '#...T....................#######',
             '#........................#######',
             '#.......######....S....S.#######',
             '##############...........#######',
@@ -64,7 +64,7 @@ const rooms: readonly PracticeRoom[] = [
             '#........#####.T..#####........#',
             '#.....................G........#',
             '#..s..................G....E...#',
-            '#.....A...............G........#',
+            '#.....................G........#',
             '#........##############........#',
             '################################',
         ],

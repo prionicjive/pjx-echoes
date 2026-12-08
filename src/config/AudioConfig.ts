@@ -5,7 +5,7 @@
 // browser supports (it does not fall back on a 404), so keep .mp3 first: it plays everywhere,
 // so dropping in only .mp3 files always works.
 
-export type SfxName = 'lidar' | 'bump' | 'torch' | 'anti' | 'sentry' | 'switch' | 'exit' | 'mapReveal' | 'stalkerHit' | 'stalkerDeath' | 'lightOut';
+export type SfxName = 'lidar' | 'bump' | 'torch' | 'sting' | 'sentry' | 'switch' | 'exit' | 'mapReveal' | 'stalkerHit' | 'stalkerDeath' | 'lightOut';
 
 export interface SfxDef {
     src: readonly string[];
@@ -29,13 +29,14 @@ export const AudioConfig = {
         lidar: sfx('lidar', 0.8, 150),
         bump: sfx('bump', 0.4, 180),
         torch: sfx('torch', 0.15, 100),
-        anti: sfx('anti', 0.15, 100),
+        // A Stalker's touch (light lost)
+        sting: sfx('sting', 0.15, 100),
         sentry: sfx('sentry', 0.4 , 100),
         switch: sfx('switch', 0.5, 250),
         exit: sfx('exit', 1.0, 1000),
         // Optional: until mapReveal.mp3 loads, AudioManager plays a synthesized chime instead
         mapReveal: sfx('mapReveal', 0.7, 1500),
-        // Optional (silent until the files exist); a Stalker's touch reuses 'anti'
+        // Optional (silent until the files exist)
         stalkerHit: sfx('stalkerHit', 0.6, 100),
         stalkerDeath: sfx('stalkerDeath', 0.8, 200),
         // Optional: the player's light went out (the cave restarts)

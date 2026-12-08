@@ -311,8 +311,7 @@ export class Player extends BaseEntity {
                     Config.GameFeel.TorchPulse.settleDuration
                 );
                 break;
-            case EntityType.Anti:
-            case EntityType.Stalker: // the Stalker's touch is the Anti sting
+            case EntityType.Stalker: // the sting
                 // Shrink the light
                 this.light?.decreaseBaseRadius(
                     this.light.options.baseRadius - Config.Player.lightRadiusDecrement,
@@ -321,9 +320,9 @@ export class Player extends BaseEntity {
                 );
                 // Brief stutter on top (multiplier channels, so it doesn't fight the shrink tween)
                 this.dynamicLight.flickerSting(
-                    Config.GameFeel.AntiSting.flicker.radiusDip,
-                    Config.GameFeel.AntiSting.flicker.alphaDip,
-                    Config.GameFeel.AntiSting.flicker.duration
+                    Config.GameFeel.Sting.flicker.radiusDip,
+                    Config.GameFeel.Sting.flicker.alphaDip,
+                    Config.GameFeel.Sting.flicker.duration
                 );
                 break;
             case EntityType.Sentry:

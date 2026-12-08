@@ -61,7 +61,7 @@ export abstract class Light {
     // Needed for tweens
     protected colorTween?: gsap.core.Tween;
     protected alphaTween?: gsap.core.Tween;
-    // radiusMul / alphaMul are transient multiplier channels (default 1) for one-off effects like the Anti
+    // radiusMul / alphaMul are transient multiplier channels (default 1) for one-off effects like the sting
     // flicker, so they never fight the base radius or the endless alpha flicker loop.
     protected tweenables: { radius: number; tint: number; alpha: number; radiusMul: number; alphaMul: number };
 

@@ -15,7 +15,6 @@ export const CONTACT_RULES = [
     [BodyType.Sentry, BodyType.Edges, 'sentryHitWall'],
     [BodyType.Player, BodyType.Sentry, 'sentryPickup'],
     [BodyType.Player, BodyType.Torch, 'torchPickup'],
-    [BodyType.Player, BodyType.Anti, 'antiPickup'],
     [BodyType.Player, BodyType.Switch, 'switchPressed'],
     [BodyType.Player, BodyType.Stalker, 'stalkerTouch'],
     [BodyType.Player, BodyType.Gate, 'ignore'], // solid wall tile: the solver handles it

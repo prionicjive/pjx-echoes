@@ -72,11 +72,6 @@ export const Config = {
         height: 1,
         color: 0xdfb503,
     },
-    Anti: {
-        width: 1,
-        height: 1,
-        color: 0xff0888,
-    },
     Exit: {
         width: 1,
         height: 1,

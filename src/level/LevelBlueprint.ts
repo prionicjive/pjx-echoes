@@ -3,7 +3,7 @@
 // tests (src/testing/caves.ts) call the same builders, so there is one generation pipeline.
 //
 // Determinism: every random choice flows through one seeded RandomGenerator, in this order: map generation,
-// then (contours, no RNG) placement: player spawn, exits + gate rings, switches + exit colours, torches, antis,
+// then (contours, no RNG) placement: player spawn, exits + gate rings, switches + exit colours, torches,
 // Sentries, Stalkers. Golden-pinned in src/testing/blueprintGolden.test.ts; any reordering changes every cave.
 
 import { Config } from '../config/Config';
@@ -147,7 +147,6 @@ function createSkeleton(map: TileMap, openSpaces: readonly string[], levelOption
     // then collectibles. Each step constrains the next.
     const exitGroups = createExitGroups(pool, playerSpawnPosition, levelOptions, rng);
     const torchPositions = createEntityPositions(pool, levelOptions.torchChance, rng, levelOptions.torchCount);
-    const antiPositions = createEntityPositions(pool, levelOptions.antiChance, rng, levelOptions.antiCount);
     const sentryPositions = createEntityPositions(pool, levelOptions.sentryChance, rng, levelOptions.sentryCount);
     // Last draw (appended, so every earlier position is unchanged): far from the spawn
     const stalkerPositions = createFarPositions(
@@ -159,7 +158,6 @@ function createSkeleton(map: TileMap, openSpaces: readonly string[], levelOption
         playerSpawnPosition,
         exitGroups,
         torchPositions,
-        antiPositions,
         sentryPositions,
         stalkerPositions,
     };

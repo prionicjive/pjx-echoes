@@ -23,7 +23,7 @@ describe('EntityRegistry', () => {
         expect(names(reg.ofType(EntityType.Gate))).toEqual([]);
         expect(reg.count()).toBe(4);
         expect(reg.count(EntityType.Torch)).toBe(2);
-        expect(reg.count(EntityType.Anti)).toBe(0);
+        expect(reg.count(EntityType.Gate)).toBe(0);
     });
 
     it('add is idempotent', () => {
@@ -61,7 +61,7 @@ describe('EntityRegistry', () => {
         reg.add(fake(EntityType.Torch, 'origin', 0, 0));
         reg.add(fake(EntityType.Sentry, 'edge', 3, 4)); // exactly 5 away
         reg.add(fake(EntityType.Torch, 'far', 10, 0));
-        reg.add({ type: EntityType.Anti, name: 'noPos', pos: null });
+        reg.add({ type: EntityType.Switch, name: 'noPos', pos: null });
 
         const out: Fake[] = [fake(EntityType.Exit, 'stale')];
         const result = reg.near({ x: 0, y: 0 }, 5, out);

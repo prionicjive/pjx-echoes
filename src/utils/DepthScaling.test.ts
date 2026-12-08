@@ -14,7 +14,6 @@ describe('resolveProcGenForDepth', () => {
             expect(s.percentOpen).toBe(k.percentOpen);
             expect(s.numExits).toBe(k.numExits);
             expect(s.torches).toBe(k.torches);
-            expect(s.antis).toBe(k.antis);
         }
     });
 
@@ -53,7 +52,7 @@ describe('resolveProcGenForDepth', () => {
         expect(counts.map(r => r.summary.stalkers)).toEqual([0, 1, 1, 1, 2, 2, 2, 2, 2, 2]);
         expect(counts.map(r => r.options.stalkerCount)).toEqual(counts.map(r => r.summary.stalkers));
         for (const { summary } of counts) {
-            expect(summary.totalLights).toBe(1 + 2 * summary.numExits + summary.torches + summary.antis + summary.sentries);
+            expect(summary.totalLights).toBe(1 + 2 * summary.numExits + summary.torches + summary.sentries);
         }
         // Spawn distance keeps Standard's ratio to the cave size
         expect(counts.map(r => r.options.minDistanceBetweenPlayerSpawnAndStalker)).toEqual([12, 14, 16, 19, 22, 24, 24, 24, 24, 24]);
@@ -89,8 +88,8 @@ describe('Depth 1 guardrail', () => {
             minExits: options.minDistanceBetweenExits,
         }, message).toEqual({
             summary: {
-                depth: 1, width: 48, height: 48, percentOpen: 0.6, numExits: 1, torches: 3, antis: 1,
-                sentries: 7, sentryTarget: 3, stalkers: 0, totalLights: 1 + 2 + 3 + 1 + 7,
+                depth: 1, width: 48, height: 48, percentOpen: 0.6, numExits: 1, torches: 3,
+                sentries: 7, sentryTarget: 3, stalkers: 0, totalLights: 1 + 2 + 3 + 7,
             },
             gen: {
                 type: 'DrunkardsWalkWithSmoothing',

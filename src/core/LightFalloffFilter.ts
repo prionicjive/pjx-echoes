@@ -54,7 +54,7 @@ void main(void)
  * the lightmap, which in Hardcore Mode holds only the player light and the non-player light inside it
  * (`LightRenderPipeline`). Entities therefore follow the player light's radial gradient, radius flicker and
  * line-of-sight polygon instead of a hard stencil edge. Brightness is divided by the player light's current
- * peak (`peak()`, see `HardcoreMask`), so a low spawn alpha or an Anti sting never dims the orb.
+ * peak (`peak()`, see `HardcoreMask`), so a low spawn alpha or a sting never dims the orb.
  *
  * Replaces PIXI's sprite alpha mask, which multiplies by the mask's red channel only and would never reach full
  * opacity under a 0.6-peak gradient. Mapping filter coordinates onto the lightmap uses

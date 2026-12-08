@@ -15,7 +15,6 @@ interface SpawnProps {
     Player: NoProps;
     Sentry: NoProps;
     Torch: NoProps;
-    Anti: NoProps;
     Stalker: NoProps;
     Exit: { groupId: number };
     Gate: { groupId: number; color: number };
@@ -29,7 +28,7 @@ export type SpawnDescriptor<K extends EntityType = EntityType> =
 /**
  * Flattens a skeleton into spawn descriptors in creation order, which is also sprite z-order in the
  * entity container and light registration order: per exit group the exit, its gates, then its switch
- * (if gated); then torches, antis, Sentries, Stalkers; the player last (drawn on top).
+ * (if gated); then torches, Sentries, Stalkers; the player last (drawn on top).
  * Positions are copied, so entities never share points with the skeleton.
  */
 export function spawnListFromSkeleton(skeleton: LevelSkeleton): SpawnDescriptor[] {
@@ -47,7 +46,6 @@ export function spawnListFromSkeleton(skeleton: LevelSkeleton): SpawnDescriptor[
         }
     }
     for (const p of skeleton.torchPositions) list.push({ type: EntityType.Torch, position: at(p), props: {} });
-    for (const p of skeleton.antiPositions) list.push({ type: EntityType.Anti, position: at(p), props: {} });
     for (const p of skeleton.sentryPositions) list.push({ type: EntityType.Sentry, position: at(p), props: {} });
     for (const p of skeleton.stalkerPositions) list.push({ type: EntityType.Stalker, position: at(p), props: {} });
     list.push({ type: EntityType.Player, position: at(skeleton.playerSpawnPosition), props: {} });

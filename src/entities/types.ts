@@ -5,7 +5,6 @@ export const EntityType = {
     Switch: 'Switch',
     Exit: 'Exit',
     Torch: 'Torch',
-    Anti: 'Anti',
     Stalker: 'Stalker',
 } as const;
 

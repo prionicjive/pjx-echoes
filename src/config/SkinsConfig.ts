@@ -44,8 +44,8 @@ export interface SkinPreset {
 
 // Contrast rule for skin colors: the ball, light start and trail start must stay visually
 // distinct (CIELAB ΔE ≳ 30, or a clear hue gap) from every world entity color — Torch gold,
-// Anti pink/red, Sentry purple, Switch/Gate blue, Exit green/aqua. The hue wheel is nearly full,
-// so the clear space is cool cyan, orange, and low-chroma near-whites. Skins only ever recolor the
+// Sentry purple, Switch/Gate blue, Exit green/aqua, Stalker crimson. The clear space is cool cyan,
+// orange, hot pink (between Stalker crimson and Sentry purple) and low-chroma near-whites. Skins only ever recolor the
 // player: never change entity/pickup colors to make room for a skin.
 
 // The default CRT look (Cool Cyan uses the same). Ember and Solar opt in explicitly: before the filter-chain
@@ -59,13 +59,13 @@ const CyanSkin: SkinPreset = {
     lightStart: 0x55aaff,
     lightEnd: 0x77edff,
     trailStart: 0x32ddff,
-    trailEnd: 0x0a4a7a, // Deep ocean (was Anti-pink 0xff13bb)
+    trailEnd: 0x0a4a7a, // Deep ocean
     bloom: { enabled: true, threshold: FiltersConfig.bloom.threshold, bloomScale: FiltersConfig.bloom.bloomScale },
     crt: CRT_DEFAULT, // The original look
     vibe: 'Bloom + CRT',
 };
 
-// Orange: the clear gap between Torch gold and Anti red.
+// Orange: the clear gap between Torch gold and Stalker crimson.
 const EmberSkin: SkinPreset = {
     id: 'ember',
     name: 'Ember',

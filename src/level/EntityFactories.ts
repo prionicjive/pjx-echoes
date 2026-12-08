@@ -8,7 +8,6 @@
 import type { NavPath } from '../ai/NavGrid';
 import type { StalkerStrategyName } from '../ai/StalkerBrain';
 import { Config } from '../config/Config';
-import { Anti } from '../entities/Anti';
 import type { BaseEntity } from '../entities/BaseEntity';
 import { Exit } from '../entities/Exit';
 import { Gate } from '../entities/Gate';
@@ -82,11 +81,6 @@ const ENTITY_FACTORIES: { [K in EntityType]: EntityFactory<K> } = {
         nav: stalker.nav,
         strategy: stalker.strategy,
         random: stalker.randomFor(spawn.position),
-    }),
-    Anti: (spawn, { ctx, containers }) => new Anti({
-        spawnPoint: spawn.position,
-        containers: { containerForEntity: containers.entitiesContainer },
-        levelContext: ctx,
     }),
     Exit: (spawn, { ctx, containers }) => new Exit({
         spawnPoint: spawn.position,

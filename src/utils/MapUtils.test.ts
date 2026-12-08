@@ -22,7 +22,6 @@ function fingerprint(seed: string, depth: number, fresh = false) {
         spawn: skeleton.playerSpawnPosition,
         exits: skeleton.exitGroups.map(g => ({ exit: g.exitPosition, switch: g.switchPosition, gates: g.gatesPositions.length })),
         torches: skeleton.torchPositions.length,
-        antis: skeleton.antiPositions.length,
         sentries: skeleton.sentryPositions.length,
         edges: edges.length,
     };
@@ -35,7 +34,6 @@ describe('cave determinism (golden pins)', () => {
 
     it('echoes-5 depth 1', () => { expect(fingerprint('echoes-5', 1)).toMatchInlineSnapshot(`
       {
-        "antis": 1,
         "edges": 332,
         "exits": [
           {
@@ -61,7 +59,6 @@ describe('cave determinism (golden pins)', () => {
     `); });
     it('echoes-5 depth 3', () => { expect(fingerprint('echoes-5', 3)).toMatchInlineSnapshot(`
       {
-        "antis": 2,
         "edges": 502,
         "exits": [
           {
@@ -98,7 +95,6 @@ describe('cave determinism (golden pins)', () => {
     `); });
     it('alpha depth 6', () => { expect(fingerprint('alpha', 6)).toMatchInlineSnapshot(`
       {
-        "antis": 4,
         "edges": 1246,
         "exits": [
           {
@@ -146,7 +142,6 @@ describe('cave determinism (golden pins)', () => {
     `); });
     it('beta depth 12', () => { expect(fingerprint('beta', 12)).toMatchInlineSnapshot(`
       {
-        "antis": 4,
         "edges": 1322,
         "exits": [
           {

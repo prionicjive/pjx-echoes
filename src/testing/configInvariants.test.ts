@@ -171,7 +171,6 @@ const MIN_DELTA_E = 30;
 describe('skin colors stay distinct from entity colors', () => {
     const entityColors: Record<string, number> = {
         Torch: Config.Torch.color,
-        Anti: Config.Anti.color,
         Sentry: Config.Sentry.color,
         Switch: Config.Switch.color,
         Gate: Config.Gate.color,
@@ -239,7 +238,7 @@ describe('collision masks', () => {
 
     it('finds the expected fixtures (guards against a silently empty parse)', () => {
         const names = fixtures.map(f => f.name);
-        for (const expected of ['Sentry', 'Player', 'Anti', 'Torch', 'Exit', 'Gate', 'Switch', 'Stalker', 'Wall (Level.createLevelEdges)']) {
+        for (const expected of ['Sentry', 'Player', 'Torch', 'Exit', 'Gate', 'Switch', 'Stalker', 'Wall (Level.createLevelEdges)']) {
             expect(names).toContain(expected);
         }
         for (const f of fixtures) {

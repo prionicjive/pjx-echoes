@@ -14,12 +14,11 @@ export interface DepthSummary {
     percentOpen: number;
     numExits: number;
     torches: number;
-    antis: number;
     sentries: number;
     sentryTarget: number;
     /** Stalkers have no light: not part of `totalLights`. */
     stalkers: number;
-    /** player + (exit + switch) per group + torches + antis + sentries */
+    /** player + (exit + switch) per group + torches + sentries */
     totalLights: number;
 }
 
@@ -69,7 +68,6 @@ function interpolateTuning(depth: number): DepthTuning {
         numExits: int('numExits'),
         radiusAroundExitForGates: int('radiusAroundExitForGates'),
         torches: int('torches'),
-        antis: int('antis'),
         sentries: int('sentries'),
         sentryTarget: int('sentryTarget'),
         stalkers: int('stalkers'),
@@ -92,7 +90,7 @@ export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
     const scaled = (value: number) => Math.max(1, Math.round(value * scale));
 
     // Light budget: trim Sentries (the costly dynamic lights) first if tuning ever exceeds the cap
-    const fixedLights = 1 + 2 * tuning.numExits + tuning.torches + tuning.antis;
+    const fixedLights = 1 + 2 * tuning.numExits + tuning.torches;
     const sentries = Math.max(0, Math.min(tuning.sentries, DepthScalingConfig.maxTotalLights - fixedLights));
 
     const options: ProcGenLevelOptions = {
@@ -105,7 +103,6 @@ export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
         radiusAroundExitForGates: tuning.radiusAroundExitForGates,
         numExits: tuning.numExits,
         torchCount: tuning.torches,
-        antiCount: tuning.antis,
         sentryCount: sentries,
         stalkerCount: tuning.stalkers,
         MapGeneration: {
@@ -128,7 +125,6 @@ export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
             percentOpen: tuning.percentOpen,
             numExits: tuning.numExits,
             torches: tuning.torches,
-            antis: tuning.antis,
             sentries,
             sentryTarget: Math.min(tuning.sentryTarget, sentries),
             stalkers: tuning.stalkers,

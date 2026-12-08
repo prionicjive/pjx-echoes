@@ -4,7 +4,7 @@
  *
  * The lightmap brightness is NORMALISED by the player light's current peak (`lightmapPeak`), so the mask is a
  * function of the distance from the player (and of torch light near it), not of the light's alpha. The player
- * light's alpha starts anywhere in `baseAlpha ± alphaVariance` (0.1..0.9) and the Anti sting multiplies it by
+ * light's alpha starts anywhere in `baseAlpha ± alphaVariance` (0.1..0.9) and the sting multiplies it by
  * `alphaDip`: an absolute threshold would dim the orb on spawn and on every sting. Radius flicker and sting
  * still move the fade edge; alpha flicker still shows in the light itself.
  */
@@ -73,7 +73,7 @@ export function lightFilterArea(x: number, y: number, radius: number, ppm: numbe
 }
 
 /**
- * Share of a non-player light (torch, Sentry, Anti, exit, switch) kept in Hardcore Mode at distance fraction `d`
+ * Share of a non-player light (torch, Sentry, exit, switch) kept in Hardcore Mode at distance fraction `d`
  * from the player light (0 centre, 1 radius). It is the entity mask's own curve (`maskAlpha` of the player light
  * alone, whose normalised brightness is 1 - d), so other lights glow at their full normal-play strength wherever
  * entities are fully visible, and fade out exactly where entities do.

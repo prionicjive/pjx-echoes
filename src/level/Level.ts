@@ -143,7 +143,7 @@ export class Level implements LevelContext {
 
         this.applyDebugGeometryVisibility();
 
-        // Spawn every entity in skeleton order (exit groups, torches, antis, Sentries, Stalkers, player last = on top)
+        // Spawn every entity in skeleton order (exit groups, torches, Sentries, Stalkers, player last = on top)
         const env: SpawnEnv = {
             ctx: this,
             containers: this.containers,

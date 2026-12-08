@@ -11,7 +11,7 @@ Every finding from all four files is in here once. Where both audits describe th
 
 Updated the same day with the owner's direction (see "Owner direction" below), which overrides both audits where they differ from it.
 
-**A third document is folded in.** A separate merge of the same four files, made in Antigravity, was merged to `main` at this same path as PR #131 while this one was in review. It adds three locked product decisions and a gate redesign that neither audit contained. Those are folded in here as L-1 to L-3 and section 8.7, and its item IDs are mapped in the appendix. Its two-thumb touch proposals are not carried over (O-1).
+**A third document is folded in.** A separate merge of the same four files, made in Antigravity, was merged to `main` as PR #131 while this one was in review. The owner then renamed the two so both are kept side by side: that one is `2026-12-08-gemini-unified-audit.md`, and this one is `2026-12-08-claude-unified-audit.md`. "The document on main" below means the Gemini file. It adds three locked product decisions and a gate redesign that neither audit contained. Those are folded in here as L-1 to L-3 and section 8.7, and its item IDs are mapped in the appendix, so this file can be read on its own. Its two-thumb touch proposals are not carried over (O-1); they are still present in the Gemini file.
 
 ## How to read this
 

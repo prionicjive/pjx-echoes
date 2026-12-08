@@ -44,8 +44,11 @@ export const Config = {
         lightRadiusIncrement: 2,
         lightRadiusDecrement: 2,
         maxLightRadius: 20,
-        // The light is the player's health: a hit can put it out (0 = out, the cave restarts)
-        minLightRadius: 0,
+        // The light is the player's health. A Stalker's third sting puts it out (the cave restarts), however many
+        // torches grew it; the first two cost `lightRadiusDecrement` but never take it below `stingFloorRadius`
+        // (`LightHealth.stungRadius`).
+        stingsToFadeOut: 3,
+        stingFloorRadius: 1,
         /** The light slowly fades while playing (meters per second); practice rooms (the tutorial) don't fade. */
         lightFade: { perSecond: 0.05, practicePerSecond: 0 },
         lightChangeDuration: 0.75,

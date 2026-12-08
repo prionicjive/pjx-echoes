@@ -20,6 +20,28 @@ export function scaleDrawnRadius(drawn: number, before: number, after: number): 
     return drawn * (after / before);
 }
 
+/** How a Stalker's sting changes the light (`Config.Player`). */
+export interface StingRule {
+    /** The sting that puts the light out, whatever its size (3: the third). */
+    stingsToFadeOut: number;
+    /** Meters an earlier sting costs. */
+    lightRadiusDecrement: number;
+    /** An earlier sting never takes the light below this (meters), so only the last sting or the fade puts it out. */
+    stingFloorRadius: number;
+}
+
+/**
+ * The base radius after the player's `sting`-th sting since the light was lit (1 = the first). The
+ * `stingsToFadeOut`-th puts it out (0) however many torches grew it, so the count never depends on the light's size;
+ * an earlier one costs `lightRadiusDecrement` but stops at `stingFloorRadius`, and never raises a light the fade
+ * already took below that floor.
+ */
+export function stungRadius(base: number, sting: number, rule: Readonly<StingRule>): number {
+    if (sting >= rule.stingsToFadeOut) return 0;
+    if (!(base > rule.stingFloorRadius)) return base;
+    return Math.max(base - rule.lightRadiusDecrement, rule.stingFloorRadius);
+}
+
 /** True when a light of this base radius is out (NaN and negatives too). */
 export function lightIsOut(base: number): boolean {
     return !(base > LIGHT_OUT_RADIUS);

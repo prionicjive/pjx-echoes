@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { LIGHT_OUT_RADIUS, fadeRadius, lightIsOut, scaleDrawnRadius } from './LightHealth';
+import { LIGHT_OUT_RADIUS, fadeRadius, lightIsOut, scaleDrawnRadius, stungRadius, type StingRule } from './LightHealth';
+
+/** `Config.Player`'s values (pinned in configInvariants.test.ts). */
+const RULE: StingRule = { stingsToFadeOut: 3, lightRadiusDecrement: 2, stingFloorRadius: 1 };
 
 describe('fadeRadius', () => {
     it('lowers the base radius and clamps at 0', () => {
@@ -54,11 +57,32 @@ describe('a light faded and hit like the game does', () => {
         expect(Number.isFinite(drawn)).toBe(true);
     });
 
-    it('three 2 m hits leave a sliver; the fade then puts it out', () => {
+    it('two 2 m stings leave a fresh light at 3 m; the fade then puts it out', () => {
         let base = 7;
-        for (let i = 0; i < 3; i++) base = Math.max(base - 2, 0);
-        expect(lightIsOut(base)).toBe(false);
-        for (let i = 0; i < 60 * 25; i++) base = fadeRadius(base, 0.05 * STEP);
+        for (let sting = 1; sting <= 2; sting++) base = stungRadius(base, sting, RULE);
+        expect(base).toBe(3);
+        for (let i = 0; i < 60 * 65; i++) base = fadeRadius(base, 0.05 * STEP);
         expect(lightIsOut(base)).toBe(true);
+    });
+});
+
+describe('stungRadius: the third sting always puts the light out', () => {
+    it.each([0.5, 1, 3, 7, 13.4, 20])('a %s m light survives two stings and goes out on the third', (start) => {
+        let base = start;
+        for (let sting = 1; sting <= 2; sting++) {
+            base = stungRadius(base, sting, RULE);
+            expect(lightIsOut(base)).toBe(false);
+        }
+        expect(lightIsOut(stungRadius(base, 3, RULE))).toBe(true);
+    });
+
+    it('an earlier sting costs 2 m, stops at the floor, and never raises a faded light', () => {
+        expect(stungRadius(7, 1, RULE)).toBe(5);
+        expect(stungRadius(2.5, 1, RULE)).toBe(1);
+        expect(stungRadius(0.4, 2, RULE)).toBe(0.4);
+    });
+
+    it('a sting past the third is still out', () => {
+        expect(stungRadius(20, 4, RULE)).toBe(0);
     });
 });

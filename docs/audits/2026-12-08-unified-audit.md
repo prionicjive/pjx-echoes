@@ -1,0 +1,490 @@
+# Echoes: unified audit and plan
+
+Merged on 2026-12-08 from two independent, read-only audits of the same commit (`f7c8014`, "Tune Stalkers across depths", 114 commits):
+
+| Label in this document | Model | Source files |
+|---|---|---|
+| **Gemini** | Gemini Carbon, high effort | `gmni.md` (architecture, bugs, performance), `gmni2.md` (identity, juice, plan) |
+| **Claude** | Claude Fable, xhigh effort | `clde.md` (architecture, bugs, performance), `clde1.md` (identity, juice, plan) |
+
+Every finding from all four files is in here once. Where both audits describe the same thing, the rows are merged and both explanations are kept. Where they contradict each other, section 1.2 states both positions and how the contradiction resolves. The appendix maps every original section and ID to its place in this document.
+
+## How to read this
+
+**Source** says who raised an item: **Both**, **Gemini** or **Claude**.
+
+**Evidence** says how well it is supported:
+
+| Evidence | Meaning |
+|---|---|
+| Measured | A test run or probe produced it. Only two things qualify: Claude's `npm run check` and Claude's 1,050-cave probe. |
+| Code | Read from source by the audit. "Re-checked" means I re-read those lines in `f7c8014` while merging and they say what the audit claims. A re-check confirms the mechanism in code, not the effect on a device. |
+| Estimate | A number reasoned from code with no reading behind it. **Every millisecond figure from Gemini is an estimate.** Neither audit had iPad measurements. |
+| Judgment | A call about feel, tone or taste. |
+
+**IDs.** Items have unified IDs (`BUG-`, `RISK-`, `ARCH-`, `AGENT-`, `PERF-`). Gemini's original IDs (C1 to C9, R1 to R4, P1 to P5, ARCH-1 to ARCH-6) are shown in square brackets so its plan references still resolve.
+
+**Line numbers** are valid at `f7c8014`.
+
+---
+
+## 1. Comparing the two audits
+
+### 1.1 What each audit is like
+
+| | Gemini | Claude |
+|---|---|---|
+| Coverage | Says it read all of `src/`, the docs, `.claude/`, the open issues and the build scripts. | Read the areas listed in the brief, then chased specific questions (PIXI mask internals, switch reachability, audio lifetimes). Did not finish comparing the README to the code, so it made no doc-drift claims. |
+| Verification | Code reading only. Calls 9 bugs "confirmed" on that basis. | Ran `npm run check` in a scratch copy (passes) and a throwaway probe over 1,050 generated caves. Tags every claim as confirmed, suspected or needs-device. |
+| Numbers | Gives specific millisecond savings per item. None are measured. | Gives no savings figures. Says what to measure first. |
+| Stance on closed decisions | Reopens one (mesh lights) with a new argument. | Treats everything in `docs/performance.md` under "Decided" as closed. |
+| Ambition | Larger redesigns: new surfaces, a trail power, gate redesign, steering rewrite. | Smaller, safer steps: pure helpers with tests, one uniform at a time, modes as booleans. |
+| Catches the other missed | Sprite-anchor steering bug, right-click stick, touch two-thumb conflict, contact events during transitions, stale doc claims, Stalker visible in the dark in normal play, LIDAR palette clash. | Gamepad reconnect edge, stick snap-back history, Hardcore per-frame child churn and first-frame mask order, the death-card tone for young players, fallback-placement rates. |
+
+The two are complementary. Gemini found more; Claude proved more. The most useful single cross-check is the cave softlock: Gemini rated it critical from reading the code, and Claude's probe did not reproduce it in 1,050 caves.
+
+### 1.2 Contradictions, and how each resolves
+
+| # | Topic | Gemini says | Claude says | Resolution |
+|---|---|---|---|---|
+| 1 | Cave softlocks | CRITICAL [C1]: gate rings can seal a tunnel and leave the switch unreachable, so caves can be unwinnable. | Low: probe of 1,050 caves (depths 1 to 7, 150 seeds each) found 0 with no reachable exit once gates open in order. | Both agree nothing guards the invariant, and that part is real: no runtime or test check exists, and `PracticeRooms.test.ts` treats gate tiles as open (re-checked). The live softlock is unproven and, on the probe's evidence, rare or absent. Treat as **Medium: unguarded invariant**, and add the guardrail (BUG-1). The probe's output file lived in the earlier session's scratch space and is gone, so the guardrail test has to recreate it. |
+| 2 | A switch behind a gate | A defect (part of C1). | Desirable depth: only 3 of 1,050 caves have one, so puzzles are "trivially chainable". Wants more ("gate chains"). | Compatible. A switch behind another gate is fine when a solvable opening order exists, and a softlock when none does. The same solvability check serves both: it is the guardrail for BUG-1 and the enabler for gate chains. |
+| 3 | Movement momentum | `instantlyChangeDirection: true` overwrites the velocity direction on any stick tilt, so inertia only exists after letting go. "Kills physical weight." | "Constant-force movement carries you through dark turns. Rich, unmeasured on touch." | Gemini's description of the code is right (re-checked: `Player.applyDirectionalForce` sets the velocity to the steering direction at the current speed on every step while the flag is on). Whether that is a problem is a feel decision. It is already a config flag, so it can be tried on a controller before any steering rewrite. |
+| 4 | Lights as meshes | Do it [P2]: sample the gradient on the existing fan mesh, drop the sprite and both stencil passes. Est. 1.5 to 2.5 ms GPU. | Closed: `docs/performance.md` lists `PIXI.Mesh` lights (T12) as no-go; measure the mask cost first. | `docs/performance.md:110` says "reopen only with new readings". T12 was rejected because it would only cut CPU and the iPad is not CPU-bound. Gemini's argument is different (GPU fill and draw calls), which is a fair reason to look again, but it comes with no reading. **Measure first** (Lights toggle and draw count at Depth 6), then decide. |
+| 5 | The bloom/CRT post chain | 1 to 2 ms available [P3]: the per-pixel `highp sin()` noise is expensive on the A10; replace with a noise texture and inline the Kawase blur. | "Already tight, don't chase": one combine shader, half-resolution blur. | Unmeasured either way. `docs/performance.md` already lists "Bloom OFF / CRT OFF on the shipped half-resolution build" as a missing reading, and the `?debug` toggles exist. Take that reading: if CRT off saves about 1 ms or more, P3 is live. Note that `configInvariants.test.ts` pins CRT noise, so a change needs the guardrail updated on purpose. |
+| 6 | Chromatic aberration | Add a ±1 px R/B split in a thin band behind the pulse wavefront, and a ±1.5 px split near screen edges during a sting or a gutter dip. | Avoid chromatic aberration across the whole frame. | The band-limited split behind the wavefront does not conflict. The sting/gutter edge split is the contested one: it is confined to the edges and brief, but it does touch the whole frame's shader path. Prototype it behind a `?debug` toggle and judge by eye. |
+| 7 | Gating and unlocks | Keep rewards cosmetic. Proposes an "Abyssal Rift" exit that unlocks a sonar or skin cosmetic milestone. | "Gating anything. CLAUDE.md already forbids it." Skins should never be gated. | **Claude misread the rule.** The CLAUDE.md line "never gate unlocks" is shorthand for `docs/gameplay-systems.md:137`: "never add shake to gate unlocks". It is about screen shake, not about locking content. Nothing in the project rules forbids unlocks. Both audits do agree that power (speed, LIDAR cooldown, health) must never be gated. Whether cosmetics can be earned is an open decision for you (section 9). |
+| 8 | Physics in tests | Enable headless Planck in Vitest [AGENT-3]: it is deterministic pure JS, and `Player` and `CollisionDispatcher` have no tests because of the ban. | Extract pure helpers and test those. | The project rule is explicit (CLAUDE.md Tests: "no ... Planck stepping"). Pure extraction fits the rule and covers the input bugs. It does not cover contact-level bugs (BUG-8, BUG-9), which is Gemini's point. Decision for you; default is pure extraction now, and a separate small physics-contact suite only if contact bugs keep slipping through. |
+| 9 | Health display | The light is the health. Zero HUD is the identity. | Add three small notches on the light's own ring. | Mild. The notches are in-world, not a HUD bar, but they are still a counter. Decision for you. |
+| 10 | Service worker risk | Not raised. | The findings table says lazy loading was not checked; the working notes say it was, and there is none. | Re-checked: no dynamic `import()` anywhere in `src/`. The risk is a stale session, not broken chunks (RISK-5). |
+| 11 | Sentry pickup feedback | Sentry pickups have zero feedback; proposes an inward "implosion" because outward bursts washed out in playtesting. | "Positive feedback may be thin"; not verified. | `docs/gameplay-systems.md:117` records the history: "Sentry pickups deliberately have no juice: it was invisible in playtesting." Gemini's inward pull plus a rising pitch is the proposal that takes that earlier result into account. |
+| 12 | First three tickets | Touch/controller overhaul, then solvability plus RNG fork, then a GPU pass. | Reconnect-edge fix, then the wavefront ripple, then the reachability guardrail. | Only the solvability guardrail is in both. Section 8.6 gives a combined recommendation and keeps both original lists. |
+
+### 1.3 Findings both audits made independently
+
+Independent agreement is the strongest signal in this document. These are merged in the sections below.
+
+| Finding | Unified ID |
+|---|---|
+| No check that a switch is reachable with gates closed | BUG-1 |
+| Touch handlers do not call `preventDefault` on `touchstart` / `touchend`, so compatibility mouse events can follow a tap | RISK-3 |
+| The `.instance` to `LevelContext.services` migration is half-done | ARCH-5 |
+| The two LIDAR glow modes (retained chunks vs timed re-stroke) are separate code paths, and the timed one is the slow one | ARCH-2, PERF-2 |
+| Guardrails check source patterns and names, and miss gameplay invariants | AGENT-5 |
+| Each light costs a sprite plus stencil mask draws | PERF-3 |
+| `EdgeGlowSegment` strokes every sub-segment separately | PERF-2 |
+| One `ParticleContainer` per effect means one draw per effect | PERF-1 |
+| The pure seams (`GameFlow`, `NavGrid`, `StalkerBrain`) and table-driven contact routing are the strongest part of the codebase | section 2 |
+| The pulse wavefront should ripple the image, via one uniform in the existing combine shader | JUICE-1 |
+| Dust motes visible only inside light, in one shared container | JUICE-9 |
+| A calmer mode for the younger players, as a Modes entry | PLAY-1 |
+| Sentries and trail growth are abstract and under-used | section 6 |
+| Gate puzzles and exits lack depth | section 6, PLAY-4 |
+| Skins should carry more identity | JUICE-7, PLAY-9 |
+| Avoid: weapons, enemy bloat, currencies and stat progression, minimaps, HUD meters, lifting the blacks | section 7.2 |
+
+---
+
+## 2. Baseline: what is solid
+
+**Build health (Claude, measured).** `npm run check` passes on `f7c8014`: tsc 0 errors, 841 tests pass and 3 are skipped, knip is clean, the build succeeds (33 precache entries, 2041 KiB).
+
+**Strong seams (both).** Keep these as they are.
+
+| Seam | Modules | Why it works | Source |
+|---|---|---|---|
+| Pure algorithmic core | `GameFlow`, `FixedStepClock`, `CaveContourUtils`, `SpatialGrid`, `LidarScan`, `LidarCoverage`, `LightPolygon`, `NavGrid`, `StalkerBrain`, `DebugReadout` | Deterministic inputs and outputs, zero-allocation hot paths, a Node test suite of about 3 s with no PIXI mocks. | Both |
+| Symmetric level lifecycle | `LevelLifecycle`, `AnimationSlot`, `LeakCheck` | Forward attach, reverse detach, and promise-settling animation cancellation prevent orphaned PIXI, GSAP and Planck state across level swaps. | Gemini |
+| Contact routing and input intent | `ContactRouting`, `ActionMapping`, `MenuNav`, `MenuPad` | Raw device polling is separate from game and menu intent. Symmetric mask checks catch missing physics pairs at test time. Entity factories and contact routing are table-driven and tested. | Both |
+| Deferred physics destruction | `PhysicsManager` | Correct against Planck's rule about destroying bodies inside a step. | Claude |
+| Flow and clock | `GameFlow`, `FixedStepClock` | Refusals are centralized; a restart re-arms the same cave. | Claude |
+| On-device debug discipline | `DebugOverlay` | Buttons only, zero cost without `?debug`. | Gemini |
+| Agent documentation | CLAUDE.md "Extending" recipes, the seeded-RNG-order warning, `docRefs.test.ts` | Precise recipes; the RNG warning prevents silent cave changes; stale backticked symbols fail a test. | Claude |
+
+**Checked and found fine (Claude).** Do not spend time here.
+
+- Audio: each SFX is a cached `Howl` built once per name; music is streamed.
+- Particles: pooled `ParticleContainer`s, a capped pool, recycled bursts. The per-particle tint path does not allocate (`ColorUtils` is allocation-free). All particle textures come from one spritesheet.
+- Sentry map reveal: two static strokes with GSAP-driven alpha, not per-frame geometry (but see BUG-6 for two defects inside it).
+- `Light.ts` is sound apart from the small allocation notes in PERF-8.
+
+**Closed performance decisions.** Per `docs/performance.md`, reopen only with new readings: DPR 1, filter resolution 1, lightmap at 1.0x (no half-res lightmap), four Kawase bloom passes (fewer rejected on looks), hard bloom threshold, particle-count tuning, and `PIXI.Mesh` lights (T12; see contradiction 4).
+
+**Measurement constraint (Claude).** Safari does not expose GPU timer queries to web pages. Measure with frame time and the existing `?debug` A/B toggles.
+
+---
+
+## 3. Architecture and structural health
+
+Gemini frames the overall problem as three kinds of accumulated "AI-agent inertia": checklist-driven shotgun surgery instead of compositional boundaries; guardrails that police syntax and names while missing gameplay invariants; and unclaimed GPU/CPU headroom on the iPad. Claude's framing is narrower: the structure is healthy, with a half-finished migration and a duplicated LIDAR path.
+
+| ID | Sev | Area and files | Issue | Source / evidence |
+|---|---|---|---|---|
+| ARCH-1 | High | **Special surfaces vs the `TileKind` recipe.** `utils/TileKind.ts`, `utils/CaveContourUtils.ts:47-166`, `utils/PhysicsUtils.ts:78-87`, `core/StageLayers.ts:265-291` | CLAUDE.md says a special surface is "a `TileKind` value and its `isSolid()` answer". Gemini argues that breaks for real surfaces. **Wall surfaces** (bouncy crystal, LIDAR-absorbing moss, destructible rock): `buildCaveContours` merges collinear edges and discards the source tile and its kind, and `createChainsBodyFromLoops` makes one Planck fixture with uniform restitution per closed loop, so physics, lighting and LIDAR cannot tell which tile a wall segment came from. **Floor surfaces** (ice, mud, light drain, boost, silent floor): there is no floor render layer (the floor is empty black under the lights), no per-step tile query in `Player.fixedUpdate`, and `NavGrid` is an unweighted BFS with no traversal costs. | Gemini [ARCH-1] / Code, not re-checked |
+| ARCH-2 | High | **Trail and sonar are coupled to render objects.** `entities/Player.ts:342-348`, `particles/ParticleEffect.ts`, `lidar/LidarScan.ts`, `lidar/LidarManager.ts:189-257` | (a) **Trail:** a Sentry pickup mutates `particleEffect.template.maxAge` directly in `Player.onPickup`, and trail points exist only as pixel-space particle views. Any trail power needs a pure, physics-stepped `TrailHistory` ring buffer in meters, never gameplay queries against visual particles. (b) **Sonar (#118):** `LidarScan`, `LidarPulse`, `EdgeGlowSegment` and `LidarManager` import the static `LidarConfig` instead of taking a style preset. (c) **Two glow modes:** setting `glowDuration > 0` ("wall cling") bypasses `LidarCoverage` and `GlowChunkPacker` and falls back to the per-frame full re-stroke path that previously dropped mobile to 31 fps. Claude raises the same split as two code paths that must be kept in sync and that double what an agent has to reason about. | (a)(b) Gemini [ARCH-2]; (c) Both / Code |
+| ARCH-3 | Med-High | **Mixed anchors.** `entities/BaseEntity.ts:140-160`, `entities/Player.ts:305-307`, `light/Light.ts:90-99`, `entities/Stalker.ts:75-85` | Physics bodies, lights, the Stalker halo and particles are center-anchored. `BaseEntity.buildSprite` leaves entity sprites top-left anchored, so every sync needs `(pose - radius) * PPM`. Callers in `World`, `CameraManager` and `WorldDebugProbe` then treat `player.sprite.x/y` as the center (this is BUG-2). Also `Player.update` and `Sentry.update` assign `sprite.rotation = pose.angle` on a top-left-anchored sprite: harmless only because friction is 0 today; any surface with friction would swing the sprite around its corner. Note that CLAUDE.md documents top-left sprites as the convention ("Bodies are centered, sprites top-left"), so changing it means updating that gotcha too. | Gemini [ARCH-3] / Code, re-checked for Player, World, CameraManager |
+| ARCH-4 | Med | **One-sprite `BaseEntity` and hardcoded `LevelSkeleton` arrays.** `entities/BaseEntity.ts:40-95`, `entities/Stalker.ts:75-85`, `level/LevelSkeleton.ts:4-11` | `BaseEntity` assumes one sprite, at most one body, one light and one particle effect. The first new enemy (`Stalker`) already worked around it: it inserts its halo with `parent.addChildAt(...)` and overrides `destroy` / `gentlyDestroy` by hand. Multi-part enemies, direction indicators and stateful hazards will fight the base class. `LevelSkeleton` hardcodes one named array per entity type instead of generic typed spawn lists. | Gemini [ARCH-4] / Code, not re-checked |
+| ARCH-5 | Med | **Half-finished singleton migration.** `entities/BaseEntity.ts` constructor, `core/CollisionDispatcher.ts` (about 8 calls), `level/Level.ts:358-374` | `LevelContext.services` was introduced to replace `.instance`, then stalled. Inside `Level.ts`, `killStalker` uses `this.services.particles` and, 11 lines later, `spawnGateDissolve` calls `ParticleEffectManager.instance`. Entities cannot be built in a test without the singletons. Claude found no guardrail enforcing CLAUDE.md's rule "no new `.instance` call under `entities/`". | Both [ARCH-5] / Code (dispatcher calls re-checked) |
+| ARCH-6 | Med | **`SkinManager` owns campaign progress.** `core/SkinManager.ts:5-81` | A cosmetics singleton stores `levelsCompleted` and `lastSeed`. Split a `SaveProgress` out of it. | Gemini [ARCH-5] / Code, re-checked |
+| ARCH-7 | Med | **Player health lives in `Light.options.baseRadius`.** `entities/Player.ts:258-270`, `light/Light.ts:131-138` | Works while only torches, stings and the linear fade exist. It will collide with any temporary radius modifier (darkness zones, flares, spending light on a power). Canonical health should be a pure `PlayerHealth` state on `Player` that drives the light's target radius. CLAUDE.md currently documents the light radius as the health, so this is a deliberate design being questioned, not an accident. | Gemini [ARCH-6] / Code |
+| ARCH-8 | Med | **`World.ts` coordinator size.** `core/World.ts` (683 lines) | `World` holds about 30 fields and wires 15+ subsystems. Extracting a `CaveSession` (current `Level`, `Player`, cave depth, cave summary, `checkLightOut`, `onStalkersCleared`) would reduce it to a loop and lifecycle shell. Claude's read of the same file: "well structured". | Gemini / Judgment |
+| ARCH-9 | Low | `core/World.ts` `updateFromInput` | The early return skips `inputManager.update()` when there is no player. Practically unreachable. | Claude / Code |
+| ARCH-10 | Low | `light/LightManager.ts` `getAllLights()` | `Array.from` every frame. Allocation churn, not a correctness problem (see PERF-8). | Claude / Code |
+
+---
+
+## 4. AI-agent maintainability
+
+Claude Code writes about 95% of changes, so the goal is blast-radius isolation, readable failure diffs and truthful local context.
+
+| ID | Issue | Where | Why it slows or trips an agent, and the fix | Source / evidence |
+|---|---|---|---|---|
+| AGENT-1 | **One RNG stream, opaque golden hashes** | `level/LevelBlueprint.ts:44-66`, `testing/blueprintGolden.test.ts:43-79` | One `RandomGenerator` feeds map, spawn, exits, switches, colours, torches, Sentries and Stalkers. Touching any draw shifts everything downstream and breaks inline SHA-256 pins. From a hash diff an agent cannot tell a real placement break from a one-draw shift, which creates pressure to run `vitest run -u` blindly. **Fix:** fork a deterministic sub-generator per pass (`${seed}/map`, `${seed}/exits`, ...); `Level.ts:165` already does this for Stalkers. **Cost to weigh:** the fork itself changes every cave once, so all golden pins move and `OG_SEED` needs re-verifying (CLAUDE.md gotcha). | Gemini / Code |
+| AGENT-2 | **12-file ripple to add one entity** | CLAUDE.md "Add an entity", `level/EntitySpawn.ts`, `level/EntityFactories.ts`, `config/EntitiesConfig.ts` | The checklist has about 12 touchpoints, and an agent spends context hopping between them. Consolidating a definition (preset, spawn descriptor, factory, ASCII char) into one registry module per entity would cut the edit surface by more than 60% (Gemini's estimate). Claude rates the same recipe as "precise": the checklist is accurate, the cost is its length. | Gemini / Judgment |
+| AGENT-3 | **No physics-level tests** | CLAUDE.md Tests, `core/CollisionDispatcher.ts`, `entities/Player.ts` | Gemini: banning PIXI and DOM in Vitest is right, banning Planck is inertia; it is deterministic pure JS and steps in under 2 ms in Node. `Player` and `CollisionDispatcher` have zero tests, which is where BUG-2, BUG-3, BUG-8 and BUG-9 hid. See contradiction 8 for the trade-off. | Gemini / Judgment |
+| AGENT-4 | **Doc drift that passes `docRefs.test.ts`** | `testing/docRefs.test.ts` and several docs and comments | The test checks that backticked symbols exist, not that the prose is true. Stale claims Gemini lists: (1) `docs/performance.md:46` and `LightRenderPipeline.ts:187` say culled `DynamicLight`s expose stale polygons through `getPolygon()`, but `Light.ts:314` sets `polygonCount = 0` (code side re-checked). (2) The `BloomCrtFilter.setBlurResolution` docstring tells callers to pass `pixelSize = downscale` and one fewer kernel pass, the configuration `FiltersConfig.ts:37-44` rejects as boxy. (3) `CameraConfig.ts:2` documents `lerpFactor: 1.5` as "0 = slow, 1 = instant", but `CameraManager.ts:194` uses it as a per-second rate (re-checked). (4) `docs/gameplay-systems.md:24` still shows `T A S K counts`; the Anti entity (`A`) was removed (doc side re-checked). (5) `StageLayers.ts:14-15` still describes Hardcore's mask as a `Graphics` polygon mask. (6) `README.md:19` calls Sentries "bouncing enemies"; they are harmless collectibles (re-checked). Claude did not finish its README comparison and made no drift claims, so this row is Gemini's alone. | Gemini / Code, partly re-checked |
+| AGENT-5 | **Guardrails match patterns, not invariants** | `testing/architecture.test.ts:128-183`, `testing/sourceGraph.ts` | Both audits: the guardrails catch the patterns they name and nothing else, so each new rule needs a new regex (Claude). Gemini's example: the "no GSAP on a `Light`" check matches variable names like `light`, `lights` or `somethingLight`, so it misses `const l = player.light` and would flag a DOM element named `rimLight`. Meanwhile the gameplay invariant that matters most, cave solvability, has no guardrail (BUG-1). | Both / Code |
+| AGENT-6 | **Dead presets escape knip** | `config/ParticleEffectsConfig.ts:208-274`, `config/SpritesheetConfig.ts:11` | Preview-only presets (`Explosion`, `BlueFlame`, the `ring` frame) are not flagged and can mislead an agent about which effects the game uses. | Gemini / Code, not re-checked |
+| AGENT-7 | **Stick snap-back logic has no tests** | `input/InputManager.ts` | An agent editing it has no safety net. Extract it as a pure helper (see RISK-1). | Claude / Code |
+
+---
+
+## 5. Bugs and risks
+
+### 5.1 Confirmed in code
+
+"Confirmed" here means the mechanism is in the source. None of these has been reproduced on a device in either audit.
+
+| ID | Sev | Where | Bug and repro | Source / evidence |
+|---|---|---|---|---|
+| BUG-1 | Med (Gemini: Critical; Claude: Low) | `level/LevelBlueprint.ts:200-334` (`createExitGroups`), `utils/MapUtils.ts:207-280`, `level/PracticeRooms.test.ts:61-66` | **No switch-reachability check.** Connectivity is enforced before placement, often through one 3-tile tunnel. `setupGatedAreaAroundExit` then seals a 5x5 or 7x7 ring of gate bodies around each exit, which can plug a tunnel wall to wall. The switch is then placed by Euclidean distance and "not inside a gated area" only; nothing checks a path from spawn with closed gates blocked. Gemini's failure cases: the exit lands on a bridge corridor with spawn on one side and the switch on the other; in multi-exit caves, exit 1 blocks switch 2 while exit 2 blocks switch 1; and on the unconstrained fallback (`:271`) the spawn point is not excluded from landing inside the gate cage. `PracticeRooms.test.ts` calls `reachableFrom(map, spawn)` on a map where gate tiles are open, so it cannot catch this either (re-checked). **What the probe found (Claude, measured):** 0 of 1,050 caves with no reachable exit once gates open in order. 3 caves start with a switch behind a gate (depth 5 x1, depth 7 x2). Placement falls back to unconstrained, with a `console.warn`, in 12/150 caves at depth 5, 17/150 at depth 6 and 13/150 at depth 7 (about 8 to 11%), quietly dropping the distance rules. **Fix (both):** a solvability check with gates treated as walls, as a fixed-seed test across depths 1 to 7, and optionally as a runtime validation in the blueprint. | Both [C1] / Probe measured; mechanism re-checked |
+| BUG-2 | High | `core/World.ts:631-635`, `entities/Player.ts:157-177`, `core/CameraManager.ts:185-250`, `core/WorldDebugProbe.ts:35-40` | **The pointer stop-zone is centered on the sprite's corner, not the ball.** `World.updateFromInput` takes the player's screen position from `sprite.x/y`, which is the top-left corner. `handleAttractorMove` stops the ball when the pointer is within `8 px x scale` of that point, while the steering force is computed from the body's true center. The corner is `0.48 m x 16 = 7.68 px` away on each axis, about 10.9 px diagonally, so the stop-zone does not contain the ball's center. **Repro:** hold the mouse or a finger dead-center on the orb; instead of stopping, it keeps being steered and jitters, unless the pointer is over its top-left corner. The same offset shifts camera centering by 7.68 px x scale and skews `?debug` tile coordinates. **Smallest fix:** compute the screen position from the body or render-pose center. Re-anchoring all sprites to the center (ARCH-3) is the larger option. | Gemini [C2] / Code, re-checked |
+| BUG-3 | High | `input/InputManager.ts:178-231`, `entities/Player.ts:120-141` | **Touch: taps steer, and a second thumb cancels both.** (1) Every `touchstart` sets `pointer.isDown` at once. With `instantlyChangeDirection` on, each tap of a double-tap yanks the ball's direction toward the thumb for the few frames it touches the glass, or zeroes the velocity if the tap is near the orb. (2) **Repro on a two-handed iPad:** hold the left thumb to steer, double-tap with the right to pulse. The second touch triggers `beginPinch()`, which kills steering, locks input until all fingers lift, and cancels the LIDAR. | Gemini [C3] / Code, entry conditions re-checked; the lock-and-cancel chain not traced |
+| BUG-4 | Med-High | `input/InputManager.ts:124-128` | **Right-click sticks steering on.** `onMouseDown` never checks `e.button === 0`, and nothing handles `contextmenu`. **Repro:** right-click the canvas during play. The context menu swallows `mouseup` without a window blur, leaving `pointer.isDown` true and pulling the player toward the cursor until a left-click. | Gemini [C4] / Code, re-checked |
+| BUG-5 | Med | `input/InputManager.ts` `pollGamepad` | **Gamepad reconnect reads held buttons as fresh presses.** On disconnect, `prevPadButtons` is reset to `[]`. On reconnect, `justPressed` is `down && !prev[i]`, so any held button fires. `MenuPad` re-arms on reconnect; the gameplay path does not, which diverges from the docs. **Repro:** in play, hold fire (button 0) or pause (9), unplug the pad, plug it back in while held: a spurious LIDAR pulse or pause toggle. **Fix:** move the edge logic into a pure helper and test it. | Claude / Code, re-checked; needs a device repro |
+| BUG-6 | Med | `lidar/MapRevealLayer.ts:30-81` | **Map-reveal mask is a coarse polygon, and the flash geometry is retained.** Line 30 draws `circle(0, 0, 1)` at a 1 px radius and scales it up about 2,200x at Depth 6. PIXI 8 picks the segment count from the local radius, so the circle tessellates to roughly 8 sides with visibly flat facets when scaled. Also, after the flash fades to 0, the flash `Graphics` (about 5,850 stroked segments) stays attached, visible and at alpha 0 for the rest of the cave instead of being detached and cleared. | Gemini [C5] / Code; the `circle(0,0,1)` call re-checked, the facet count and retention not |
+| BUG-7 | Med | `core/hud.css:48`, `core/intro.css:582-587` | **`color-mix()` has no fallback.** WebKit before 16.2 drops the whole declaration. On such a device, collected Sentry HUD pips never fill, the keyboard/gamepad focus ring has no outline, and active Modes switches lose their highlight. There are 15 uses in the CSS. This only bites if the test iPad is still on iPadOS 15 or early 16; a 7th-gen iPad can run later versions. | Gemini [C6] / Code, re-checked |
+| BUG-8 | Med | `core/CollisionDispatcher.ts:53-101`, `core/GameFlow.ts:117-137` | **Contacts fire gameplay sounds and unlocks during transitions.** Physics keeps stepping through `deathPending`, `covering` and `revealing`. `stalkerTouch` checks `acceptsGameplayEvents()`, but `switchPressed`, `torchPickup`, `playerHitWall` and the SFX and destroy in `sentryPickup` have no phase guard. **Repro:** run out of light while coasting into a switch, torch or wall. Gates unlock noisily, or pickup and bump sounds play through the death silence. | Gemini [C7] / Code, re-checked in the dispatcher; guards further down the call chain not traced |
+| BUG-9 | Med | `core/World.ts:294`, `core/CollisionDispatcher.ts:87-94`, `ai/StalkerBrain.ts:221-250` | **A Stalker in continuous contact cannot sting twice.** `World` hooks only Planck's `begin-contact`. **Repro:** get stung once while pinned with the Stalker in a dead-end pocket so the fixtures never separate. When its retreat timer expires it hunts again and pushes against the player harmlessly, because `begin-contact` does not re-fire without a separation. **Fix:** a continuous-contact re-check in `fixedUpdate`. | Gemini [C8] / Code, the single hook re-checked |
+| BUG-10 | Low-Med | `particleEffectPreviewer/ParticleEffectPreviewer.ts:51` | **The particle previewer binds a constant delta.** `ticker.add(this.update.bind(this, this.app.ticker.deltaMS))` freezes the boot-time value, so `/particles.html` runs 2 to 2.4x too fast on 120/144 Hz displays. Dev tool only. | Gemini [C9] / Code, re-checked |
+
+### 5.2 Suspected
+
+| ID | Sev | Where | Risk | How to check | Source |
+|---|---|---|---|---|---|
+| RISK-1 | Low | `input/InputManager.ts` `pollGamepad` | The stick snap-back check only runs when the magnitude is outside the deadzone, so the stick's history is not updated inside it. A later sample can be compared against a stale point. | Extract `isStickSnapBack` as a pure helper and unit-test a return-through-deadzone sequence. | Claude |
+| RISK-2 | Med | `core/LightRenderPipeline.ts:202` (`renderPlayerViewLights`) | In the Hardcore path, `container.addChild(mask, group, ...)` adds the player-view mask before its group. PIXI 8.9 only skips a mask in normal traversal after its first stencil push sets `includeInBuild` to false, which is why sprite-before-mask ordering works elsewhere. Here the mask may be drawn as a plain white fan for one frame when entering a Hardcore cave. | Enter a Hardcore cave and step-capture the first frames on the iPad. | Claude |
+| RISK-3 | Low-Med | `input/InputManager.ts:102-111`, `onTouchEnd` | `touchstart` and `touchend` do not call `preventDefault`. When the last finger lifts, the touch guards are already cleared, so a browser's compatibility `mousedown`/`mouseup` lands on the mouse handlers unguarded. Gemini's fix: unify on `PointerEvent` with `pointerId` tracking, which deletes half the state machine and also closes BUG-4. | Tap during play with `?debug` and watch for mouse-handler side effects. | Both [R1] |
+| RISK-4 | Med | `audio/AudioManager.ts:235-261`, `:370-383` | Touching the intro (which records a gesture) and then pressing Start on a gamepad calls `enableMusic()` and starts `html5` music inside an animation frame, outside a user activation. WebKit's autoplay policy often blocks that, leaving the music silent on iPadOS. | Tap a skin card, then start with the pad, on the iPad. | Gemini [R2] |
+| RISK-5 | Low | `sw.ts` (`skipWaiting`, `clientsClaim`, auto update) | A new service worker can take over a page that is still running old code, which conflicts with the "keeps running until next launch" comment. There are no lazy imports, so the effect is a stale session, not chunk errors. | Deploy twice mid-session and watch what the open tab does. | Claude |
+| RISK-6 | Low-Med | `entities/Stalker.ts:107-129`, `lidar/PulseFront.ts:34-39` | A pulse is spent on first contact with the Stalker's outer edge, then a zero-width ray is cast to its center. A Stalker half-exposed around a corner takes no damage if its center is just behind the corner. | Unit-test the disc-then-ray decision with a half-occluded target. | Gemini [R3] |
+| RISK-7 | Low-Med | `particles/ParticleEffect.ts:253-259` | At 40 to 50 fps or during fast flicks, the emit loop spawns all due particles at the end-of-frame position instead of interpolating from the previous one, producing bright bloom knots and gaps in the trail. | Flick fast on a tablet running near 50 fps. | Gemini [R4] |
+
+---
+
+## 6. Performance: iPad 7th gen (A10, DPR 1)
+
+**No item in this section has a device reading behind it.** Gemini's target framing: the iPad at 1080x684 needs about 3 ms to hold 60 fps (roughly 20 ms down to 16.6 ms), with anything beyond that available to spend on visual detail. Gemini says its findings explain both open mysteries in `docs/performance.md` (the roughly 4 ms saved by hiding the entity layer, and `render*` climbing to 7.4 ms with retained glows); those explanations are hypotheses until measured. Claude's position: the big wins are in mask and stroke counts, and each needs a draw-count or frame-time reading before work starts.
+
+| ID | Item | Mechanism | Proposed fix | Est. gain (Gemini, unmeasured) | Measure first (Claude) | Source |
+|---|---|---|---|---|---|---|
+| PERF-1 | **Particles: no culling, one draw per effect, oversized texture** `particles/ParticleEffect.ts:140-317`, `particles/ParticleEffectManager.ts:179-183`, `public/assets/spritesheets/sprites.json` | (a) Each effect owns a `ParticleContainer`, so one unbatched draw and a dynamic buffer upload per active effect. At Depth 6 Gemini counts 29 entity containers (20 Sentries, 5 torches, 3 switches, the player; about 540 live particles), all updated and drawn even when about 75% of the cave is off-screen. Nothing culls them (re-checked: no `renderable` or in-view test in `particles/`). (b) `sprites.png` is 256x448, not power-of-two, and `circle_soft.png` is a 256x256 frame drawn at 2 to 12 px (atlas sizes re-checked). Gemini says there are no mipmaps and the heavy minification thrashes the texture cache on the PowerVR GPU. | Gemini: set `container.renderable = inView` (do not detach, so PIXI's draw list stays cached) and skip `update` for off-screen static emitters; pad the atlas to 256x512 with mipmaps, or add a 32x32 soft-circle frame for small particles; interpolate trail emission (RISK-7). Claude: a shared container per layer might cut about 25 draws at Depth 6. The two fixes are compatible: culling removes off-screen cost, sharing removes per-effect draws for what remains. | 2.0 to 3.5 ms GPU, about 0.5 ms CPU | Draw count at Depth 6. `isRenderGroup` was already tried, so read `docs/perf-history.md` before retrying a container change. | Both [P1] |
+| PERF-2 | **LIDAR glow strokes** `lidar/EdgeGlowSegment.ts:52-75`, `lidar/LidarManager.ts:217-230` | `EdgeGlowSegment.render` calls `gfx.stroke()` once per 0.16 m chord (re-checked). Claude counts 800 per chunk; Gemini counts about 8,800 retained entries after 15+ pulses. `GlowChunkPacker` packs by time, not space, so no chunk can be viewport-culled, and any batch rebuild walks thousands of items. In timed mode every active glow is re-stroked each frame (ARCH-2c). | Gemini: write revealed chords as 2 px quads into one preallocated, append-only `no-batch` `PIXI.Mesh` (or four spatial quadrant meshes); `render*` then stays flat regardless of segment count, and a `birthTime` vertex attribute would give GPU-faded "wall cling" for #118 at no CPU cost. Claude: bake sealed chunks to a texture once. Either removes the per-segment batch items; the mesh also serves #118. | 4.0 to 5.5 ms of `render*` late in a cave | Stroke count per frame during a busy pulse in timed mode. If timed mode ships, this is the top cost. | Both [P4] |
+| PERF-3 | **Lights: sprite plus stencil mask** `light/Light.ts:90-170`, `core/LightRenderPipeline.ts:274-316` | Each light is a sprite clipped by a stencil mask that is a `no-batch` fan mesh. PIXI 8.9's stencil path replays the mask's draw instructions on pop, so each light costs three draws: stencil-push fan, the full `2R x 2R` sprite quad, stencil-pop fan. For about 16 on-screen lights that is the 56 draw calls the Lights-off reading in `docs/perf-history.md` removed. Gemini adds that the sprite quad wastes fill where walls clip a 10 m torch in a 2 m hall. | Gemini: sample the radial gradient directly on the fan mesh (`uv = 0.5 + localPos / (2 x radiusPx)`) with tint and alpha, and delete the sprite and stencil masking for normal lights: one draw per light instead of three, no stencil attachment on the lightmap. Gemini argues this is not the rejected T12, because #93 already builds the exact fan mesh each frame. | 1.5 to 2.5 ms GPU, 35 to 40 fewer draws | Count draws at Depth 6 with `?debug` and A/B the Lights toggle. This reopens a closed decision; see contradiction 4. | Both [P2] |
+| PERF-4 | **`BloomCrtFilter` combine cost** `core/BloomCrtFilter.ts:69-174`, `:308-323` | The combine fragment runs `precision highp float` and a `sin()`-based hash on every pixel, about 738k pixels a frame (shader re-checked). Gemini says high-argument `highp sin()` is slow on PowerVR. The vignette and curvature math runs even when both are 0, which is 4 of 5 skins. Line 159, `finalColor += vec4(n, n, n, finalColor.a)`, adds the alpha to itself as well as the noise to the colour (line re-checked; Gemini calls it an inherited alpha bug). `KawaseBlurFilter` is the only import from `pixi-filters` in the repo (re-checked). | Replace `rand()` with a 128x128 single-channel noise texture shifted per frame; skip vignette and curvature when 0; fix the alpha add; inline the 25-line Kawase shader to ping-pong directly between the two bloom targets and drop the `pixi-filters` dependency. | 1.0 to 2.0 ms GPU | Take the Bloom off / CRT off reading on the shipped build. Claude rates this chain as already tight; see contradiction 5. | Gemini [P3] |
+| PERF-5 | **Lightmap blend, wall overdraw, map-reveal cleanup** `core/StageLayers.ts:72-76`, `level/CaveWallRenderer.ts:19-39`, `lidar/MapRevealLayer.ts:70-74` | The lightmap sprite is the first child drawn onto a freshly cleared target yet uses additive blending, forcing blend state across the full frame before the walls paint opaque black over 55 to 70% of the same pixels. `CaveWallRenderer` submits the whole 96 m cave (about 18k triangles) unculled every frame. The map-reveal flash geometry is never cleared (BUG-6). | Normal blend for the first draw; cull or chunk the wall geometry; detach and clear the flash after the wave. | 0.5 to 1.0 ms GPU | Layer toggles in `?debug`. | Gemini [P5] |
+| PERF-6 | **Hardcore rebuilds child lists every frame** `core/LightRenderPipeline.ts:145-146, 176` | The Hardcore path empties and rebuilds the lightmap's child lists each frame (`attachedLights.length = 0`, `removeChildren()`; re-checked). That is garbage-collection churn on a low-RAM device, and may cost more than the docs suggest. | Keep the group attached and update only when the light set changes, as normal play already does (`syncAttachedLights`). | Not estimated | Frame-time spikes in Hardcore. | Claude |
+| PERF-7 | **`DynamicLight.update` rebuilds its polygon every frame** `light/Light.ts` | Rebuilt while in view even when position and radius have not changed. | Skip when unchanged. | Not estimated | The Lights toggle. | Claude |
+| PERF-8 | **Per-frame allocations** `light/LightManager.ts`, `light/Light.ts` | `getAllLights()` allocates an array per frame; `getPosition()` copies on every call and is called several times per light per frame. | Reuse or return views. | Small | Heap timeline on the device. | Claude |
+
+**Already tight, so do not chase (Claude):** bloom and CRT are one combine shader; Kawase runs at half resolution; `LightFalloffFilter` is clipped to the light's box by `clipToLight`; the lightmap resize is debounced. PERF-4 is Gemini disagreeing with the first of these.
+
+---
+
+## 7. What *Echoes* is
+
+### 7.1 The emotional loop
+
+The two audits describe the same loop in different words.
+
+- **Claude:** *see, hear, remember, return.* Your light shows only what is close. LIDAR pulses are how you hear the cave, and the glow they leave is how you remember it. Dread of the dark is balanced by growing trust in your own senses.
+- **Gemini:** "tactile sensory cartography", a game about painting memory onto pitch darkness, as a four-beat breath:
+  1. **Hush and blindness.** Dropping into a pure black void where your own warmth is a small, slowly burning candle (`LightHealth`).
+  2. **The ping (agency vs exposure).** Firing a pulse turns unseen stone into lasting neon line art, knowing that looking is also a dinner bell (`StalkerConfig.senses.hearRange`).
+  3. **Reading negative space.** Inferring chambers, corners and danger from thin luminous contours floating in black.
+  4. **Release and reflection.** Gliding through an opened gate into a quiet pause (the aphorism cards, silence on light-out, the forgiving same-cave restart) before descending.
+
+Combined: sense, risk the pulse, read the dark, remember, return. Gemini adds the point that the pulse is a risk as well as a sense, which Claude's version leaves implicit.
+
+### 7.2 Signature mechanics
+
+| Mechanic | Description | Source |
+|---|---|---|
+| Light is health | Your radius is your life. Stings shrink it, the third puts it out, torches restore it. Failure is a dimmer room, not a death screen. Guttering below 2 m replaces a red screen vignette. | Both |
+| LIDAR is memory and weapon | The pulse reveals space and the same pulse hurts Stalkers. Seeing and remembering are one act. It also alerts Stalkers within 20 m. | Both |
+| "First colour wins" | `LidarCoverage` keeps the first colour, so a mapped cave is a personal record of where you stood when you found each wall. | Gemini |
+| Same cave, again | A light-out rebuilds the identical seed, so failure teaches the cave and retry becomes mastery. | Both |
+| Literary voice | The aphorism cards are the game's written voice and a strong identity lever. | Both |
+
+### 7.3 Aesthetic grammar
+
+Both describe disciplined, in-world restraint:
+
+- Near-black as the default and light as the only colour (Claude). Gemini's specifics: true `#000000`, a hard bloom threshold of 0.5, very low noise (0.087) so black stays black.
+- Gradient glow instead of flat shapes; bloom and CRT as the tactile surface (Claude).
+- No HUD clutter: the light is the health (Gemini).
+- Only negative hits shake, and effects that do not read get deleted (Gemini; guarded in `architecture.test.ts`).
+- Quiet music, and skins as a palette choice (Claude).
+
+### 7.4 What is out of tune with that identity
+
+| # | Issue | Detail | Source / evidence |
+|---|---|---|---|
+| 1 | **Stalkers and unlit gates are visible in the dark in normal play** | `MaskingSystem` only runs in Hardcore. In normal play the "dark hunter with no light" and its 3.6 m crimson halo are visible across unlit rooms and through rock. Gemini: this removes the ambush tension for every default-mode player. Re-checked: the filter is Hardcore-only, and `docs/gameplay-systems.md:82` says the halo is masked "with the body" in Hardcore. This is the documented design of the two modes, so it is a design question, not a bug. Claude's related note: the Hardcore reveal-on-clear is "probably your best moment, hidden behind a mode". Both are saying the strongest version of the game sits behind the Hardcore toggle. | Gemini / Code, re-checked; severity is judgment |
+| 2 | **The LIDAR rainbow clashes with skins and entity colours** | `LidarConfig.colorGradient` (orange, lime, mint, blue) paints caves in the hues reserved for torch gold, exit green/aqua and switch/gate blue. That breaks the ΔE ≥ 30 colour-coding rule enforced on skins (`configInvariants.test.ts:174-224`) and clashes with palettes like Ghost and Retro Neon. | Gemini / Code, not re-checked |
+| 3 | **Square gate cages in rounded caves** | Cave walls are carefully rounded (`CaveContourUtils`), but `createExitGroups` stamps rigid hollow squares of 1x1 gate boxes that clip into curved stone, and that ring is also the mechanism behind BUG-1. | Gemini / Judgment |
+| 4 | **One difficulty curve for two audiences** | Depth 1 is wonder; Depth 2+ immediately adds Stalker predation and a 140 s burn clock, with no calm option in the Modes drawer, while iPad touch fights two-thumb play (BUG-2, BUG-3). One curve is serving an 8-year-old on an iPad and an adult on a controller. | Gemini / Judgment |
+| 5 | **Light-out card tone for ages 8 to 13** | The light-out card draws from `negative-aphorisms.txt`. The lines may be too bleak for your daughters. Read them through once, and consider a gentler set for younger players. | Claude / Judgment (Claude says it is guessing at their reactions) |
+| 6 | **Positive feedback may be thin** | Only negative hits shake, by design, so torches, exits and Sentry rewards have to earn their weight through light, particles and sound. Claude did not verify how strong those are. Gemini confirms the Sentry case: no pickup feedback (see contradiction 11). | Both |
+| 7 | **Gate puzzles are shallow** | Gate-locked switches appear in only 3 of 1,050 caves, so most puzzles chain trivially with little backtracking. Gemini's related point: 2 to 3 identical exits at depths 3 to 6 make it three times easier to leave after one switch, leaving most of the cave untouched. | Both / Probe measured |
+| 8 | **Hardcore's zoom** | Every Hardcore cave starts at zoom 1.8. It adds tension but may frustrate younger players. Keep it, and confirm the tone with them. | Claude / Judgment |
+| 9 | **Skins and music are under-used as identity** | They are aesthetic levers that do not touch gameplay. | Claude / Judgment |
+
+### 7.5 How the mechanics interact today
+
+| Pairing | What happens | Verdict | Source |
+|---|---|---|---|
+| **Light x LIDAR** | Light reveals now; LIDAR remembers. | The best pairing in the game. Under-explained to new players. | Claude |
+| **LIDAR x Stalker (x Hardcore)** | A pulse reveals terrain, alerts Stalkers within 20 m, stuns and damages those in line of sight, and on a kill paints a 6 m crimson map (the whole cave in Hardcore). You then run by memory of the glow. | Claude: "the signature panic moment". Gemini: "peak *Echoes*; every press is a risk/reward decision". | Both |
+| **Hardcore x reveal-on-clear** | Killing a cave's last Stalker reveals it whole. | Probably the best moment in the game, hidden behind a mode. | Claude |
+| **Sting x knockback x shrink** | One hit shrinks your light and pushes you away. | Strong, if it reads clearly on a tablet. | Claude |
+| **Light-as-health x low light x torches** | Healing sits in unlit space, so you go into the dark for it (Claude: "good tension trade"). Guttering below 2 m creates dread. But picking up a torch destroys its 10 m static light to add 2 m to yours (`CollisionDispatcher.ts:79-86`). | Gemini: a "bittersweet paradox"; healing plunges a lit chamber into darkness and erases a landmark. See JUICE-8 for the proposed ember. | Both |
+| **Momentum x walls x input** | Claude: constant-force movement carries you through dark turns; rich, unmeasured on touch. Gemini: with `instantlyChangeDirection` on, any stick tilt overwrites the velocity direction, so on a controller you never feel momentum carve through curves or ricochet while holding the stick. | Contested; see contradiction 3. | Both |
+| **Switches x gates x exits** | Puzzles over space, but shallow. Multiple exits all lead to the same next depth. | Shallow, and multi-exit dilutes exploration. | Both |
+| **Sentries x trail x map reveal** | Claude: the reward is a longer trail; abstract, could carry more meaning. Gemini: Sentries are harmless collectibles with no pickup feedback that fill HUD pips and silently lengthen the trail (`Player.ts:342-348`); trail growth has no gameplay payoff; and their best emergent behaviour, Sentry Echoes (wandering passive sonar buoys), is off by default. "Three half-ideas rather than a living cave creature." | Under-leveraged and disconnected. | Both |
+| **Skins** | Cosmetic only. | Under-leveraged for kids' self-expression. | Claude |
+
+**Richest emergent moments (Claude):** a pulse that wakes a Stalker in a lit corridor; the torch-versus-dark decision; a second run through the same seed where you already know the way.
+
+**Under-leveraged (Claude):** memorising a cave is never named or rewarded. A visual hint that a cave is "known" would make the loop legible.
+
+---
+
+## 8. Juice, expansion and plan
+
+### 8.1 Ground rules for visual work
+
+- **No new full-screen passes** (both). Add to what already runs. A uniform inside the existing combine pass is nearly free; a new pass is not.
+- **Budget (Gemini):** once the performance items free about 5 ms, reinvest under 0.6 ms of it.
+- **Dark stays dark** (both). Keep backgrounds pure near-black. Do not lift shadows to look "nicer". No textured floors or grey fog-of-war.
+- **Avoid (Claude):** extra blur passes, per-frame `RenderTexture` allocation, per-particle shaders, and large blend-mode sprites (fill rate). Whole-frame chromatic aberration is contested; see contradiction 6.
+
+### 8.2 Juice catalogue
+
+| ID | Item | Detail | Est. cost | Source |
+|---|---|---|---|---|
+| JUICE-1 | **Pulse wavefront ripple** | One uniform in `BloomCrtFilter`'s combine shader. Gemini's spec: `uniform vec4 uWavefront` holding centre UV, radius and strength; inside a thin 16 px band behind the expanding pulse (or a Stalker kill wave), warp the sample coordinate radially by 1.5 to 2 px and split R/B by ±1 px, so the pulse "ripples the lightmap and particles like sound through dark water". Claude's spec: sample offset only near the ring, behind a `?debug` toggle, then A/B frame time on the iPad. The signature "hear it" moment in both audits. | Gemini: under 0.15 ms. Claude: low ALU in a pass that already runs. | Both |
+| JUICE-2 | **Light-out desaturate and crush** | A uniform tweened over about 0.4 s, no new pass. Makes failure feel deliberate, not punitive. | Low | Claude |
+| JUICE-3 | **Iris transition** | A light-radius iris on cave change, through `TransitionDirector`. | Low | Claude |
+| JUICE-4 | **Stalker presence in the noise** | CRT noise intensity rises with Stalker proximity, through an existing uniform. | None | Claude |
+| JUICE-5 | **Sting / gutter chromatic split** | A one-float `uAberration` uniform during the 0.3 s sting stutter and low-light dips: ±1.5 px radial R/B separation near the screen edges. "Optical unease" with no HUD. Contested by Claude's avoid list. | No extra pass | Gemini |
+| JUICE-6 | **Luminance-weighted blue-noise grain** | The noise-texture swap from PERF-4, scaled by `smoothstep(0.02, 0.35, luma)` so pure black rock gets no static at all while lit gradients get warm analog grain. Gemini presents it as a saving of about 0.5 to 1 ms, not a cost. Touches the CRT-noise guardrail. | Negative (est.) | Gemini |
+| JUICE-7 | **Skin-paired sonar palettes (#118)** | Pair each `SkinPreset` with its own three-stop tonal sonar gradient (near, mid, far), ΔE-checked against entity colours, keeping crimson for Stalkers. Examples: Cool Cyan (white-ice, cyan, deep indigo), Ember (pale amber, copper, warm slate), Ghost (silver, mist blue, charcoal-violet). Fixes out-of-tune item 2. Needs the `SonarStyle` threading from ARCH-2b. Add a **live preview**: selecting a skin card on the intro emits one soft pulse through the background cave in that skin's palette. | Low | Gemini |
+| JUICE-8 | **Torches** | Two separate ideas. **Organic flicker (Claude):** per-torch noise on flicker and radius, tuned with GSAP on `light.tweenables`. **Kindled afterglow (Gemini):** on pickup, instead of deleting the torch's light, settle its already-computed `StaticLight` to a 2.2 m, 0.18-alpha warm ember, so collected torches stay as quiet "I've been here" breadcrumbs at no extra raycasts. The ember answers the torch paradox in section 7.5. | None to low | Both (different ideas) |
+| JUICE-9 | **Dust in the light** | Claude: a few motes that spawn only inside the player's light polygon, in one shared container; fewer draw calls, cost confined to the visible area. Gemini: about 40 slow motes wrapped modulo the viewport, placed in the light-masked layer so they are invisible in the dark, drifting away from the player's velocity and the pulse wave; one `ParticleContainer`, one draw. | Low (about 0.3 ms with JUICE-11 and JUICE-12, Gemini est.) | Both |
+| JUICE-10 | **Contour drips** | After a pulse, a brief glint at contour corners, reusing the timed glow path. (Mind ARCH-2c: the timed path is the slow one.) | Low | Claude |
+| JUICE-11 | **Velocity squash and wall-skim sparks** | Center-anchor the player sprite and apply a restrained ±5% velocity stretch, plus a 4-mote tangential spark on `playBump` impacts. Depends on ARCH-3. | Low | Gemini |
+| JUICE-12 | **Sentry pickup implosion** | Pull 5 purple motes inward from 1.8 m into the orb over 0.22 s, and step a rising pentatonic interval per collected Sentry, leading into the map-reveal chime chord. Designed around the playtest result that outward bursts were washed out by the player's core. | Low | Gemini |
+| JUICE-13 | **Depth-band tint** | Shift the light tint per depth band through the existing `tint` tweenable. Mood shifts with no new pass. | None | Claude |
+| JUICE-14 | **"Creatures in the torchlight"** | Apply `LightFalloffFilter` in normal play only to dark, non-emissive entities (Stalker, unlit gates), sampling the full lightmap. Torches, Sentries, switches and exits stay visible (they sit in their own lights); a Stalker is invisible in dark corridors until its silhouette crosses a distant torch's pool or a Sentry's glow. Fixes out-of-tune item 1. This changes normal-mode difficulty, so pair it with the calm mode (PLAY-1). | Low (clipped to dark entities, or one pass) | Gemini |
+| JUICE-15 | **Diegetic health notches** | Three small notches on the light's own ring instead of numbers. Reads at a glance on a tablet. See contradiction 9. | None | Claude |
+| JUICE-16 | **Luminous menu cursor** | The intro's virtual cursor becomes a small luminous point with an eased GSAP move and a soft tick. | None | Claude |
+| JUICE-17 | **Haptics** | Gamepad vibration on pulse, sting and torch. Claude believes iPad Safari does not expose vibration, so this helps controller-on-desktop play and should be verified before anyone relies on it. | None | Claude |
+
+### 8.3 Input feel
+
+| ID | Item | Detail | Source |
+|---|---|---|---|
+| FEEL-1 | **Tap-versus-drag threshold** | A 60 ms / 8 px threshold so quick taps never start attractor steering, and double-tapping to ping never jerks a coasting ball. (Today a tap is judged only at release: `tapMaxDistancePx` 15, `doubleTapMaxIntervalMs` 300.) Fixes BUG-3 part 1. | Gemini |
+| FEEL-2 | **Second thumb fires LIDAR** | While finger 1 steers, a quick tap with finger 2 fires the pulse. Enter pinch-zoom only when both fingers stay down and the spread changes by more than 12 px. Fixes BUG-3 part 2. Gemini: "huge for your daughters". | Gemini |
+| FEEL-3 | **Turn-rate steering** | Replace the instant velocity snap with high-turn-rate angular steering (about 14 to 18 rad/s, plus a brief 120 ms wall-bounce blend): responsive from standstill, yet stick arcs feel weighty and ricochets carry. A feel change that needs your hands on a controller; see contradiction 3. | Gemini |
+| FEEL-4 | **Pointer event unification** | One `PointerEvent` path with `button === 0` and `pointerId` tracking. Closes BUG-4 and RISK-3. | Gemini |
+
+### 8.4 Gameplay expansion
+
+| ID | Idea | Detail | Effort | Source |
+|---|---|---|---|---|
+| PLAY-1 | **A calm mode** | One Modes entry (`ModeSettingsData` boolean plus one `Config.Intro.modes` row). Claude's "Gentle": more stings before fade-out, fewer Stalkers, softer card text. Gemini's "Wander (Calm)": no Stalkers and no passive light fade, a pressure-free exploration mode. These are two strengths of the same idea; the open choice is whether calm means *fewer* threats or *none*. Either way it should carry the kid-safe card text from out-of-tune item 5. | S to M | Both |
+| PLAY-2 | **Sentry Echoes on by default** | Turn the existing modifier on by default or fold it into core play, so distant purple sonar flashes make the cave feel alive. | S | Gemini |
+| PLAY-3 | **Seed sharing** | `?seed=` already exists. A "cave of the day" shared within the family is a ritual; the zero-cost version is a copy-seed button. | S | Claude |
+| PLAY-4 | **Deeper gates** | Three linked proposals. **Gate chains (Claude):** put switches behind other gates on purpose, with the reachability test from BUG-1. **Choke-point seals (Gemini):** replace the square cages with 1 to 3 tile barrier seals across real cave choke points, solvability-checked by BFS; also fixes out-of-tune item 3. **Rift exits (Gemini):** at Depth 3+, instead of 2 to 3 identical exits, one normal exit plus one guarded or double-sealed "Abyssal Rift" that skips a depth and unlocks a cosmetic (see contradiction 7). | M | Both |
+| PLAY-5 | **Hush** | Stalkers hear pulses. A creep modifier, or a rule that quiet play reduces what they hear, makes restraint a skill. Prototype as a Modes entry; write a spec first. | M | Claude |
+| PLAY-6 | **Echo Flare (trail power)** | One button (B / LB / Shift, or a tap on the orb) ignites the Sentry-lengthened trail backward like a fuse, lighting the path behind for 1.5 s and stunning any Stalker touching it, at the cost of the stored trail length (back to 0.5 s). Links Sentry collection, pathing and Stalker counterplay into one loop. Needs `TrailHistory` (ARCH-2a). Gemini cites this as issue #90; that issue has since been deleted on GitHub. | M | Gemini |
+| PLAY-7 | **Acoustic and luminous surfaces** | **Moss / velvet stone (wall):** swallows LIDAR rays, leaving dark gaps in the contour map, and silences wall bumps. **Singing crystal (wall):** high bounce; when struck by the orb or a pulse it rings an 8 m secondary echo that maps nearby rock and lures Stalkers to the crystal, a natural decoy. **Mirror water (floor):** low-damping glide and +25% reflected light radius, but fast crossings send rings and ripples that Stalkers hear. Needs tile material IDs carried through contours (ARCH-1). Gemini cites this as issue #89, also deleted since. | L | Gemini |
+| PLAY-8 | **Name and reward memory** | A visual hint that a cave is "known". | Not sized | Claude |
+| PLAY-9 | **Player-chosen skins, never gated** | Let the player choose a skin freely. This appears to be true already: `SkinManager` has no lock logic. Keep it that way; the open question is only whether *new* cosmetics may be earned (contradiction 7). | S | Claude |
+
+PLAY-5 and PLAY-7 both make sound a system (what Stalkers hear). If both are built, design them together.
+
+### 8.5 Directions to avoid
+
+| Avoid | Why | Source |
+|---|---|---|
+| Weapons, offensive shooting, or LIDAR as damage spam | It cheapens hush and the Stalker dread; the game is about evasion, acoustics and sight. | Both |
+| Enemy-variety bloat | Five arcade monster types turn suspense into twin-stick noise. | Gemini |
+| Stat upgrades, currencies, shops, skill trees | Never gate movement speed, LIDAR cooldown or health behind grind; keep rewards cosmetic or experiential. | Both |
+| Lives and game-over screens | Same-seed retry is the identity. | Claude |
+| Score, leaderboards, or timers outside Hardcore | | Claude |
+| Open world, minimap, compass | It kills the memory loop. | Both |
+| HUD meters, bars, numbers and icons | Keep every cue in the world: light radius, guttering, sound, contour colour. | Both |
+| Textured floors or grey fog-of-war | Any continuous floor texture ruins the pure black contrast that bloom and thin LIDAR strokes depend on. | Gemini |
+| More dialogue or exposition | The aphorisms are the voice. | Claude |
+| Jump-scare gore | Stalkers should be presence, not spectacle. | Claude |
+
+### 8.6 Unified plan
+
+Effort: S / M / L. iPad GPU risk: None / Low / Med. "Gain" means the item should free GPU time (Gemini's estimates, unmeasured).
+
+**Phase 0: read and measure (one device session, no code).** Both audits' performance ordering depends on readings neither had. Claude's plan had this as "device checks"; Gemini's plan assumed its estimates.
+
+| Reading | Decides |
+|---|---|
+| Bloom off / CRT off on the shipped build | Whether PERF-4 is worth doing (contradiction 5) |
+| Lights toggle and draw count at Depth 6 | Whether to reopen mesh lights, PERF-3 (contradiction 4) |
+| Entity layer and particle draw count at Depth 6 | PERF-1 |
+| Stroke count and `render*` after 15+ pulses | PERF-2 |
+| Hardcore: frame-time spikes; first frames on entering a cave | PERF-6, RISK-2 |
+| Hold a finger dead-center on the orb; right-click on desktop; tap with `?debug` open; reconnect a pad with a button held | BUG-2, BUG-4, RISK-3, BUG-5 |
+| Read the light-out and exit cards once for tone | Out-of-tune item 5, before any text work |
+| Try `instantlyChangeDirection: false` on a controller | Contradiction 3, before FEEL-3 |
+
+**Phase 1: trust in controls and caves.**
+
+| Item | What | Why it matters | Effort | GPU risk | From |
+|---|---|---|---|---|---|
+| 1.1 | Gamepad edge logic as a pure helper with tests; fix the reconnect edge (BUG-5); snap-back filter as a pure helper with a return-through-deadzone test (RISK-1, AGENT-7) | Spurious pulses or pauses break trust in the controls, and the helpers make `InputManager` safe for agents to edit. | S | None | Claude phase 1 |
+| 1.2 | Steer and frame from the player's center (BUG-2); mouse button check (BUG-4) | Felt within seconds of booting on touch and mouse. | S | None | Gemini 1.2 (C2, C4) |
+| 1.3 | Cave solvability guardrail: fixed seeds, depths 1 to 7, gates as walls; fix `PracticeRooms.test.ts` to block gate tiles (BUG-1) | Protects puzzles from future generator changes and unlocks gate chains. In both audits' top three. | S | None | Both |
+| 1.4 | Touch: tap-versus-drag threshold, second-thumb LIDAR, pointer event unification (BUG-3, RISK-3, FEEL-1, FEEL-2, FEEL-4) | Two-handed iPad play for your daughters. | M | None | Gemini 1.2 |
+| 1.5 | Edge-case sweep: map-reveal mask and flash cleanup (BUG-6), `color-mix` fallbacks (BUG-7), transition phase guards in `CollisionDispatcher` (BUG-8), continuous-contact sting re-check (BUG-9), previewer delta (BUG-10), gamepad-start music (RISK-4) | Closes the remaining code-confirmed bugs. | S to M | None | Gemini 1.3 |
+| 1.6 | Hardcore: stop the per-frame child rebuild (PERF-6) and fix the mask order (RISK-2) if the reading shows it | Fewer GC hitches on a low-RAM iPad. | M | Low (the fix reduces churn) | Claude phase 1 |
+| 1.7 | Decide on forked RNG sub-streams (AGENT-1), after 1.3 | Makes later placement work cheaper for agents, at the price of regenerating every cave once. Gemini bundles it with the guardrail; it is separable. | M | None | Gemini 1.1 |
+| 1.8 | Decide on turn-rate steering (FEEL-3) and on physics-contact tests (AGENT-3) | Both are your calls; see section 9. | M | None | Gemini 1.2, 1.3 |
+
+**Phase 2: iPad headroom.** Do each item only if its Phase 0 reading supports it.
+
+| Item | What | Effort | GPU risk | From |
+|---|---|---|---|---|
+| 2.1 | Particles: cull off-screen containers, share containers per layer, mipmapped or smaller soft-circle frame, interpolated trail emission (PERF-1, RISK-7) | S | Gain (est. 2.5 ms) | Both (Gemini 2.1, Claude phase 2 "shared particles") |
+| 2.2 | LIDAR: one retained mesh, or baked chunks (PERF-2) | M | Gain (est. up to 5 ms late in a cave) | Both (Gemini 2.2) |
+| 2.3 | Lights on the fan mesh (PERF-3), only if the reading reopens T12 | M | Gain (est. 2 ms) | Gemini 2.2 |
+| 2.4 | `BloomCrtFilter`: noise texture, skip zeroed terms, alpha fix, inline Kawase, drop `pixi-filters` (PERF-4, JUICE-6) | S to M | Gain (est. 1.5 ms) | Gemini 2.3 |
+| 2.5 | Lightmap blend mode, wall culling (PERF-5); skip unchanged light polygons (PERF-7); allocation trims (PERF-8) | S | Small gain | Both |
+
+**Phase 3: signature juice and identity.**
+
+| Item | What | Why it matters | Effort | GPU risk | From |
+|---|---|---|---|---|---|
+| 3.1 | Wavefront ripple behind a `?debug` toggle, then A/B on the iPad (JUICE-1) | The signature "hear it" moment, in both audits. | M | Low | Both |
+| 3.2 | Light-out desaturate and crush, plus the iris transition (JUICE-2, JUICE-3) | Failure feels deliberate, not punitive. | M | Low | Claude |
+| 3.3 | Skin-paired sonar with intro preview (JUICE-7); needs `SonarStyle` threading (ARCH-2b) | Solves the rainbow clash; gives skins identity. | M | Low | Gemini 3.2 |
+| 3.4 | Normal-mode masking of dark entities (JUICE-14), shipped together with the calm mode (PLAY-1) | Stalkers ambush from real darkness; younger players get a mode without them. | S to M | Low | Gemini 3.1 |
+| 3.5 | Tactile micro-life: dust (JUICE-9), torch flicker and ember (JUICE-8), Sentry implosion and pitch (JUICE-12), velocity stretch and sparks (JUICE-11), contour drips (JUICE-10) | Caves feel alive without visual noise. | M | Low (est. 0.3 ms) | Both |
+| 3.6 | Small zero-cost touches: depth-band tint (JUICE-13), luminous cursor (JUICE-16), haptics where supported (JUICE-17), Stalker noise presence (JUICE-4) | Mood and controller satisfaction for almost nothing. | S each | None | Claude |
+| 3.7 | Contested: health notches (JUICE-15), sting chromatic split (JUICE-5) | Decide first; see section 9. | S | None to Low | One each |
+
+**Phase 4: gameplay expansion.**
+
+| Item | What | Effort | GPU risk | From |
+|---|---|---|---|---|
+| 4.1 | Clean agent seams first: `PlayerHealth` (ARCH-7), pure `TrailHistory` (ARCH-2a), entity registration consolidation (AGENT-2), finish `LevelContext.services` and add its guardrail (ARCH-5), split `SaveProgress` from `SkinManager` (ARCH-6), fix the stale doc claims (AGENT-4), `CaveSession` extraction (ARCH-8) | M | None | Gemini 4.1, with Claude's guardrail gap |
+| 4.2 | Seed copy and sharing (PLAY-3); Sentry Echoes default (PLAY-2); skins stay free (PLAY-9) | S | None | Claude, Gemini |
+| 4.3 | Gate chains, then choke-point seals and Rift exits (PLAY-4), after 1.3 | M | None | Both |
+| 4.4 | Hush as a Modes prototype, spec first (PLAY-5) | M | None | Claude |
+| 4.5 | Echo Flare (PLAY-6) | M | Low | Gemini 4.2 |
+| 4.6 | Acoustic surfaces (PLAY-7), after ARCH-1 | L | Low | Gemini 4.3 |
+| 4.7 | Memory made visible (PLAY-8) | Not sized | Unknown | Claude |
+
+**Park for later (union of both lists).**
+
+- New Stalker AI variants (Claude).
+- More aphorism text, until the card tone is reviewed (Claude).
+- Any co-op or multiplayer (Claude).
+- Hardcore expansions, until the base mode's tone is confirmed with your daughters (Claude).
+- Any new full-screen pass (Claude).
+- Final audio and art (#96, #97): the custom Stalker sprite, `stalkerHit` / `stalkerDeath` / `lightOut` sounds (Gemini). Needed before a commercial 1.0, independent of architecture.
+- Store licensing audit of assets (#119) (Gemini).
+
+**First tickets.**
+
+| | Gemini's order | Claude's order |
+|---|---|---|
+| 1 | Center-anchor entities plus the touch/controller overhaul (C2, C3, C4, turn-rate steering): "felt within 5 seconds of booting". | Reconnect-edge fix with a pure helper and tests: smallest change, immediate controller trust, makes `InputManager` safe to edit. |
+| 2 | Cave solvability guardrail plus forked blueprint RNG. | Wavefront ripple as one uniform behind a `?debug` toggle, A/B'd on the iPad. |
+| 3 | GPU pass: particle culling and mipmaps, blue-noise filter, retained LIDAR mesh. | Switch-reachability guardrail, then a gate-chain spec. |
+
+**Recommended merged order:**
+
+1. **Small control fixes with tests (items 1.1 and 1.2).** Claude's ticket 1 plus the two cheapest parts of Gemini's ticket 1 (BUG-2, BUG-4). All small, all testable, none change how the game is meant to feel. Gemini's larger touch rework (1.4) and the steering rewrite (FEEL-3) follow once you have tried them by hand, because they change feel, not just correctness.
+2. **Cave solvability guardrail (item 1.3).** The only ticket in both top-threes. Leave the RNG fork as a separate decision.
+3. **The Phase 0 device session, then the wavefront ripple prototype (item 3.1).** The session costs no code and decides which of Gemini's ticket-3 items are real. The ripple is cheap in either audit's estimate and is the one piece of juice both chose.
+
+---
+
+## 9. Decisions only you can make
+
+| # | Decision | Options | Raised by |
+|---|---|---|---|
+| 1 | Should cosmetics ever be earned? | All skins free forever (Claude), or cosmetic milestones such as the Rift exit reward (Gemini). No project rule decides this (contradiction 7). | Both |
+| 2 | What does "calm" mean? | Fewer threats and softer text (Gentle), or no Stalkers and no light fade (Wander). | Both |
+| 3 | Should Stalkers be hidden in the dark in normal play? | Keep normal play as it is and Hardcore as the masked mode, or mask dark entities in normal play too (JUICE-14) and rely on the calm mode for younger players. | Gemini |
+| 4 | Change steering feel? | Keep the instant direction change, or try turn-rate steering (FEEL-3). Try the existing flag on a controller first. | Gemini vs Claude |
+| 5 | Reopen mesh lights (T12)? | Only with a reading, per `docs/performance.md`. | Gemini vs Claude |
+| 6 | Allow Planck in tests? | Keep tests pure, or add a small headless physics-contact suite. Changes a CLAUDE.md rule. | Gemini |
+| 7 | Fork the RNG streams? | One-time regeneration of every cave, golden pins and `OG_SEED`, in exchange for isolated future changes. | Gemini |
+| 8 | Center-anchor all sprites? | Minimal fix (use the body center where it matters), or the convention change (ARCH-3), which also means editing the CLAUDE.md gotcha. | Gemini |
+| 9 | Health notches on the light ring? | Add them (Claude), or keep the light itself as the only indicator (Gemini's reading of the identity). | Claude vs Gemini |
+| 10 | Chromatic split on stings? | Prototype and judge, or skip. | Gemini vs Claude |
+| 11 | Light-out card tone | Read the cards; decide whether younger players get a gentler set. | Claude |
+| 12 | Hardcore's 1.8 start zoom | Confirm the tone with your daughters. | Claude |
+
+---
+
+## Appendix: where each original item went
+
+**Not available to either audit.** Both note that the shared Google Notebooks were not attached; Claude adds that the Gemini session runs were not available to it either. Neither used them.
+
+**Issue numbers.** Gemini cites #89, #90, #96, #97, #118 and #119. As of this merge, #96, #97, #118 and #119 are open; #89 and #90 return "deleted" from GitHub, so those two features have no tracking issue.
+
+| Original | Unified |
+|---|---|
+| Gemini ARCH-1 | ARCH-1 |
+| Gemini ARCH-2 | ARCH-2 |
+| Gemini ARCH-3 | ARCH-3, BUG-2 |
+| Gemini ARCH-4 | ARCH-4 |
+| Gemini ARCH-5 | ARCH-5, ARCH-6 |
+| Gemini ARCH-6 | ARCH-7 |
+| Gemini maintainability 1 to 6 | AGENT-1, AGENT-2, AGENT-3, AGENT-4, AGENT-5 and AGENT-6, ARCH-8 |
+| Gemini C1 to C9 | BUG-1, BUG-2, BUG-3, BUG-4, BUG-6, BUG-7, BUG-8, BUG-9, BUG-10 |
+| Gemini R1 to R4 | RISK-3, RISK-4, RISK-6, RISK-7 |
+| Gemini P1 to P5 | PERF-1, PERF-3, PERF-4, PERF-2, PERF-5 |
+| Gemini "out of tune" 1 to 4 | Section 7.4 items 1 to 4 |
+| Gemini mechanics table | Section 7.5 |
+| Gemini juice A1, A2, A3 | JUICE-1, JUICE-6, JUICE-5 |
+| Gemini juice B1, B2, B3 | JUICE-14, JUICE-7, JUICE-8 |
+| Gemini juice C1, C2, C3 | JUICE-9, FEEL-3 and JUICE-11, JUICE-12 |
+| Gemini juice D1, D2 | FEEL-1 and FEEL-2, JUICE-7 (preview) |
+| Gemini expansions 1 to 4 | PLAY-1 and PLAY-2, PLAY-6, PLAY-7, PLAY-4 |
+| Gemini plan 1.1 to 4.3 and park | Section 8.6 |
+| Claude architecture table | ARCH-5, ARCH-2c, ARCH-9, ARCH-10 |
+| Claude maintainability gaps | AGENT-5, AGENT-7, BUG-1, ARCH-2c |
+| Claude confirmed bugs | BUG-5, BUG-1 |
+| Claude suspected bugs | RISK-1, RISK-2, RISK-3, RISK-5 |
+| Claude performance table | PERF-3, PERF-2, PERF-1, PERF-6, PERF-7, PERF-8 |
+| Claude "already tight" and working-note checks | Section 2, section 6 |
+| Claude "out of tune" | Section 7.4 items 5 to 9 |
+| Claude mechanics table and emergent moments | Section 7.5 |
+| Claude juice list | JUICE-1, 2, 3, 4, 8, 9, 10, 13, 15, 16, 17; section 8.1 |
+| Claude expansions | PLAY-5, PLAY-3, PLAY-1, PLAY-4, PLAY-9, PLAY-8 |
+| Claude avoid list | Section 8.5; the "gating" line is corrected in contradiction 7 |
+| Claude plan, park list, first tickets | Section 8.6 |

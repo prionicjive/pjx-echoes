@@ -5,12 +5,12 @@ import { transitionCard, caveDebugLine, restartCard } from './FlowLabels';
 const rooms = Config.Practice.rooms;
 
 describe('transitionCard', () => {
-    it('next depth: just the depth title', () => {
-        expect(transitionCard({ kind: 'depth', handoff: false }, 4)).toEqual({ title: `${Config.Transition.depthLabel} 4` });
+    it('next depth: the depth title over the positive aphorism', () => {
+        expect(transitionCard({ kind: 'depth', handoff: false }, 4, 'Q')).toEqual({ title: `${Config.Transition.depthLabel} 4`, subtitle: 'Q' });
     });
 
     it('practice hand-off: depth title with the hand-off subtitle', () => {
-        expect(transitionCard({ kind: 'depth', handoff: true }, 1)).toEqual({
+        expect(transitionCard({ kind: 'depth', handoff: true }, 1, 'Q')).toEqual({
             title: `${Config.Transition.depthLabel} 1`,
             subtitle: Config.Practice.handoffSubtitle,
         });
@@ -18,9 +18,9 @@ describe('transitionCard', () => {
 
     it('next practice room: "label n / total" with that room\'s subtitle', () => {
         rooms.forEach((room, index) => {
-            expect(transitionCard({ kind: 'practice', index }, 2)).toEqual({
+            expect(transitionCard({ kind: 'practice', index }, 2, 'Q')).toEqual({
                 title: `${Config.Practice.label} ${index + 1} / ${rooms.length}`,
-                subtitle: room.subtitle,
+                subtitle: room.subtitle ?? 'Q',
             });
         });
     });

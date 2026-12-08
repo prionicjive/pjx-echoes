@@ -1,0 +1,9 @@
+# Lines for the card shown when you go deeper (one per line; blank lines and lines starting with # are ignored).
+# Edit freely: the game reads this file at start-up. Placeholder lines, written for Echoes: replace with your own.
+Every step down is a step you chose.
+The light you carry is enough for the next step.
+What you have seen, the dark cannot take back.
+Deeper is not lost. Deeper is found.
+Each echo returns a little more of the world.
+The way through is the way down.
+You are the brightest thing down here.

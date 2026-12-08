@@ -12,11 +12,14 @@ function practiceLabel(index: number): string {
     return `${Config.Practice.label} ${index + 1} / ${Config.Practice.rooms.length}`;
 }
 
-/** Transition card for the level about to be entered (practice room, hand-off, or next depth). */
-export function transitionCard(next: NextLevel, depth: number): { title: string; subtitle?: string } {
-    const depthCard = { title: `${Config.Transition.depthLabel} ${depth}` };
-    if (next.kind === 'depth') return next.handoff ? { ...depthCard, subtitle: Config.Practice.handoffSubtitle } : depthCard;
-    return { title: practiceLabel(next.index), subtitle: Config.Practice.rooms[next.index].subtitle };
+/**
+ * Transition card for the level about to be entered: the next depth with `quote` (a positive aphorism) under it, the
+ * practice hand-off with its fixed subtitle, or a practice room with its own (the aphorism if it has none).
+ */
+export function transitionCard(next: NextLevel, depth: number, quote: string): { title: string; subtitle: string } {
+    const title = `${Config.Transition.depthLabel} ${depth}`;
+    if (next.kind === 'depth') return { title, subtitle: next.handoff ? Config.Practice.handoffSubtitle : quote };
+    return { title: practiceLabel(next.index), subtitle: Config.Practice.rooms[next.index].subtitle ?? quote };
 }
 
 /**

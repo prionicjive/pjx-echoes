@@ -8,12 +8,13 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
 - `DepthScalingConfig` (in `ProcGenLevelsConfig.ts`) holds:
   - `ramp` keyframes (Depth 1 and 3): cave `size`, `percentOpen`, `maxWalkers`, `numExits` (= switch/gate groups), gate radius, torch/sentry/stalker counts, `sentryTarget` (the rows are checked with `satisfies`, so a missing field fails tsc);
   - `fullSizeDepth` (6) and the `fullSize` counts;
+  - `beyondFullSize`: past full size, one more Stalker every 3 depths, up to 6;
   - `maxTotalLights` (40).
 - `utils/DepthScaling.ts` `resolveProcGenForDepth(depth)` linearly interpolates between keyframes.
   - Integers are rounded; size is rounded to even.
   - The endpoint keyframe is `Standard`'s own values plus `fullSize`.
-  - Every depth ≥ `fullSizeDepth` is identical, so deep runs never grow past the caps.
-  - Spawn/exit/switch distances keep Standard's ratios to the cave size.
+  - Every depth ≥ `fullSizeDepth` is the same cave, so deep runs never grow past the caps; only the Stalker count keeps rising (`beyondFullSize`; Stalkers have no light).
+  - Spawn/exit/switch distances keep Standard's ratios to the cave size. Stalkers never spawn closer than `STALKER_SPAWN_FLOOR` (21 m: one past their 20 m hearing range, so the first pulse from the spawn cannot call one over).
 - It returns `{ options, sentryTarget, summary }`.
   - `LevelBlueprint.buildProcGenBlueprint` takes the resolved `ProcGenLevelOptions` (no tuning numbers in it).
   - The optional `torchCount`/`sentryCount` replace the density `*Chance` fields; `stalkerCount` has no `*Chance` (absent = none).
@@ -67,7 +68,7 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
 
 A dark hunter: no light of its own, slower than the player (3.5 vs 7 m/s), killed by LIDAR. Tuning: `Config.Stalker` (`StalkerConfig.ts`); look and body: `EntitiesConfig.Stalker` (placeholder art: the Sentry disc tinted crimson `0xff0040`; pure red failed the skin ΔE test against Ember).
 
-- **Placement:** none at Depth 1 (the OG cave is unchanged), one at Depth 2, two at Depths 3-4, three from Depth 5 (`DepthScalingConfig`; raised after the Anti removal, #100). The last RNG draw in `LevelBlueprint`, after the Sentries, so every earlier position is unchanged; each Stalker is at least `minDistanceBetweenPlayerSpawnAndStalker` (Standard 24 m, scaled with the cave) from the spawn, and a draw with no tile that far is skipped. The gated squares around exits are out of the pool, so a Stalker never starts behind a closed gate (`LevelBlueprint.test.ts`). Practice rooms have none; the ASCII legend has `K` for one.
+- **Placement:** none at Depth 1 (the OG cave is unchanged), then 1 / 2 / 3 / 3 / 4 at Depths 2-6, and one more every 3 depths past that up to 6 (5 from Depth 9, 6 from Depth 12; `DepthScalingConfig`, #100). The last RNG draw in `LevelBlueprint`, after the Sentries, so every earlier position is unchanged; each Stalker is at least `minDistanceBetweenPlayerSpawnAndStalker` (Standard 24 m, scaled with the cave, never under `STALKER_SPAWN_FLOOR` 21 m) from the spawn, and a draw with no tile that far is skipped. The gated squares around exits are out of the pool, so a Stalker never starts behind a closed gate (`LevelBlueprint.test.ts`). Practice rooms have none; the ASCII legend has `K` for one.
 - **Navigation:** `Level` keeps the blueprint map as a pure `NavGrid`: breadth-first distance fields (8-connected, no corner cutting, out of bounds is wall) cached per target tile and shared by every Stalker. Gate tiles are blocked at build and unblocked in `Level.onSwitchPressed`, so a Stalker routes round closed gates and holds rather than ramming one. `NavGrid.steerTarget` looks a few path tiles ahead and aims at the farthest tile centre in a clear line (tile walk plus side rays against the rounded walls).
 - **Senses** (`StalkerBrain`, pure, swappable strategy):
   - `senses` (default): wanders slowly (seeded `RandomGenerator` per Stalker, never Math.random) until it sees the player (a clear wall raycast within 12 m) or hears a LIDAR pulse fired within 20 m. Then it hunts the last known spot (the player, or the pulse's origin), holds there (`search`) if the player is gone, and gives up after 6 s without contact.

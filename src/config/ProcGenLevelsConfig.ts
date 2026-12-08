@@ -71,8 +71,8 @@ export const ProcGenLevelsConfig: Record<ProcGenLevelType, ProcGenLevelOptions> 
 // ---------------------------------------------------------------------------
 // Procedural caves are derived from the depth (levelsCompleted + 1). Depths before `fullSizeDepth`
 // interpolate linearly between the keyframes below (integers are rounded, cave size is rounded to an
-// even number); `fullSizeDepth` and every deeper depth is exactly the `Standard` preset plus the
-// `fullSize` entity counts, so deep runs never grow past the caps. Spawn/exit/switch distances are not
+// even number); `fullSizeDepth` and every deeper depth is the `Standard` preset plus the `fullSize` entity
+// counts, so deep runs never grow past the caps; only the Stalker count keeps rising (`beyondFullSize`). Spawn/exit/switch distances are not
 // listed here: they keep Standard's ratios to the cave size.
 
 /** Per-depth knobs that scale. `size` is the width and height of the (square) cave in tiles. */
@@ -106,7 +106,13 @@ export const DepthScalingConfig = {
     ] satisfies readonly DepthKeyframe[] as readonly DepthKeyframe[],
 
     /** Entity counts at full size (the rest of the full-size cave comes from `Standard`). */
-    fullSize: { torches: 5, sentries: 20, sentryTarget: 7, stalkers: 3 },
+    fullSize: { torches: 5, sentries: 20, sentryTarget: 7, stalkers: 4 },
+
+    /**
+     * Past full size the cave stops growing (size and light caps), but the hunt keeps climbing: one more Stalker every
+     * `extraStalkerEveryDepths` depths, up to `maxStalkers`. Stalkers have no light, so the light cap never trims them.
+     */
+    beyondFullSize: { extraStalkerEveryDepths: 3, maxStalkers: 6 },
 
     /**
      * Tablet safety cap on light-emitting entities per cave: player + (exit + switch) per group +

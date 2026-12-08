@@ -54,6 +54,33 @@ export const StalkerConfig = {
         retreatSeconds: 1.5,
     },
 
+    /**
+     * The ominous glow (#122): an additive halo under the body that breathes. It is not a light (lights would light
+     * the walls and spend the light budget; the Stalker stays a dark hunter). Faint while it wanders, brighter and
+     * quicker once it hunts, so the glow also tells the player it noticed them. Driven by the pure `StalkerGlow`.
+     */
+    glow: {
+        /** Halo diameter, meters (the body is 0.7 m). */
+        size: 3.6,
+        /**
+         * Additive tint: a shade lighter than the body's crimson (`color`, lightness exactly 0.5) so the heart of the
+         * halo crosses the bloom threshold (lightness > 0.5) near a hunting breath's peak and the bloom bleeds red.
+         */
+        color: 0xff2050,
+        /** Breaths per second while calm; `hunt.tempo` multiplies it. */
+        breathHz: 0.4,
+        /** Halo alpha range while it idles, wanders or backs off. */
+        calm: { min: 0.18, max: 0.42, tempo: 1 },
+        /** Halo alpha range while it hunts or searches. */
+        hunt: { min: 0.6, max: 1, tempo: 1.8 },
+        /** Halo alpha while stunned (the body flashes white too). */
+        stunned: 1,
+        /** Halo scale swell at the top of a breath (1.08 = 8% larger). */
+        swell: 1.08,
+        /** Seconds for the alpha range to ease to a new mode's. */
+        ease: 0.35,
+    },
+
     lidarHit: {
         stunSeconds: 0.6,
         /** Speed it is knocked away from the pulse origin at. */

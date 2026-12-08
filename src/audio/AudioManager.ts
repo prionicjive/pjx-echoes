@@ -265,6 +265,11 @@ export class AudioManager {
         this.tweenDuck(Config.Audio.music.duckLevel, Config.Audio.music.duckFadeSeconds);
     }
 
+    /** Fades the music out completely (the light went out: the `lightOut` sound rings alone). `restoreMusic` undoes it. */
+    silenceMusic(): void {
+        this.tweenDuck(0, Config.Audio.music.silenceFadeSeconds);
+    }
+
     /** Fades the music back up (next cave fading in). */
     restoreMusic(): void {
         this.tweenDuck(1, Config.Audio.music.restoreFadeSeconds);

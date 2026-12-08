@@ -110,10 +110,11 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - Per-room `sentryTarget` clamps the map-reveal target.
   - 0 in Rooms 1 & 2 hides the pips.
   - Room 3 has 4 Sentries for a target of 3.
-- Transition cards come from `FlowLabels.transitionCard(flow.nextLevel(), depth)`.
-  - Practice: `PRACTICE n / 3` plus an optional subtitle.
+- Transition cards come from `FlowLabels.transitionCard(flow.nextLevel(), depth, quote)`.
+  - Going deeper: `DEPTH N` over a positive aphorism (`public/text/positive-aphorisms.txt`, `Config.Transition.exit`; the same `AphorismDeck` no-repeat rule and fallback as the light-out card).
+  - Practice: `PRACTICE n / 3` over the room's subtitle (a positive aphorism if it has none).
   - Hand-off: the normal `DEPTH N` card with `handoffSubtitle`.
-  - `TransitionOverlay.show()` takes `{ title, subtitle? }` (no subtitle = rotating flavor).
+  - `TransitionOverlay.show()` takes `{ title, subtitle?, quote? }`.
 - `HudOverlay.setLabel()` shows `PRACTICE n / 3`; `Game.hudLabel()` derives it.
 - **Intro:** `IntroOverlay` takes `IntroOptions` (`resume`, `playLabel`, `secondary`).
   - The secondary pill beside Play is **Practice** on boot (`Game.handlePractice`).
@@ -144,7 +145,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   5. `TransitionDirector` holds, restores the music, fades out, runs `InputManager.clearState()`, then `revealComplete()`: `revealing → playing` unlocks input.
 - Light-out restart (the player's light went out; gameplay-systems.md):
   1. After the physics steps, `World.checkLightOut()` calls `requestDeath(cave)`: `playing → deathPending` (refused anywhere else, so an exit taken in the same frame wins). The `lightOut` SFX plays once.
-  2. `beginTransition()`: `deathPending → covering`; music ducks and the overlay fades in with `FlowLabels.restartCard` (no title: a line from the negative aphorisms, in smaller type, over a quiet `DEPTH N` or `PRACTICE n / 3`) over `Config.Transition.death.fadeInDuration`, slower than an exit's, so the light visibly goes out first.
+  2. `beginTransition()`: `deathPending → covering`; the music falls silent (`AudioManager.silenceMusic()`, so the optional `lightOut` rings alone; `restoreMusic()` brings it back as the cave fades in) and the overlay fades in with `FlowLabels.restartCard` (no title: a line from the negative aphorisms, in smaller type, over a quiet `DEPTH N` or `PRACTICE n / 3`) over `Config.Transition.death.fadeInDuration`, slower than an exit's, so the light visibly goes out first.
   3. `coverComplete()`, then `takeSwap()` returns the current level: a practice room keeps its index; a procedural cave's seed and depth are re-armed as the one-shot overrides, so `World.buildLevel()` rebuilds it exactly. Nothing is recorded (`recordLevelCompleted` is for exits only).
   4. The card holds `Config.Transition.death.holdDuration`, then reveals the fresh cave (light 7 m again, pips, pickups, Stalkers and LIDAR map all reset).
 - Input is discarded (edge flags drained) for the whole sequence, because `isInputLocked()` is true outside `playing`.

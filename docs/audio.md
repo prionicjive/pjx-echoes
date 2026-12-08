@@ -4,7 +4,7 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
 
 ## API and assets
 
-- Game code calls `AudioManager.instance.playSfx('lidar'|'bump'|'torch'|'sting'|'sentry'|'switch'|'exit')` (or `services.audio` from level code: the optional `stalkerHit` / `stalkerDeath`; a Stalker's touch plays `sting`; World plays the optional `lightOut` when the light goes out), `playBump(speed)`, `duckMusic()` / `restoreMusic()` and `toggleMute()`.
+- Game code calls `AudioManager.instance.playSfx('lidar'|'bump'|'torch'|'sting'|'sentry'|'switch'|'exit')` (or `services.audio` from level code: the optional `stalkerHit` / `stalkerDeath`; a Stalker's touch plays `sting`; World plays the optional `lightOut` when the light goes out), `playBump(speed)`, `duckMusic()` (exit cards) / `silenceMusic()` (the light went out) / `restoreMusic()` and `toggleMute()`.
 - Files are static assets in `public/audio/{sfx,music}/` (never bundled).
   Paths, volumes, throttles and ducking live in `AudioConfig` (`Config.Audio`).
 - Keep `.mp3` FIRST in every `src` array: Howler picks the first codec the browser supports and does not fall back on a 404.

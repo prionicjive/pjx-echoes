@@ -26,7 +26,6 @@ export class TransitionOverlay {
     private readonly quoteEl: HTMLDivElement;
     private readonly subtitleEl: HTMLDivElement;
 
-    private lastFlavorIndex = -1;
     private readonly anim = new AnimationSlot();
 
     constructor() {
@@ -100,8 +99,8 @@ export class TransitionOverlay {
     }
 
     /**
-     * Sets the title (or, for a card with a `quote`, the quote in its place) and the subtitle (a rotating flavor line
-     * when no subtitle is given). Under a quote the subtitle is quieter still.
+     * Sets the title (or, for a card with a `quote`, the quote in its place) and the subtitle. Under a quote the
+     * subtitle is quieter still.
      */
     setContent(card: TransitionCard) {
         const quoted = card.quote !== undefined;
@@ -109,7 +108,7 @@ export class TransitionOverlay {
         this.depthEl.style.display = quoted ? 'none' : '';
         this.quoteEl.textContent = card.quote ?? '';
         this.quoteEl.style.display = quoted ? '' : 'none';
-        this.subtitleEl.textContent = card.subtitle ?? this.nextFlavor();
+        this.subtitleEl.textContent = card.subtitle ?? '';
         this.subtitleEl.style.opacity = quoted ? '0.45' : '0.7';
         this.subtitleEl.style.fontSize = quoted ? 'clamp(0.85rem, 2.4vmin, 1.15rem)' : 'clamp(1rem, 3vmin, 1.5rem)';
     }
@@ -158,13 +157,4 @@ export class TransitionOverlay {
         });
     }
 
-    private nextFlavor(): string {
-        const pool = TransitionConfig.flavorText;
-        let i = Math.floor(Math.random() * pool.length);
-        if (pool.length > 1 && i === this.lastFlavorIndex) {
-            i = (i + 1) % pool.length;
-        }
-        this.lastFlavorIndex = i;
-        return pool[i];
-    }
 }

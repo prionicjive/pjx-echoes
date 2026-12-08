@@ -56,6 +56,8 @@ export const AudioConfig = {
         /** Music level (as a fraction of its volume) while a level transition covers the screen */
         duckLevel: 0.25,
         duckFadeSeconds: 0.5,
+        /** Fade to silence when the light goes out (`silenceMusic`) */
+        silenceFadeSeconds: 0.6,
         restoreFadeSeconds: 1.0,
     },
 };

@@ -11,7 +11,7 @@ interface PracticeRoom {
     rows: readonly string[];
     /** Sentries needed for the map reveal (clamped to those present). 0 hides the HUD pips. */
     sentryTarget: number;
-    /** Transition card subtitle shown while entering this room (omitted = none). */
+    /** Transition card subtitle shown while entering this room (omitted: a positive aphorism). */
     subtitle?: string;
 }
 

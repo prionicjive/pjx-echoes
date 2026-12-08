@@ -22,17 +22,20 @@ export interface TransitionDirectorDeps {
 
 /**
  * Level transition sequencing on top of `GameFlow` and the DOM `TransitionOverlay`:
- * `exitPending` | `deathPending` → covering (music ducks, card fades in) → covered → level swap → revealing (hold,
- * music restores, overlay fades out) → playing. An exit shows the next level's card; a light-out restart shows the
+ * `exitPending` | `deathPending` → covering (music ducks, or falls silent on a light-out; card fades in) → covered → level swap → revealing (hold,
+ * music restores, overlay fades out) → playing. An exit shows the next level's card (a positive aphorism under the depth); a light-out restart shows the
  * death card over the same cave, with its own fade-in and hold (`Config.Transition.death`). GameFlow refuses
  * out-of-phase calls, so overlapping requests are harmless.
  */
 export class TransitionDirector {
     /** The light-out card's lines: the built-in fallback until the editable file has loaded. */
     private readonly deathQuotes = new AphorismDeck(Config.Transition.death.fallbackAphorisms);
+    /** The exit card's lines (going deeper), likewise. */
+    private readonly exitQuotes = new AphorismDeck(Config.Transition.exit.fallbackAphorisms);
 
     constructor(private readonly deps: TransitionDirectorDeps) {
         void loadAphorisms(Config.Transition.death.aphorismsUrl).then(lines => this.deathQuotes.setLines(lines));
+        void loadAphorisms(Config.Transition.exit.aphorismsUrl).then(lines => this.exitQuotes.setLines(lines));
     }
 
     /**
@@ -60,11 +63,12 @@ export class TransitionDirector {
     private async cover() {
         const { flow, overlay, audio } = this.deps;
         try {
-            audio.duckMusic();
             if (flow.transitionKind === 'restart') {
+                audio.silenceMusic(); // The light went out: silence, so the `lightOut` sound rings alone
                 await overlay.show(restartCard(flow.currentLevel(), this.deps.caveDepth(), this.deathQuotes.next(Math.random)), Config.Transition.death.fadeInDuration);
             } else {
-                await overlay.show(transitionCard(flow.nextLevel(), this.deps.currentDepth()));
+                audio.duckMusic();
+                await overlay.show(transitionCard(flow.nextLevel(), this.deps.currentDepth(), this.exitQuotes.next(Math.random)));
             }
         } catch (err) {
             console.error('Transition cover failed; continuing the exit', err);

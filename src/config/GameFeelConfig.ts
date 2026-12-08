@@ -1,3 +1,5 @@
+import type { LowLightTuning } from '../light/LowLight';
+
 /**
  * Tunables for the restrained "game feel" juice on gates and pickups.
  * Particle burst looks (counts, colors, speeds, lifetimes) live in ParticleEffectsConfig
@@ -33,5 +35,16 @@ export const GameFeelConfig = {
             alphaDip: 0.45,         // Deepest alpha multiplier
         },
     },
+
+    /**
+     * Low-light warning (pure `LowLight`): below `threshold` meters of light (health) the player light gutters and the
+     * screen edges pulse (the HUD's vignette, `Config.Hud.lowLightColor`), stronger and quicker toward out. Below about
+     * 1.5 m the light hides behind the player's own glow, so the edges carry the warning.
+     */
+    LowLight: {
+        threshold: 2,
+        gutter: { maxDip: 0.6, radiusShare: 0.3, busyness: 0.8 },
+        pulse: { minHz: 0.6, maxHz: 1.6, maxAlpha: 0.55 },
+    } satisfies LowLightTuning,
 
 } as const;

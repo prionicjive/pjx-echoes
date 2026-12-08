@@ -18,5 +18,8 @@ export const HudConfig = {
     pipFillDuration: 0.35,
     pipCompleteDuration: 0.9,
 
+    /** Low-light warning vignette (`GameFeel.LowLight`): a dying-ember glow at the screen edges, `r, g, b`. */
+    lowLightColor: '255, 96, 36',
+
     fontFamily: TransitionConfig.fontFamily,
 } as const;

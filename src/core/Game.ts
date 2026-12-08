@@ -103,6 +103,7 @@ export class Game {
         const sentries = this.world.getSentryProgress();
         this.hud.setSentryProgress(sentries.collected, sentries.target);
         this.world.onSentryProgress(({ collected, target }) => this.hud?.setSentryProgress(collected, target));
+        this.world.onLowLightEdge(alpha => this.hud?.setLowLight(alpha));
     }
 
     /** "PRACTICE n / 3" while in practice, otherwise "DEPTH N". */

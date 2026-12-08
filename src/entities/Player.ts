@@ -15,6 +15,7 @@ import { PlayerActions } from '../input/ActionMapping';
 import { LevelContext } from '../level/LevelContext';
 import { DynamicLight } from '../light/Light';
 import { lightIsOut, stungRadius } from '../light/LightHealth';
+import { createLowLight, stepLowLight, type LowLightFrame } from '../light/LowLight';
 import { ParticleEffect } from '../particles/ParticleEffect';
 import { movementForce } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
@@ -41,6 +42,9 @@ export class Player extends BaseEntity {
     private readonly lightFadePerSecond: number;
     /** Stalker stings taken by this light (`stingsTaken()`). */
     private stings = 0;
+    /** Low-light warning (guttering + edge pulse), stepped once per frame in `update`. */
+    private readonly lowLight = createLowLight();
+    private readonly lowLightFrame: LowLightFrame = { radiusMul: 1, alphaMul: 1, edgeAlpha: 0 };
 
     /**
      * Steering command from the latest input frame (unit direction, intensity 0..1; 0 = none). Input frames and
@@ -255,6 +259,11 @@ export class Player extends BaseEntity {
         return this.dynamicLight.options.baseRadius;
     }
 
+    /** The low-light warning's edge vignette opacity this frame (0 while the light is above the threshold). */
+    lowLightEdge(): number {
+        return this.lowLightFrame.edgeAlpha;
+    }
+
     /** Stalker stings taken since this light was lit (a restart builds a new Player, so a new light starts at 0). */
     stingsTaken(): number {
         return this.stings;
@@ -294,8 +303,10 @@ export class Player extends BaseEntity {
      * Every rendered frame: draws the sprite, light and trail at the body's interpolated pose (the camera follows the
      * sprite). LIDAR still fires from the body's real position.
      */
-    override update(_deltaTime: number, alpha: number) {
+    override update(deltaTime: number, alpha: number) {
         const pose = this.renderPose(alpha);
+        const low = stepLowLight(this.lowLight, deltaTime, this.dynamicLight.options.baseRadius, Config.GameFeel.LowLight, this.lowLightFrame);
+        this.dynamicLight.setGutter(low.radiusMul, low.alphaMul);
         this.sprite.x = (pose.x - Config.Player.radius) * Config.PixelsPerMeter;
         this.sprite.y = (pose.y - Config.Player.radius) * Config.PixelsPerMeter;
         this.sprite.rotation = pose.angle;

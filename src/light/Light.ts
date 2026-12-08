@@ -65,6 +65,10 @@ export abstract class Light {
     // flicker, so they never fight the base radius or the endless alpha flicker loop.
     protected tweenables: { radius: number; tint: number; alpha: number; radiusMul: number; alphaMul: number };
 
+    // Low-light guttering (`setGutter`): per-frame multipliers, not tweened, so they never fight the channels above
+    private gutterRadiusMul = 1;
+    private gutterAlphaMul = 1;
+
     // Set to true whenever the polygon buffer changes; render() skips the polygon redraw when false
     protected isDirty: boolean = true;
 
@@ -142,8 +146,8 @@ export abstract class Light {
 
         // Copy tweened values back to properties (tweenables is a plain object — avoids PixiPlugin interference)
         // Never negative: a negative radius flips the visibility polygon (walls ignored) and mirrors the sprite
-        this.radius = Math.max(0, this.tweenables.radius * this.tweenables.radiusMul);
-        this.alpha = this.tweenables.alpha * this.tweenables.alphaMul;
+        this.radius = Math.max(0, this.tweenables.radius * this.tweenables.radiusMul * this.gutterRadiusMul);
+        this.alpha = this.tweenables.alpha * this.tweenables.alphaMul * this.gutterAlphaMul;
         this.tint = this.tweenables.tint;
 
         // Update light sprite to be under where the position is
@@ -216,6 +220,12 @@ export abstract class Light {
         this.options.startColor = startColor;
         this.options.endColor = endColor;
         this.oscillateColor(startColor, endColor);
+    }
+
+    /** Low-light guttering (pure `LowLight`): radius / alpha multipliers applied from the next `update()` on. */
+    public setGutter(radiusMul: number, alphaMul: number): void {
+        this.gutterRadiusMul = radiusMul;
+        this.gutterAlphaMul = alphaMul;
     }
 
     /** True once destroy() has run (the sprite and mask are gone). */

@@ -27,17 +27,19 @@ describe('transitionCard', () => {
 });
 
 describe('restartCard', () => {
-    it('a procedural cave: the death title over its depth', () => {
-        expect(restartCard({ kind: 'depth', handoff: false }, 4)).toEqual({
-            title: Config.Transition.death.title,
+    it('a procedural cave: the quote over its depth, no title', () => {
+        expect(restartCard({ kind: 'depth', handoff: false }, 4, 'Q')).toEqual({
+            title: '',
+            quote: 'Q',
             subtitle: `${Config.Transition.depthLabel} 4`,
         });
     });
 
-    it('a practice room: the death title over "label n / total", for every room', () => {
+    it('a practice room: the quote over "label n / total", for every room', () => {
         rooms.forEach((_, index) => {
-            expect(restartCard({ kind: 'practice', index }, 9)).toEqual({
-                title: Config.Transition.death.title,
+            expect(restartCard({ kind: 'practice', index }, 9, 'Q')).toEqual({
+                title: '',
+                quote: 'Q',
                 subtitle: `${Config.Practice.label} ${index + 1} / ${rooms.length}`,
             });
         });

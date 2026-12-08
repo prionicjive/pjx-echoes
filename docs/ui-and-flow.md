@@ -144,7 +144,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   5. `TransitionDirector` holds, restores the music, fades out, runs `InputManager.clearState()`, then `revealComplete()`: `revealing → playing` unlocks input.
 - Light-out restart (the player's light went out; gameplay-systems.md):
   1. After the physics steps, `World.checkLightOut()` calls `requestDeath(cave)`: `playing → deathPending` (refused anywhere else, so an exit taken in the same frame wins). The `lightOut` SFX plays once.
-  2. `beginTransition()`: `deathPending → covering`; music ducks and the overlay fades in with `FlowLabels.restartCard` ("YOU FADED" over `DEPTH N` or `PRACTICE n / 3`) over `Config.Transition.death.fadeInDuration`, slower than an exit's, so the light visibly goes out first.
+  2. `beginTransition()`: `deathPending → covering`; music ducks and the overlay fades in with `FlowLabels.restartCard` (no title: a line from the negative aphorisms, in smaller type, over a quiet `DEPTH N` or `PRACTICE n / 3`) over `Config.Transition.death.fadeInDuration`, slower than an exit's, so the light visibly goes out first.
   3. `coverComplete()`, then `takeSwap()` returns the current level: a practice room keeps its index; a procedural cave's seed and depth are re-armed as the one-shot overrides, so `World.buildLevel()` rebuilds it exactly. Nothing is recorded (`recordLevelCompleted` is for exits only).
   4. The card holds `Config.Transition.death.holdDuration`, then reveals the fresh cave (light 7 m again, pips, pickups, Stalkers and LIDAR map all reset).
 - Input is discarded (edge flags drained) for the whole sequence, because `isInputLocked()` is true outside `playing`.

@@ -36,7 +36,7 @@ export default defineConfig({
       injectRegister: false, // registered explicitly from src/main.ts (production only)
       devOptions: { enabled: false }, // never run a service worker under `npm run dev`
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,json,png,ttf,mp3,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,json,png,ttf,mp3,txt,webmanifest}'],
         globIgnores: [
           '**/og-image.png',          // link-preview image, not needed to play
           '**/README.txt',

@@ -20,12 +20,12 @@ export function transitionCard(next: NextLevel, depth: number): { title: string;
 }
 
 /**
- * Card for a light-out restart of `level` (the cave being rebuilt): the death title, and the cave under it.
- * `depth` is that cave's depth (`World.getDepth()`, so a `?debug&depth=` cave shows its own).
+ * Card for a light-out restart of `level` (the cave being rebuilt): no title, the `quote` (a negative aphorism), and
+ * the cave under it. `depth` is that cave's depth (`World.getDepth()`, so a `?debug&depth=` cave shows its own).
  */
-export function restartCard(level: NextLevel, depth: number): { title: string; subtitle: string } {
+export function restartCard(level: NextLevel, depth: number, quote: string): { title: string; quote: string; subtitle: string } {
     const subtitle = level.kind === 'practice' ? practiceLabel(level.index) : `${Config.Transition.depthLabel} ${depth}`;
-    return { title: Config.Transition.death.title, subtitle };
+    return { title: '', quote, subtitle };
 }
 
 /** Debug overlay line: the active cave's depth, resolved size and entity counts (or the practice room). */

@@ -1,0 +1,9 @@
+# Lines for the card shown when the light goes out (one per line; blank lines and lines starting with # are ignored).
+# Edit freely: the game reads this file at start-up. Placeholder lines, written for Echoes: replace with your own.
+Every flame is borrowed from the dark.
+The cave keeps what it takes, and gives back only the way.
+You cannot hold the light. You can only carry it.
+Silence is not empty. It is listening.
+Even the smallest light remembers the sun.
+The dark is patient. Be more patient.
+What the dark takes, the next step returns.

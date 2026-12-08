@@ -297,8 +297,10 @@ describe('light as health', () => {
     const P = Config.Player;
     const start = LightsConfig.PlayerLight.baseRadius;
 
-    it('a hit can put the light out (no floor above "out")', () => {
-        expect(P.minLightRadius).toBeLessThanOrEqual(LIGHT_OUT_RADIUS);
+    it('the third sting puts the light out; earlier stings stop at a floor above "out"', () => {
+        expect(P.stingsToFadeOut).toBe(3);
+        expect(P.stingFloorRadius).toBeGreaterThan(LIGHT_OUT_RADIUS);
+        expect(P.stingFloorRadius).toBeLessThan(start);
     });
 
     it('fades slowly: positive while playing, never negative in practice, a fresh light lasts a minute or more', () => {

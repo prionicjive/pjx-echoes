@@ -14,7 +14,7 @@ import { SkinManager } from '../core/SkinManager';
 import { PlayerActions } from '../input/ActionMapping';
 import { LevelContext } from '../level/LevelContext';
 import { DynamicLight } from '../light/Light';
-import { lightIsOut } from '../light/LightHealth';
+import { lightIsOut, stungRadius } from '../light/LightHealth';
 import { ParticleEffect } from '../particles/ParticleEffect';
 import { movementForce } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
@@ -39,6 +39,8 @@ export class Player extends BaseEntity {
     private readonly dynamicLight: DynamicLight;
     private readonly ctx: LevelContext;
     private readonly lightFadePerSecond: number;
+    /** Stalker stings taken by this light (`stingsTaken()`). */
+    private stings = 0;
 
     /**
      * Steering command from the latest input frame (unit direction, intensity 0..1; 0 = none). Input frames and
@@ -253,6 +255,11 @@ export class Player extends BaseEntity {
         return this.dynamicLight.options.baseRadius;
     }
 
+    /** Stalker stings taken since this light was lit (a restart builds a new Player, so a new light starts at 0). */
+    stingsTaken(): number {
+        return this.stings;
+    }
+
     /** True once the light is out (World then restarts the cave; a torch no longer relights it). */
     isLightOut(): boolean {
         return lightIsOut(this.dynamicLight.options.baseRadius);
@@ -312,10 +319,11 @@ export class Player extends BaseEntity {
                 );
                 break;
             case EntityType.Stalker: // the sting
-                // Shrink the light
+                // Shrink the light; the third sting puts it out, whatever its size
+                this.stings++;
                 this.light?.decreaseBaseRadius(
-                    this.light.options.baseRadius - Config.Player.lightRadiusDecrement,
-                    Config.Player.minLightRadius,
+                    stungRadius(this.dynamicLight.options.baseRadius, this.stings, Config.Player),
+                    0,
                     Config.Player.lightChangeDuration
                 );
                 // Brief stutter on top (multiplier channels, so it doesn't fight the shrink tween)

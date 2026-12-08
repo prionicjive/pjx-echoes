@@ -36,7 +36,7 @@ function playerState(player: Player | null): DebugSample['state']['player'] {
     const sprite = player?.sprite;
     if (!player || !sprite) return null;
     const v = player.body?.getLinearVelocity();
-    return { x: sprite.x, y: sprite.y, vx: v?.x ?? 0, vy: v?.y ?? 0, light: player.lightHealth() };
+    return { x: sprite.x, y: sprite.y, vx: v?.x ?? 0, vy: v?.y ?? 0, light: player.lightHealth(), stings: player.stingsTaken() };
 }
 
 /** Low-rate counters for the `?debug` overlay (4 Hz): reads live objects, never per-frame work. */

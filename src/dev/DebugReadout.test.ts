@@ -4,7 +4,7 @@ import { copyHeaderLines, debugStateLines, groupThousands, togglesLine, type Deb
 const STATE: DebugStateSample = {
     seed: 'abc123def456ghi789',
     caveLine: 'Depth 6 | Cave 120x80',
-    player: { x: 330.7, y: 161.2, vx: 2.345, vy: -0.06, light: 5.37 },
+    player: { x: 330.7, y: 161.2, vx: 2.345, vy: -0.06, light: 5.37, stings: 1 },
     camera: { x: -812.4, y: -300.9 },
     skinName: 'Ember',
     hardcore: false,
@@ -32,7 +32,7 @@ describe('debugStateLines', () => {
         expect(debugStateLines(STATE)).toEqual([
             'seed abc123def456ghi789',
             'Depth 6 | Cave 120x80',
-            'player px 330,161  tile 20,10  vel 2.3,-0.1 m/s  light 5.4 m',
+            'player px 330,161  tile 20,10  vel 2.3,-0.1 m/s  light 5.4 m  stung 1',
             'camera -813,-301  skin Ember  hardcore off',
             'Audio: ON (M) | Music: playing',
             'stalkers 2 (senses): hunt 3hp, idle 1hp',

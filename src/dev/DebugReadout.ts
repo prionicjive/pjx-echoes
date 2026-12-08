@@ -12,7 +12,7 @@ export interface DebugStateSample {
     /** `FlowLabels.caveDebugLine` for the active cave. */
     caveLine: string;
     /** Player sprite position (px), body velocity (m/s) and light (their health, meters); null between levels. */
-    player: { x: number; y: number; vx: number; vy: number; light: number } | null;
+    player: { x: number; y: number; vx: number; vy: number; light: number; stings: number } | null;
     /** World container offset (px). */
     camera: { x: number; y: number };
     skinName: string;
@@ -56,7 +56,7 @@ export function debugStateLines(s: DebugStateSample): string[] {
     const ppm = Config.PixelsPerMeter;
     const p = s.player;
     const playerLine = p
-        ? `player px ${Math.floor(p.x)},${Math.floor(p.y)}  tile ${Math.floor(p.x / ppm)},${Math.floor(p.y / ppm)}  vel ${p.vx.toFixed(1)},${p.vy.toFixed(1)} m/s  light ${p.light.toFixed(1)} m`
+        ? `player px ${Math.floor(p.x)},${Math.floor(p.y)}  tile ${Math.floor(p.x / ppm)},${Math.floor(p.y / ppm)}  vel ${p.vx.toFixed(1)},${p.vy.toFixed(1)} m/s  light ${p.light.toFixed(1)} m  stung ${p.stings}`
         : 'player n/a';
     return [
         `seed ${s.seed || 'n/a'}`,

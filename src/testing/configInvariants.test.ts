@@ -1,5 +1,7 @@
 // Config-invariant guardrails: rules that CLAUDE.md / docs state in prose, pinned mechanically.
 // Pure Node. Collision masks are read from source with the TS AST (testing/collisionMasks).
+import fs from 'node:fs';
+import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { AudioConfig } from '../config/AudioConfig';
@@ -13,6 +15,7 @@ import { PhysicsConfig } from '../config/PhysicsConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
 import { DEFAULT_MODE_SETTINGS } from '../storage/ModeSettings';
+import { parseAphorisms } from '../core/Aphorisms';
 import { LIGHT_OUT_RADIUS } from '../light/LightHealth';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { collisionFixtures } from './collisionMasks';
@@ -315,9 +318,14 @@ describe('light as health', () => {
         expect(P.maxLightRadius).toBeGreaterThanOrEqual(start);
     });
 
-    it('the restart card has a title and positive timings', () => {
+    it('the restart card has a fallback line, an aphorism file under public/, positive timings and time to read', () => {
         const D = Config.Transition.death;
-        expect(D.title.trim().length).toBeGreaterThan(0);
+        expect(D.fallbackAphorisms.length).toBeGreaterThan(0);
+        for (const line of D.fallbackAphorisms) expect(line.trim().length).toBeGreaterThan(0);
+        const file = path.join(process.cwd(), 'public', D.aphorismsUrl);
+        expect(fs.existsSync(file)).toBe(true);
+        expect(parseAphorisms(fs.readFileSync(file, 'utf8')).length).toBeGreaterThan(1);
+        expect(D.holdDuration).toBeGreaterThanOrEqual(2.5);
         expect(D.fadeInDuration).toBeGreaterThan(0);
         expect(D.holdDuration).toBeGreaterThan(0);
     });

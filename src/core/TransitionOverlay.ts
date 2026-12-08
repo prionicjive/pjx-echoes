@@ -14,6 +14,8 @@ import { AnimationSlot } from './AnimationSlot';
  */
 export interface TransitionCard {
     title: string;
+    /** A quote in place of the title (the light-out card's aphorism): smaller, quieter type. */
+    quote?: string;
     subtitle?: string;
 }
 
@@ -21,6 +23,7 @@ export class TransitionOverlay {
     private readonly root: HTMLDivElement;
     private readonly content: HTMLDivElement;
     private readonly depthEl: HTMLDivElement;
+    private readonly quoteEl: HTMLDivElement;
     private readonly subtitleEl: HTMLDivElement;
 
     private lastFlavorIndex = -1;
@@ -71,6 +74,18 @@ export class TransitionOverlay {
             textShadow: '0 0 18px rgba(50, 221, 255, 0.6)',
         });
 
+        // A quote reads as a line of text, not a heading: a third of the title's size, no glow, soft white
+        this.quoteEl = document.createElement('div');
+        Object.assign(this.quoteEl.style, {
+            fontSize: 'clamp(1.35rem, 4.6vmin, 2.25rem)',
+            letterSpacing: '0.04em',
+            lineHeight: '1.3',
+            maxWidth: '30rem',
+            opacity: '0.9',
+            textWrap: 'balance',
+            display: 'none',
+        });
+
         this.subtitleEl = document.createElement('div');
         Object.assign(this.subtitleEl.style, {
             fontSize: 'clamp(1rem, 3vmin, 1.5rem)',
@@ -79,15 +94,24 @@ export class TransitionOverlay {
             maxWidth: '32rem',
         });
 
-        this.content.append(this.depthEl, this.subtitleEl);
+        this.content.append(this.depthEl, this.quoteEl, this.subtitleEl);
         this.root.append(this.content);
         document.body.appendChild(this.root);
     }
 
-    /** Sets the title and subtitle (a rotating flavor line when no subtitle is given). */
+    /**
+     * Sets the title (or, for a card with a `quote`, the quote in its place) and the subtitle (a rotating flavor line
+     * when no subtitle is given). Under a quote the subtitle is quieter still.
+     */
     setContent(card: TransitionCard) {
+        const quoted = card.quote !== undefined;
         this.depthEl.textContent = card.title;
+        this.depthEl.style.display = quoted ? 'none' : '';
+        this.quoteEl.textContent = card.quote ?? '';
+        this.quoteEl.style.display = quoted ? '' : 'none';
         this.subtitleEl.textContent = card.subtitle ?? this.nextFlavor();
+        this.subtitleEl.style.opacity = quoted ? '0.45' : '0.7';
+        this.subtitleEl.style.fontSize = quoted ? 'clamp(0.85rem, 2.4vmin, 1.15rem)' : 'clamp(1rem, 3vmin, 1.5rem)';
     }
 
     /** Fades the overlay in over the game and animates the text in. Resolves when done or superseded. */

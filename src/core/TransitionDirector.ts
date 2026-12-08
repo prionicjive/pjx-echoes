@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import type { AudioManager } from '../audio/AudioManager.ts';
 import { Config } from '../config/Config.ts';
+import { AphorismDeck, parseAphorisms } from './Aphorisms.ts';
 import { restartCard, transitionCard } from './FlowLabels.ts';
 import type { GameFlow } from './GameFlow.ts';
 import type { TransitionOverlay } from './TransitionOverlay.ts';
@@ -27,7 +28,12 @@ export interface TransitionDirectorDeps {
  * out-of-phase calls, so overlapping requests are harmless.
  */
 export class TransitionDirector {
-    constructor(private readonly deps: TransitionDirectorDeps) {}
+    /** The light-out card's lines: the built-in fallback until the editable file has loaded. */
+    private readonly deathQuotes = new AphorismDeck(Config.Transition.death.fallbackAphorisms);
+
+    constructor(private readonly deps: TransitionDirectorDeps) {
+        void loadAphorisms(Config.Transition.death.aphorismsUrl).then(lines => this.deathQuotes.setLines(lines));
+    }
 
     /**
      * Call once per frame right after the physics steps (an exit contact from inside a step, or the light going out,
@@ -56,7 +62,7 @@ export class TransitionDirector {
         try {
             audio.duckMusic();
             if (flow.transitionKind === 'restart') {
-                await overlay.show(restartCard(flow.currentLevel(), this.deps.caveDepth()), Config.Transition.death.fadeInDuration);
+                await overlay.show(restartCard(flow.currentLevel(), this.deps.caveDepth(), this.deathQuotes.next(Math.random)), Config.Transition.death.fadeInDuration);
             } else {
                 await overlay.show(transitionCard(flow.nextLevel(), this.deps.currentDepth()));
             }
@@ -87,5 +93,20 @@ export class TransitionDirector {
 
     private wait(seconds: number): Promise<void> {
         return new Promise(resolve => { gsap.delayedCall(seconds, resolve); });
+    }
+}
+
+/**
+ * The lines of an aphorism file under public/ (`Aphorisms.parseAphorisms`), fetched once. Never rejects: a missing
+ * file, a 404 or no network gives no lines, so the deck keeps its fallback (the PWA precaches the file for offline).
+ */
+async function loadAphorisms(url: string): Promise<string[]> {
+    try {
+        const response = await fetch(`${import.meta.env.BASE_URL}${url}`);
+        // A host that rewrites unknown paths to index.html answers 200 with HTML: that is no aphorism file
+        if (!response.ok || /html/i.test(response.headers.get('content-type') ?? '')) return [];
+        return parseAphorisms(await response.text());
+    } catch {
+        return [];
     }
 }

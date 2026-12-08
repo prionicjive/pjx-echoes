@@ -10,10 +10,15 @@ export const TransitionConfig = {
 
     // The player's light went out: this card covers, the same cave rebuilds behind it, then it reveals. A slower fade
     // in than an exit's, so the light visibly goes out first; fade out reuses `fadeOutDuration`.
+    // The card shows no title, only a line from the negative aphorisms file (small, so it reads as a quote), with
+    // the cave's label under it. The hold is long enough to read a line.
     death: {
-        title: 'YOU FADED',
+        /** One line per row, editable without code (`Aphorisms.parseAphorisms`; `#` lines are comments). */
+        aphorismsUrl: 'text/negative-aphorisms.txt',
+        /** Used until the file loads, or if it is missing or empty. */
+        fallbackAphorisms: ['Every flame is borrowed from the dark.'],
         fadeInDuration: 1.0,
-        holdDuration: 1.4,
+        holdDuration: 3.2,
     },
 
     // Rotating atmospheric subtitles (never repeats the same line back to back)

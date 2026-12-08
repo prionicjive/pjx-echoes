@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { resolveProcGenForDepth } from './DepthScaling';
+import { STALKER_SPAWN_FLOOR, resolveProcGenForDepth } from './DepthScaling';
+import { Config } from '../config/Config';
 import { DepthScalingConfig, ProcGenLevelsConfig } from '../config/ProcGenLevelsConfig';
 
 describe('resolveProcGenForDepth', () => {
@@ -36,26 +37,28 @@ describe('resolveProcGenForDepth', () => {
         expect(prev).toBe(ProcGenLevelsConfig.Standard.Dimensions.width);
     });
 
-    it('clamps: full size from fullSizeDepth onward, depth <= 0 / NaN behaves as depth 1', () => {
+    it('clamps: full size from fullSizeDepth onward (only the Stalkers still grow), depth <= 0 / NaN behaves as depth 1', () => {
         const full = resolveProcGenForDepth(DepthScalingConfig.fullSizeDepth);
+        const maxStalkers = DepthScalingConfig.beyondFullSize.maxStalkers;
         expect(resolveProcGenForDepth(DepthScalingConfig.fullSizeDepth + 50).summary)
-            .toEqual({ ...full.summary, depth: DepthScalingConfig.fullSizeDepth + 50 });
-        expect(resolveProcGenForDepth(10_000).options).toEqual(full.options);
+            .toEqual({ ...full.summary, depth: DepthScalingConfig.fullSizeDepth + 50, stalkers: maxStalkers });
+        expect(resolveProcGenForDepth(10_000).options).toEqual({ ...full.options, stalkerCount: maxStalkers });
         const one = resolveProcGenForDepth(1).summary;
         expect(resolveProcGenForDepth(0).summary).toEqual(one);
         expect(resolveProcGenForDepth(-3).summary).toEqual(one);
         expect(resolveProcGenForDepth(NaN).summary).toEqual(one);
     });
 
-    it('Stalkers: none at Depth 1, one at Depth 2, two at Depths 3-4, three from Depth 5 (no lights, so the light total ignores them)', () => {
-        const counts = Array.from({ length: 10 }, (_, i) => resolveProcGenForDepth(i + 1));
-        expect(counts.map(r => r.summary.stalkers)).toEqual([0, 1, 2, 2, 3, 3, 3, 3, 3, 3]);
+    it('Stalkers: none at Depth 1, then a steady climb, one more every 3 depths past full size up to 6 (no lights, so the light total ignores them)', () => {
+        const counts = Array.from({ length: 16 }, (_, i) => resolveProcGenForDepth(i + 1));
+        expect(counts.map(r => r.summary.stalkers)).toEqual([0, 1, 2, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 6, 6, 6]);
         expect(counts.map(r => r.options.stalkerCount)).toEqual(counts.map(r => r.summary.stalkers));
         for (const { summary } of counts) {
             expect(summary.totalLights).toBe(1 + 2 * summary.numExits + summary.torches + summary.sentries);
         }
-        // Spawn distance keeps Standard's ratio to the cave size
-        expect(counts.map(r => r.options.minDistanceBetweenPlayerSpawnAndStalker)).toEqual([12, 14, 16, 19, 22, 24, 24, 24, 24, 24]);
+        // Spawn distance keeps Standard's ratio to the cave size, but never inside the Stalker's hearing range
+        expect(STALKER_SPAWN_FLOOR).toBe(Config.Stalker.senses.hearRange + 1);
+        expect(counts.slice(0, 8).map(r => r.options.minDistanceBetweenPlayerSpawnAndStalker)).toEqual([21, 21, 21, 21, 22, 24, 24, 24]);
     });
 
     it('never exceeds maxTotalLights and sentryTarget never exceeds sentries', () => {

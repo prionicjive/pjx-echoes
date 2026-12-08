@@ -5,6 +5,13 @@ import {
     ProcGenLevelOptions,
     ProcGenLevelsConfig,
 } from '../config/ProcGenLevelsConfig';
+import { StalkerConfig } from '../config/StalkerConfig';
+
+/**
+ * No Stalker spawns within this distance of the player (meters), whatever the cave's scaled distance: one step past
+ * its hearing range, so the first LIDAR pulse from the spawn can never call one over.
+ */
+export const STALKER_SPAWN_FLOOR = Math.ceil(StalkerConfig.senses.hearRange) + 1;
 
 /** Concise description of a resolved cave, for the debug overlay and tooling. */
 export interface DepthSummary {
@@ -77,11 +84,17 @@ function interpolateTuning(depth: number): DepthTuning {
 /**
  * Resolves the procedural cave options for a depth (levelsCompleted + 1). Pure and deterministic: the same
  * depth always yields the same options, so (seed, depth) fully determines a cave. Depths at or beyond
- * `fullSizeDepth` are identical, which keeps deep runs inside the size and light caps.
+ * `fullSizeDepth` are the same cave (inside the size and light caps) with more Stalkers (`beyondFullSize`).
  */
 export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
     const d = Number.isFinite(depth) ? Math.max(1, Math.floor(depth)) : 1;
-    const tuning = interpolateTuning(d);
+    const tuning = { ...interpolateTuning(d) };
+    // Past full size only the hunt grows (`beyondFullSize`)
+    const beyond = DepthScalingConfig.beyondFullSize;
+    if (d > DepthScalingConfig.fullSizeDepth) {
+        const extra = Math.floor((d - DepthScalingConfig.fullSizeDepth) / beyond.extraStalkerEveryDepths);
+        tuning.stalkers = Math.max(tuning.stalkers, Math.min(beyond.maxStalkers, tuning.stalkers + extra));
+    }
     const standard = ProcGenLevelsConfig.Standard;
     const walk = standard.MapGeneration.Options;
 
@@ -99,7 +112,7 @@ export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
         minDistanceBetweenPlayerSpawnAndExit: scaled(standard.minDistanceBetweenPlayerSpawnAndExit),
         minDistanceBetweenSwitchAndExit: scaled(standard.minDistanceBetweenSwitchAndExit),
         minDistanceBetweenExits: scaled(standard.minDistanceBetweenExits),
-        minDistanceBetweenPlayerSpawnAndStalker: scaled(standard.minDistanceBetweenPlayerSpawnAndStalker),
+        minDistanceBetweenPlayerSpawnAndStalker: Math.max(STALKER_SPAWN_FLOOR, scaled(standard.minDistanceBetweenPlayerSpawnAndStalker)),
         radiusAroundExitForGates: tuning.radiusAroundExitForGates,
         numExits: tuning.numExits,
         torchCount: tuning.torches,

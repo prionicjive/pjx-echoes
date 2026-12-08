@@ -128,6 +128,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 
 ## Level transitions
 
+- **Skippable hold:** a card's hold (exit or light-out) ends early on a tap / click on the card (`TransitionOverlay.onTap`) or Space, Esc, gamepad A / RB / Start (World's locked-input branch: `fireLidar` or `pause` → `TransitionDirector.skipHold()`), but not in its first `Config.Transition.skipAfterSeconds` (0.35 s, pure `HoldGate.canSkipHold`). Presses outside a hold do nothing; the fades are never cut. `InputManager.clearState()` on reveal keeps the skipping press from firing LIDAR.
 - `TransitionOverlay` is an HTML/CSS overlay: DOM, outside the canvas.
   - It survives level rebuilds, ignores bloom/CRT, and stays full-screen on resize via CSS.
   - It is created opaque in `Game.init` before the world as the boot cover, then fades out under the intro screen.

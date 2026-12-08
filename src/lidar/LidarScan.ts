@@ -16,6 +16,20 @@ export interface GlowPoint {
     readonly nx: number;
     readonly ny: number;
     readonly color: number;          // hex color from the distance to the pulse origin
+    /** Opacity multiplier (area reveals grade it with distance); absent = 1. */
+    readonly alpha?: number;
+}
+
+/** One end of an area reveal's gradient. */
+export interface RevealStop {
+    color: number;
+    alpha: number;
+}
+
+/** An area reveal's look: `start` at its centre, `end` at its radius, lerped by distance in between. */
+export interface RevealGradient {
+    start: RevealStop;
+    end: RevealStop;
 }
 
 /** A stretch of one loop's wall revealed by a pulse once the wavefront reaches `triggerRadius`. */
@@ -328,9 +342,23 @@ export function traceGlow(
     }));
 }
 
-/** Glow polyline for arc lengths `from`..`to` of loop k (no wrap) in one fixed colour (the Stalker's death reveal). */
-export function traceTintedGlow(s: LidarSurface, k: number, from: number, to: number, color: number): GlowPoint[] {
-    return traceLoopInterval(s, k, from, to).map(p => ({ x: p.x, y: p.y, nx: p.nx, ny: p.ny, color }));
+/**
+ * Glow polyline for arc lengths `from`..`to` of loop k (no wrap) for an area reveal centred at (ox, oy): each point's
+ * colour and opacity from `gradient` at its distance over `radius` (the Stalker's death and clear reveals).
+ */
+export function traceGradientGlow(
+    s: LidarSurface, k: number, from: number, to: number, ox: number, oy: number, radius: number, gradient: Readonly<RevealGradient>
+): GlowPoint[] {
+    return traceLoopInterval(s, k, from, to).map(p => {
+        const stop = sampleRevealGradient(Math.hypot(p.x - ox, p.y - oy) / radius, gradient);
+        return { x: p.x, y: p.y, nx: p.nx, ny: p.ny, color: stop.color, alpha: stop.alpha };
+    });
+}
+
+/** An area reveal's colour and opacity at distance ratio `t` (0 = centre, 1 = radius; clamped, NaN = centre). */
+export function sampleRevealGradient(t: number, g: Readonly<RevealGradient>): RevealStop {
+    const k = t > 0 ? Math.min(1, t) : 0;
+    return { color: lerpColor(g.start.color, g.end.color, k), alpha: g.start.alpha * (1 - k) + g.end.alpha * k };
 }
 
 /** Splits a stretch that may wrap past its loop's end into [from, to] pairs (no wrap) appended to `out`. */

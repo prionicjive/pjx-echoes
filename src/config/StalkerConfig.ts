@@ -88,12 +88,32 @@ export const StalkerConfig = {
         ring: { from: 0.3, to: 1.4, grow: 0.25, fade: 0.35, alpha: 0.9, thickness: 2 } satisfies PulseRingStyle,
     },
 
+    /**
+     * The look of the Stalker's LIDAR-style reveals (#123): its bloom red at the centre, fading to a dim blood red at
+     * the reveal's radius. The start colour is the glow's (`glow.color`), bright enough to bloom.
+     */
+    revealGradient: {
+        start: { color: 0xff2050, alpha: 1 },
+        end: { color: 0x6a0020, alpha: 0.3 },
+    },
+
     deathReveal: {
         /** Every wall within this distance of the death point is mapped (through rock). */
         radius: 6,
         /** Ring expansion speed, m/s. */
         speed: 12,
         ring: { from: 0.3, to: 6, grow: 0.5, fade: 0.4, alpha: 0.9, thickness: 2 } satisfies PulseRingStyle,
+    },
+
+    /**
+     * Hardcore Mode reward (#123): killing the last Stalker in a cave that had any maps the whole cave from the death
+     * point, through rock, as one LIDAR-style wave on `revealGradient` (its radius reaches the farthest corner).
+     * The camera eases out to `HardcoreConfig.clearZoom` with it.
+     */
+    clearReveal: {
+        /** Wave speed, m/s. */
+        speed: 18,
+        ring: { from: 0.3, to: 10, grow: 0.8, fade: 0.8, alpha: 0.9, thickness: 3 } satisfies PulseRingStyle,
     },
 
     nav: {

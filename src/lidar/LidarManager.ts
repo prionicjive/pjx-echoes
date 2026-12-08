@@ -8,7 +8,7 @@ import { EdgeGlowSegment } from './EdgeGlowSegment';
 import { GlowChunkPacker } from './GlowChunkPacker';
 import { LidarCoverage } from './LidarCoverage';
 import { LidarPulse } from './LidarPulse';
-import { stretchRanges, traceGlow, traceTintedGlow, type ScanStretch } from './LidarScan';
+import { stretchRanges, traceGlow, traceGradientGlow, type RevealGradient, type ScanStretch } from './LidarScan';
 import type { LidarSurface } from './LidarSurface';
 import { LidarWavefront } from './LidarWavefront';
 import type { PulseFront } from './PulseFront';
@@ -19,7 +19,8 @@ interface AreaReveal {
     readonly wave: LidarWavefront<ScanStretch>;
     readonly cx: number;
     readonly cy: number;
-    readonly color: number;
+    readonly radius: number;
+    readonly gradient: Readonly<RevealGradient>;
 }
 
 export class LidarManager {
@@ -96,9 +97,10 @@ export class LidarManager {
 
     /**
      * Maps every wall within `radius` of (cx, cy), through rock, as a ring growing from there at `speed` m/s (a
-     * Stalker's death reveal). It claims coverage like a pulse, so only wall not revealed yet glows, in `color`.
+     * Stalker's death reveal, or the whole cave once every Stalker is dead). It claims coverage like a pulse, so only
+     * wall not revealed yet glows, coloured and faded by `gradient` from the centre out to `radius`.
      */
-    revealArea(surface: LidarSurface, cx: number, cy: number, radius: number, speed: number, color: number): void {
+    revealArea(surface: LidarSurface, cx: number, cy: number, radius: number, speed: number, gradient: Readonly<RevealGradient>): void {
         this.useSurface(surface);
         const ranges = this.revealRanges;
         ranges.length = 0;
@@ -107,7 +109,7 @@ export class LidarManager {
         ranges.length = 0;
         if (stretches.length === 0) return;
         const wave = new LidarWavefront(stretches, { expansionSpeed: speed, maxRadius: radius, fadeOutDuration: 0 });
-        this.reveals.push({ wave, cx, cy, color });
+        this.reveals.push({ wave, cx, cy, radius, gradient });
     }
 
     /** A short fading ring at (x, y), meters, on the LIDAR layer (visible in Hardcore Mode). */
@@ -166,7 +168,7 @@ export class LidarManager {
                 const reveal = this.reveals[i];
                 reveal.wave.update(dt);
                 reveal.wave.drain(fresh);
-                if (fresh.length > 0) this.addGlows(reveal.cx, reveal.cy, fresh, reveal.color);
+                if (fresh.length > 0) this.addGlows(reveal.cx, reveal.cy, fresh, reveal);
                 fresh.length = 0;
             }
             let kept = 0;
@@ -191,9 +193,9 @@ export class LidarManager {
     /**
      * Retained: claims each stretch in the coverage and draws only the parts that were not covered yet.
      * Timed: every stretch (split where it wraps past its loop's start) becomes a fading glow.
-     * Coloured by distance from (ox, oy) on the LIDAR gradient, or in one `tint` (area reveals).
+     * Coloured by distance from (ox, oy) on the LIDAR gradient, or (area reveals) on the reveal's own gradient.
      */
-    private addGlows(ox: number, oy: number, stretches: readonly ScanStretch[], tint: number | null): void {
+    private addGlows(ox: number, oy: number, stretches: readonly ScanStretch[], reveal: AreaReveal | null): void {
         const surface = this.surface!;
         const ranges = this.rangeScratch;
         const retained = this.isRetained();
@@ -202,9 +204,9 @@ export class LidarManager {
             const count = retained ? this.coverage!.claim(st.loop, st.from, st.length, ranges) : stretchRanges(surface, st, ranges);
             for (let r = 0; r < count; r++) {
                 const from = ranges[r * 2], to = ranges[r * 2 + 1];
-                const glow = new EdgeGlowSegment(tint === null
+                const glow = new EdgeGlowSegment(reveal === null
                     ? traceGlow(surface, st.loop, from, to, ox, oy)
-                    : traceTintedGlow(surface, st.loop, from, to, tint));
+                    : traceGradientGlow(surface, st.loop, from, to, ox, oy, reveal.radius, reveal.gradient));
                 if (retained) this.retainGlow(glow); else this.activeGlows.push(glow);
             }
         }

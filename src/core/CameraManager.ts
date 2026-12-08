@@ -111,6 +111,11 @@ export class CameraManager implements LevelBound<Level, Player> {
         this.setTargetZoom(zoom);
     }
 
+    /** Eases out to `zoom` if the view is closer than that; a wider view is left as it is. */
+    zoomOutTo(zoom: number): void {
+        if (this.targetZoom > zoom) this.setTargetZoom(zoom);
+    }
+
     /** Jumps straight to `zoom` (clamped), no easing: for a new cave, before `attach` centres the camera. */
     snapZoom(zoom: number): void {
         this.setTargetZoom(zoom);

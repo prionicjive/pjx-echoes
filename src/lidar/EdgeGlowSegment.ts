@@ -61,13 +61,15 @@ export class EdgeGlowSegment {
             const a = this.points[i];
             const b = this.points[i + 1];
             const color = ColorUtils.lerp(a.color, b.color, 0.5);
+            const pointAlpha = ((a.alpha ?? 1) + (b.alpha ?? 1)) * 0.5;
+            if (pointAlpha <= 0) continue;
 
             gfx.moveTo(a.x * ppm + a.nx * offsetPx, a.y * ppm + a.ny * offsetPx);
             gfx.lineTo(b.x * ppm + b.nx * offsetPx, b.y * ppm + b.ny * offsetPx);
             gfx.stroke({
                 width: LidarConfig.glowThickness,
                 color: color,
-                alpha: alpha,
+                alpha: alpha * pointAlpha,
             });
         }
     }

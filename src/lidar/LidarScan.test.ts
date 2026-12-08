@@ -10,7 +10,7 @@ import type { GridRayHit } from '../utils/SpatialGrid';
 import { TileKind } from '../utils/TileKind';
 import type { Point, Segment } from '../utils/types';
 import { LidarCoverage } from './LidarCoverage';
-import { findOpenArcRuns, sampleLidarGradient, scanLidar, stretchRanges, traceGlow, type ScanStretch } from './LidarScan';
+import { findOpenArcRuns, sampleLidarGradient, sampleRevealGradient, scanLidar, stretchRanges, traceGlow, traceGradientGlow, type RevealGradient, type ScanStretch } from './LidarScan';
 import { buildLidarSurface, openNormal, paramOnEdge, traceLoopInterval, type LidarSurface } from './LidarSurface';
 
 const samePoint = (p: Point, q: Point) => p.x === q.x && p.y === q.y;
@@ -399,5 +399,30 @@ describe('scanLidar stretches on real caves (3 caves, every spawn and Sentry)', 
         // ~0.06% on these caves (a corner narrower than the 1° ray spacing pokes between two rays that both hit
         // the wall behind it); the same-edge glows drew ~1.2% hidden wall
         expect(hidden / total).toBeLessThan(0.002);
+    });
+});
+
+describe('area reveal gradient (#123)', () => {
+    const G: RevealGradient = { start: { color: 0xff0000, alpha: 1 }, end: { color: 0x000000, alpha: 0.2 } };
+
+    it('is the start at the centre, the end at the radius and beyond, a lerp between', () => {
+        expect(sampleRevealGradient(0, G)).toEqual(G.start);
+        expect(sampleRevealGradient(1, G)).toEqual(G.end);
+        expect(sampleRevealGradient(3, G)).toEqual(G.end);
+        expect(sampleRevealGradient(NaN, G)).toEqual(G.start);
+        const mid = sampleRevealGradient(0.5, G);
+        expect(mid.alpha).toBeCloseTo(0.6, 9);
+        expect(mid.color).toBe(0x800000);
+    });
+
+    it('grades each traced wall point by its distance from the reveal centre', () => {
+        const s = polygonSurface(block(5, -10, 6, 10));
+        const pts = traceGradientGlow(s, 0, 10, 10.5, 0, 0, 10, G); // face x = 5 from y = 0 to y = -0.5
+        expect(pts.length).toBeGreaterThanOrEqual(2);
+        for (const p of pts) {
+            const want = sampleRevealGradient(Math.hypot(p.x, p.y) / 10, G);
+            expect(p.alpha).toBeCloseTo(want.alpha, 9);
+            expect(p.color).toBe(want.color);
+        }
     });
 });

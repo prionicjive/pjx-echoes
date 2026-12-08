@@ -15,4 +15,6 @@ export const HardcoreConfig = Object.freeze({
     maskFadeEnd: 0.4,
     /** Camera zoom every Hardcore cave starts at (near `Config.Camera.Zoom.maxZoom`). */
     startZoom: 1.8,
+    /** Zoom the camera eases out to when the last Stalker in a cave dies (#123); a wider view is never pulled in. */
+    clearZoom: 1.3,
 });

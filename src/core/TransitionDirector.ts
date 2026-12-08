@@ -2,6 +2,7 @@ import gsap from 'gsap';
 import type { AudioManager } from '../audio/AudioManager.ts';
 import { Config } from '../config/Config.ts';
 import { AphorismDeck, parseAphorisms } from './Aphorisms.ts';
+import { canSkipHold } from './HoldGate.ts';
 import { restartCard, transitionCard } from './FlowLabels.ts';
 import type { GameFlow } from './GameFlow.ts';
 import type { TransitionOverlay } from './TransitionOverlay.ts';
@@ -33,7 +34,12 @@ export class TransitionDirector {
     /** The exit card's lines (going deeper), likewise. */
     private readonly exitQuotes = new AphorismDeck(Config.Transition.exit.fallbackAphorisms);
 
+    /** While a card holds: when the hold began (`performance.now()`) and how to end it early. */
+    private holdStartedAt: number | null = null;
+    private endHold: (() => void) | null = null;
+
     constructor(private readonly deps: TransitionDirectorDeps) {
+        deps.overlay.onTap(() => this.skipHold());
         void loadAphorisms(Config.Transition.death.aphorismsUrl).then(lines => this.deathQuotes.setLines(lines));
         void loadAphorisms(Config.Transition.exit.aphorismsUrl).then(lines => this.exitQuotes.setLines(lines));
     }
@@ -82,7 +88,7 @@ export class TransitionDirector {
         const T = Config.Transition;
         try {
             try {
-                await this.wait(flow.transitionKind === 'restart' ? T.death.holdDuration : T.holdDuration);
+                await this.hold(flow.transitionKind === 'restart' ? T.death.holdDuration : T.holdDuration);
                 audio.restoreMusic(); // Music swells back as the next cave fades in
                 await overlay.hide(T.fadeOutDuration);
             } catch (err) {
@@ -95,8 +101,28 @@ export class TransitionDirector {
         }
     }
 
-    private wait(seconds: number): Promise<void> {
-        return new Promise(resolve => { gsap.delayedCall(seconds, resolve); });
+    /**
+     * The player asked to move on (a tap on the card; World passes Space / Esc / gamepad A, RB or Start while input is
+     * locked). Ends the card's hold early, once `Config.Transition.skipAfterSeconds` of it have passed; ignored at any
+     * other time (covering, revealing, playing).
+     */
+    skipHold(): void {
+        if (canSkipHold(this.holdStartedAt, performance.now(), Config.Transition.skipAfterSeconds)) this.endHold?.();
+    }
+
+    /** Waits `seconds`, or less if `skipHold()` ends it. */
+    private hold(seconds: number): Promise<void> {
+        return new Promise(resolve => {
+            const done = () => {
+                call.kill();
+                this.holdStartedAt = null;
+                this.endHold = null;
+                resolve();
+            };
+            const call = gsap.delayedCall(seconds, done);
+            this.holdStartedAt = performance.now();
+            this.endHold = done;
+        });
     }
 }
 

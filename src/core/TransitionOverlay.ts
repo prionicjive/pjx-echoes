@@ -96,6 +96,15 @@ export class TransitionOverlay {
         this.content.append(this.depthEl, this.quoteEl, this.subtitleEl);
         this.root.append(this.content);
         document.body.appendChild(this.root);
+        // The card covers the canvas, so its taps and clicks land here, never on the game's own listeners
+        this.root.addEventListener('pointerdown', () => { for (const cb of this.tapListeners) cb(); });
+    }
+
+    private readonly tapListeners: (() => void)[] = [];
+
+    /** Calls `cb` on every tap or click on the overlay (whatever it shows: the listener decides what it means). */
+    onTap(cb: () => void): void {
+        this.tapListeners.push(cb);
     }
 
     /**

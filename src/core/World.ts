@@ -641,8 +641,10 @@ export class World {
             this.levelServices.audio.toggleMute();
         }
 
-        // Discard all other input during transitions (and drain edge flags so nothing buffers)
+        // Discard all other input during transitions (and drain edge flags so nothing buffers). Space / Esc / gamepad
+        // A, RB or Start may cut a card's hold short (TransitionDirector ignores them outside a hold).
         if (this.flow.isInputLocked()) {
+            if (actions.fireLidar || actions.pause) this.transitions.skipHold();
             this.inputManager.update();
             return;
         }

@@ -8,6 +8,12 @@ export const TransitionConfig = {
 
     depthLabel: 'DEPTH',
 
+    /**
+     * Any card's hold (exit or light-out) can be cut short: a tap / click on the card, Space, Esc, or gamepad A / RB /
+     * Start. Not in its first `skipAfterSeconds`, so a press made in a hurry cannot skip a card nobody has seen.
+     */
+    skipAfterSeconds: 0.35,
+
     // Going deeper: the card's subtitle under DEPTH N is a line from the positive aphorisms file (never the same line
     // twice in a row). The practice hand-off and practice rooms with a subtitle keep theirs.
     exit: {

@@ -93,7 +93,7 @@ One overlay for measuring and debugging: open `/?debug` on any build (production
   - `Lights`: skips the light update and lightmap render entirely and hides the lightmap layer.
   - `Bloom half` / `Bloom full`: the bloom blur at half resolution (shipped, `FiltersConfig.bloom.halfRes`) against full resolution, for same-session A/B on a device.
   - `Layer: all` / `Layer: -lightmap` / `-walls` / `-entities` / `-lidar`: hides one layer at a time (`entities` includes particles) to see where the GPU time goes; each tap moves to the next layer. `-lightmap` still renders the lightmap but hides its composite sprite.
-- **Recording a baseline.** Use Depth 6 and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. Hard-reload on a tablet after a deploy (the PWA may serve a cached build).
+- **Recording a baseline.** Use Depth 6 and compare a fresh cave with the numbers after 20 LIDAR pulses at zoom 0.6, 1 and 2. For each, note `frame` p50 / p95, `render*`, `lights`, `lidar rnd`, `draws`, then flip one toggle at a time. After a deploy, close and reopen the app on a tablet twice (the first launch only finds the update; docs/build-and-deploy.md) and check the build in the `?debug` Copy text's `commit` line.
 - The always-on clock reads inside `LightRenderPipeline` (raycast, lightmap render) predate the overlay and are reused, not duplicated.
 
 ## Where the frame goes (current state)

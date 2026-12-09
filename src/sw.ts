@@ -19,7 +19,6 @@ import { RangeRequestsPlugin } from 'workbox-range-requests';
 
 interface WorkerScope {
     __WB_MANIFEST: Array<string | { url: string; revision: string | null }>;
-    skipWaiting(): Promise<void>;
     addEventListener(type: 'install', listener: (event: WorkerExtendableEvent) => void): void;
 }
 interface WorkerExtendableEvent extends Event {
@@ -69,10 +68,7 @@ self.addEventListener('install', event => {
     })());
 });
 
-// Auto-update. `skipWaiting()` lets a new worker activate as soon as it is installed, without waiting
-// for open pages to close, and it then serves the pages the old worker controlled. `registerSW` in
-// `pwa.ts` (`autoUpdate`) answers that activation by reloading the page, so an open page moves to the
-// new deploy within seconds of the update being found (in practice on launch, while the intro is up).
-// No `clientsClaim()`: on a first install the page that registered the worker stays uncontrolled until
-// its next load, so a page is never served by a worker it did not load with.
-void self.skipWaiting();
+// Updates apply on a fresh launch only. No `skipWaiting()`: a new worker installs in the background and
+// waits until no open page uses the old one, so a running game keeps the worker (and assets) it loaded
+// with. No `clientsClaim()`: a first install leaves the page that registered it uncontrolled until its
+// next load. `pwa.ts` never reloads the page on an update.

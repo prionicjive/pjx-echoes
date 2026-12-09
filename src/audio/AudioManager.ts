@@ -67,12 +67,20 @@ export class AudioManager {
     private musicAllowed = false;
     /** A gamepad-nudged `resume()` is still in flight (see nudge()). */
     private nudgePending = false;
+    /** A `resumeContext()` call is still in flight: one at a time (each refused resume() logs a browser warning). */
+    private resumePending = false;
+    /** Gestures that found the Web Audio context not running and resumed it (shown on the `?debug` line). */
+    private gestureResumes = 0;
 
     private readonly muteListeners = new Set<(muted: boolean) => void>();
 
     private constructor() {
         Howler.mute(this.storage.get().muted);
         Howler.volume(this.storage.get().masterVolume);
+        // Howler suspends an idle context after 30 s and resumes it on the next play(), outside any
+        // gesture, where iOS can refuse: SFX then go silent while the HTML5 music plays on (#159).
+        // An idle running context costs next to nothing, so it stays running.
+        Howler.autoSuspend = false;
     }
 
     // ---- Setup ---------------------------------------------------------------------------
@@ -92,6 +100,8 @@ export class AudioManager {
         // Registered AFTER the SFX Howls exist so that, on the same event, Howler's own unlock
         // handler (registered when the first Howl was built) runs first and fills its pool of
         // unlocked HTML5 Audio nodes. The music Howl then gets one of those nodes.
+        // They stay for the page's lifetime: iOS can leave the context suspended or interrupted
+        // after an app switch, and only a gesture reliably resumes it (#159).
         for (const type of GESTURE_EVENTS) {
             document.addEventListener(type, this.onGesture, true);
         }
@@ -119,6 +129,9 @@ export class AudioManager {
         }
         if (!howl) return;
         this.lastPlayedAt.set(name, now);
+        // Howler only resumes a context it suspended itself; one the OS suspended stays frozen and
+        // the sound would wait in it. Try here too (a gesture is what reliably works on iOS).
+        this.resumeContext();
         try {
             howl.play();
         } catch {
@@ -367,19 +380,18 @@ export class AudioManager {
         this.startMusic();
     }
 
+    /**
+     * Every tap, click and key press, for the page's lifetime (capture phase). Cheap when all is
+     * well: two state reads. Resumes the context whenever it is not running (an app switch on iOS
+     * can leave it suspended or interrupted with the music still playing) and retries the music.
+     */
     private readonly onGesture = (): void => {
         this.gestureSeen = true;
-        this.resumeContext();
-        this.startMusic();
-
-        // Stay armed until the context is running and music is playing (or can never play)
-        const ctxOk = !Howler.usingWebAudio || Howler.ctx?.state === 'running';
-        const musicDone = this.failed.has(MUSIC_KEY) || (this.music?.playing() ?? false);
-        if (ctxOk && musicDone) {
-            for (const type of GESTURE_EVENTS) {
-                document.removeEventListener(type, this.onGesture, true);
-            }
+        const ctx = Howler.ctx as AudioContext | undefined;
+        if (ctx && ctx.state !== 'running') {
+            if (this.resumeContext(true)) this.gestureResumes++;
         }
+        if (this.musicAllowed && !(this.music?.playing() ?? false)) this.startMusic();
     };
 
     private readonly onVisibilityChange = (): void => {
@@ -389,24 +401,34 @@ export class AudioManager {
                     this.music.pause();
                     this.pausedForHidden = true;
                 }
-            } else if (this.pausedForHidden) {
-                this.pausedForHidden = false;
+            } else {
+                // Not in a gesture, so iOS may refuse; the next tap retries (onGesture).
                 this.resumeContext();
-                this.startMusic();
+                if (this.pausedForHidden) {
+                    this.pausedForHidden = false;
+                    this.startMusic();
+                }
             }
         } catch {
             // ignore
         }
     };
 
-    private resumeContext(): void {
+    /**
+     * Resumes the Web Audio context if it is not running. Returns true if it asked. One request at
+     * a time, except from a gesture (`fromGesture`), which always asks: a request made outside a
+     * gesture can stay pending on iOS, and must not block the one that would work.
+     */
+    private resumeContext(fromGesture = false): boolean {
         try {
-            const ctx = Howler.ctx;
-            if (ctx && ctx.state !== 'running') {
-                void ctx.resume().catch(() => {});
-            }
+            const ctx = Howler.ctx as AudioContext | undefined;
+            if (!ctx || ctx.state === 'running') return false;
+            if (this.resumePending && !fromGesture) return false;
+            this.resumePending = true;
+            void ctx.resume().catch(() => {}).finally(() => { this.resumePending = false; });
+            return true;
         } catch {
-            // ignore
+            return false;
         }
     }
 
@@ -429,8 +451,13 @@ export class AudioManager {
         else if (this.pausedForHidden) music = 'paused';
         else music = this.music.state() === 'loaded' ? 'blocked (tap/key)' : 'loading';
 
+        // Web Audio (SFX) state: running, suspended or interrupted (iOS, after an app switch)
+        const ctx = Howler.ctx as AudioContext | undefined;
+        let sfxCtx = ctx ? String(ctx.state) : 'none';
+        if (this.gestureResumes > 0) sfxCtx += ` (tap resumes ${this.gestureResumes})`;
+
         const missing = [...this.failed].filter(k => k !== MUSIC_KEY).map(k => k.replace('sfx:', ''));
-        return `Audio: ${this.isMuted() ? 'MUTED' : 'ON'} (M) | Music: ${music}` +
+        return `Audio: ${this.isMuted() ? 'MUTED' : 'ON'} (M) | Music: ${music} | SFX ctx: ${sfxCtx}` +
             (missing.length ? ` | Missing SFX: ${missing.join(', ')}` : '');
     }
 }

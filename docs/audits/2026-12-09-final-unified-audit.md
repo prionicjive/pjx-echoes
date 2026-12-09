@@ -342,11 +342,11 @@ Effort: S / M / L. iPad GPU risk: None / Low / Med. "Gain" means the item should
 
 | Item | What | Why it matters | Effort | GPU risk |
 |---|---|---|---|---|
-| 1.1 | Gamepad edge logic as a pure helper with tests; fix the reconnect edge (BUG-5); snap-back filter as a pure helper with a return-through-deadzone test (RISK-1, AGENT-7) | Spurious pulses or pauses break trust in the controls, and the helpers make `InputManager` safe for agents to edit. | S | None |
-| 1.2 | Center-anchor all entity sprites (ARCH-3, owner 2026-12-09) and update the CLAUDE.md coordinates gotcha in the same change; this fixes the pointer stop-zone and camera offset (BUG-2). Mouse button check (BUG-4) | Felt within seconds of booting on touch and mouse, and unblocks JUICE-11. | M | None |
-| 1.3 | Cave solvability guardrail: fixed seeds, depths 1 to 7, gates as walls; fix [PracticeRooms.test.ts](../../src/level/PracticeRooms.test.ts) to block gate tiles (BUG-1) | Protects puzzles from future generator changes, and is the first step of the sanctuary redesign (1.11). In both audits' top three. | S | None |
+| 1.1 | ~~Gamepad edge logic as a pure helper with tests; fix the reconnect edge (BUG-5); snap-back filter as a pure helper with a return-through-deadzone test (RISK-1, AGENT-7)~~ Done 2026-12-09 (#134, PR #162). | Spurious pulses or pauses break trust in the controls, and the helpers make `InputManager` safe for agents to edit. | S | None |
+| 1.2 | Center-anchor all entity sprites (ARCH-3, owner 2026-12-09) and update the CLAUDE.md coordinates gotcha in the same change; this fixes the pointer stop-zone and camera offset (BUG-2). ~~Mouse button check (BUG-4)~~ done 2026-12-09 (#134, PR #162). | Felt within seconds of booting on touch and mouse, and unblocks JUICE-11. | M | None |
+| 1.3 | ~~Cave solvability guardrail: fixed seeds, depths 1 to 7, gates as walls; fix [PracticeRooms.test.ts](../../src/level/PracticeRooms.test.ts) to block gate tiles (BUG-1)~~ Done 2026-12-09 (#135): guardrail in PR #163; PR #167 re-rolls exits and switches when gates make a cave unsolvable. | Protects puzzles from future generator changes, and is the first step of the sanctuary redesign (1.11). In both audits' top three. | S | None |
 | 1.4 | Touch, one finger only (O-1): a tap-versus-drag threshold so double-tap LIDAR never steers the ball (BUG-3, FEEL-1); `preventDefault` or pointer event unification (RISK-3, FEEL-4) | One-finger iPad play for your daughters without taps jerking the ball. | M | None |
-| 1.5 | Edge-case sweep: map-reveal mask and flash cleanup (BUG-6), `color-mix` fallbacks (BUG-7), transition phase guards in `CollisionDispatcher` (BUG-8), continuous-contact sting re-check (BUG-9), previewer delta (BUG-10), gamepad-start music (RISK-4), the half-exposed Stalker pulse test (RISK-6), the service worker comment (RISK-5) | Closes the remaining code-confirmed bugs and the small suspected ones. | S to M | None |
+| 1.5 | Edge-case sweep: map-reveal mask and flash cleanup (BUG-6), `color-mix` fallbacks (BUG-7), ~~transition phase guards in `CollisionDispatcher` (BUG-8), continuous-contact sting re-check (BUG-9)~~ (done, #138), previewer delta (BUG-10), gamepad-start music (RISK-4), ~~the half-exposed Stalker pulse test (RISK-6)~~ (done, #138), the service worker comment (RISK-5) | Closes the remaining code-confirmed bugs and the small suspected ones. | S to M | None |
 | 1.6 | Hardcore render path: stop the per-frame child rebuild (PERF-6) and fix the mask order (RISK-2). Do it with 1.10, since that path becomes the default. | Fewer GC hitches on a low-RAM iPad, on what will be every player's path. | M | Low (the fix reduces churn) |
 | 1.7 | ~~Decide on forked RNG sub-streams (AGENT-1)~~ Decided (owner, 2026-12-09): fork in the same change as 1.11, so every cave is regenerated once. | n/a | n/a | n/a |
 | 1.8 | Control-scheme option for gamepad and mouse: existing and thrust (FEEL-5); playtest touch release inertia (FEEL-6); mouse tuning toggles for hold-to-steer and direction snap, built first since they inform the mouse scheme (FEEL-7). Y fires LIDAR in both schemes. Physics-contact tests (AGENT-3): not now; pure extraction instead. | Settles steering feel by playing both, and lets players keep a preference. | M | None |
@@ -548,23 +548,23 @@ Every ID in this document, the plan item (section 8.6) that schedules it, and wh
 | AGENT-4 | Doc drift that passes [docRefs.test.ts](../../src/testing/docRefs.test.ts) | Done: the six claims fixed on 2026-12-09 | - |
 | AGENT-5 | Guardrails match patterns, not invariants | 1.3 covers the solvability invariant. The regex limits have no plan item. | - |
 | AGENT-6 | Dead presets escape knip | 4.1 | - |
-| AGENT-7 | Stick snap-back logic has no tests | 1.1 | - |
-| BUG-1 | No switch-reachability check | 1.3, then 1.11 | - |
+| AGENT-7 | ~~Stick snap-back logic has no tests~~ | Done: #134 (PR #162) | - |
+| BUG-1 | ~~No switch-reachability check~~ | Done: #135 (guardrail PR #163, placement re-roll PR #167); the sanctuary is still 1.11 | - |
 | BUG-2 | Pointer stop-zone centered on the sprite's corner | 1.2 | - |
 | BUG-3 | Each tap of a double-tap steers the ball | Closed (owner, 9.3) | - |
-| BUG-4 | Right-click sticks steering on | 1.2 | - |
-| BUG-5 | Gamepad reconnect reads held buttons as presses | 1.1 | - (a device repro is still wanted) |
+| BUG-4 | ~~Right-click sticks steering on~~ | Done: #134 (PR #162) | - |
+| BUG-5 | ~~Gamepad reconnect reads held buttons as presses~~ | Done: #134 (PR #162) | - |
 | BUG-6 | Map-reveal mask facets, flash geometry retained | 1.5 | - |
 | BUG-7 | `color-mix()` has no fallback | 1.5. The pip case goes away with 1.9. | Which iPadOS version the test iPad runs |
-| BUG-8 | Contacts fire sounds and unlocks during transitions | 1.5 | - |
-| BUG-9 | A Stalker in continuous contact cannot sting twice | 1.5 | - |
+| BUG-8 | ~~Contacts fire sounds and unlocks during transitions~~ | Done: #138 (PR #165) | - |
+| BUG-9 | ~~A Stalker in continuous contact cannot sting twice~~ | Done: #138 (PR #165) | - |
 | BUG-10 | Particle previewer binds a constant delta | 1.5 | - |
-| RISK-1 | Stick snap-back history stale inside the deadzone | 1.1 | - |
+| RISK-1 | ~~Stick snap-back history stale inside the deadzone~~ | Done: #134 (PR #162) | - |
 | RISK-2 | Hardcore mask added before its group | 1.6 | Phase 0 step-capture |
 | RISK-3 | Touch handlers do not call `preventDefault` | Closed with BUG-3 (9.3); not seen on the iPad | - |
 | RISK-4 | Gamepad Start can leave music silent on iPadOS | 1.5 | Device check |
 | RISK-5 | Service worker takes over open pages | 1.5 | - |
-| RISK-6 | Half-exposed Stalker takes no pulse damage | 1.5 | Unit test first |
+| RISK-6 | ~~Half-exposed Stalker takes no pulse damage~~ | Done: #138 (PR #165) | - |
 | RISK-7 | Trail particles clump at low frame rates | 2.1 | - |
 | PERF-1 | Particles: no culling, one draw per effect, oversized texture | 2.1 | Phase 0 reading |
 | PERF-2 | LIDAR glow strokes | 2.2 | Phase 0 reading |
@@ -814,3 +814,4 @@ The owner answered all 15 open decisions. They are recorded in section 9.1 and a
 | This file added to [docRefs.test.ts](../../src/testing/docRefs.test.ts); the two merges moved to `archive/`, which the test does not read | [docRefs.test.ts](../../src/testing/docRefs.test.ts) |
 | The six stale claims in AGENT-4 fixed in the docs and code comments | AGENT-4, plan item 4.1, section 10 |
 | Adversarial verification patch: removed leftover "cosmetic" reward wording (O-2), qualified PLAY-6's touch trigger under O-1, noted Light.ts / HardcoreMask / ModeSettingsData / DebugConfig guardrails, linked missing files (`FlowLabels.ts`, `SkinsConfig.ts`, `LidarConfig.ts`, `Sentry.ts`, `positive-aphorisms.txt`, `package.json`, `ASSETS.md`), and linked `PLAY-7` to `ARCH-7` | Sections 3, 4, 6, 8, 10 |
+| Wave 1 struck through as done (2026-12-09): #134 (BUG-4, BUG-5, RISK-1, AGENT-7), #135 (BUG-1), #138 (BUG-8, BUG-9, RISK-6), #160 | Plan items 1.1 to 1.3 and 1.5, section 10 |

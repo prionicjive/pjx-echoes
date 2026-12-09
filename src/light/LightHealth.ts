@@ -1,7 +1,10 @@
 // Pure (no PIXI / GSAP / DOM): the player's light is their health. Health is the light's base radius (meters, the
 // target the hit / torch tweens head for); the drawn radius follows it. Light.ts applies these; tests pin them.
 
-/** At or below this base radius (meters) the light is out: also absorbs float residue such as `2.0000000004 - 2`. */
+/**
+ * The lowest "out" threshold `lightIsOut` accepts (meters): absorbs float residue such as `2.0000000004 - 2` even if
+ * a caller passes 0. The game's threshold is `Config.Player.lightOutRadius`, well above this.
+ */
 export const LIGHT_OUT_RADIUS = 0.01;
 
 /** The base radius after fading by `delta` meters: never below 0; a non-positive or NaN `delta` changes nothing. */
@@ -42,7 +45,11 @@ export function stungRadius(base: number, sting: number, rule: Readonly<StingRul
     return Math.max(base - rule.lightRadiusDecrement, rule.stingFloorRadius);
 }
 
-/** True when a light of this base radius is out (NaN and negatives too). */
-export function lightIsOut(base: number): boolean {
-    return !(base > LIGHT_OUT_RADIUS);
+/**
+ * True when a light of this base radius is out: at or below `outRadius` (`Config.Player.lightOutRadius`, a radius that
+ * still reads past the orb, so the run ends when the light looks gone, not seconds later; #160), never below
+ * `LIGHT_OUT_RADIUS`. NaN and negatives are out too; a NaN `outRadius` falls back to `LIGHT_OUT_RADIUS`.
+ */
+export function lightIsOut(base: number, outRadius: number): boolean {
+    return !(base > (outRadius > LIGHT_OUT_RADIUS ? outRadius : LIGHT_OUT_RADIUS));
 }

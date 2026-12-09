@@ -48,8 +48,20 @@ export const Config = {
         // torches grew it; the first two cost `lightRadiusDecrement` but never take it below `stingFloorRadius`
         // (`LightHealth.stungRadius`).
         stingsToFadeOut: 3,
-        stingFloorRadius: 1,
-        /** The light slowly fades while playing (meters per second); practice rooms (the tutorial) don't fade. */
+        stingFloorRadius: 1.5,
+        /**
+         * The light is out (the run ends) once its base radius is at or below this (meters, `LightHealth.lightIsOut`):
+         * the orb (`radius`, 0.48 m) plus a margin, so the light still reads past the orb when the light-out fires.
+         * Below about 0.6 m it already looks gone, so a lower value leaves seconds of "dead but playing" (#160).
+         * Keep it above `radius`, below `stingFloorRadius` and below `GameFeel.LowLight.threshold`.
+         */
+        lightOutRadius: 1,
+        /** Seconds the light takes to shrink to nothing once it is out (the light-out card fades in meanwhile). */
+        lightOutSnuffDuration: 0.5,
+        /**
+         * The light slowly fades while playing (meters per second; a fresh 7 m light lasts (7 - lightOutRadius) / 0.05 =
+         * 120 s without torches); practice rooms (the tutorial) don't fade.
+         */
         lightFade: { perSecond: 0.05, practicePerSecond: 0 },
         lightChangeDuration: 0.75,
         particleTrailMaxAgeIncrement: 0.42,

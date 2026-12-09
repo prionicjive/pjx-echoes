@@ -597,12 +597,16 @@ export class World {
     /**
      * The player's light (their health) went out: ask the flow for a restart of this cave (same seed and depth; a
      * practice room is rebuilt from its index). Refused outside normal play, so an exit already taken wins; the light
-     * stays out, so nothing is lost by a refused request. Cheap when the light is lit: one comparison per frame.
+     * stays out, so nothing is lost by a refused request. An accepted one snuffs what is left of the light (it goes out at
+     * `Config.Player.lightOutRadius`, while it still reads), so the card follows the light looking gone (#160). Cheap
+     * when the light is lit: one comparison per frame.
      */
     private checkLightOut(): void {
         if (!this.player?.isLightOut() || !this.flow.acceptsGameplayEvents() || !this.level) return;
         const cave = this.caveDepth === null ? null : { seed: this.level.getSeed(), depth: this.caveDepth };
-        if (this.flow.requestDeath(cave)) this.levelServices.audio.playSfx('lightOut');
+        if (!this.flow.requestDeath(cave)) return;
+        this.player.snuffLight();
+        this.levelServices.audio.playSfx('lightOut');
     }
 
     /**

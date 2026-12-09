@@ -302,15 +302,23 @@ describe('light as health', () => {
 
     it('the third sting puts the light out; earlier stings stop at a floor above "out"', () => {
         expect(P.stingsToFadeOut).toBe(3);
-        expect(P.stingFloorRadius).toBeGreaterThan(LIGHT_OUT_RADIUS);
+        expect(P.stingFloorRadius).toBeGreaterThan(P.lightOutRadius);
         expect(P.stingFloorRadius).toBeLessThan(start);
+    });
+
+    it('the light goes out while it still reads past the orb, and gutters deepest right there (#160)', () => {
+        expect(P.lightOutRadius).toBeGreaterThan(P.radius);
+        expect(P.lightOutRadius).toBeGreaterThan(LIGHT_OUT_RADIUS);
+        expect(P.lightOutRadius).toBeLessThan(Config.GameFeel.LowLight.threshold);
+        expect(P.lightOutSnuffDuration).toBeGreaterThan(0);
+        expect(P.lightOutSnuffDuration).toBeLessThanOrEqual(1);
     });
 
     it('fades slowly: positive while playing, never negative in practice, a fresh light lasts a minute or more', () => {
         expect(Number.isFinite(P.lightFade.perSecond)).toBe(true);
         expect(P.lightFade.perSecond).toBeGreaterThan(0);
         expect(P.lightFade.practicePerSecond).toBeGreaterThanOrEqual(0);
-        expect(start / P.lightFade.perSecond).toBeGreaterThanOrEqual(60);
+        expect((start - P.lightOutRadius) / P.lightFade.perSecond).toBeGreaterThanOrEqual(60);
     });
 
     it('one hit never puts a fresh light out, and torches can grow it past the start', () => {

@@ -1,5 +1,7 @@
 # *Echoes* — Unified Technical Audit, Creative Vision & Roadmap (2026-12-08)
 
+> **Superseded on 2026-12-09.** The source of truth is [2026-12-09-final-unified-audit.md](2026-12-09-final-unified-audit.md). This file is kept unchanged below as the Gemini merge it was built from. Do not cite its item IDs: the final document numbers them differently, and its appendix maps these IDs to its own. The two-thumb touch proposals in this file (BUG-3 part 2, juice item 5, plan item 1.1 and Ticket 1) are rejected by the owner and must not be built.
+
 > **Provenance & Audit Baseline:** Synthesizes two independent read-only audits of `pjx-echoes`: **Gemini Carbon** (100% sweep of `src/`, `docs/`, `.claude/`, git history, and open roadmap issues `#89`, `#90`, `#96`, `#97`, `#118`, `#119`) and **Claude Fable** (static inspection + scratchpad verification on commit `f7c8014`, confirming `0` TypeScript errors, `841` passing Vitest tests / `3` skipped, `0` `knip` findings, `33` PWA precache entries / `2041 KiB`, PIXI `8.9.2` mask-manager internals, and a **1,050-cave empirical solvability probe** across Depths `1–7`), updated with **2026-12-08 product direction decisions** (Hardcore as the default experience, Wander as Free Play, diegetic health-ring notch prototyping, and single-exit organic multi-switch gates). Every item carries provenance (`[Both]`, `[Gemini]`, `[Claude]`, `[Direction 2026-12-08]`) and evidence tags (`[C]` confirmed in code/probe, `[S]` suspected, `[M]` measure on iPad via `?debug`).
 
 ---

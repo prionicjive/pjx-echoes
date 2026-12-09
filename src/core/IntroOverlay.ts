@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import './intro.css';
+import './soundPrompt.css';
 import { Config } from '../config/Config';
 import type { SkinPreset } from '../config/SkinsConfig';
 import { SkinManager } from './SkinManager';
@@ -59,6 +60,8 @@ export class IntroOverlay {
     private readonly items: HTMLElement[];
     private readonly muteBtn: HTMLButtonElement;
     private readonly playBtn: HTMLButtonElement;
+    /** One-tap sound prompt for pad players (#158), under Play; hidden unless `SoundPrompt` shows it. */
+    private readonly soundPromptEl: HTMLParagraphElement;
     private readonly secondaryBtn: HTMLButtonElement | null = null;
     private readonly modesBtn: HTMLButtonElement | null = null;
     private readonly drawer: ModesDrawer | null = null;
@@ -127,6 +130,10 @@ export class IntroOverlay {
             this.secondaryBtn.addEventListener('click', () => this.chooseSecondary(onSelect));
             actions.append(this.secondaryBtn);
         }
+        this.soundPromptEl = el('p', 'echoes-sound-prompt-intro', Config.Audio.soundPrompt.text);
+        this.soundPromptEl.hidden = true;
+        this.soundPromptEl.setAttribute('aria-live', 'polite');
+        actions.append(this.soundPromptEl);
 
         this.muteBtn = el('button', 'echoes-intro__mute echoes-intro__item');
         this.muteBtn.type = 'button';
@@ -180,6 +187,11 @@ export class IntroOverlay {
         this.root.addEventListener('pointerdown', this.onPointerDown);
         // Tab moves the cursor too, so the ring and Enter always agree with the focused control
         this.root.addEventListener('focusin', this.onFocusIn);
+    }
+
+    /** Shows or hides the one-tap sound prompt under Play (driven by `SoundPrompt`). */
+    setSoundPrompt(visible: boolean) {
+        this.soundPromptEl.hidden = !visible;
     }
 
     /** Fades the content in (call once fonts are loaded). Resolves when done or superseded (e.g. by dismiss). */

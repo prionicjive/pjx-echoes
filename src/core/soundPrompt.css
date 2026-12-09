@@ -1,0 +1,40 @@
+/* One-tap sound prompt for gamepad players (#158): quiet text, never takes input. */
+
+/* In-cave line: bottom-center, stacked above the Room 1 LIDAR hint; fades by itself (SoundPrompt). */
+.echoes-sound-prompt {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(max(1.5rem, env(safe-area-inset-bottom)) + 2.6rem);
+    z-index: 900;
+    margin: 0;
+    padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+    box-sizing: border-box;
+    text-align: center;
+    font-size: clamp(1rem, 2.6vmin, 1.4rem);
+    letter-spacing: 0.12em;
+    color: #fff;
+    text-shadow: 0 0 10px rgba(50, 221, 255, 0.5), 0 0 3px #000;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* Intro line: its own row under Play (inside the actions row, which wraps) */
+.echoes-sound-prompt-intro {
+    flex-basis: 100%;
+    margin: 0.25rem 0 0;
+    text-align: center;
+    font-size: clamp(0.9rem, 2.2vmin, 1.1rem);
+    letter-spacing: 0.12em;
+    color: rgba(255, 255, 255, 0.7);
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.echoes-sound-prompt-intro[hidden] {
+    display: none;
+}

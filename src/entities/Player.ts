@@ -266,7 +266,15 @@ export class Player extends BaseEntity {
 
     /** True once the light is out (World then restarts the cave; a torch no longer relights it). */
     isLightOut(): boolean {
-        return lightIsOut(this.dynamicLight.options.baseRadius);
+        return lightIsOut(this.dynamicLight.options.baseRadius, Config.Player.lightOutRadius);
+    }
+
+    /**
+     * The light went out (World accepted the light-out): shrink what is left of it to nothing, so it visibly goes out
+     * as the card fades in (#160). Health drops to 0, so it stays out.
+     */
+    snuffLight(): void {
+        this.dynamicLight.decreaseBaseRadius(0, 0, Config.Player.lightOutSnuffDuration);
     }
 
     /**
@@ -300,7 +308,10 @@ export class Player extends BaseEntity {
      */
     override update(deltaTime: number, alpha: number) {
         const pose = this.renderPose(alpha);
-        const low = stepLowLight(this.lowLight, deltaTime, this.dynamicLight.options.baseRadius, Config.GameFeel.LowLight, this.lowLightFrame);
+        const low = stepLowLight(
+            this.lowLight, deltaTime, this.dynamicLight.options.baseRadius, Config.Player.lightOutRadius, Config.GameFeel.LowLight,
+            this.lowLightFrame,
+        );
         this.dynamicLight.setGutter(low.radiusMul, low.alphaMul);
         this.sprite.x = (pose.x - Config.Player.radius) * Config.PixelsPerMeter;
         this.sprite.y = (pose.y - Config.Player.radius) * Config.PixelsPerMeter;

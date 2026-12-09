@@ -1,5 +1,6 @@
 // Pure (no PIXI / GSAP / DOM): the low-light warning. Once the player's light (their health) drops below a threshold,
-// it gutters (irregular dips in its radius and alpha), more often and deeper as it nears out. Player steps it once per
+// it gutters (irregular dips in its radius and alpha), more often and deeper as it nears out (deepest at the radius
+// where the light goes out, `Config.Player.lightOutRadius`). Player steps it once per
 // frame and applies the result to its light.
 
 export interface LowLightTuning {
@@ -15,11 +16,16 @@ export interface LowLightTuning {
     };
 }
 
-/** How low the light is: 0 at or above the threshold, rising linearly to 1 at 0 (NaN and negatives count as out). */
-export function lowLightLevel(base: number, threshold: number): number {
+/**
+ * How low the light is: 0 at or above the threshold, rising linearly to 1 at `outRadius` (where the light goes out,
+ * `Config.Player.lightOutRadius`), so the gutter is deepest in the last moments before the run ends. At or below
+ * `outRadius`, NaN and negatives: 1. An `outRadius` at or above the threshold (or NaN) counts as 0.
+ */
+export function lowLightLevel(base: number, threshold: number, outRadius = 0): number {
     if (!(threshold > 0)) return 0;
-    if (!(base > 0)) return 1;
-    return base >= threshold ? 0 : 1 - base / threshold;
+    const out = outRadius > 0 && outRadius < threshold ? outRadius : 0;
+    if (!(base > out)) return 1;
+    return base >= threshold ? 0 : (threshold - base) / (threshold - out);
 }
 
 /**
@@ -52,11 +58,14 @@ export interface LowLightFrame {
 }
 
 /**
- * Advances the warning by `dt` seconds for a light of base radius `base`, writing into `out` (allocation-free). Above
- * the threshold it is neutral and its clock rests at 0, so every warning starts the same way.
+ * Advances the warning by `dt` seconds for a light of base radius `base` that goes out at `outRadius`, writing into
+ * `out` (allocation-free). Above the threshold it is neutral and its clock rests at 0, so every warning starts the
+ * same way.
  */
-export function stepLowLight(s: LowLightState, dt: number, base: number, t: Readonly<LowLightTuning>, out: LowLightFrame): LowLightFrame {
-    const level = lowLightLevel(base, t.threshold);
+export function stepLowLight(
+    s: LowLightState, dt: number, base: number, outRadius: number, t: Readonly<LowLightTuning>, out: LowLightFrame,
+): LowLightFrame {
+    const level = lowLightLevel(base, t.threshold, outRadius);
     if (level === 0) {
         s.time = 0;
         out.radiusMul = out.alphaMul = 1;

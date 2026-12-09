@@ -1,6 +1,7 @@
-// Doc-drift guardrail: every backticked code reference in CLAUDE.md and docs/*.md (`Name.member`,
-// `Name.member()`, `fn()`) must still exist in src/. Renaming or deleting a symbol without updating
-// the docs fails here. Pure Node, text + AST only.
+// Doc-drift guardrail: every backticked code reference in CLAUDE.md, docs/*.md and docs/audits/*.md
+// (`Name.member`, `Name.member()`, `fn()`) must still exist in src/. Renaming or deleting a symbol
+// without updating the docs fails here. docs/audits/archive/ holds superseded audits kept as history,
+// so it is not read. Pure Node, text + AST only.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +18,9 @@ const ALLOWLIST: { match: string | RegExp; reason: string }[] = [
     { match: 'Config.X', reason: 'placeholder in the "Config barrel pattern" gotcha, not a real key' },
     { match: 'world.step()', reason: 'Planck.js World.step (external library)' },
     { match: 'removeChildren()', reason: 'PIXI.Container.removeChildren (external library)' },
+    { match: 'gfx.stroke()', reason: 'PIXI.Graphics.stroke on a local Graphics (external library)' },
+    { match: 'Array.from', reason: 'JavaScript built-in' },
+    { match: 'import()', reason: 'JavaScript dynamic import, named in the audit as absent from src/' },
     { match: 'worldContainer.filters', reason: 'PIXI.Container.filters (external library)' },
     { match: 'import.meta.env.DEV', reason: 'Vite env flag (build tooling)' },
     { match: 'window.__echoesLeak()', reason: 'browser global that dev/LeakCheck.ts assigns through a cast, so it is not a declaration' },
@@ -28,12 +32,12 @@ const FILE_EXT = /\.(ts|tsx|js|mjs|json|md|txt|html|css|png|svg|yml|yaml|mp3|ogg
 
 const TOKEN = /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*(\(\))?$/;
 
+/** The `.md` files directly in `dir` (not in its subfolders), sorted. */
+const markdownIn = (dir: string) => fs.readdirSync(dir).filter(f => f.endsWith('.md')).sort().map(f => path.join(dir, f));
+
 function docFiles(): string[] {
     const docsDir = path.join(ROOT_DIR, 'docs');
-    return [
-        path.join(ROOT_DIR, 'CLAUDE.md'),
-        ...fs.readdirSync(docsDir).filter(f => f.endsWith('.md')).sort().map(f => path.join(docsDir, f)),
-    ];
+    return [path.join(ROOT_DIR, 'CLAUDE.md'), ...markdownIn(docsDir), ...markdownIn(path.join(docsDir, 'audits'))];
 }
 
 /** Inline-code tokens that look like `Name.member`, `Name.member()` or `fn()`; fenced blocks are skipped. */

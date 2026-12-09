@@ -1,5 +1,7 @@
 # Echoes: unified audit and plan
 
+> **Superseded on 2026-12-09.** The source of truth is [2026-12-09-final-unified-audit.md](../2026-12-09-final-unified-audit.md), which is this document after a line-by-line check against the Gemini file. The item IDs are the same in both. This file is kept unchanged below.
+
 Merged on 2026-12-08 from two independent, read-only audits of the same commit (`f7c8014`, "Tune Stalkers across depths", 114 commits):
 
 | Label in this document | Model | Source files |

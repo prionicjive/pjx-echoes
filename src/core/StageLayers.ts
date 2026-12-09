@@ -11,8 +11,8 @@ import { Emitter, type Unsubscribe } from './Emitter.ts';
 const RESIZE_DEBOUNCE_MS = 150;
 
 /**
- * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the Hardcore Mode
- * light-polygon mask Graphics, the window resize (lightmap rebuild debounced on shrink) and the `?debug` overlay's Layer / Lights /
+ * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the entity group that
+ * Hardcore Mode's `LightFalloffFilter` filters (set by MaskingSystem), the window resize (lightmap rebuild debounced on shrink) and the `?debug` overlay's Layer / Lights /
  * Map Reveal toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
  * step) only add them to and remove them from the stage.
  */
@@ -280,7 +280,7 @@ export class StageLayers {
         this.worldContainer.addChild(this.lidarContainer);
         this.worldContainer.addChild(this.playerTrailContainer); // Unmasked in Hardcore Mode (outside the entity group)
 
-        // Group the three entity layers so a single mask can be applied to all of them
+        // Group the three entity layers so one filter (Hardcore Mode) applies to all of them
         this.entityContainerGroup.addChild(this.preEntitiesContainer);
         this.entityContainerGroup.addChild(this.entitiesContainer);
         this.entityContainerGroup.addChild(this.postEntitiesContainer);

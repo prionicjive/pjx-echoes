@@ -21,7 +21,7 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
 - **Light budget:** player + 2 per exit group + torches + sentries ≤ `maxTotalLights`.
   Sentries (dynamic lights) are trimmed first. Stalkers have no light, so they are not counted.
 - Tune the table in the config, not in code.
-- The `?debug` overlay's state block shows `Depth N | Cave WxH | … | T A S K counts | reveal N | lights N` (built by `FlowLabels.caveDebugLine`).
+- The `?debug` overlay's state block shows `Depth N | Cave WxH | … | T S K counts | reveal N | lights N` (built by `FlowLabels.caveDebugLine`).
 - Practice rooms never go through this.
 - **Changing Depth 1's tuning changes the OG screenshot** (see `build-and-deploy.md`).
 

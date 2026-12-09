@@ -184,7 +184,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
             for (let i = 0; i < lights.length; i++) {
                 const light = lights[i];
                 if (light.id === playerLight.id) continue;
-                if (light instanceof DynamicLight && light.culled) continue; // stale polygon, off-screen
+                if (light instanceof DynamicLight && light.culled) continue; // off-screen: its polygon is empty (count 0)
                 const lp = light.getPosition();
                 const dx = lp.x - playerPos.x;
                 const dy = lp.y - playerPos.y;

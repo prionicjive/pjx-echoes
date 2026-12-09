@@ -346,7 +346,7 @@ Effort: S / M / L. iPad GPU risk: None / Low / Med. "Gain" means the item should
 | 1.2 | Center-anchor all entity sprites (ARCH-3, owner 2026-12-09) and update the CLAUDE.md coordinates gotcha in the same change; this fixes the pointer stop-zone and camera offset (BUG-2). ~~Mouse button check (BUG-4)~~ done 2026-12-09 (#134, PR #162). | Felt within seconds of booting on touch and mouse, and unblocks JUICE-11. | M | None |
 | 1.3 | ~~Cave solvability guardrail: fixed seeds, depths 1 to 7, gates as walls; fix [PracticeRooms.test.ts](../../src/level/PracticeRooms.test.ts) to block gate tiles (BUG-1)~~ Done 2026-12-09 (#135): guardrail in PR #163; PR #167 re-rolls exits and switches when gates make a cave unsolvable. | Protects puzzles from future generator changes, and is the first step of the sanctuary redesign (1.11). In both audits' top three. | S | None |
 | 1.4 | Touch, one finger only (O-1): a tap-versus-drag threshold so double-tap LIDAR never steers the ball (BUG-3, FEEL-1); `preventDefault` or pointer event unification (RISK-3, FEEL-4) | One-finger iPad play for your daughters without taps jerking the ball. | M | None |
-| 1.5 | Edge-case sweep: map-reveal mask and flash cleanup (BUG-6), `color-mix` fallbacks (BUG-7), ~~transition phase guards in `CollisionDispatcher` (BUG-8), continuous-contact sting re-check (BUG-9)~~ (done, #138), previewer delta (BUG-10), gamepad-start music (RISK-4), ~~the half-exposed Stalker pulse test (RISK-6)~~ (done, #138), the service worker comment (RISK-5) | Closes the remaining code-confirmed bugs and the small suspected ones. | S to M | None |
+| 1.5 | Edge-case sweep: map-reveal mask and flash cleanup (BUG-6), `color-mix` fallbacks (BUG-7), ~~transition phase guards in `CollisionDispatcher` (BUG-8), continuous-contact sting re-check (BUG-9)~~ (done, #138), previewer delta (BUG-10), ~~gamepad-start music (RISK-4)~~ (done, #158, PR #172), ~~the half-exposed Stalker pulse test (RISK-6)~~ (done, #138), the service worker comment (RISK-5) | Closes the remaining code-confirmed bugs and the small suspected ones. | S to M | None |
 | 1.6 | Hardcore render path: stop the per-frame child rebuild (PERF-6) and fix the mask order (RISK-2). Do it with 1.10, since that path becomes the default. | Fewer GC hitches on a low-RAM iPad, on what will be every player's path. | M | Low (the fix reduces churn) |
 | 1.7 | ~~Decide on forked RNG sub-streams (AGENT-1)~~ Decided (owner, 2026-12-09): fork in the same change as 1.11, so every cave is regenerated once. | n/a | n/a | n/a |
 | 1.8 | Control-scheme option for gamepad and mouse: existing and thrust (FEEL-5); playtest touch release inertia (FEEL-6); mouse tuning toggles for hold-to-steer and direction snap, built first since they inform the mouse scheme (FEEL-7). Y fires LIDAR in both schemes. Physics-contact tests (AGENT-3): not now; pure extraction instead. | Settles steering feel by playing both, and lets players keep a preference. | M | None |
@@ -518,11 +518,11 @@ The owner's iPad session (#146): iPad 7th gen, iPadOS 18.7.12, build a96a265, po
 | BUG-3 | Confirmed mechanism; the owner finds the pull on a double-tap mild ("jerk is too negative"). | Owner, 2026-12-09: not fixed. Plan item 1.4 (#141) closed, with FEEL-1, FEEL-4 and RISK-3. |
 | BUG-4 | Confirmed on desktop. | 1.1 unchanged. |
 | BUG-5 | Not reproduced (no stray pulse after a pad reconnect with A held). | Keep the pure-helper fix in 1.1 (cheap, tested); not urgent. |
-| RISK-4 | Confirmed: a gamepad-only start leaves the music off. | Own issue (#158). |
+| RISK-4 | Confirmed: a gamepad-only start leaves all audio off, music and SFX (owner, 2026-12-09). | Own issue (#158): fixed in PR #172 (one-tap prompt), confirmed on the iPad 2026-12-09. |
 | FEEL-6 | Owner: keeping the momentum when letting go feels best, near the ball too (2026-12-09): a touch release never stops the ball. | Work in 1.8 (#142): drop the near-ball release stop on touch. |
 | Card tone (out-of-tune item 5) | Owner: the text is fine. | No text work beyond the Wander set. |
 
-Found in the same session, each with its own issue: SFX (the LIDAR ping) silent for a while and then back (#159); the light looks out several seconds before the light-out fires (#160). The tester also read the light fading during a run of pulses as LIDAR costing light; no code links the two (the 0.05 m/s burn clock was running; the readings show the light going from 6.4 to 1.5 m while standing still).
+Found in the same session, each with its own issue: SFX (the LIDAR ping) silent for a while and then back (#159; fixed in PR #169, confirmed on the iPad 2026-12-09); the light looks out several seconds before the light-out fires (#160). The tester also read the light fading during a run of pulses as LIDAR costing light; no code links the two (the 0.05 m/s burn clock was running; the readings show the light going from 6.4 to 1.5 m while standing still).
 
 ---
 
@@ -562,7 +562,7 @@ Every ID in this document, the plan item (section 8.6) that schedules it, and wh
 | RISK-1 | ~~Stick snap-back history stale inside the deadzone~~ | Done: #134 (PR #162) | - |
 | RISK-2 | Hardcore mask added before its group | 1.6 | Phase 0 step-capture |
 | RISK-3 | Touch handlers do not call `preventDefault` | Closed with BUG-3 (9.3); not seen on the iPad | - |
-| RISK-4 | Gamepad Start can leave music silent on iPadOS | 1.5 | Device check |
+| RISK-4 | ~~Gamepad Start can leave music silent on iPadOS~~ | Done: #158 (PR #172), confirmed on the iPad | - |
 | RISK-5 | Service worker takes over open pages | 1.5 | - |
 | RISK-6 | ~~Half-exposed Stalker takes no pulse damage~~ | Done: #138 (PR #165) | - |
 | RISK-7 | Trail particles clump at low frame rates | 2.1 | - |

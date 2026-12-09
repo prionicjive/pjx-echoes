@@ -25,11 +25,11 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
   - `playSfx`/`startMusic` no-op until a real gesture.
   - Gamepad presses only `nudge()`, since browsers don't count them.
   - Only trusted events count: a pad confirm on the intro calls `.click()` on the control, a synthetic click that is no user activation.
-- One-tap prompt for pad players (#158): WebKit never counts a pad press as a user activation, so a pad-only player can leave audio locked (no SFX, no music). `SoundPrompt` (DOM, polled from `Game.update`) shows `Config.Audio.soundPrompt.text` ("Tap once to turn on sound", owner-approved):
+- One-tap prompt for pad players (#158): WebKit never counts a pad press as a user activation, so a pad-only player can leave audio locked: no SFX and no music (seen on the iPad 7th gen, iPadOS 18.7.12). Confirmed fixed on that iPad, 2026-12-09. `SoundPrompt` (DOM, polled from `Game.update`) shows `Config.Audio.soundPrompt.text` ("Tap once to turn on sound", owner-approved):
   - next to Play on the intro (`IntroOverlay.setSoundPrompt`), while a pad has been used and audio is locked;
   - once per page load in the cave, if play starts locked: a line that fades in, holds and fades out by itself, or fades early once a tap unlocks audio.
   - When: the pure `decideSoundPrompt` (`SoundPromptRule`): a pad press this session (`AudioManager.wasPadUsed()`), audio locked (`AudioManager.needsTap()`: no gesture yet, the SFX context not running, or music that should play was blocked) and not muted. Touch, mouse and keyboard players never see it (their first press unlocks audio).
-- Keeping the SFX context running (#159; music is HTML5, SFX are Web Audio, so music can play while every SFX is silent):
+- Keeping the SFX context running (#159; music is HTML5, SFX are Web Audio, so music can play while every SFX is silent; confirmed fixed on the iPad, 2026-12-09):
   - The gesture listeners stay for the page's lifetime (capture phase, two state reads when all is well). Any tap, click or key resumes the context when it is not `running`: iOS can leave it `suspended` or `interrupted` after an app switch, and refuses a resume outside a gesture.
   - `Howler.autoSuspend` is off: Howler would suspend an idle context after 30 s and resume it on the next play, outside a gesture.
   - Becoming visible and every `playSfx` also try a resume (one request in flight at a time; a gesture always asks).

@@ -43,7 +43,9 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 - **Culling:**
   - `LightManager.update(view)` passes the visible world rect in meters (`viewBoundsFromPixels`, viewport / zoom, so it holds at 0.6x-2.0x).
   - `DynamicLight.update` skips the raycast when its current-radius circle (+1 m) misses the view (`light.culled`; the debug line shows the count).
-  - Culled lights keep their stale polygon, so anything reading polygons of non-player lights must apply the same in-view check.
+  - Culled lights expose an empty polygon, never a stale one: `DynamicLight.update` sets the count to 0, so `getPolygon()`
+    returns a count of 0. Code that reads polygons of non-player lights still skips culled ones (`light.culled`), as
+    `LightRenderPipeline` does.
   - `Light.cullExempt` is set on the player light (Hardcore Mode's lightmap and `LightFalloffFilter` depend on it); don't clear it.
   - StaticLights compute once and are not culled.
 
@@ -108,7 +110,8 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
 - **The phone holds 60 fps** in a fresh cave and with about 8,800 retained LIDAR glows. `render*` grows with many
   glows (7.4 ms against about 2 ms fresh), not yet explained (see the open questions).
 - **Decided; reopen only with new readings:** `PIXI.Mesh` lights (T12) no-go, because lights are 2 to 4 ms of CPU and
-  the iPad is not CPU-bound. Lightmap scale (T13) no-go: no gain and visibly softer (its `?debug` button was removed
+  the iPad is not CPU-bound. The 2026-12-09 audit argues a different cost, GPU fill and draw calls (its PERF-3); the owner
+  decided to build it only if the Lights-toggle draw count at Depth 6 on the iPad shows that cost. Lightmap scale (T13) no-go: no gain and visibly softer (its `?debug` button was removed
   on 2026-12-05). Particle-count tuning (T13) no-go. Fewer bloom blur passes rejected on looks (the tester prefers four).
   Shipped: retained glow chunks, the merged Bloom + CRT filter, the half-resolution bloom blur, fan-mesh light masks
   kept attached between frames (desktop: the lightmap's render 1.0 to 0.36 ms at Depth 1 and 1.3 to 0.45 ms at Depth 6;
@@ -138,8 +141,20 @@ Distilled from the readings in `perf-history.md` (2026-12-01 to 12-03). Re-measu
 
 ## Open questions (measure in `?debug` before acting)
 
-From the 2026-12-05 audit: each is a mechanism read from the code (and the PIXI 8.9 source) whose cost has not been
-measured yet.
+From the 2026-12-05 audit and the [2026-12-09 unified audit](audits/2026-12-09-final-unified-audit.md) (its section 6;
+IDs in brackets): each is a mechanism read from the code (and the PIXI 8.9 source) whose cost has not been measured yet.
 
 - **Missing readings:** the iPad with the Sentry map reveal live, and the shipped half-resolution build with Bloom
-  OFF / CRT OFF (the new floor).
+  OFF / CRT OFF (the new floor). The audit's Phase 0 lists every reading and the item each one decides.
+- **The entity layer's 4 ms on the iPad (PERF-1).** Hypothesis: about 29 particle containers at Depth 6, none culled
+  off-screen, each its own draw; plus the 256x256 soft-circle frame drawn at 2 to 12 px from a non-power-of-two
+  atlas without mipmaps. Read the draw count at Depth 6 and the frame time with the entity layer toggled.
+- **`render*` climbing to 7.4 ms with retained glows (PERF-2).** Hypothesis: `EdgeGlowSegment.render` strokes each
+  0.16 m chord separately, about 8,800 batch entries after 15+ pulses, packed by time so no chunk can be culled.
+  Read `render*` and the glow count after 15+ pulses at Depth 6.
+- **The Bloom / CRT combine pass (PERF-4).** `highp` maths and a `sin` hash on every pixel, and vignette and
+  curvature computed even at 0. The Bloom OFF / CRT OFF reading above decides it.
+- **Hardcore as every player's path (PERF-6, RISK-2).** The Hardcore lightmap rebuilds its player-view group's
+  children every frame, and adds its mask before the group, which may draw a plain white fan for one frame on cave
+  entry. Hardcore becomes the default, so both reach every player. Read frame-time spikes in Hardcore and step-capture
+  the first frames of a cave.

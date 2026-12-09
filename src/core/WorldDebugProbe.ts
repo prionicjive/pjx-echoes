@@ -31,7 +31,7 @@ export interface WorldDebugSources {
     stalkers: readonly { mode: string; hp: number }[];
 }
 
-/** Player sprite position (px), body velocity (m/s) and light (meters), or null before the body exists. */
+/** Player sprite position (its center: sprites are center-anchored, world px), body velocity (m/s) and light (meters), or null before the body exists. */
 function playerState(player: Player | null): DebugSample['state']['player'] {
     const sprite = player?.sprite;
     if (!player || !sprite) return null;

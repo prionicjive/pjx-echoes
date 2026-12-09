@@ -136,12 +136,18 @@ export abstract class BaseEntity {
     // Construction helpers — call these from subclass constructors
     // ---------------------------------------------------------------------------
 
-    /** Builds a sprite from the preset dimensions/texture, with an optional color override. */
+    /**
+     * Builds a sprite from the preset dimensions/texture, with an optional color override. Center-anchored at the
+     * entity's center (`centerOf`), like its body, light, halo and particles: moving entities sync it with
+     * `pose * PPM`, and `sprite.x/y` is the center in world px (camera follow, pointer stop zone).
+     */
     protected static buildSprite(preset: EntityPreset, spawnPoint: Point, colorOverride?: number): PIXI.Sprite {
+        const center = BaseEntity.centerOf(spawnPoint, preset);
         return SpriteUtils.createSprite({
             texture: PIXI.Texture.from(preset.sprite.texture),
-            x: spawnPoint.x * Config.PixelsPerMeter,
-            y: spawnPoint.y * Config.PixelsPerMeter,
+            x: center.x * Config.PixelsPerMeter,
+            y: center.y * Config.PixelsPerMeter,
+            anchor: { x: 0.5, y: 0.5 },
             width: preset.sprite.widthInMeters * Config.PixelsPerMeter,
             height: preset.sprite.heightInMeters * Config.PixelsPerMeter,
             color: colorOverride ?? preset.sprite.color

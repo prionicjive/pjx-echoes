@@ -11,7 +11,7 @@ export interface DebugStateSample {
     seed: string;
     /** `FlowLabels.caveDebugLine` for the active cave. */
     caveLine: string;
-    /** Player sprite position (px), body velocity (m/s) and light (their health, meters); null between levels. */
+    /** Player sprite position (its center, world px), body velocity (m/s) and light (their health, meters); null between levels. */
     player: { x: number; y: number; vx: number; vy: number; light: number; stings: number } | null;
     /** World container offset (px). */
     camera: { x: number; y: number };

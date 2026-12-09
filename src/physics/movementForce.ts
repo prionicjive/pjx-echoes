@@ -22,3 +22,18 @@ export function movementForce(
     const scale = (forceFactorPerSecond / MOVEMENT_REFERENCE_HZ) * intensity;
     return { x: direction.x * scale, y: direction.y * scale };
 }
+
+/** World px to screen px: `world * scale + container offset` (CameraManager's space; docs/rendering-and-input.md). */
+export function worldToScreenPx(worldPx: Point, scale: number, containerOffset: Point): Point {
+    return { x: worldPx.x * scale + containerOffset.x, y: worldPx.y * scale + containerOffset.y };
+}
+
+/**
+ * True when a held pointer sits in the stop zone: within half a meter on screen (`pixelsPerMeter / 2 * scale`) of
+ * the ball's screen center. `ballScreenPx` must be the body center (sprites are center-anchored, so `sprite.x/y`
+ * is it): measured from the old top-left corner the zone missed the ball and a pointer on the orb kept steering (BUG-2).
+ */
+export function inPointerStopZone(ballScreenPx: Point, pointerScreenPx: Point, scale: number, pixelsPerMeter: number): boolean {
+    const distance = Math.hypot(ballScreenPx.x - pointerScreenPx.x, ballScreenPx.y - pointerScreenPx.y);
+    return distance <= (pixelsPerMeter / 2) * scale;
+}

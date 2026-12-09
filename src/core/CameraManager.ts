@@ -182,7 +182,7 @@ export class CameraManager implements LevelBound<Level, Player> {
             this.worldContainer.x = (screenWidth - levelWidthInPixels) / 2;
         } else {
             const screenCenterX = screenWidth / 2;
-            const offsetX = this.player.sprite.x * s + this.worldContainer.x; // Player's screen x
+            const offsetX = this.player.sprite.x * s + this.worldContainer.x; // Player's screen x (sprite is center-anchored)
 
             let moveX = 0;
             if (offsetX < screenCenterX - Config.Camera.DeadZone.width / 2) {
@@ -200,7 +200,7 @@ export class CameraManager implements LevelBound<Level, Player> {
             this.worldContainer.y = (screenHeight - levelHeightInPixels) / 2;
         } else {
             const screenCenterY = screenHeight / 2;
-            const offsetY = this.player.sprite.y * s + this.worldContainer.y; // Player's screen y
+            const offsetY = this.player.sprite.y * s + this.worldContainer.y; // Player's screen y (sprite is center-anchored)
 
             let moveY = 0;
             if (offsetY < screenCenterY - Config.Camera.DeadZone.height / 2) {

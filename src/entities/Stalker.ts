@@ -168,9 +168,8 @@ export class Stalker extends BaseEntity {
     /** Every rendered frame: the sprite and its glow at the interpolated pose, flashing while stunned. */
     override update(deltaTime: number, alpha: number): void {
         const pose = this.renderPose(alpha);
-        const r = Config.Stalker.radius;
-        this.sprite.x = (pose.x - r) * Config.PixelsPerMeter;
-        this.sprite.y = (pose.y - r) * Config.PixelsPerMeter;
+        this.sprite.x = pose.x * Config.PixelsPerMeter;
+        this.sprite.y = pose.y * Config.PixelsPerMeter;
         const stunned = this.brain.stunned;
         if (stunned !== this.tintedStunned) {
             this.sprite.tint = stunned ? Config.Stalker.stunTint : Config.Stalker.color;

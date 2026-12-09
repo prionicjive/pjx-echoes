@@ -10,6 +10,10 @@ Service worker/offline behaviour and the generated link-preview image.
   - The intro overlay pads for `env(safe-area-inset-*)` so UI clears camera cutouts.
 - `src/pwa.ts` (called from `main.ts`) registers the worker in production only.
   In dev it *unregisters* stray workers/caches (`workbox-*`, `echoes-*`) left by `vite preview`.
+- **Updates:** `sw.ts` calls `skipWaiting()` but not `clientsClaim()` (dropped in #140, RISK-5).
+  - The browser checks `/sw.js` when the page loads. A new deploy installs in the background, activates at once and takes over the pages the old worker served.
+  - `registerSW` (`autoUpdate`, no `onNeedReload`) then reloads the page, so an open page runs the new deploy a few seconds after launch, usually while the intro is up.
+  - Without `clientsClaim()`, a first install leaves the page that registered it uncontrolled until its next load. Keep it that way before adding any dynamic `import()`: a page should not be served chunks by a worker from another deploy.
 - The precache is `globPatterns` minus `globIgnores` in `vite.config.ts`.
   - **New runtime assets under `public/` are precached automatically if their extension is in `globPatterns`** (add the extension otherwise).
   - `og-image.png`, `README.txt`, `particles*` and `audio/music/**` are excluded.

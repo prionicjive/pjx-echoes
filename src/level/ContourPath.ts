@@ -58,3 +58,25 @@ export function maxLoopDistancePx(loops: readonly ContourLoop[], originPx: { x: 
     }
     return Math.sqrt(maxSq);
 }
+
+/** Most chords `traceCircle` emits, whatever the radius. */
+const CIRCLE_MAX_CHORDS = 1024;
+
+/**
+ * Adds a closed circle of radius `r` around (`cx`, `cy`) to `g` as chords, never through PIXI's
+ * `circle()` / `arc()`: PIXI picks a circle's segment count from its local radius, so a small circle
+ * scaled up shows flat facets. The chord count keeps each chord's sagitta (its gap to the true circle)
+ * at or under `maxSagittaPx`, between 16 and 1024 chords. Returns the chord count.
+ */
+export function traceCircle(g: PathSink, cx: number, cy: number, r: number, maxSagittaPx = 0.25): number {
+    const ratio = 1 - Math.min(1, maxSagittaPx / Math.max(r, 1e-6));
+    const needed = Math.ceil(Math.PI / Math.acos(ratio));
+    const n = Math.min(CIRCLE_MAX_CHORDS, Math.max(16, Number.isFinite(needed) ? needed : 16));
+    g.moveTo(cx + r, cy);
+    for (let i = 1; i < n; i++) {
+        const angle = (i / n) * Math.PI * 2;
+        g.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+    }
+    g.closePath();
+    return n;
+}

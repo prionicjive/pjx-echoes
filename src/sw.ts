@@ -11,7 +11,6 @@
  * globals we need are declared locally.
  */
 
-import { clientsClaim } from 'workbox-core';
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
@@ -70,7 +69,10 @@ self.addEventListener('install', event => {
     })());
 });
 
-// Silent auto-update: a new worker takes over as soon as it is installed; open pages keep running their
-// current code until the next launch.
+// Auto-update. `skipWaiting()` lets a new worker activate as soon as it is installed, without waiting
+// for open pages to close, and it then serves the pages the old worker controlled. `registerSW` in
+// `pwa.ts` (`autoUpdate`) answers that activation by reloading the page, so an open page moves to the
+// new deploy within seconds of the update being found (in practice on launch, while the intro is up).
+// No `clientsClaim()`: on a first install the page that registered the worker stays uncontrolled until
+// its next load, so a page is never served by a worker it did not load with.
 void self.skipWaiting();
-clientsClaim();

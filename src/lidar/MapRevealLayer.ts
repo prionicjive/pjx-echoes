@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { Config } from '../config/Config';
 import type { Point } from '../utils/types';
 import type { ContourLoop } from '../utils/CaveContourUtils';
-import { traceContourLoops, maxLoopDistancePx } from '../level/ContourPath';
+import { traceContourLoops, maxLoopDistancePx, traceCircle } from '../level/ContourPath';
 
 /**
  * Glowy-borders-only map reveal. Draws the cave's rounded contour loops once (continuous closed
@@ -12,9 +12,15 @@ import { traceContourLoops, maxLoopDistancePx } from '../level/ContourPath';
  * Bloom/CRT) and never touches tile sprites or the lightmap.
  *
  * The pulse is a circular mask that grows from the origin to cover the whole cave while the flash
- * stroke fades out and the steady stroke settles to its resting alpha. GSAP tweens a plain proxy
- * object (never a display object directly) and everything is killed on clear().
+ * stroke fades out and the steady stroke settles to its resting alpha. The mask is traced as chords at
+ * its full radius (`traceCircle`) and scaled down from there, so its leading edge stays round however
+ * big the cave. Once the flash has faded to 0 its geometry is detached and cleared; once the wave is
+ * done the mask goes too. GSAP tweens a plain proxy object (never a display object directly) and
+ * everything is killed on clear().
  */
+/** Smallest mask scale (a zero scale would give the mask a degenerate transform). */
+const MIN_MASK_SCALE = 1e-4;
+
 export class MapRevealLayer {
     private readonly steady = new PIXI.Graphics();
     private readonly flash = new PIXI.Graphics();
@@ -27,7 +33,6 @@ export class MapRevealLayer {
     constructor(private readonly container: PIXI.Container) {
         this.steady.blendMode = 'add';
         this.flash.blendMode = 'add';
-        this.maskGfx.circle(0, 0, 1).fill(0xffffff);
         this.container.visible = false;
     }
 
@@ -49,9 +54,11 @@ export class MapRevealLayer {
 
         this.maxRadiusPx = maxLoopDistancePx(loops, originPx, ppm) + C.flashThickness;
 
-        // Mask centered on the origin, grown by the wave tween
+        // Mask centered on the origin at its full radius, scaled by the wave tween (0 to 1)
+        traceCircle(this.maskGfx, 0, 0, this.maxRadiusPx);
+        this.maskGfx.fill(0xffffff);
         this.maskGfx.position.set(originPx.x, originPx.y);
-        this.maskGfx.scale.set(0.001);
+        this.maskGfx.scale.set(MIN_MASK_SCALE);
 
         this.container.addChild(this.steady, this.flash, this.maskGfx);
         this.container.mask = this.maskGfx;
@@ -68,16 +75,22 @@ export class MapRevealLayer {
             .to(this.state, { steady: C.steadyAlpha, duration: C.waveDuration * 0.5 + C.settleDuration, ease: 'power1.out', onUpdate: () => this.apply() }, 0)
             .to(this.state, { flash: 0, duration: C.flashFadeDuration, ease: 'power1.in', onUpdate: () => this.apply() }, C.waveDuration * 0.35)
             .call(() => {
+                // Flash faded to 0: drop its geometry rather than draw it at alpha 0 for the rest of the cave
+                this.flash.removeFromParent();
+                this.flash.clear();
+            }, [], C.waveDuration * 0.35 + C.flashFadeDuration)
+            .call(() => {
                 // Wave done: drop the stencil mask so the steady borders render unmasked from now on
                 this.container.mask = null;
                 this.maskGfx.removeFromParent();
+                this.maskGfx.clear();
             }, [], C.waveDuration);
     }
 
     private apply(): void {
         this.steady.alpha = this.state.steady;
         this.flash.alpha = this.state.flash;
-        this.maskGfx.scale.set(Math.max(0.001, this.state.wave * this.maxRadiusPx));
+        this.maskGfx.scale.set(Math.max(MIN_MASK_SCALE, this.state.wave));
     }
 
     /** Hides and empties the layer (level teardown). Safe to call repeatedly. */
@@ -88,6 +101,7 @@ export class MapRevealLayer {
         this.container.removeChildren();
         this.steady.clear();
         this.flash.clear();
+        this.maskGfx.clear();
         this.container.visible = false;
         this.revealed = false;
     }

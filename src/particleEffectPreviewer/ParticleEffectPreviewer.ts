@@ -48,7 +48,8 @@ export class ParticleEffectPreviewer {
         // TODO Handle additional setup if needed
 
         // Lastly, start the main loop
-        this.app.ticker.add(this.update.bind(this, this.app.ticker.deltaMS));
+        // Read the ticker's delta every tick (binding it once froze the boot-time value: 2x speed at 120 Hz)
+        this.app.ticker.add(ticker => this.update(ticker.deltaMS));
     }
 
     handleResize() {

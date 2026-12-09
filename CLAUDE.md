@@ -55,7 +55,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 - **Coordinates:** physics in meters, `Config.PixelsPerMeter` 16. Bodies are centered, sprites top-left: sync with `(body.x - radius) * PPM`.
 - **Render order** is `StageLayers.setUpContainersInOrder()`; walls sit above the lightmap to clip it at the contour.
 - **Never stroke PIXI arcs** (NaN vertices; some Android GPUs draw lines to the origin). Trace curves as chords (`traceContourLoops`).
-- **Seeded RNG order** (`LevelBlueprint`): map → spawn → exits + gates → switches + exit colours → torches → Sentries → Stalkers. Adding or reordering a draw changes every cave.
+- **Seeded RNG order** (`LevelBlueprint`): map → spawn → exits + gates → switches + exit colours → torches → Sentries → Stalkers. Adding or reordering a draw changes every cave. Exits + switches re-roll only when `isStrictlySolvable` fails (gates as walls), so solvable caves keep their draws.
 - **Teardown:** anything a level creates must be destroyed, not only removed via `removeChildren()`; destroys are idempotent (docs/architecture.md).
 - **Particle pool cap:** `ParticleEffectManager.playEffect()` can return `null`; handle it.
 - **Intro focus:** never focus a control on boot or add the `echoes-intro--nav` class before a keyboard/gamepad nav input (the OG capture would get a ring); `MenuPad.arm()` must run when the menu opens (a held Start would resume instantly).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PracticeConfig } from '../config/PracticeConfig';
 import { parseAsciiRoom } from './AsciiRoom';
-import { solveGates } from '../testing/caves';
+import { solveGates } from './GateSolve';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
 import { TileKind, isSolid } from '../utils/TileKind';
 

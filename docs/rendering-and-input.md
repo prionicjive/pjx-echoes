@@ -38,6 +38,7 @@ Bloom/CRT, camera zoom, gamepad handling and the LIDAR pipeline (contour walk, c
   - `World.updateFromInput` applies them only after the `flow.isInputLocked()` guard, so the intro, menu and level transitions ignore zoom.
   - **Focus loss:** window `blur` (target the window itself) and `visibilitychange` to hidden call `InputManager.releaseAll()`: `clearState()` plus held keys, whose keyups never arrive while unfocused (Alt-Tab with W held). Touch counting is kept, so a finger still down stays ignored until all lift.
   - `mouseup` listens on `window`, not the canvas, so a drag released off the canvas ends the attractor. It only acts while the pointer is down, so a stray mouseup (press begun on a DOM overlay) never fakes a release-stop.
+  - Only the primary button steers (`MouseButtons.isSteeringButton`): mousedown and mouseup ignore right / middle, and the canvas suppresses `contextmenu`. A context menu swallows the right button's mouseup, so a right press that steered kept the ball chasing the cursor until the next left click (BUG-4).
 - **Pinch:**
   - A second finger calls `beginPinch`: it silently cancels pointer/swipe/tap state (no `justReleased`) and sets `suppressUntilAllUp`.
   - Single-finger input stays ignored until *all* fingers lift, so a pinch never triggers swipe/attractor/double-tap LIDAR.
@@ -47,14 +48,16 @@ Bloom/CRT, camera zoom, gamepad handling and the LIDAR pipeline (contour walk, c
 
 - Native Gamepad API, polled in `InputManager` (standard mapping).
 - The left stick is deadzoned (`Config.Movement.Gamepad.stickDeadzone`) and rescaled to 0..1 magnitude, so gentle tilts move slowly.
-- Buttons use `justPressed` edge detection.
+- Buttons use `justPressed` edge detection (pure `PadButtonEdges` in `input/PadEdges`).
+  - **A reconnect re-arms**, as in `MenuPad`: a pad that disconnects and comes back takes its first connected poll as the baseline, so fire (0) or Start (9) held through a Bluetooth wake is not a press (no stray LIDAR pulse or pause). The first connection still counts its press.
 - A gamepad stick takes precedence over WASD for `moveVector`.
 - **Snap-back filter:**
   - `Player.applyDirectionalForce` re-aims velocity at *any* non-zero stick direction (intensity only scales force).
     So the thumbstick springing through center on release would reverse the ball.
-  - `InputManager.isStickSnapBack` opens a short window (`Gamepad.SnapBack` in `MovementConfig`) after a rapid drop toward center.
+  - The pure `StickSnapBackFilter` (`input/PadEdges`) opens a short window (`Gamepad.SnapBack` in `MovementConfig`) after a rapid drop toward center.
   - During it, opposite-direction readings below `maxMagnitude` are zeroed; a stronger push or window expiry resumes input.
-  - Its state is reset in `clearState()`.
+  - `pollGamepad` feeds it the raw stick on every poll, inside the deadzone too: a release usually lands there, so the window opens at the release and the history never goes stale.
+  - Its state is reset in `clearState()` and while no pad is connected.
 
 - **Menu mode:** while the intro / pause menu is open `World.update` keeps polling the pad (`pollMenuInput`) and feeds `MenuPad` (`input/MenuPad`), which emits `MenuIntent`s.
   - D-pad (12-15) and the Left Stick share one direction channel. The stick is quantised to its dominant axis with hysteresis (`Config.Intro.nav`: engage 0.5, release 0.3).

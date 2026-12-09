@@ -3,6 +3,8 @@ import { Point } from "../utils/types";
 import { GestureRecognizer } from "./GestureRecognizer";
 import { PlayerActions, resolvePlayerActions } from "./ActionMapping";
 import { pressKey, releaseKey } from "./KeyEdges";
+import { isSteeringButton } from "./MouseButtons";
+import { PadButtonEdges, StickSnapBackFilter } from "./PadEdges";
 
 export interface PointerState {
     screen: Point,
@@ -76,13 +78,10 @@ export class InputManager {
         justPressed: [],
         buttonValues: [],
     };
-    private prevPadButtons: boolean[] = [];
-
-    // Stick snap-back filter state (see isStickSnapBack)
-    private stickPrevMag = 0;
-    private stickLastPollTime = 0;
-    private stickWindowUntil = 0;
-    private stickDir: { x: number; y: number } | null = null;
+    /** Button edges; a pad that reconnects re-arms, so a button held through it is not a press. */
+    private readonly padEdges = new PadButtonEdges();
+    /** Fed every poll, inside the deadzone too (see `StickSnapBackFilter`). */
+    private readonly snapBack = new StickSnapBackFilter(Config.Movement.Gamepad.SnapBack, performance.now());
 
     // Zoom input (consumed per frame through ActionMapping)
     private zoomImpulse = 0;       // Accumulated log-zoom from wheel + pinch since last frame()
@@ -100,6 +99,8 @@ export class InputManager {
         canvas.addEventListener('gesturestart', e => e.preventDefault()); // iOS Safari page pinch
 
         canvas.addEventListener('mousedown', this.onMouseDown.bind(this));
+        // No context menu on the canvas: it would swallow the right button's mouseup (right never steers anyway)
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
         // On window, not the canvas: a drag released outside the canvas (or the browser window, which the
         // browser still reports to a drag that began in the page) must end the attractor
         window.addEventListener('mouseup', this.onMouseUp.bind(this));
@@ -122,6 +123,7 @@ export class InputManager {
     }
 
     private onMouseDown(e: MouseEvent) {
+        if (!isSteeringButton(e.button)) return;
         this.pointer.isDown = true;
         this.pointer.justReleased = false;
         this.updatePointerScreen(e);
@@ -130,7 +132,8 @@ export class InputManager {
     private onMouseUp(e: MouseEvent) {
         // Only end a press that began on the canvas: a stray mouseup (press started on a DOM overlay)
         // must not fake a pointer release, which can stop the player
-        if (!this.pointer.isDown) return;
+        // (and only the primary button's release: a right click during a left drag must not end it)
+        if (!this.pointer.isDown || !isSteeringButton(e.button)) return;
         this.pointer.isDown = false;
         this.pointer.justReleased = true;
         this.updatePointerScreen(e);
@@ -283,15 +286,14 @@ export class InputManager {
         const pad = Array.from(pads).find(p => p && p.connected) ?? null;
         if (!pad) {
             this.gamepadState = { connected: false, leftStick: { x: 0, y: 0 }, isDown: [], justPressed: [], buttonValues: [] };
-            this.prevPadButtons = [];
-            this.resetStickFilter();
+            this.padEdges.update(null);
+            this.snapBack.reset(performance.now());
             return;
         }
 
         const isDown = pad.buttons.map(b => b.pressed);
-        const justPressed = isDown.map((down, i) => down && !this.prevPadButtons[i]);
+        const justPressed = this.padEdges.update(isDown);
         const buttonValues = pad.buttons.map(b => b.value);
-        this.prevPadButtons = isDown;
 
         // Radial deadzone, rescaled so output is smooth from 0 at the edge of the deadzone
         const rx = pad.axes[0] ?? 0;
@@ -299,59 +301,13 @@ export class InputManager {
         const mag = Math.hypot(rx, ry);
         const dz = Config.Movement.Gamepad.stickDeadzone;
         let leftStick = { x: 0, y: 0 };
-        if (mag > dz && !this.isStickSnapBack(rx, ry, mag, dz)) {
+        const suppressed = this.snapBack.suppress(rx, ry, dz, performance.now()); // Every poll, deadzone or not
+        if (mag > dz && !suppressed) {
             const scaled = Math.min(1, (mag - dz) / (1 - dz));
             leftStick = { x: (rx / mag) * scaled, y: (ry / mag) * scaled };
         }
 
         this.gamepadState = { connected: true, leftStick, isDown, justPressed, buttonValues };
-    }
-
-    /**
-     * Snap-back filter. Must be called once per poll with the raw (pre-deadzone) stick.
-     * A rapid drop toward center opens a short window; while open, readings pointing away from the
-     * last stick direction with magnitude below `maxMagnitude` are the spring-back overshoot and are
-     * suppressed. A stronger push (intentional throw) or window expiry resumes normal input.
-     * Returns true when this reading should be treated as zero.
-     */
-    private isStickSnapBack(rx: number, ry: number, mag: number, dz: number): boolean {
-        const cfg = Config.Movement.Gamepad.SnapBack;
-        const now = performance.now();
-        const dt = Math.max(0.001, (now - this.stickLastPollTime) / 1000);
-        const prevMag = this.stickPrevMag;
-        this.stickLastPollTime = now;
-        this.stickPrevMag = mag;
-        if (!cfg.enabled) return false;
-
-        // Rapid drop from an active tilt toward center opens the window (not re-extended while open)
-        if (now >= this.stickWindowUntil && prevMag > dz && (prevMag - mag) / dt >= cfg.releaseDropPerSecond) {
-            this.stickWindowUntil = now + cfg.windowMs;
-        }
-
-        const windowOpen = now < this.stickWindowUntil;
-        if (!windowOpen) {
-            this.stickDir = mag > dz ? { x: rx / mag, y: ry / mag } : null;
-            return false;
-        }
-        if (mag >= cfg.maxMagnitude) {
-            // Intentional throw: close the window and follow the stick again
-            this.stickWindowUntil = 0;
-            this.stickDir = { x: rx / mag, y: ry / mag };
-            return false;
-        }
-        if (this.stickDir && mag > dz) {
-            const dot = (rx / mag) * this.stickDir.x + (ry / mag) * this.stickDir.y;
-            if (dot < Math.cos(cfg.minReversalAngleDeg * Math.PI / 180)) return true;
-            this.stickDir = { x: rx / mag, y: ry / mag };
-        }
-        return false;
-    }
-
-    private resetStickFilter() {
-        this.stickPrevMag = 0;
-        this.stickLastPollTime = performance.now();
-        this.stickWindowUntil = 0;
-        this.stickDir = null;
     }
 
     // Call once per frame to reset "just pressed / released" flags
@@ -383,7 +339,7 @@ export class InputManager {
         this.doubleTapped = false;
         this.pinching = false;
         this.suppressUntilAllUp = this.activeTouches > 0; // A finger held through the lock stays ignored
-        this.resetStickFilter();
+        this.snapBack.reset(performance.now());
         this.update();
     }
 

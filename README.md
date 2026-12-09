@@ -16,7 +16,7 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Zoom:** pinch or scroll to zoom from 0.6x to 2.0x
 - **Progression:** find a switch to open gates and unlock the exit, then descend to the next depth
 - **Practice mode:** a short 3-room tutorial sequence that teaches movement, LIDAR, switches, and Sentries
-- **Entities:** torches (grow light), sentries (bouncing enemies), stalkers (dark hunters), gates, switches, and exits
+- **Entities:** torches (grow light), sentries (harmless wandering lights you collect to reveal the map), stalkers (dark hunters), gates, switches, and exits
 - **Stalker:** a dark enemy with no light that hunts you by sight and by the sound of your LIDAR; its touch stings and its third sting puts your light out, three LIDAR hits kill it, and its death maps the walls around it (from Depth 2)
 - **Light as health:** your light is your health. Hits shrink it, torches restore it, and it fades slowly; when it goes out you restart the same cave
 - **Sentry map reveal:** collect enough Sentries and the cave's walls stay lit for the rest of that depth

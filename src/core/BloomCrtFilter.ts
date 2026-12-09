@@ -333,9 +333,11 @@ export class BloomCrtFilter extends Filter {
     set kernels(value: number[]) { this.blur.kernels = value; }
 
     /**
-     * Runs the bloom blur at `1 / downscale` of the resolution (1 or 2). The Kawase offsets are measured in
-     * screen pixels, so `pixelSize = downscale` keeps them whole texels of the smaller texture: pass kernels
-     * with one pass fewer to get about the same glow width (see FiltersConfig.bloom.halfKernels).
+     * Runs the bloom blur at `1 / downscale` of the resolution (1 or 2). `pixelSize` scales the Kawase offsets:
+     * at half resolution, 2 makes them whole texels of the smaller texture and 1 keeps them in screen pixels
+     * (sub-texel, which bilinear filtering handles). The shipped path passes the same four kernels at
+     * `pixelSize` 1 (FiltersConfig.bloom.halfKernels, halfPixelSize), which keeps the full-resolution footprint;
+     * `pixelSize` 2 with one pass fewer measured about 5x further from it and looks boxier.
      */
     setBlurResolution(downscale: 1 | 2, kernels: readonly number[], pixelSize: number = downscale): void {
         this.downscale = downscale;

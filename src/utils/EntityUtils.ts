@@ -11,12 +11,10 @@ export class EntityUtils {
         entity.light?.setPosition(pos);
     }
 
+    /** Moves the entity's particle effect to its sprite: sprites are center-anchored, so `sprite.x/y` is the center. */
     static syncEffectToSprite(entity: BaseEntity) {
         if (entity.particleEffect && entity.sprite) {
-            entity.particleEffect.setPosition(
-                entity.sprite.x + entity.sprite.width / 2,
-                entity.sprite.y + entity.sprite.height / 2
-            );
+            entity.particleEffect.setPosition(entity.sprite.x, entity.sprite.y);
         }
     }
 }

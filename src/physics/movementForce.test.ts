@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Config } from '../config/Config';
 import { EntitiesConfig } from '../config/EntitiesConfig';
 import { FixedStepClock } from './FixedStep';
-import { MOVEMENT_REFERENCE_HZ, movementForce } from './movementForce';
+import { MOVEMENT_REFERENCE_HZ, inPointerStopZone, movementForce, worldToScreenPx } from './movementForce';
 
 const K = Config.Movement.forceFactorPerSecond;
 const MASS = Math.PI * Config.Player.radius ** 2 * (EntitiesConfig.Player.body?.fixture.density ?? NaN); // Planck circle mass
@@ -88,5 +88,37 @@ describe('movementForce', () => {
         expect(at60).toBeCloseTo(speedAfterVariable(60, fixedForce), 9);
         expect(speedAfterVariable(144, legacyForce) / at60).toBeLessThan(0.5);
         expect(speedAfterVariable(30, legacyForce) / at60).toBeGreaterThan(1.2);
+    });
+});
+
+describe('pointer stop zone (BUG-2, #137)', () => {
+    const PPM = Config.PixelsPerMeter;
+    const R = Config.Player.radius;
+    const body = { x: 12.3, y: 7.9 }; // meters
+    const offset = { x: -140, y: 55 }; // world container position (px)
+
+    it('maps world px to screen px as world * scale + container offset', () => {
+        expect(worldToScreenPx({ x: 100, y: 40 }, 2, offset)).toEqual({ x: 60, y: 135 });
+    });
+
+    it('a pointer held on the ball center stops it at every zoom', () => {
+        for (const scale of [0.5, 1, 1.8, 3]) {
+            // Center-anchored sprite: sprite.x/y = body * PPM (what World feeds handleInput)
+            const ball = worldToScreenPx({ x: body.x * PPM, y: body.y * PPM }, scale, offset);
+            expect(inPointerStopZone(ball, ball, scale, PPM)).toBe(true);
+            // Anywhere inside the drawn orb (its radius on screen, just under the zone's half meter)
+            const rim = { x: ball.x + R * PPM * scale * Math.SQRT1_2, y: ball.y - R * PPM * scale * Math.SQRT1_2 };
+            expect(inPointerStopZone(ball, rim, scale, PPM)).toBe(true);
+            // Past the zone it steers
+            const outside = { x: ball.x + (PPM / 2) * scale + 1, y: ball.y };
+            expect(inPointerStopZone(ball, outside, scale, PPM)).toBe(false);
+        }
+    });
+
+    it('measured from the old top-left corner, the ball center was outside the zone (the bug)', () => {
+        const scale = 1;
+        const corner = worldToScreenPx({ x: (body.x - R) * PPM, y: (body.y - R) * PPM }, scale, offset);
+        const center = worldToScreenPx({ x: body.x * PPM, y: body.y * PPM }, scale, offset);
+        expect(inPointerStopZone(corner, center, scale, PPM)).toBe(false);
     });
 });

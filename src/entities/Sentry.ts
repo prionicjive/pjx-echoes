@@ -81,8 +81,8 @@ export class Sentry extends BaseEntity {
     /** Every rendered frame: sprite, light and trail at the body's interpolated pose. */
     override update(_deltaTime: number, alpha: number) {
         const pose = this.renderPose(alpha);
-        this.sprite.x = (pose.x - Config.Sentry.radius) * Config.PixelsPerMeter;
-        this.sprite.y = (pose.y - Config.Sentry.radius) * Config.PixelsPerMeter;
+        this.sprite.x = pose.x * Config.PixelsPerMeter;
+        this.sprite.y = pose.y * Config.PixelsPerMeter;
         this.sprite.rotation = pose.angle;
 
         EntityUtils.syncLightTo(this, pose);

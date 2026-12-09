@@ -17,7 +17,7 @@ import { DynamicLight } from '../light/Light';
 import { lightIsOut, stungRadius } from '../light/LightHealth';
 import { createLowLight, stepLowLight, type LowLightFrame } from '../light/LowLight';
 import { ParticleEffect } from '../particles/ParticleEffect';
-import { movementForce } from '../physics/movementForce';
+import { inPointerStopZone, movementForce } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
 import { Point } from '../utils/types';
 import { BaseEntity, EntityContainers } from './BaseEntity';
@@ -163,13 +163,9 @@ export class Player extends BaseEntity {
             x: (target.x - context.levelPosition.x) / context.scale,
             y: (target.y - context.levelPosition.y) / context.scale
         };
-        const screenDistance = Math.hypot(
-            context.playerScreenPos.x - target.x,
-            context.playerScreenPos.y - target.y
-        );
-        const screenThreshold = (Config.PixelsPerMeter / 2) * context.scale;
+        const inStopZone = inPointerStopZone(context.playerScreenPos, target, context.scale, Config.PixelsPerMeter);
 
-        if (screenDistance > screenThreshold || !Config.Movement.instantlyChangeDirection) {
+        if (!inStopZone || !Config.Movement.instantlyChangeDirection) {
             this.applyForceTowards(levelRelative);
         } else {
             this.body!.setLinearVelocity(new planck.Vec2(0, 0));
@@ -313,8 +309,8 @@ export class Player extends BaseEntity {
             this.lowLightFrame,
         );
         this.dynamicLight.setGutter(low.radiusMul, low.alphaMul);
-        this.sprite.x = (pose.x - Config.Player.radius) * Config.PixelsPerMeter;
-        this.sprite.y = (pose.y - Config.Player.radius) * Config.PixelsPerMeter;
+        this.sprite.x = pose.x * Config.PixelsPerMeter;
+        this.sprite.y = pose.y * Config.PixelsPerMeter;
         this.sprite.rotation = pose.angle;
 
         EntityUtils.syncLightTo(this, pose);

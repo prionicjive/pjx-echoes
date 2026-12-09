@@ -15,6 +15,7 @@ import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlu
 import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { FixedStepClock } from '../physics/FixedStep.ts';
+import { worldToScreenPx } from '../physics/movementForce';
 import { LidarManager } from '../lidar/LidarManager.ts';
 import { EdgeRevealLayer } from '../lidar/EdgeRevealLayer.ts';
 import { createDebugFlags, type DebugFlags } from './DebugFlags.ts';
@@ -633,11 +634,8 @@ export class World {
 
         const levelPosition = { x: this.stage.worldContainer.x, y: this.stage.worldContainer.y };
         const scale = this.cameraManager.getScale();
-        const playerWorldPos = { x: this.player.sprite.x, y: this.player.sprite.y };
-        const playerScreenPos = {
-            x: playerWorldPos.x * scale + levelPosition.x,
-            y: playerWorldPos.y * scale + levelPosition.y
-        };
+        // The sprite is center-anchored at the drawn (interpolated) body center: the ball the player sees
+        const playerScreenPos = worldToScreenPx(this.player.sprite, scale, levelPosition);
 
         const actions = this.inputManager.getActions();
 

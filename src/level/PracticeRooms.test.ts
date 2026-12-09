@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PracticeConfig } from '../config/PracticeConfig';
 import { parseAsciiRoom } from './AsciiRoom';
-import { reachableFrom } from '../testing/caves';
+import { solveGates } from '../testing/caves';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
 import { TileKind, isSolid } from '../utils/TileKind';
 
@@ -58,11 +58,12 @@ describe('practice rooms', () => {
             it('sentryTarget never exceeds the sentries present', () => {
                 expect(room.sentryTarget).toBeLessThanOrEqual(skeleton.sentryPositions.length);
             });
-            it('spawn reaches the exit, switch and all pickups', () => {
-                const reach = reachableFrom(map, skeleton.playerSpawnPosition);
-                const targets = [group.exitPosition, group.switchPosition, ...group.gatesPositions,
-                    ...skeleton.torchPositions, ...skeleton.sentryPositions, ...skeleton.stalkerPositions];
-                for (const p of targets) if (p) expect(reach.has(`${p.x},${p.y}`), `${p.x},${p.y}`).toBe(true);
+            it('spawn reaches the switch with the gates closed, then the exit and all pickups once it opens them', () => {
+                const solve = solveGates(map, skeleton);
+                expect(solve.switchReachableAllClosed).toEqual([true]);
+                expect(solve.exitReachable).toEqual([true]);
+                const targets = [group.switchPosition, ...skeleton.torchPositions, ...skeleton.sentryPositions, ...skeleton.stalkerPositions];
+                for (const p of targets) if (p) expect(solve.finalReach.has(`${p.x},${p.y}`), `${p.x},${p.y}`).toBe(true);
             });
             it('merged edges are closed (even vertex degree)', () => {
                 const degree = new Map<string, number>();

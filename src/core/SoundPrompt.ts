@@ -40,13 +40,17 @@ export class SoundPrompt {
             padUsed,
             audioLocked: audio.needsTap(),
             muted: audio.isMuted(),
-            introOpen: intro !== null,
+            // A closing intro no longer counts: when the first pad press is the A / Start that plays,
+            // the line would flash for the length of the fade. The in-cave line takes over.
+            introOpen: intro !== null && !intro.isClosing(),
             playing,
             caveShown: this.caveShown,
         });
 
         const showOn = d.intro ? intro : null;
-        if (showOn !== this.introShown) {
+        // A closing intro keeps a line it already shows: it fades out with the intro instead of popping off
+        const keep = showOn === null && this.introShown !== null && this.introShown === intro && intro.isClosing();
+        if (showOn !== this.introShown && !keep) {
             this.introShown?.setSoundPrompt(false);
             showOn?.setSoundPrompt(true);
             this.introShown = showOn;

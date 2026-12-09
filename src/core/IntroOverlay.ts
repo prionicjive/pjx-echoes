@@ -189,6 +189,11 @@ export class IntroOverlay {
         this.root.addEventListener('focusin', this.onFocusIn);
     }
 
+    /** Play (or the secondary pill) was chosen: the intro is fading out onto the cave. */
+    isClosing(): boolean {
+        return this.started;
+    }
+
     /** Shows or hides the one-tap sound prompt under Play (driven by `SoundPrompt`). */
     setSoundPrompt(visible: boolean) {
         this.soundPromptEl.hidden = !visible;

@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
-import { buildCave, buildCaveUncached, reachableFrom } from '../testing/caves';
+import { buildCave, buildCaveUncached } from '../testing/caves';
+import { reachableFrom } from '../level/GateSolve';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
 import type { Segment } from './types';
 import type { TileMap } from './TileKind';

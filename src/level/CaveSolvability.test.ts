@@ -1,11 +1,11 @@
 // Cave solvability guardrail (#135, audit BUG-1): gates are walls until their own switch is pressed. Strict rule
 // per procgen cave: with EVERY gate closed the spawn reaches every switch, and once the player has pressed every
-// switch they can reach (solveGates plays the game's rule), every exit is reachable. The generator does not
-// enforce this yet (createExitGroups checks connectivity before stamping the gate rings), so a few seeds break
-// it; they are pinned below as `it.fails` until the sanctuary redesign (#148, audit 8.7) makes placement strict.
+// switch they can reach (solveGates plays the game's rule), every exit is reachable. LevelBlueprint enforces it by
+// re-rolling exit placement when `isStrictlySolvable` fails; this sweep guards that from future generator changes
+// (the sanctuary redesign, #148, audit 8.7, must keep it).
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { buildCave, solveGates } from '../testing/caves';
-import { parseAsciiRoom } from './AsciiRoom';
+import { buildCave } from '../testing/caves';
+import { solveGates } from './GateSolve';
 
 beforeAll(() => { vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 afterAll(() => vi.restoreAllMocks());
@@ -36,44 +36,17 @@ describe('cave solvability (gates closed until their switch is pressed)', () => 
         });
     }
 
-    // Known failures (measured on solv-0..solv-499 x depths 1-7, see the #135 PR). Each one breaks the strict
-    // rule today; when placement is fixed (#148) the `it.fails` starts failing: move the seed into the sweep.
-    const KNOWN: Array<[seed: string, depth: number, shape: string]> = [
-        ['solv-372', 3, "exit 0's gate ring plugs the only tunnel to switch 0 and exit 1: no exit reachable"],
-        ['solv-300', 6, "the spawn sits inside exit 2's gate ring: all three switches are outside it"],
-        ['solv-12', 4, 'a switch sits behind the other group\'s gates'],
-        ['solv-129', 5, 'a switch sits behind another group\'s gates'],
+    // Seeds that failed before LevelBlueprint re-rolled unsolvable placements (measured on solv-0..solv-499 x
+    // depths 1-7 in #163). Pinned so the re-roll keeps covering each failure shape.
+    const FIXED: Array<[seed: string, depth: number, shape: string]> = [
+        ['solv-372', 3, "exit 0's gate ring plugged the only tunnel to switch 0 and exit 1: no exit reachable"],
+        ['solv-300', 6, "the spawn sat inside exit 2's gate ring with all three switches outside it"],
+        ['solv-12', 4, "a switch sat behind the other group's gates"],
+        ['solv-129', 5, "a switch sat behind another group's gates"],
     ];
-    for (const [seed, depth, shape] of KNOWN) {
-        it.fails(`KNOWN FAILURE (#135 / #148) ${seed}@${depth}: ${shape}`, () => {
+    for (const [seed, depth, shape] of FIXED) {
+        it(`${seed}@${depth} is solvable after the re-roll (was: ${shape})`, () => {
             expect(violations(seed, depth)).toEqual([]);
         });
     }
-    it('solv-372@3 is the one fully unsolvable cave found (no exit at all)', () => {
-        expect(violations('solv-372', 3)).toContain('UNSOLVABLE: no exit is reachable');
-    });
-});
-
-describe('solveGates', () => {
-    const solve = (rows: string[]) => {
-        const { map, skeleton } = parseAsciiRoom(rows, 0);
-        return solveGates(map, skeleton);
-    };
-    it('treats closed gates as walls and opens a group when its switch is reached', () => {
-        const r = solve(['#######', '#Ps.GE#', '#######']);
-        expect(r.switchReachableAllClosed).toEqual([true]);
-        expect(r.openOrder).toEqual([0]);
-        expect(r.exitReachable).toEqual([true]);
-    });
-    it('a switch behind its own gate locks the exit', () => {
-        const r = solve(['#######', '#P.GsE#', '#######']);
-        expect(r.switchReachableAllClosed).toEqual([false]);
-        expect(r.openOrder).toEqual([]);
-        expect(r.exitReachable).toEqual([false]);
-    });
-    it('an ungated exit needs no switch', () => {
-        const r = solve(['#####', '#PE.#', '#####']);
-        expect(r.switchReachableAllClosed).toEqual([true]);
-        expect(r.exitReachable).toEqual([true]);
-    });
 });

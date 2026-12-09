@@ -3,8 +3,8 @@
 // tests (src/testing/caves.ts) call the same builders, so there is one generation pipeline.
 //
 // Determinism: every random choice flows through one seeded RandomGenerator, in this order: map generation,
-// then (contours, no RNG) placement: player spawn, exits + gate rings, switches + exit colours, torches,
-// Sentries, Stalkers. Golden-pinned in src/testing/blueprintGolden.test.ts; any reordering changes every cave.
+// then (contours, no RNG) placement: player spawn, exits + gate rings, switches + exit colours (re-rolled only when
+// the gates would make the cave unsolvable, GateSolve), torches, Sentries, Stalkers. Golden-pinned in src/testing/blueprintGolden.test.ts; any reordering changes every cave.
 
 import { Config } from '../config/Config';
 import type { ProcGenLevelOptions } from '../config/ProcGenLevelsConfig';
@@ -16,6 +16,7 @@ import type { Point } from '../utils/types';
 import { parseAsciiRoom } from './AsciiRoom';
 import type { ExitGroup } from './ExitGroup';
 import type { LevelSkeleton } from './LevelSkeleton';
+import { isStrictlySolvable } from './GateSolve';
 import { isSolid, type TileMap } from '../utils/TileKind';
 
 export interface LevelBlueprint {
@@ -112,6 +113,11 @@ class OpenTilePool {
         this.keys = new Set(openSpaces);
     }
 
+    /** An independent copy with the same tiles in the same order (so the same draws pick the same tiles). */
+    clone(): OpenTilePool {
+        return new OpenTilePool(this.tiles.map(t => `${t.x},${t.y}`));
+    }
+
     get size(): number { return this.tiles.length; }
 
     has(point: Point): boolean { return this.keys.has(`${point.x},${point.y}`); }
@@ -130,12 +136,15 @@ class OpenTilePool {
     }
 }
 
+/** Re-rolls of exit + switch placement before a cave that fails the gate check is kept as it is (warned). */
+const SOLVABLE_PLACEMENT_RETRIES = 10;
+
 function createSkeleton(map: TileMap, openSpaces: readonly string[], levelOptions: ProcGenLevelOptions, rng: RandomGenerator): LevelSkeleton {
     const dimensions = {
         width: map[0].length,
         height: map.length
     };
-    const pool = new OpenTilePool(openSpaces);
+    let pool = new OpenTilePool(openSpaces);
 
     const playerSpawnPosition = spliceRandomValidPoint(pool, rng);
 
@@ -145,7 +154,16 @@ function createSkeleton(map: TileMap, openSpaces: readonly string[], levelOption
 
     // Placement order matters: exits (+ gates) consume the pool first, then switches,
     // then collectibles. Each step constrains the next.
-    const exitGroups = createExitGroups(pool, playerSpawnPosition, levelOptions, rng);
+    // A gate ring can seal a tunnel or cage the spawn (#135), so a cave that fails the strict gate check re-rolls
+    // its exits and switches from the same pool. A solvable cave draws nothing extra (its RNG stream and every
+    // later position are unchanged); only a re-rolled cave's later draws shift.
+    const beforeExits = pool.clone();
+    let exitGroups = createExitGroups(pool, playerSpawnPosition, levelOptions, rng);
+    for (let retry = 1; retry <= SOLVABLE_PLACEMENT_RETRIES && !isStrictlySolvable(map, { playerSpawnPosition, exitGroups }); retry++) {
+        console.warn(`[LevelGen] Gates leave the cave unsolvable: re-roll ${retry} of the exit groups`);
+        pool = beforeExits.clone();
+        exitGroups = createExitGroups(pool, playerSpawnPosition, levelOptions, rng);
+    }
     const torchPositions = createEntityPositions(pool, levelOptions.torchChance, rng, levelOptions.torchCount);
     const sentryPositions = createEntityPositions(pool, levelOptions.sentryChance, rng, levelOptions.sentryCount);
     // Last draw (appended, so every earlier position is unchanged): far from the spawn

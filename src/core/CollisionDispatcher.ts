@@ -3,12 +3,16 @@ import * as PIXI from 'pixi.js';
 import { AudioManager } from '../audio/AudioManager.ts';
 import { Config } from '../config/Config.ts';
 import { BaseEntity, EntityUserData } from '../entities/BaseEntity.ts';
+import { BodyType } from '../entities/types.ts';
 import { Player } from '../entities/Player.ts';
 import { Stalker } from '../entities/Stalker.ts';
 import { Level } from '../level/Level.ts';
 import type { DebugFlags } from './DebugFlags.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
-import { buildContactTable, routeContact, type ContactHandlerName } from './ContactRouting.ts';
+import {
+    CONTACT_GATES, buildContactTable, contactGateOpen, forEachTouching, routeContact,
+    type ContactHandlerName, type ContactPhase,
+} from './ContactRouting.ts';
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
 export interface CollisionDispatcherOptions {
@@ -24,8 +28,8 @@ export interface CollisionDispatcherOptions {
     onSentryCollected(): void;
     /** The player was stung (a Stalker's touch): the camera shake. */
     onPlayerStung(): void;
-    /** `GameFlow.acceptsGameplayEvents()`: a Stalker only stings while the game is being played. */
-    acceptsGameplayEvents(): boolean;
+    /** The flow's phase queries (`GameFlow`): each handler counts only where its `CONTACT_GATES` gate is open. */
+    flow: ContactPhase;
     /** A Sentry centred at (ox, oy) hit a wall at (x, y), meters (inside the physics step): Sentry Echoes. */
     onSentryHitWall(x: number, y: number, ox: number, oy: number): void;
 }
@@ -35,7 +39,7 @@ type ContactHandler = (first: EntityUserData, second: EntityUserData, contact: p
 
 /**
  * Routes Planck begin-contacts through the pure `routeContact()` table (`ContactRouting.CONTACT_RULES`)
- * to one handler per body-type pair.
+ * to one handler per body-type pair, each behind its phase gate (`ContactRouting.CONTACT_GATES`).
  */
 export class CollisionDispatcher implements LevelBound<Level, Player> {
     private player: Player | null = null;
@@ -84,14 +88,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
                 this.level!.gentlyDestroyEntity(torch.entity);
             }
         },
-        stalkerTouch: (_player, stalker) => {
-            // Only while playing (physics also steps behind the exit card), and once per touch (it then backs off)
-            const entity = stalker.entity;
-            if (!(entity instanceof Stalker) || !this.options.acceptsGameplayEvents() || !entity.sting()) return;
-            AudioManager.instance.playSfx('sting');
-            this.player!.onPickup(stalker.type);
-            this.options.onPlayerStung();
-        },
+        stalkerTouch: (_player, stalker) => this.stalkerTouched(stalker),
         switchPressed: (_player, switchData) => {
             if (switchData.entity && switchData.groupId !== undefined && switchData.groupId >= 0) {
                 // The group leaves the level synchronously, so a duplicate contact plays nothing
@@ -122,9 +119,35 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
 
         const route = routeContact(this.table, aData.type, bData.type);
         if (!route || route.handler === 'ignore') return;
+        if (!contactGateOpen(CONTACT_GATES[route.handler], this.options.flow)) return;
 
         if (route.swapped) this.handlers[route.handler](bData, aData, contact);
         else this.handlers[route.handler](aData, bData, contact);
+    }
+
+    /**
+     * After each physics step (never inside one): a Stalker still pressed against the player stings again once its
+     * retreat is over. Begin-contact fires only when the bodies start touching, so a Stalker pinned against the player
+     * in a dead end would otherwise never sting twice (BUG-9). `Stalker.sting()` refuses while it backs off.
+     */
+    recheckTouches(): void {
+        const body = this.player?.body;
+        if (!body || !contactGateOpen(CONTACT_GATES.stalkerTouch, this.options.flow)) return;
+        forEachTouching<EntityUserData>(body.getContactList(), this.recheckTouch);
+    }
+
+    /** Bound once (no closure per step). */
+    private readonly recheckTouch = (other: EntityUserData): void => {
+        if (other.type === BodyType.Stalker) this.stalkerTouched(other);
+    };
+
+    /** A Stalker touches the player: a sting once per touch (it then backs off), the SFX, the light cost and the shake. */
+    private stalkerTouched(stalker: EntityUserData): void {
+        const entity = stalker.entity;
+        if (!(entity instanceof Stalker) || !entity.sting()) return;
+        AudioManager.instance.playSfx('sting');
+        this.player!.onPickup(stalker.type);
+        this.options.onPlayerStung();
     }
 
     /** One-shot burst centered on the pickup's physics body (still alive here; destruction is deferred). */

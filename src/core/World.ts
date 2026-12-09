@@ -197,7 +197,7 @@ export class World {
             onSentryCollected: () => this.sentries.onPickup(this.level, this.player),
             // A sting (a Stalker's touch): a micro-shake, but never while a transition is covering the cave
             onPlayerStung: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
-            acceptsGameplayEvents: () => this.flow.acceptsGameplayEvents(),
+            flow: this.flow,
             onSentryHitWall: (x, y, ox, oy) => {
                 if (this.level && this.modeSettings.isOn('sentryEchoes')) this.edgeReveals.queue(x, y, ox, oy, this.level.getLidarSurface());
             },
@@ -535,6 +535,7 @@ export class World {
             if (i > 0) this.physicsManager?.update();
             this.level!.fixedUpdate(step); // records each body's start pose, then per-step logic (steering, kicks)
             this.world!.step(step);
+            this.collisionDispatcher.recheckTouches(); // a pinned Stalker stings again after its retreat (BUG-9)
         }
 
         // Light as health: judged after the steps (the fade runs in them, hits land inside contacts), so an exit taken

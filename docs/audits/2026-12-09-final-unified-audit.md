@@ -4,7 +4,7 @@
 
 Built on 2026-12-09 from two independent read-only audits of commit `f7c8014`, one by Gemini Carbon and one by Claude Fable, and one merge of them by each model. Both merges are kept in `docs/audits/archive/` as historical records, unchanged apart from a superseded banner and link paths. Appendix A is the provenance; Appendix B maps every original ID to its ID here.
 
-**The code has not moved.** Nothing under `src/`, `public/` or `scripts/` changed between `f7c8014` and 2026-12-09 (checked with git), so the line numbers and findings describe the current code.
+**Line references hold.** Between `f7c8014` and 2026-12-09 the only code changes are the comment fixes from AGENT-4 and the `docRefs.test.ts` change that checks this file; none of them moves a line this document links to (checked with git). The findings describe the current code.
 
 **Using this for issues.**
 

@@ -14,6 +14,7 @@ import { IntroOverlay } from './IntroOverlay.ts';
 import { HudOverlay } from './HudOverlay.ts';
 import { SkinManager } from './SkinManager.ts';
 import { PracticeHint } from './PracticeHint.ts';
+import { SoundPrompt } from './SoundPrompt.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
 
 export class Game {
@@ -23,6 +24,9 @@ export class Game {
     private intro: IntroOverlay | null = null;
     private hud: HudOverlay | null = null;
     private hint: PracticeHint | null = null;
+    private soundPrompt: SoundPrompt | null = null;
+    /** Gameplay input is unlocked (mirrors `World.onInputLockChanged`). */
+    private playing = false;
 
     constructor() {}
 
@@ -84,7 +88,9 @@ export class Game {
         // intro or a level transition). The depth is refreshed while it is hidden.
         this.hud = new HudOverlay(this.hudLabel(), () => this.openTitle());
         this.hint = new PracticeHint();
+        this.soundPrompt = new SoundPrompt();
         this.world.onInputLockChanged(locked => {
+            this.playing = !locked;
             if (!locked) {
                 this.hud?.setLabel(this.hudLabel());
                 this.updateHint();
@@ -204,5 +210,6 @@ export class Game {
         if (!this.world) return;
         
         this.world.update(deltaTime);
+        this.soundPrompt?.update(this.intro, this.playing);
     }
 }

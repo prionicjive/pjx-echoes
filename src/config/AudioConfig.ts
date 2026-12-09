@@ -60,4 +60,21 @@ export const AudioConfig = {
         silenceFadeSeconds: 0.6,
         restoreFadeSeconds: 1.0,
     },
+
+    /**
+     * One-tap prompt for gamepad players whose audio is still locked (#158): WebKit never counts a
+     * pad press as a user activation. Shown next to Play on the intro, and once in the cave as a
+     * line that fades by itself. Wording approved by the owner.
+     */
+    soundPrompt: {
+        text: 'Tap once to turn on sound',
+        /** In-cave line: delay after play starts, fade in, hold, fade out (seconds) */
+        caveDelay: 0.8,
+        fadeIn: 0.8,
+        hold: 4,
+        fadeOut: 1.2,
+        /** Fade-out when a tap unlocks audio while the line shows */
+        fadeOutEarly: 0.35,
+        opacity: 0.6,
+    },
 };

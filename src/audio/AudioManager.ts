@@ -71,6 +71,8 @@ export class AudioManager {
     private resumePending = false;
     /** Gestures that found the Web Audio context not running and resumed it (shown on the `?debug` line). */
     private gestureResumes = 0;
+    /** A gamepad button was pressed this session (see nudge()): the one-tap sound prompt may apply (#158). */
+    private padUsed = false;
 
     private readonly muteListeners = new Set<(muted: boolean) => void>();
 
@@ -352,6 +354,7 @@ export class AudioManager {
      * a real tap, click or key press is still what unlocks audio, and that always retries.
      */
     nudge(): void {
+        this.padUsed = true;
         if (this.gestureSeen) {
             this.resumeContext();
             this.startMusic();
@@ -385,7 +388,10 @@ export class AudioManager {
      * well: two state reads. Resumes the context whenever it is not running (an app switch on iOS
      * can leave it suspended or interrupted with the music still playing) and retries the music.
      */
-    private readonly onGesture = (): void => {
+    private readonly onGesture = (e: Event): void => {
+        // A pad confirm on the intro calls `.click()` on the control: a synthetic event, never a user
+        // activation, so it must not count as the tap that unlocks audio (#158)
+        if (!e.isTrusted) return;
         this.gestureSeen = true;
         const ctx = Howler.ctx as AudioContext | undefined;
         if (ctx && ctx.state !== 'running') {
@@ -393,6 +399,34 @@ export class AudioManager {
         }
         if (this.musicAllowed && !(this.music?.playing() ?? false)) this.startMusic();
     };
+
+    /** A gamepad button was pressed this session. */
+    wasPadUsed(): boolean {
+        return this.padUsed;
+    }
+
+    /**
+     * Audio still needs a real tap, click or key press: none yet, the SFX context is not running, or
+     * the music was started outside a gesture (a pad's Start on Play) and the browser blocked it.
+     * Drives the one-tap sound prompt for pad players (#158, `SoundPromptRule`).
+     */
+    needsTap(): boolean {
+        if (!this.gestureSeen) return true;
+        try {
+            const ctx = Howler.ctx as AudioContext | undefined;
+            if (Howler.usingWebAudio && ctx && ctx.state !== 'running') return true;
+            return this.musicBlocked();
+        } catch {
+            return false;
+        }
+    }
+
+    /** Music should be playing, has loaded, and is not: the browser refused to start it. */
+    private musicBlocked(): boolean {
+        if (!this.musicAllowed || !this.music || this.failed.has(MUSIC_KEY)) return false;
+        if (document.hidden || this.pausedForHidden) return false;
+        return this.music.state() === 'loaded' && !this.music.playing();
+    }
 
     private readonly onVisibilityChange = (): void => {
         try {
@@ -449,7 +483,7 @@ export class AudioManager {
         else if (!this.music) music = this.gestureSeen ? 'idle' : 'waiting for tap/key';
         else if (this.music.playing()) music = this.duck.level < 1 ? 'playing (ducked)' : 'playing';
         else if (this.pausedForHidden) music = 'paused';
-        else music = this.music.state() === 'loaded' ? 'blocked (tap/key)' : 'loading';
+        else music = this.musicBlocked() ? 'blocked (tap/key)' : 'loading';
 
         // Web Audio (SFX) state: running, suspended or interrupted (iOS, after an app switch)
         const ctx = Howler.ctx as AudioContext | undefined;

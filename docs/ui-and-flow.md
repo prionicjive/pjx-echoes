@@ -122,6 +122,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - There is none on a normal-play resume.
   - All three go through `Game.finishIntro()` (music enabled inside the gesture).
   - Enter/Space still means Play unless the secondary button has focus.
+- **One-tap sound prompt (gamepad only):** `SoundPrompt` asks a pad player whose audio is still locked for one tap, next to Play and once in the cave (stacked above the Room 1 hint); see [audio](audio.md).
 - **Room 1 LIDAR hint:** `PracticeHint` (bottom-center, `pointer-events: none`, safe-area padded; touch vs desktop copy via `(pointer: coarse)`).
   - It shows while Room 1 is playable and hides during locks.
   - It is retired for good by `World.onLidarFired` (the real pulse event) or on leaving Room 1.

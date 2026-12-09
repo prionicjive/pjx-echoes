@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { traceContourLoops, maxLoopDistancePx } from './ContourPath';
+import { traceContourLoops, maxLoopDistancePx, traceCircle } from './ContourPath';
 import type { ContourLoop } from '../utils/CaveContourUtils';
 
 const loop: ContourLoop = {
@@ -41,5 +41,32 @@ describe('traceContourLoops', () => {
 describe('maxLoopDistancePx', () => {
     it('measures the farthest vertex in pixels', () => {
         expect(maxLoopDistancePx([loop], { x: 0, y: 0 }, 10)).toBeCloseTo(Math.hypot(30, 10));
+    });
+});
+
+describe('traceCircle', () => {
+    const record = () => {
+        const pts: { x: number; y: number }[] = [];
+        let closed = 0;
+        const push = (x: number, y: number) => { pts.push({ x, y }); };
+        return { pts, closed: () => closed, sink: { moveTo: push, lineTo: push, closePath: () => { closed++; } } };
+    };
+
+    it('keeps a Depth 6 sized mask round: every chord within the sagitta budget, one closed path', () => {
+        const r = 2200;
+        const { pts, closed, sink } = record();
+        const n = traceCircle(sink, 100, -50, r, 0.25);
+        expect(pts).toHaveLength(n);
+        expect(closed()).toBe(1);
+        expect(n).toBeGreaterThan(200);
+        for (const p of pts) expect(Math.hypot(p.x - 100, p.y + 50)).toBeCloseTo(r, 6);
+        // Sagitta of one chord: r (1 - cos(pi / n))
+        expect(r * (1 - Math.cos(Math.PI / n))).toBeLessThanOrEqual(0.25);
+    });
+
+    it('clamps the chord count for tiny and huge radii', () => {
+        expect(traceCircle(record().sink, 0, 0, 0.1)).toBe(16);
+        expect(traceCircle(record().sink, 0, 0, 0)).toBe(16);
+        expect(traceCircle(record().sink, 0, 0, 1e7)).toBe(1024);
     });
 });

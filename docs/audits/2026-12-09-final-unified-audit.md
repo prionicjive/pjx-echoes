@@ -515,11 +515,11 @@ The owner's iPad session (#146): iPad 7th gen, iPadOS 18.7.12, build a96a265, po
 | BUG-6 | The reveal edge expands round on the device. | The facet half is dropped; the retained flash stays in 1.5. |
 | BUG-7 | iPadOS 18.7 supports `color-mix()`. | Dropped. |
 | BUG-2 | Confirmed: the ball twitches with a finger held on it, though it roughly stays put. | 1.2 unchanged. |
-| BUG-3 | Confirmed mechanism; the owner finds the pull on a double-tap mild ("jerk is too negative"). | 1.4 lower priority; the owner decides whether to keep it. |
+| BUG-3 | Confirmed mechanism; the owner finds the pull on a double-tap mild ("jerk is too negative"). | Owner, 2026-12-09: not fixed. Plan item 1.4 (#141) closed, with FEEL-1, FEEL-4 and RISK-3. |
 | BUG-4 | Confirmed on desktop. | 1.1 unchanged. |
 | BUG-5 | Not reproduced (no stray pulse after a pad reconnect with A held). | Keep the pure-helper fix in 1.1 (cheap, tested); not urgent. |
 | RISK-4 | Confirmed: a gamepad-only start leaves the music off. | Own issue (#158). |
-| FEEL-6 | Owner: keeping the momentum when letting go feels best. | Recorded in 1.8. |
+| FEEL-6 | Owner: keeping the momentum when letting go feels best, near the ball too (2026-12-09): a touch release never stops the ball. | Work in 1.8 (#142): drop the near-ball release stop on touch. |
 | Card tone (out-of-tune item 5) | Owner: the text is fine. | No text work beyond the Wander set. |
 
 Found in the same session, each with its own issue: SFX (the LIDAR ping) silent for a while and then back (#159); the light looks out several seconds before the light-out fires (#160). The tester also read the light fading during a run of pulses as LIDAR costing light; no code links the two (the 0.05 m/s burn clock was running; the readings show the light going from 6.4 to 1.5 m while standing still).
@@ -551,7 +551,7 @@ Every ID in this document, the plan item (section 8.6) that schedules it, and wh
 | AGENT-7 | Stick snap-back logic has no tests | 1.1 | - |
 | BUG-1 | No switch-reachability check | 1.3, then 1.11 | - |
 | BUG-2 | Pointer stop-zone centered on the sprite's corner | 1.2 | - |
-| BUG-3 | Each tap of a double-tap steers the ball | 1.4 | Playtest: it changes touch feel |
+| BUG-3 | Each tap of a double-tap steers the ball | Closed (owner, 9.3) | - |
 | BUG-4 | Right-click sticks steering on | 1.2 | - |
 | BUG-5 | Gamepad reconnect reads held buttons as presses | 1.1 | - (a device repro is still wanted) |
 | BUG-6 | Map-reveal mask facets, flash geometry retained | 1.5 | - |
@@ -561,7 +561,7 @@ Every ID in this document, the plan item (section 8.6) that schedules it, and wh
 | BUG-10 | Particle previewer binds a constant delta | 1.5 | - |
 | RISK-1 | Stick snap-back history stale inside the deadzone | 1.1 | - |
 | RISK-2 | Hardcore mask added before its group | 1.6 | Phase 0 step-capture |
-| RISK-3 | Touch handlers do not call `preventDefault` | 1.4 | Phase 0 tap check |
+| RISK-3 | Touch handlers do not call `preventDefault` | Closed with BUG-3 (9.3); not seen on the iPad | - |
 | RISK-4 | Gamepad Start can leave music silent on iPadOS | 1.5 | Device check |
 | RISK-5 | Service worker takes over open pages | 1.5 | - |
 | RISK-6 | Half-exposed Stalker takes no pulse damage | 1.5 | Unit test first |
@@ -591,12 +591,12 @@ Every ID in this document, the plan item (section 8.6) that schedules it, and wh
 | JUICE-15 | Diegetic health notches | 3.7 | Judged on a tablet (L-2) |
 | JUICE-16 | Luminous menu cursor | 3.6 | - |
 | JUICE-17 | Haptics | 3.6 | Check which browsers expose vibration |
-| FEEL-1 | Tap-versus-drag threshold | 1.4 | Playtest |
+| FEEL-1 | Tap-versus-drag threshold | Closed with BUG-3 (9.3) | - |
 | FEEL-2 | Second thumb fires LIDAR | Rejected (O-1) | Never |
 | FEEL-3 | Turn-rate steering | Parked (confirmed) | - |
-| FEEL-4 | Pointer event unification | 1.4 | - |
+| FEEL-4 | Pointer event unification | Closed with BUG-3 (9.3) | - |
 | FEEL-5 | Selectable control schemes | 1.8 | - |
-| FEEL-6 | Touch release inertia | 1.8 | - (owner: keep the momentum, 9.3) |
+| FEEL-6 | Touch release inertia | 1.8 | - (owner: always coast, 9.3) |
 | FEEL-7 | Mouse tuning toggles | 1.8, built first | Follow-up 3 (cursor on the ball) |
 | PLAY-1 | Wander Mode | 1.10 | Follow-up 2 (the gentler card set) |
 | PLAY-2 | Sentry Echoes on by default | 1.10 | - |

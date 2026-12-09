@@ -63,3 +63,58 @@ export function buildContactTable(
 export function routeContact(table: ContactTable, a: BodyType, b: BodyType): ContactRoute | null {
     return table.get(a)?.get(b) ?? null;
 }
+
+/**
+ * When a handler's contact counts (BUG-8: physics keeps stepping through `deathPending`, `covering` and `revealing`):
+ * - `always`: the handler or its callee decides (the exit: `GameFlow.requestExit()`), or it is visual only.
+ * - `gameplay`: normal play only (`GameFlow.acceptsGameplayEvents()`): nothing stings or bumps behind a transition card.
+ * - `pickups`: normal play and the new cave fading in (`GameFlow.acceptsPickups()`): a begin-contact refused while the
+ *   new cave fades in would not fire again until the bodies separate, so the new cave's touches count; the old cave
+ *   behind the cover never does.
+ */
+export type ContactGate = 'always' | 'gameplay' | 'pickups';
+
+export const CONTACT_GATES = {
+    exitReached: 'always', // GameFlow.requestExit() accepts it in `playing` only
+    sentryHitWall: 'always', // Sentry Echoes pings: visual only, hidden behind the cover
+    playerHitWall: 'gameplay', // bump SFX: never through the light-out silence
+    stalkerTouch: 'gameplay',
+    sentryPickup: 'pickups',
+    torchPickup: 'pickups',
+    switchPressed: 'pickups',
+} as const satisfies { readonly [K in ContactHandlerName]: ContactGate };
+
+/** The flow queries a gate reads (`GameFlow` implements both). */
+export interface ContactPhase {
+    acceptsGameplayEvents(): boolean;
+    acceptsPickups(): boolean;
+}
+
+/** True when a contact behind `gate` counts in the flow's current phase. */
+export function contactGateOpen(gate: ContactGate, flow: ContactPhase): boolean {
+    switch (gate) {
+        case 'always': return true;
+        case 'gameplay': return flow.acceptsGameplayEvents();
+        case 'pickups': return flow.acceptsPickups();
+    }
+}
+
+/** A body's contact list as Planck links it (`Body.getContactList()`), reduced to what `touchingTypes` reads. */
+export interface ContactEdgeLike {
+    readonly contact: { isTouching(): boolean };
+    readonly other: { getUserData(): unknown } | null | undefined;
+    readonly next: ContactEdgeLike | null | undefined;
+}
+
+/**
+ * Calls `visit` with the userData of every body currently touching (manifold points, not only AABB overlap) along a
+ * contact list. For the per-step re-check of contacts whose begin-contact does not fire again while the bodies stay
+ * pressed together (BUG-9). Call it between physics steps, never inside one.
+ */
+export function forEachTouching<T extends { type: BodyType }>(first: ContactEdgeLike | null | undefined, visit: (data: T) => void): void {
+    for (let edge = first; edge; edge = edge.next) {
+        if (!edge.contact.isTouching()) continue;
+        const data = edge.other?.getUserData() as T | null | undefined;
+        if (data) visit(data);
+    }
+}

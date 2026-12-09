@@ -6,7 +6,7 @@ import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName
 import { Config } from '../config/Config';
 import { EntitiesConfig } from '../config/EntitiesConfig';
 import type { LevelContext } from '../level/LevelContext';
-import { PulseFrontTracker, type PulseFront } from '../lidar/PulseFront';
+import { PulseFrontTracker, pulseReachesDisc, type PulseFront, type WallBlocks } from '../lidar/PulseFront';
 import type { PhysicsManager } from '../physics/PhysicsManager';
 import type { GridRayHit } from '../utils/SpatialGrid';
 import type { Point } from '../utils/types';
@@ -57,6 +57,14 @@ export class Stalker extends BaseEntity {
     private readonly dir: Point = { x: 0, y: 0 };
     private readonly rayHit: GridRayHit = { t: 0, index: 0 };
     private readonly velocity = new planck.Vec2(0, 0);
+    /** `pulseReachesDisc`'s rock test over `raycastWalls`, bound once (no closure per pulse). */
+    private readonly wallBlocks: WallBlocks = (ox, oy, dx, dy, maxT) => {
+        this.origin.x = ox;
+        this.origin.y = oy;
+        this.dir.x = dx;
+        this.dir.y = dy;
+        return this.ctx.raycastWalls(this.origin, this.dir, maxT, this.rayHit) !== null;
+    };
 
     constructor(options: StalkerOptions) {
         const preset = EntitiesConfig.Stalker;
@@ -101,8 +109,9 @@ export class Stalker extends BaseEntity {
 
     /**
      * The current LIDAR pulse's front this frame. The first front of a pulse fired within hearing range alerts it;
-     * the frame the front reaches it, it is hit unless rock stands between it and the pulse's origin (decided once
-     * per pulse). A hit costs one HP, stuns it and knocks it away from the origin (on the next physics step).
+     * the frame the front reaches it, it is hit unless rock hides its whole near side from the pulse's origin
+     * (`pulseReachesDisc`, decided once per pulse). A hit costs one HP, stuns it and knocks it away from the origin
+     * (on the next physics step).
      */
     onPulseFront(front: Readonly<PulseFront>): PulseOutcome {
         if (this.destroyed || this.hp <= 0) return 'none';
@@ -112,16 +121,13 @@ export class Stalker extends BaseEntity {
         const radius = Config.Stalker.radius;
         if (!this.tracker.reached(front, p.x, p.y, radius)) return 'none';
 
+        // Rock shields it only when it hides the whole near side, not just the centre (RISK-6)
+        if (!pulseReachesDisc(front.originX, front.originY, p.x, p.y, radius, this.wallBlocks)) return 'none';
         const dx = p.x - front.originX, dy = p.y - front.originY;
         const dist = Math.hypot(dx, dy);
         if (dist > radius) {
-            this.origin.x = front.originX;
-            this.origin.y = front.originY;
-            this.dir.x = dx / dist;
-            this.dir.y = dy / dist;
-            if (this.ctx.raycastWalls(this.origin, this.dir, dist - radius, this.rayHit)) return 'none';
-            this.knockX = this.dir.x;
-            this.knockY = this.dir.y;
+            this.knockX = dx / dist;
+            this.knockY = dy / dist;
         }
         this.hp--;
         this.brain.hitBy(front.originX, front.originY);

@@ -38,3 +38,30 @@ export class PulseFrontTracker {
         return true;
     }
 }
+
+/** Rock test along a ray from (ox, oy) in unit direction (dx, dy): true when a wall lies within `maxT` meters. */
+export type WallBlocks = (ox: number, oy: number, dx: number, dy: number, maxT: number) => boolean;
+
+/** Lateral offsets (fractions of the radius) of the near-surface points a pulse is tested against: centre, then sides. */
+const DISC_SAMPLES = [0, 0.7, -0.7] as const;
+
+/**
+ * Whether a pulse fired at (ox, oy) reaches a disc of `radius` centred at (cx, cy) through open air: true when the
+ * origin is inside the disc, or a clear ray reaches the disc's near surface at its centre line or at either side
+ * (±70% of the radius across). One ray to the centre missed a Stalker half-exposed round a corner (RISK-6). Pure.
+ */
+export function pulseReachesDisc(ox: number, oy: number, cx: number, cy: number, radius: number, blocks: WallBlocks): boolean {
+    const dx = cx - ox, dy = cy - oy;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= radius) return true;
+    const ux = dx / dist, uy = dy / dist;
+    for (const s of DISC_SAMPLES) {
+        // The near-surface point at lateral offset s·radius (perpendicular (-uy, ux)), set back along the line of fire
+        const back = radius * Math.sqrt(1 - s * s);
+        const tx = cx - uy * s * radius - ux * back - ox;
+        const ty = cy + ux * s * radius - uy * back - oy;
+        const t = Math.hypot(tx, ty);
+        if (t < 1e-9 || !blocks(ox, oy, tx / t, ty / t, t)) return true;
+    }
+    return false;
+}

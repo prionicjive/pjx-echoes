@@ -15,6 +15,7 @@ import { declaredNames, listSourceFiles, parseFile, ROOT_DIR, SRC_DIR } from './
 const ALLOWLIST: { match: string | RegExp; reason: string }[] = [
     { match: /^PIXI\./, reason: 'PIXI.js API (external library)' },
     { match: 'Howler.masterGain', reason: 'Howler.js global (external library)' },
+    { match: 'Howler.autoSuspend', reason: 'Howler.js global (external library)' },
     { match: 'Config.X', reason: 'placeholder in the "Config barrel pattern" gotcha, not a real key' },
     { match: 'world.step()', reason: 'Planck.js World.step (external library)' },
     { match: 'removeChildren()', reason: 'PIXI.Container.removeChildren (external library)' },

@@ -24,6 +24,11 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
   - The listeners are registered *after* the SFX Howls exist, so Howler's own unlock handler (which fills its unlocked HTML5 audio pool) runs first.
   - `playSfx`/`startMusic` no-op until a real gesture.
   - Gamepad presses only `nudge()`, since browsers don't count them.
+- Keeping the SFX context running (#159; music is HTML5, SFX are Web Audio, so music can play while every SFX is silent):
+  - The gesture listeners stay for the page's lifetime (capture phase, two state reads when all is well). Any tap, click or key resumes the context when it is not `running`: iOS can leave it `suspended` or `interrupted` after an app switch, and refuses a resume outside a gesture.
+  - `Howler.autoSuspend` is off: Howler would suspend an idle context after 30 s and resume it on the next play, outside a gesture.
+  - Becoming visible and every `playSfx` also try a resume (one request in flight at a time; a gesture always asks).
+  - The `?debug` audio line ends with `SFX ctx: running|suspended|interrupted`, plus `(tap resumes N)` once a gesture had to resume it.
 
 ## Wiring
 
@@ -32,4 +37,4 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
   - Pickups/switch/bump: `CollisionDispatcher`.
   - Exit SFX: `World` (exit contact). Ducking / restore around the transition: `TransitionDirector`.
 - Wall bumps use `|v · contact normal|` at begin-contact (pre-solve velocity), plus `bumpMinImpactSpeed` and a per-sound `minIntervalMs`.
-- The `?debug` overlay's state block shows audio/music state and any missing SFX (`AudioManager.getDebugLine()`).
+- The `?debug` overlay's state block shows audio/music state, the SFX context state and any missing SFX (`AudioManager.getDebugLine()`).

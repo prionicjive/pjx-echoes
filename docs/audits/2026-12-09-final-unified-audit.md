@@ -600,22 +600,6 @@ No decision is open. These are the pieces of work the answers leave to be done, 
 | 3 | Mouse hold-to-steer off means "always follow the cursor": decide in play what happens when the cursor sits on the ball (today a pointer within the stop-zone stops steering). | Decision 4b |
 | 4 | Take the Phase 0 Lights-toggle reading; it decides whether PERF-3 goes ahead. | Decision 10 |
 
----|---|---|---|
-| 1 | Does the two-finger pinch zoom stay? | It is the only multi-touch input in the game and is a zoom gesture, not a play control. Keep it, or remove it so touch is strictly one finger (zoom would then need another route on touch). | O-1 follow-up |
-| 2 | Does O-1 cover gamepads? | This document reads it as touch only, since a gamepad uses both thumbs and the thrust scheme is stick plus A. Confirm. | O-1 follow-up |
-| 3 | Steering: options or turn-rate? | The Gemini merge puts turn-rate steering in its first ticket. This document follows O-3 (options, touch keeps the snap, turn-rate parked). Confirm. | O-3 vs the Gemini merge |
-| 4 | Thrust scheme details | Two small ones left. Should Y also fire LIDAR in the existing scheme, so the button does not move when a player switches schemes (FEEL-5)? And what does mouse steering do with hold-to-steer switched off (FEEL-7)? | O-3 follow-up |
-| 5 | Sentry counts once all are required | Keep 7 / 12 / 20 per cave so the reveal is a completionist reward at depth, or lower the spawn counts. | O-4 follow-up |
-| 6 | Any progress cue once the pips are gone? | None, or the rising pitch per pickup (JUICE-12). | O-4 follow-up |
-| 7 | Does the `PRACTICE n / 3` label go with the depth label? | Same HUD element. | O-4 follow-up |
-| 8 | Under L-1, does an unmasked mode remain? | Retire today's normal play, or keep it as a Modes entry. JUICE-14 only matters if it is kept. | L-1 follow-up |
-| 9 | Does Wander Mode keep Hardcore's masking and the 1.8 start zoom? | Claude's concern was that the zoom may frustrate younger players, and Wander is the mode meant for them. | L-1 follow-up; Claude |
-| 10 | Reopen mesh lights (T12)? | Only with a reading, per `docs/performance.md`. The Gemini merge puts it in its Phase 2.3. | Gemini vs Claude |
-| 11 | Allow Planck in tests? | Keep tests pure, or add a small headless physics-contact suite. Changes a CLAUDE.md rule. The Gemini merge includes it in its edge-case sweep. | Gemini |
-| 12 | Fork the RNG streams? | One-time regeneration of every cave, golden pins and `OG_SEED`, in exchange for isolated future changes. Cheapest to do together with 1.11. | Gemini |
-| 13 | Center-anchor all sprites? | Minimal fix (use the body center where it matters), or the convention change (ARCH-3), which also means editing the CLAUDE.md gotcha. The Gemini merge chooses the convention change. | Gemini |
-| 14 | Chromatic split on stings? | Prototype and judge, or skip. | Gemini vs Claude |
-| 15 | Light-out card tone | Read the cards; decide whether younger players, or Wander Mode, get a gentler set. | Claude |
 
 ---
 

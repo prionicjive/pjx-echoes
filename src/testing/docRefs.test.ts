@@ -22,6 +22,7 @@ const ALLOWLIST: { match: string | RegExp; reason: string }[] = [
     { match: 'gfx.stroke()', reason: 'PIXI.Graphics.stroke on a local Graphics (external library)' },
     { match: 'Array.from', reason: 'JavaScript built-in' },
     { match: 'clientsClaim()', reason: 'workbox-core export (external library) that sw.ts deliberately no longer calls' },
+    { match: 'skipWaiting()', reason: 'ServiceWorkerGlobalScope method (web platform) that sw.ts deliberately no longer calls' },
     { match: 'import()', reason: 'JavaScript dynamic import, named in the audit as absent from src/' },
     { match: 'worldContainer.filters', reason: 'PIXI.Container.filters (external library)' },
     { match: 'import.meta.env.DEV', reason: 'Vite env flag (build tooling)' },

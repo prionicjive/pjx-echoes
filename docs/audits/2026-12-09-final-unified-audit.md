@@ -501,8 +501,28 @@ No decision is open. These are the pieces of work the answers leave to be done, 
 | 1 | Tune the new Sentry spawn counts by playtesting, at Depth 1, Depth 3 and full size. | Decision 5 |
 | 2 | Write the gentler light-out card set for Wander Mode. | Decision 15 |
 | 3 | Mouse hold-to-steer off means "always follow the cursor": decide in play what happens when the cursor sits on the ball (today a pointer within the stop-zone stops steering). | Decision 4b |
-| 4 | Take the Phase 0 Lights-toggle reading; it decides whether PERF-3 goes ahead. | Decision 10 |
+| 4 | ~~Take the Phase 0 Lights-toggle reading; it decides whether PERF-3 goes ahead.~~ Done 2026-12-09: no cost, PERF-3 no-go (section 9.3). | Decision 10 |
 
+
+### 9.3 Phase 0 results (2026-12-09)
+
+The owner's iPad session (#146): iPad 7th gen, iPadOS 18.7.12, build a96a265, portrait 810x977, Hardcore on. Readings and analysis: [perf-history.md](../perf-history.md), "Phase 0 device session".
+
+| Item | Result | Effect |
+|---|---|---|
+| PERF-1 to PERF-5, PERF-7, PERF-8 | Default play holds 59 fps at Depth 6, vsync-bound (frame p50 17 ms, 0 to 2% of frames over 25 ms); no toggle moves the frame time beyond timer noise. | PERF-3 no-go (owner rule). The rest parked: no frame cost to recover. PERF-2 untested at full-cave scale (1,084 segments read). |
+| RISK-2 | No flash seen on entering a cave. | Keep the cheap ordering fix in 1.10, no urgency. |
+| BUG-6 | The reveal edge expands round on the device. | The facet half is dropped; the retained flash stays in 1.5. |
+| BUG-7 | iPadOS 18.7 supports `color-mix()`. | Dropped. |
+| BUG-2 | Confirmed: the ball twitches with a finger held on it, though it roughly stays put. | 1.2 unchanged. |
+| BUG-3 | Confirmed mechanism; the owner finds the pull on a double-tap mild ("jerk is too negative"). | Owner, 2026-12-09: not fixed. Plan item 1.4 (#141) closed, with FEEL-1, FEEL-4 and RISK-3. |
+| BUG-4 | Confirmed on desktop. | 1.1 unchanged. |
+| BUG-5 | Not reproduced (no stray pulse after a pad reconnect with A held). | Keep the pure-helper fix in 1.1 (cheap, tested); not urgent. |
+| RISK-4 | Confirmed: a gamepad-only start leaves the music off. | Own issue (#158). |
+| FEEL-6 | Owner: keeping the momentum when letting go feels best, near the ball too (2026-12-09): a touch release never stops the ball. | Work in 1.8 (#142): drop the near-ball release stop on touch. |
+| Card tone (out-of-tune item 5) | Owner: the text is fine. | No text work beyond the Wander set. |
+
+Found in the same session, each with its own issue: SFX (the LIDAR ping) silent for a while and then back (#159); the light looks out several seconds before the light-out fires (#160). The tester also read the light fading during a run of pulses as LIDAR costing light; no code links the two (the 0.05 m/s burn clock was running; the readings show the light going from 6.4 to 1.5 m while standing still).
 
 ---
 
@@ -531,7 +551,7 @@ Every ID in this document, the plan item (section 8.6) that schedules it, and wh
 | AGENT-7 | Stick snap-back logic has no tests | 1.1 | - |
 | BUG-1 | No switch-reachability check | 1.3, then 1.11 | - |
 | BUG-2 | Pointer stop-zone centered on the sprite's corner | 1.2 | - |
-| BUG-3 | Each tap of a double-tap steers the ball | 1.4 | Playtest: it changes touch feel |
+| BUG-3 | Each tap of a double-tap steers the ball | Closed (owner, 9.3) | - |
 | BUG-4 | Right-click sticks steering on | 1.2 | - |
 | BUG-5 | Gamepad reconnect reads held buttons as presses | 1.1 | - (a device repro is still wanted) |
 | BUG-6 | Map-reveal mask facets, flash geometry retained | 1.5 | - |
@@ -541,14 +561,14 @@ Every ID in this document, the plan item (section 8.6) that schedules it, and wh
 | BUG-10 | Particle previewer binds a constant delta | 1.5 | - |
 | RISK-1 | Stick snap-back history stale inside the deadzone | 1.1 | - |
 | RISK-2 | Hardcore mask added before its group | 1.6 | Phase 0 step-capture |
-| RISK-3 | Touch handlers do not call `preventDefault` | 1.4 | Phase 0 tap check |
+| RISK-3 | Touch handlers do not call `preventDefault` | Closed with BUG-3 (9.3); not seen on the iPad | - |
 | RISK-4 | Gamepad Start can leave music silent on iPadOS | 1.5 | Device check |
 | RISK-5 | Service worker takes over open pages | 1.5 | - |
 | RISK-6 | Half-exposed Stalker takes no pulse damage | 1.5 | Unit test first |
 | RISK-7 | Trail particles clump at low frame rates | 2.1 | - |
 | PERF-1 | Particles: no culling, one draw per effect, oversized texture | 2.1 | Phase 0 reading |
 | PERF-2 | LIDAR glow strokes | 2.2 | Phase 0 reading |
-| PERF-3 | Lights: sprite plus stencil mask | 2.3 | Phase 0 reading (decided: go only if it shows the cost) |
+| PERF-3 | Lights: sprite plus stencil mask | 2.3 | No-go: the reading showed no cost (9.3) |
 | PERF-4 | `BloomCrtFilter` combine cost | 2.4 | Phase 0 reading |
 | PERF-5 | Lightmap blend, wall overdraw, map-reveal cleanup | 2.5 | Phase 0 reading |
 | PERF-6 | Hardcore rebuilds child lists every frame | 1.6 | - |
@@ -571,12 +591,12 @@ Every ID in this document, the plan item (section 8.6) that schedules it, and wh
 | JUICE-15 | Diegetic health notches | 3.7 | Judged on a tablet (L-2) |
 | JUICE-16 | Luminous menu cursor | 3.6 | - |
 | JUICE-17 | Haptics | 3.6 | Check which browsers expose vibration |
-| FEEL-1 | Tap-versus-drag threshold | 1.4 | Playtest |
+| FEEL-1 | Tap-versus-drag threshold | Closed with BUG-3 (9.3) | - |
 | FEEL-2 | Second thumb fires LIDAR | Rejected (O-1) | Never |
 | FEEL-3 | Turn-rate steering | Parked (confirmed) | - |
-| FEEL-4 | Pointer event unification | 1.4 | - |
+| FEEL-4 | Pointer event unification | Closed with BUG-3 (9.3) | - |
 | FEEL-5 | Selectable control schemes | 1.8 | - |
-| FEEL-6 | Touch release inertia | 1.8 | Phase 0 playtest |
+| FEEL-6 | Touch release inertia | 1.8 | - (owner: always coast, 9.3) |
 | FEEL-7 | Mouse tuning toggles | 1.8, built first | Follow-up 3 (cursor on the ball) |
 | PLAY-1 | Wander Mode | 1.10 | Follow-up 2 (the gentler card set) |
 | PLAY-2 | Sentry Echoes on by default | 1.10 | - |

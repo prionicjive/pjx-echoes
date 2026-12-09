@@ -213,3 +213,26 @@ What this says:
 - **Filter `enabled` (fixed).** PIXI applies every filter in a chain regardless of `enabled` and only skips the pass when all are off, so until the fix the Bloom-only / CRT-only toggles did nothing and skins with `crt.enabled: false` still rendered CRT. `PostFx.applySkin` (originally in World) now builds the chain from the enabled filters, and Ember and High-Bloom Solar explicitly enable the default CRT in `SkinsConfig` so their look is unchanged. The phone's Bloom / CRT deltas were re-measured after the fix (table above).
 - **Map-reveal artifacts on phones (fixed).** Lines fanned out from the world origin (top-left of a small room) during the Sentry map reveal on one Android phone, never on desktop or iPad. Root cause: stroking a PIXI arc path puts NaN vertices into the stroke geometry (measured 264 in practice room 3, about 14,400 at Depth 6). Desktop and iPad GPUs drop those triangles; that phone's GPU drew them. `traceContourLoops` now emits arcs as chords (8 per quarter), so the stroke geometry has zero non-finite values. Confirmed on the phone: gone.
 - **Leak-check false positive during warm-up (fixed).** The drift warning fired at reset 5 (and 6) while the particle pools were still filling. `findDriftingMetrics` now takes a `drivenBy` map, and `LeakCheck` skips `spriteCache` while `pooled` rose over the same window.
+
+## Phase 0 device session (2026-12-09)
+
+The audit's Phase 0 (#146), on the floor device: iPad 7th gen, iPadOS 18.7.12, Safari, build a96a265 (production), **portrait 810x977** (about 7% more pixels than landscape 1080x684, so the harder case), DPR 1 canvas, Hardcore on, zoom 1.8, `seed=echo1&depth=6`. Each reading is the 120-frame window after Reset, standing still unless noted. Whole-millisecond timers (Safari).
+
+| Reading | frame p50 / p95 / max | `unacct` p50 / p95 | `render*` p50 / p95 | draws | jank >17.5 / >25 ms | Notes |
+|---|---|---|---|---|---|---|
+| A1 baseline | 17 / 19 / 27 | 13 / 15 | 1 / 1 | 62 | 18% / 2% | 3 lights drawn of 32, 549 particles, 29 effects |
+| A2 CRT off | 17 / 18 / 19 | 13 / 14 | 1 / 1 | 56 to 59 | 13% / 0% | |
+| A3 Bloom off | 17 / 20 / 27 | 13 / 15 | 1 / 2 | 50 to 51 | 16% / 2% | |
+| A4 Lights off | 17 / 19 / 20 | 13 / 15 | 2 / 2 | 46 | 15% / 0% | |
+| A5 Layer -entities | 17 / 18 / 21 | 13 / 15 | 0 / 1 | 18 | 10% / 0% | the entity layer is 44 of 62 draws |
+| A6 after 20 pulses | 17 / 18 / 25 | 12 / 14 | 1 / 1 | 56 | 16% / 0% | 1,084 glow segments; a light-out rebuild happened before this reading |
+| A7 after 20, Layer -lidar | 17 / 18 / 19 | 12 / 14 | 1 / 1 | 53 | 17% / 0% | 877 glow segments |
+| Depth 1, after the map reveal | 17 / 19 / 22 | 13 / 15 | 1 / 2 | 32 | 20% / 0% | zoom 2.0 |
+
+What this says:
+1. **Default play (Hardcore on) holds 59 fps at Depth 6 on the iPad,** vsync-bound: frame p50 17 ms in every reading, 0 to 2% of frames over 25 ms. At zoom 1.8 only 2 or 3 lights are drawn, so the scene is much lighter than the 2026-12-01 to 12-03 baselines (Hardcore off, zoom 1, about 20 ms p50).
+2. **No toggle moves the frame time** beyond the 1 ms timer noise. CRT off and Lights off save nothing measurable (PERF-4, PERF-3). Hiding the entity layer removes 44 draws and lowered the jank share once (18% to 10%), but other readings with everything on range 13% to 18%, so that is not a clear gain (PERF-1).
+3. **`render*` does not climb with pulses here,** but 20 pulses mapped only 1,084 segments, far below the 8,800 of the phone reading where `render*` reached 7.4 ms. PERF-2 is untested at that scale: a full-cave reading (kill the last Stalker in a Hardcore cave, which maps it all) would settle it.
+4. **Not measured:** the unmasked Modes entry at zoom 1, where many more lights are drawn. If it stays a mode (#139), a reading there is what could reopen PERF-3.
+
+Calls: PERF-3 no-go (#156 closed, per the owner's rule). PERF-1, PERF-4, PERF-5 / PERF-7 / PERF-8 and PERF-2 parked: no frame cost to recover in default play (#149 to #152). RISK-2 not seen on entering a cave. The map-reveal edge expands round on the device (BUG-6's facet half not seen).

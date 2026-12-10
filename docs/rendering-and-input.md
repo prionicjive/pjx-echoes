@@ -39,6 +39,11 @@ Bloom/CRT, camera zoom, gamepad handling and the LIDAR pipeline (contour walk, c
   - **Focus loss:** window `blur` (target the window itself) and `visibilitychange` to hidden call `InputManager.releaseAll()`: `clearState()` plus held keys, whose keyups never arrive while unfocused (Alt-Tab with W held). Touch counting is kept, so a finger still down stays ignored until all lift.
   - `mouseup` listens on `window`, not the canvas, so a drag released off the canvas ends the attractor. It only acts while the pointer is down, so a stray mouseup (press begun on a DOM overlay) never fakes a release-stop.
   - Only the primary button steers (`MouseButtons.isSteeringButton`): mousedown and mouseup ignore right / middle, and the canvas suppresses `contextmenu`. A context menu swallows the right button's mouseup, so a right press that steered kept the ball chasing the cursor until the next left click (BUG-4).
+- **Control schemes (#142, FEEL-5 / FEEL-6 / FEEL-7):** persisted per device in pure `ControlSettings` (`storage/ControlSettings`, key `pjx-echoes:controls:v1`, never in `ModeSettingsData`), shown as the Controls section of the intro's Modes drawer. `World` reads them each frame into a `ControlSchemes` and passes it to `InputManager.getActions()` → `resolvePlayerActions(input, schemes)`; `Player` never reads settings.
+  - **Gamepad Thrust** (`padThrust`): the stick only aims; A (0) pushes at full force along it. Inside the radial deadzone there is no aim, so no thrust: the ball coasts. LIDAR is Y (3) or RB (5); in the existing scheme A, Y and RB all fire it. Space fires it in both. `PlayerActions.skipCard` (LIDAR, pause, or a pad A press in either scheme) ends a card's hold.
+  - **Mouse Follow** (`mouseFollow`): hold-to-steer off. The hovering cursor is the attractor with no button held (`PointerState.hovering`, cleared on `mouseleave`, focus loss and `clearState()`), flagged `attractorHover`: a cursor resting on the ball lets it coast instead of stopping it dead (audit 9.2 follow-up 3: decided by feel, playtest it). A mouse release never stops the ball in this scheme.
+  - **Touch release always coasts (FEEL-6):** `pointerReleasedScreenPos` is set for a mouse release in the existing scheme only, so lifting a finger near the ball no longer stops it. `PointerState.kind` says which device moved last; a tap's compatibility mouse events (within 0.8 s of a touch end) never count as a mouse.
+  - **`?debug` (FEEL-7):** Hover Steer (`mouseHoverSteer`, the same as Mouse Follow without saving it) and Snap (`mouseNoSnap`: mouse steering keeps momentum instead of snapping onto the cursor direction, `PlayerActions.snapDirection`). Both opt-in, `false` by default.
 - **Pinch:**
   - A second finger calls `beginPinch`: it silently cancels pointer/swipe/tap state (no `justReleased`) and sets `suppressUntilAllUp`.
   - Single-finger input stays ignored until *all* fingers lift, so a pinch never triggers swipe/attractor/double-tap LIDAR.
@@ -49,7 +54,7 @@ Bloom/CRT, camera zoom, gamepad handling and the LIDAR pipeline (contour walk, c
 - Native Gamepad API, polled in `InputManager` (standard mapping).
 - The left stick is deadzoned (`Config.Movement.Gamepad.stickDeadzone`) and rescaled to 0..1 magnitude, so gentle tilts move slowly.
 - Buttons use `justPressed` edge detection (pure `PadButtonEdges` in `input/PadEdges`).
-  - **A reconnect re-arms**, as in `MenuPad`: a pad that disconnects and comes back takes its first connected poll as the baseline, so fire (0) or Start (9) held through a Bluetooth wake is not a press (no stray LIDAR pulse or pause). The first connection still counts its press.
+  - **A reconnect re-arms**, as in `MenuPad`: a pad that disconnects and comes back takes its first connected poll as the baseline, so fire (0 / 3 / 5) or Start (9) held through a Bluetooth wake is not a press (no stray LIDAR pulse or pause). The first connection still counts its press.
 - A gamepad stick takes precedence over WASD for `moveVector`.
 - **Snap-back filter:**
   - `Player.applyDirectionalForce` re-aims velocity at *any* non-zero stick direction (intensity only scales force).

@@ -37,6 +37,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - The drawer is a bottom sheet on portrait phones and a right side sheet on wide or landscape screens (`Config.Intro.modes.sideSheetQuery`). It slides in with GSAP, or only fades under reduced motion, and has a near-clear backdrop and a Close button.
   - While the drawer is open the scrim lightens and the intro content dims (`--dim`), so the live cave previews the mode.
   - Rows come from `Config.Intro.modes` (`rows`). Each is a `role=switch` button bound to `ModeSettings` (`isOn` / `set`): a click persists the flag at once, and `World`'s existing `onChange` → `MaskingSystem` path updates the cave. `IntroOverlay` re-renders the switches and the dot on every `onChange`, so the `?debug` Masked button stays in sync (and that button follows the drawer the same way).
+  - A **Controls** section follows the mode rows (#142): **Gamepad Thrust** and **Mouse Follow**, bound to `ControlSettings` (`Config.Intro.modes.controlRows`; rendering-and-input.md). They never light the Modes dot.
   - Rows today: **Full Sight** (`unmasked`: opt out of masked play, the default since #139), **Wander Mode** (`wander`: no Stalkers, no light fade; gameplay-systems.md) and **Sentry Echoes** (on by default).
   - To add a modifier, add a `ModeSettingsData` boolean and one row. The drawer needs no code change.
   - **Focus trap:** while the drawer is open, `IntroOverlay`'s cursor scope (`navItems`) is only the drawer's switches and Close, and the rest of the intro is `inert`. Tab / Shift+Tab wrap inside that scope (pure `tabStep` in `input/MenuNav`), so focus can't leave for the browser UI.
@@ -127,7 +128,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 
 ## Level transitions
 
-- **Skippable hold:** a card's hold (exit or light-out) ends early on a tap / click on the card (`TransitionOverlay.onTap`) or Space, Esc, gamepad A / RB / Start (World's locked-input branch: `fireLidar` or `pause` → `TransitionDirector.skipHold()`), but not in its first `Config.Transition.skipAfterSeconds` (0.35 s, pure `HoldGate.canSkipHold`). Presses outside a hold do nothing; the fades are never cut. `InputManager.clearState()` on reveal keeps the skipping press from firing LIDAR.
+- **Skippable hold:** a card's hold (exit or light-out) ends early on a tap / click on the card (`TransitionOverlay.onTap`) or Space, Esc, gamepad A / Y / RB / Start in either pad scheme (World's locked-input branch: `PlayerActions.skipCard` → `TransitionDirector.skipHold()`), but not in its first `Config.Transition.skipAfterSeconds` (0.35 s, pure `HoldGate.canSkipHold`). Presses outside a hold do nothing; the fades are never cut. `InputManager.clearState()` on reveal keeps the skipping press from firing LIDAR.
 - `TransitionOverlay` is an HTML/CSS overlay: DOM, outside the canvas.
   - It survives level rebuilds, ignores bloom/CRT, and stays full-screen on resize via CSS.
   - It is created opaque in `Game.init` before the world as the boot cover, then fades out under the intro screen.

@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { Config } from '../config/Config';
-import type { ModeRow } from '../config/IntroConfig';
-import type { ModeFlag, ModeSettings } from '../storage/ModeSettings';
+import type { ControlSettings } from '../storage/ControlSettings';
+import type { ModeSettings } from '../storage/ModeSettings';
 import { AnimationSlot } from './AnimationSlot';
 import { el } from './dom';
 
@@ -41,7 +41,8 @@ export class ModesDrawer {
     readonly navItems: HTMLElement[];
     private readonly panel: HTMLElement;
     private readonly backdrop: HTMLDivElement;
-    private readonly switches = new Map<ModeFlag, HTMLButtonElement>();
+    /** Every switch with how to read and flip it: the mode rows, then the Controls rows. */
+    private readonly switches: { button: HTMLButtonElement; isOn: () => boolean }[] = [];
     private readonly anim = new AnimationSlot();
     private readonly sideSheet: MediaQueryList | null;
     private openState = false;
@@ -52,8 +53,9 @@ export class ModesDrawer {
      */
     constructor(
         private readonly host: HTMLElement,
-        private readonly settings: ModeSettings,
+        settings: ModeSettings,
         onRequestClose: () => void,
+        controls: ControlSettings | null = null,
     ) {
         const C = Config.Intro.modes;
         this.root = el('div', 'echoes-modes');
@@ -81,19 +83,24 @@ export class ModesDrawer {
 
         const list = el('ul', 'echoes-modes__list');
         for (const row of C.rows) {
-            const item = el('li', 'echoes-modes__item');
-            const button = this.buildSwitch(row);
-            this.switches.set(row.key, button);
-            item.append(button);
-            list.append(item);
+            list.append(this.addSwitch(row, 'mode', () => settings.isOn(row.key), on => settings.set(row.key, on)));
+        }
+        this.panel.append(header, list);
+
+        if (controls) {
+            const heading = el('h3', 'echoes-modes__subtitle', C.controlsTitle);
+            const controlList = el('ul', 'echoes-modes__list');
+            for (const row of C.controlRows) {
+                controlList.append(this.addSwitch(row, 'control', () => controls.isOn(row.key), on => controls.set(row.key, on)));
+            }
+            this.panel.append(heading, controlList);
         }
 
-        this.panel.append(header, list);
         this.root.append(this.backdrop, this.panel);
         host.append(this.root);
         host.style.setProperty('--dim', '1');
 
-        this.navItems = [...this.switches.values(), closeBtn];
+        this.navItems = [...this.switches.map(s => s.button), closeBtn];
         this.sideSheet = typeof window.matchMedia === 'function' ? window.matchMedia(C.sideSheetQuery) : null;
         this.sideSheet?.addEventListener('change', this.onLayoutChange);
         this.applyLayout();
@@ -104,9 +111,9 @@ export class ModesDrawer {
         return this.openState;
     }
 
-    /** Re-reads every switch from `ModeSettings` (the owner calls it on `onChange`, so the `?debug` Masked button stays in sync). */
+    /** Re-reads every switch (the owner calls it on `onChange`, so the `?debug` Masked button stays in sync). */
     sync(): void {
-        this.switches.forEach((button, key) => button.setAttribute('aria-checked', String(this.settings.isOn(key))));
+        for (const { button, isOn } of this.switches) button.setAttribute('aria-checked', String(isOn()));
     }
 
     /** Panel focus for a pointer open: inside the dialog, but no nav ring. */
@@ -163,16 +170,22 @@ export class ModesDrawer {
         this.openState = false;
     }
 
-    private buildSwitch(row: ModeRow): HTMLButtonElement {
+    /** One switch row (`<li>`), registered for `sync()` and the focus scope. A click flips it and re-syncs. */
+    private addSwitch(
+        row: { key: string; label: string; description: string },
+        kind: 'mode' | 'control',
+        isOn: () => boolean,
+        set: (on: boolean) => void,
+    ): HTMLLIElement {
         const button = el('button', 'echoes-mode');
         button.type = 'button';
         button.setAttribute('role', 'switch');
-        button.dataset.mode = row.key;
+        button.dataset[kind] = row.key;
 
         const label = el('span', 'echoes-mode__label', row.label);
-        label.id = `echoes-mode-${row.key}-label`;
+        label.id = `echoes-${kind}-${row.key}-label`;
         const desc = el('span', 'echoes-mode__desc', row.description);
-        desc.id = `echoes-mode-${row.key}-desc`;
+        desc.id = `echoes-${kind}-${row.key}-desc`;
         button.setAttribute('aria-labelledby', label.id);
         button.setAttribute('aria-describedby', desc.id);
 
@@ -182,8 +195,14 @@ export class ModesDrawer {
         track.append(el('span', 'echoes-mode__thumb'));
         button.append(text, track);
 
-        button.addEventListener('click', () => this.settings.set(row.key, !this.settings.isOn(row.key)));
-        return button;
+        button.addEventListener('click', () => {
+            set(!isOn());
+            this.sync(); // Mode changes also re-sync through the owner's onChange; control rows have no other listener
+        });
+        this.switches.push({ button, isOn });
+        const item = el('li', 'echoes-modes__item');
+        item.append(button);
+        return item;
     }
 
     /** Where the panel slides from: off the bottom (bottom sheet) or the right edge (side sheet); none for reduced motion. */

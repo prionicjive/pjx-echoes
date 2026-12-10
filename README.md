@@ -12,7 +12,7 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Progressive depths:** caves start small and grow with each depth until they reach full size (Depth 6)
 - **Dynamic lighting:** raycasted occlusion against the rounded wall contours, so you only see what your light reaches
 - **LIDAR pulse:** ping from the player and the wave traces every wall it reaches, following curves continuously; revealed walls keep the colour of the first pulse that found them
-- **Physics movement:** force-based control via mouse, touch (swipe/flick), keyboard, or gamepad; physics steps at a fixed 60 Hz and drawing is interpolated between steps, so it feels the same at 30-144 Hz
+- **Physics movement:** force-based control via mouse, touch (swipe/flick), keyboard, or gamepad; physics steps at a fixed 60 Hz and drawing is interpolated between steps, so it feels the same at 30-144 Hz; gamepad and mouse each offer a second control scheme (Gamepad Thrust, Mouse Follow) in the Modes drawer
 - **Zoom:** pinch or scroll to zoom from 0.6x to 2.0x
 - **Progression:** find a switch to open gates and unlock the exit, then descend to the next depth
 - **Practice mode:** a short 3-room tutorial sequence that teaches movement, LIDAR, switches, and Sentries

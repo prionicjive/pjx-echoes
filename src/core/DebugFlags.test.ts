@@ -3,7 +3,7 @@ import { DebugConfig } from '../config/DebugConfig';
 import { createDebugFlags, type DebugToggleKey } from './DebugFlags';
 
 const KEYS: DebugToggleKey[] = [
-    'showWallRim', 'showCollisionMarkers', 'showContourWireframe', 'showMapReveal', 'stalkerAlwaysKnows',
+    'showWallRim', 'showCollisionMarkers', 'showContourWireframe', 'showMapReveal', 'stalkerAlwaysKnows', 'mouseHoverSteer', 'mouseNoSnap',
 ];
 
 describe('?debug parsing', () => {

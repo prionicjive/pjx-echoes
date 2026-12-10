@@ -353,6 +353,16 @@
     .echoes-modes__close:hover { color: #fff; border-color: rgba(255, 255, 255, 0.6); }
 }
 
+/* Controls section (#142): a quieter heading under the mode switches */
+.echoes-modes__subtitle {
+    margin: 1.1rem 0 0.6rem;
+    font-size: 0.95rem;
+    font-weight: normal;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    opacity: 0.6;
+}
+
 .echoes-modes__list {
     margin: 0;
     padding: 0;

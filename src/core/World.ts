@@ -35,6 +35,7 @@ import { StageLayers } from './StageLayers.ts';
 import { PostFx } from './PostFx.ts';
 import { SafeStorage } from '../storage/SafeStorage.ts';
 import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
+import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
 import { SentryReward } from './SentryReward.ts';
 import { sampleWorldDebug } from './WorldDebugProbe.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
@@ -84,6 +85,10 @@ export class World {
     /** Persisted modes (Full Sight, Sentry Echoes): the intro's Modes drawer (`ModesDrawer`) binds here; the `?debug` Masked button toggles masking too. */
     readonly modeSettings = new ModeSettings(
         new SafeStorage(MODE_SETTINGS_KEY, DEFAULT_MODE_SETTINGS, sanitizeModeSettings),
+    );
+    /** Per-device control schemes (#142): the Modes drawer's Controls rows write them, `getActions` reads them each frame. */
+    readonly controlSettings = new ControlSettings(
+        new SafeStorage(CONTROL_SETTINGS_KEY, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings),
     );
 
     // LIDAR
@@ -650,7 +655,11 @@ export class World {
         // The sprite is center-anchored at the drawn (interpolated) body center: the ball the player sees
         const playerScreenPos = worldToScreenPx(this.player.sprite, scale, levelPosition);
 
-        const actions = this.inputManager.getActions();
+        const actions = this.inputManager.getActions({
+            padThrust: this.controlSettings.isOn('padThrust'),
+            mouseFollow: this.controlSettings.isOn('mouseFollow') || this.debug.mouseHoverSteer,
+            mouseNoSnap: this.debug.mouseNoSnap,
+        });
 
         // Global controls work even while a transition is running
         if (actions.toggleMute) {
@@ -658,9 +667,9 @@ export class World {
         }
 
         // Discard all other input during transitions (and drain edge flags so nothing buffers). Space / Esc / gamepad
-        // A, RB or Start may cut a card's hold short (TransitionDirector ignores them outside a hold).
+        // A, Y, RB or Start (either pad scheme) may cut a card's hold short (TransitionDirector ignores them outside a hold).
         if (this.flow.isInputLocked()) {
-            if (actions.fireLidar || actions.pause) this.transitions.skipHold();
+            if (actions.skipCard) this.transitions.skipHold();
             this.inputManager.update();
             return;
         }

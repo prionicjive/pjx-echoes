@@ -21,6 +21,10 @@ export interface DebugFlags {
     readonly showMapReveal: boolean;
     /** Stalker button: every Stalker runs the 'always knows' strategy instead of 'senses'. */
     readonly stalkerAlwaysKnows: boolean;
+    /** Hover Steer button (FEEL-7): the mouse steers without a button held. */
+    readonly mouseHoverSteer: boolean;
+    /** Snap button (FEEL-7): mouse steering stops snapping the velocity onto the cursor direction. */
+    readonly mouseNoSnap: boolean;
 }
 
 export type DebugToggleKey = Exclude<keyof DebugFlags, 'enabled'>;

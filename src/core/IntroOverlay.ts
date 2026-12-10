@@ -7,6 +7,7 @@ import { AudioManager } from '../audio/AudioManager';
 import { AnimationSlot } from './AnimationSlot';
 import { decideIntroAction, intentForKey, isNavDir, moveFocus, tabStep, type MenuIntent, type NavDir } from '../input/MenuNav';
 import type { ModeSettings } from '../storage/ModeSettings';
+import type { ControlSettings } from '../storage/ControlSettings';
 import { el } from './dom';
 import { ICON_MODES, ModesDrawer } from './ModesDrawer';
 
@@ -29,6 +30,8 @@ export interface IntroOptions {
     secondary?: { label: string; onSelect: () => void };
     /** Adds the top-left Modes button and its drawer, bound to these settings (`World.modeSettings`). */
     modeSettings?: ModeSettings;
+    /** Adds the drawer's Controls section (#142), bound to `World.controlSettings`. */
+    controlSettings?: ControlSettings;
 }
 
 /**
@@ -141,7 +144,7 @@ export class IntroOverlay {
             this.modesBtn = modesBtn;
         }
         this.root.append(this.muteBtn);
-        if (modeSettings) this.drawer = new ModesDrawer(this.root, modeSettings, () => this.closeDrawer(!this.pointerLast));
+        if (modeSettings) this.drawer = new ModesDrawer(this.root, modeSettings, () => this.closeDrawer(!this.pointerLast), options.controlSettings ?? null);
         document.body.appendChild(this.root);
 
         // Mute stays the last staggered item: generate-og waits for it to be fully opaque

@@ -1,9 +1,17 @@
 import { TransitionConfig } from './TransitionConfig';
 import type { ModeFlag } from '../storage/ModeSettings';
+import type { ControlFlag } from '../storage/ControlSettings';
 
 /** One Modes drawer switch: the `ModeSettings` flag it binds and its copy (keep the description to one line). */
 export interface ModeRow {
     key: ModeFlag;
+    label: string;
+    description: string;
+}
+
+/** One Controls switch in the same drawer, bound to a `ControlSettings` flag (#142). */
+export interface ControlRow {
+    key: ControlFlag;
     label: string;
     description: string;
 }
@@ -50,6 +58,12 @@ export const IntroConfig = {
             { key: 'wander', label: 'Wander Mode', description: 'No Stalkers, and your light never fades' },
             { key: 'sentryEchoes', label: 'Sentry Echoes', description: 'Walls glow where Sentries bounce' },
         ] as const satisfies readonly ModeRow[],
+        /** Controls section under the modes (#142): one scheme switch per device; touch has none (O-1). */
+        controlsTitle: 'Controls',
+        controlRows: [
+            { key: 'padThrust', label: 'Gamepad Thrust', description: 'Stick aims, A thrusts; Y or RB fire LIDAR' },
+            { key: 'mouseFollow', label: 'Mouse Follow', description: 'Your light follows the cursor, no button needed' },
+        ] as const satisfies readonly ControlRow[],
         /** Drawer slide in / out (reduced motion: a fade only). */
         openDuration: 0.35,
         closeDuration: 0.25,

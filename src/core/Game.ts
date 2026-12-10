@@ -78,6 +78,7 @@ export class Game {
             {
                 secondary: { label: Config.Intro.practiceLabel, onSelect: () => this.handlePractice() },
                 modeSettings: this.world.modeSettings,
+                controlSettings: this.world.controlSettings,
             }
         );
         void this.overlay.hide(Config.Intro.underlayFadeDuration);
@@ -128,8 +129,9 @@ export class Game {
                     playLabel: `${Config.Intro.resumePracticeLabel} ${practice.index + 1} / ${practice.total}`,
                     secondary: { label: Config.Intro.skipPracticeLabel, onSelect: () => this.handleSkipPractice() },
                     modeSettings: this.world.modeSettings,
+                controlSettings: this.world.controlSettings,
                 }
-                : { resume: true, modeSettings: this.world.modeSettings }
+                : { resume: true, modeSettings: this.world.modeSettings, controlSettings: this.world.controlSettings }
         );
         void this.intro.reveal();
     }

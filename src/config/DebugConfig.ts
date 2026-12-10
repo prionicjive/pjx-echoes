@@ -10,4 +10,6 @@ export const DebugConfig = Object.freeze({
     showContourWireframe: false, // Wireframe: the smooth contour wireframe
     showMapReveal: true, // Map Reveal: hides the Sentry map-reveal layer (via `renderable`, so reveal()/clear() cannot undo it)
     stalkerAlwaysKnows: false, // Stalker: the 'always knows' pursuit strategy instead of 'senses' (read live every step)
+    mouseHoverSteer: false, // Hover Steer (FEEL-7): the mouse steers with no button held, as the Controls drawer's Mouse follow
+    mouseNoSnap: false, // Snap off (FEEL-7): mouse steering keeps momentum instead of snapping onto the cursor direction
 });

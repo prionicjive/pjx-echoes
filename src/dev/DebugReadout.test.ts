@@ -19,7 +19,7 @@ const STATE: DebugStateSample = {
 
 const TOGGLES: OverlayToggleState = {
     bloomOn: true, crtOn: true, bloomHalf: true, lightsOn: true, hiddenLayer: 'all',
-    wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, masked: false,
+    wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, mouseHoverSteer: false, mouseNoSnap: false, masked: false,
 };
 
 describe('groupThousands', () => {
@@ -56,17 +56,17 @@ describe('debugStateLines', () => {
 describe('togglesLine', () => {
     it('is the unmodified game by default', () => {
         expect(togglesLine(TOGGLES)).toBe(
-            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  masked off',
+            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  masked off  hover off  snap on',
         );
     });
 
     it('records every changed switch', () => {
         const line = togglesLine({
             bloomOn: false, crtOn: false, bloomHalf: false, lightsOn: false, hiddenLayer: 'walls',
-            wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, masked: true,
+            wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, mouseHoverSteer: true, mouseNoSnap: true, masked: true,
         });
         expect(line).toBe(
-            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  masked on',
+            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  masked on  hover on  snap off',
         );
     });
 });

@@ -53,6 +53,8 @@ export class Player extends BaseEntity {
     private steerX = 0;
     private steerY = 0;
     private steerIntensity = 0;
+    /** This input frame snaps the velocity onto the steering direction (`PlayerActions.snapDirection`; `?debug` Snap off clears it for the mouse). */
+    private steerSnap = true;
 
     constructor(options: PlayerOptions) {
         const preset = EntitiesConfig.Player;
@@ -127,9 +129,10 @@ export class Player extends BaseEntity {
         }
     ) {
         this.clearSteering(); // re-set below while a direction or the pointer is held
+        this.steerSnap = actions.snapDirection;
         this.handleLidar(actions);
         if (actions.attractorScreenPos) {
-            this.handleAttractorMove(actions.attractorScreenPos, context);
+            this.handleAttractorMove(actions.attractorScreenPos, actions.attractorHover, context);
         } else if (actions.swipeVelocityPx) {
             this.handleSwipe(actions.swipeVelocityPx, context.scale);
         } else if (actions.pointerReleasedScreenPos) {
@@ -153,9 +156,14 @@ export class Player extends BaseEntity {
         this.steer(moveVector.x / magnitude, moveVector.y / magnitude, Math.min(1, magnitude));
     }
 
-    /** Touch / mouse held: pull toward (or push away from) the pointer. */
+    /**
+     * Touch / mouse held (or the hovering cursor in the mouse follow scheme): pull toward the pointer. Inside the
+     * stop zone a held pointer stops the ball dead (with the direction snap on), a hovering cursor lets it coast:
+     * a cursor resting on the ball would otherwise pin it in place (#142, audit 9.2 follow-up 3).
+     */
     private handleAttractorMove(
         target: Point,
+        hover: boolean,
         context: { levelPosition: Point, playerScreenPos: Point, scale: number }
     ) {
         // Screen -> world pixels: undo the container offset, then the zoom scale
@@ -165,14 +173,15 @@ export class Player extends BaseEntity {
         };
         const inStopZone = inPointerStopZone(context.playerScreenPos, target, context.scale, Config.PixelsPerMeter);
 
-        if (!inStopZone || !Config.Movement.instantlyChangeDirection) {
-            this.applyForceTowards(levelRelative);
-        } else {
+        const snaps = Config.Movement.instantlyChangeDirection && this.steerSnap;
+        if (!inStopZone || !snaps) {
+            if (!inStopZone || !hover) this.applyForceTowards(levelRelative);
+        } else if (!hover) {
             this.body!.setLinearVelocity(new planck.Vec2(0, 0));
         }
     }
 
-    /** Non-swipe release: stop the player if released close enough to them. */
+    /** Non-swipe mouse release (existing mouse scheme; touch always coasts, FEEL-6): stop the player if released close enough. */
     private handlePointerRelease(releasedScreenPos: Point, levelPosition: Point, scale: number) {
         const targetPos = new planck.Vec2(
             (releasedScreenPos.x - levelPosition.x) / (Config.PixelsPerMeter * scale),
@@ -294,7 +303,7 @@ export class Player extends BaseEntity {
         const currLinearVelocity = this.body!.getLinearVelocity();
         const speed: number = Math.min(currLinearVelocity.length(), Config.Movement.maxSpeed);
 
-        if (Config.Movement.instantlyChangeDirection) {
+        if (Config.Movement.instantlyChangeDirection && this.steerSnap) {
             this.body!.setLinearVelocity(PhysicsUtils.normalizeVector(force).mul(speed));
         } else if (speed !== 0 && !isNaN(speed)) {
             this.body!.setLinearVelocity(PhysicsUtils.normalizeVector(currLinearVelocity).mul(speed));

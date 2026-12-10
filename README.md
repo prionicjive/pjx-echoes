@@ -63,17 +63,18 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 **Done (v0.3 beta):** menus checked on a physical gamepad; rendering performance pass (light masks, particles, the world filter) and code cleanup.
 
-**Before 1.0.0:**
-- [ ] Final art and sound for the Stalker and the light-out card (placeholders today)
-- [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)
+**v0.6.0:** stable and polished, no known bugs: every bug fixed, Hardcore as the default with a gentler Wander Mode, and the performance work.
+
+**v0.7.0 (the true beta):** effects and new gameplay on top of v0.6.0, then a wide playtest with friends and family.
+- [ ] Special cave surfaces (new tile types)
+- [ ] Active Echo Trail powers
 - [ ] Playtest every feature on phone, tablet and gamepad, then fix what turns up
 - [ ] Tune difficulty across Depths 1-6+
 
-**1.0.0:** a stable, polished release with no known bugs.
-
-**After 1.0.0 (1.1.0):** gameplay features that build on the release.
-- [ ] Special cave surfaces (new tile types)
-- [ ] Active Echo Trail powers
+**1.0.0:** the release, after the beta playtest.
+- [ ] Final art and sound for the Stalker and the light-out card (placeholders today)
+- [ ] Licensing audit of text, art, audio, music and dependencies
+- [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)
 
 ## Contributing
 

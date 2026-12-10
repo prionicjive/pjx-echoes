@@ -57,14 +57,14 @@ export interface DebugSample {
 
 /**
  * What a toggle changed, so World can re-apply just that part: 'filters' -> PostFx, 'geometry' -> the level's wall
- * rim / wireframe, the rest -> StageLayers. Collision markers are read live and Hardcore goes through `ModeSettings`.
+ * rim / wireframe, the rest -> StageLayers. Collision markers are read live and Masked goes through `ModeSettings`.
  */
 export type OverlayToggle = 'filters' | 'lights' | 'layers' | 'geometry' | 'mapReveal';
 
 export interface DebugOverlayHooks {
     sample: () => DebugSample;
     onToggle: (toggle: OverlayToggle) => void;
-    /** Hardcore button: the persisted setting, the same `set` path as the Modes drawer (kept in sync both ways). */
+    /** Masked button: the persisted setting (Full Sight's inverse), the same `set` path as the Modes drawer (kept in sync both ways). */
     modeSettings: ModeSettings;
 }
 
@@ -176,7 +176,7 @@ export class DebugOverlay {
         this.readouts = document.createElement('div');
         this.showPill = this.button(() => 'Show', () => this.setCollapsed(false));
         this.buildPanel();
-        // Modes drawer -> Hardcore button (the button -> drawer direction is the drawer's own onChange subscription)
+        // Modes drawer -> Masked button (the button -> drawer direction is the drawer's own onChange subscription)
         hooks.modeSettings.onChange(() => this.rerenderButtons());
         setInterval(() => this.refresh(), REFRESH_MS);
     }
@@ -338,7 +338,7 @@ export class DebugOverlay {
             this.toggleButton('Wireframe', () => this.flags.showContourWireframe, () => this.flipFlag('showContourWireframe', 'geometry')),
             this.toggleButton('Map Reveal', () => this.flags.showMapReveal, () => this.flipFlag('showMapReveal', 'mapReveal')),
             this.button(() => `Stalker ${this.flags.stalkerAlwaysKnows ? 'always' : 'senses'}`, () => this.flipFlag('stalkerAlwaysKnows', null)),
-            this.toggleButton('Hardcore', () => this.hooks.modeSettings.hardcore, () => { this.hooks.modeSettings.toggleHardcore(); }),
+            this.toggleButton('Masked', () => this.hooks.modeSettings.masked, () => { this.hooks.modeSettings.toggleMasked(); }),
         ]);
         const actions = this.group('Panel', [
             this.toggleButton('Freeze', () => this.frozen, () => { this.frozen = !this.frozen; }),
@@ -414,7 +414,7 @@ export class DebugOverlay {
         this.renderers.push(render);
         b.addEventListener('click', () => {
             onClick();
-            this.rerenderButtons(); // a toggle can change another label (Hardcore via ModeSettings, Copy)
+            this.rerenderButtons(); // a toggle can change another label (Masked via ModeSettings, Copy)
             b.blur();
         });
         render();
@@ -433,7 +433,7 @@ export class DebugOverlay {
             wallRim: this.flags.showWallRim, collisions: this.flags.showCollisionMarkers,
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
             stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows,
-            hardcore: this.hooks.modeSettings.hardcore,
+            masked: this.hooks.modeSettings.masked,
         };
     }
 

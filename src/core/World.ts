@@ -81,7 +81,7 @@ export class World {
     private lightRenderPipeline!: LightRenderPipeline;
     private readonly debug: DebugFlags;
 
-    /** Persisted modes (Hardcore Mode): the intro's Modes drawer (`ModesDrawer`) binds here; the `?debug` Hardcore button toggles it too. */
+    /** Persisted modes (Full Sight, Sentry Echoes): the intro's Modes drawer (`ModesDrawer`) binds here; the `?debug` Masked button toggles masking too. */
     readonly modeSettings = new ModeSettings(
         new SafeStorage(MODE_SETTINGS_KEY, DEFAULT_MODE_SETTINGS, sanitizeModeSettings),
     );
@@ -164,7 +164,7 @@ export class World {
                 player: this.player,
                 caveLine: caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
                 skinName: SkinManager.instance.getActiveSkin().name,
-                hardcore: this.modeSettings.hardcore,
+                masked: this.modeSettings.masked,
                 audioLine: this.levelServices.audio.getDebugLine(),
                 stalkerStrategy: this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses',
                 stalkers: this.level?.stalkerStates() ?? [],
@@ -223,20 +223,21 @@ export class World {
             this.stage.transparentBgRect,
             this.modeSettings,
         );
-        // Hardcore Mode: soft player-view mask on the entity layers, following the persisted setting
+        // Masked play (the default; Full Sight turns it off): soft player-view mask on the entity layers
         this.maskingSystem = new MaskingSystem(
             this.stage.entityContainerGroup,
             this.stage.lightmapSprite,
-            () => this.lightRenderPipeline.getHardcorePeak(),
+            () => this.lightRenderPipeline.getMaskedPeak(),
         );
-        this.maskingSystem.setEnabled(this.modeSettings.hardcore);
-        let hardcoreWas = this.modeSettings.hardcore;
-        this.modeSettings.onChange(({ hardcore, sentryEchoes }) => {
-            this.maskingSystem.setEnabled(hardcore);
-            if (hardcore !== hardcoreWas) {
-                // Switching Hardcore on or off previews it in the live cave: ease to its start zoom, or back to default
-                hardcoreWas = hardcore;
-                if (hardcore) this.cameraManager.zoomTo(Config.Hardcore.startZoom);
+        this.maskingSystem.setEnabled(this.modeSettings.masked);
+        let maskedWas = this.modeSettings.masked;
+        this.modeSettings.onChange(({ sentryEchoes }) => {
+            const masked = this.modeSettings.masked;
+            this.maskingSystem.setEnabled(masked);
+            if (masked !== maskedWas) {
+                // Switching Full Sight previews it in the live cave: ease back to the default zoom, or in to the masked start zoom
+                maskedWas = masked;
+                if (masked) this.cameraManager.zoomTo(Config.Hardcore.startZoom);
                 else this.cameraManager.resetZoom();
             }
             if (!sentryEchoes) this.edgeReveals.reset(); // switching the mode off clears the live pings at once
@@ -330,8 +331,8 @@ export class World {
             collisions: bind(this.collisionDispatcher),
             camera: {
                 attach: () => {
-                    // Hardcore Mode: every cave starts zoomed in; otherwise the zoom carries over between caves
-                    if (this.modeSettings.hardcore) this.cameraManager.snapZoom(Config.Hardcore.startZoom);
+                    // Masked play: every cave starts zoomed in; in Full Sight the zoom carries over between caves
+                    if (this.modeSettings.masked) this.cameraManager.snapZoom(Config.Hardcore.startZoom);
                     this.cameraManager.attach(this.session()); // snaps the camera onto the new player
                 },
                 detach: () => this.cameraManager.detach(),
@@ -354,11 +355,11 @@ export class World {
     }
 
     /**
-     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`). Hardcore Mode rewards it (#123): the whole
+     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`). Masked play rewards it (#123): the whole
      * cave is mapped from the death point in the Stalker's reveal gradient, and the view eases out to `clearZoom`.
      */
     private onStalkersCleared(x: number, y: number): void {
-        if (!this.modeSettings.hardcore || !this.flow.acceptsGameplayEvents()) return;
+        if (!this.modeSettings.masked || !this.flow.acceptsGameplayEvents()) return;
         this.level?.revealCleared(x, y);
         this.cameraManager.zoomOutTo(Config.Hardcore.clearZoom);
         this.levelServices.audio.playSfx('mapReveal');
@@ -574,11 +575,11 @@ export class World {
         const scale = this.cameraManager.getScale();
         if (!perf || perf.lightsOn) {
             this.lightRenderPipeline.updateAndRenderLights(cameraOffset, viewport.width, viewport.height, scale);
-        } else if (this.modeSettings.hardcore) {
-            // `?debug` Lights off: Hardcore's entity filter must not read the last lit frame (it would stay put on screen)
+        } else if (this.modeSettings.masked) {
+            // `?debug` Lights off: the masked entity filter must not read the last lit frame (it would stay put on screen)
             this.lightRenderPipeline.clearLightmap();
         }
-        // Hardcore Mode: the entity filter only covers the player light's box (no-op when Hardcore is off)
+        // Masked play: the entity filter only covers the player light's box (no-op in Full Sight)
         this.maskingSystem.clipToLight(this.player?.light, cameraOffset, viewport.width, viewport.height, scale);
         perf?.lap(PerfStage.Lights);
         if (perf && perf.lightsOn) {

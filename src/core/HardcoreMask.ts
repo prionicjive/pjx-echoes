@@ -1,5 +1,5 @@
 /**
- * Hardcore Mode mask maths (pure: no PIXI / DOM). `LightFalloffFilter`'s shader runs `maskAlpha` per pixel;
+ * Masked play mask maths (pure: no PIXI / DOM). `LightFalloffFilter`'s shader runs `maskAlpha` per pixel;
  * this JS twin pins its behaviour in plain-Node tests.
  *
  * The lightmap brightness is NORMALISED by the player light's current peak (`lightmapPeak`), so the mask is a
@@ -44,8 +44,8 @@ export interface ViewRect { left: number; top: number; right: number; bottom: nu
 export const FILTER_AREA_PAD_PX = 4;
 
 /**
- * Hardcore Mode's entity filter area: the player light's bounding box in world pixels, padded by
- * `FILTER_AREA_PAD_PX` (light at `x`, `y`, `radius` in meters). The Hardcore lightmap is black beyond the player
+ * Masked play's entity filter area: the player light's bounding box in world pixels, padded by
+ * `FILTER_AREA_PAD_PX` (light at `x`, `y`, `radius` in meters). The masked lightmap is black beyond the player
  * light's radius (`LightRenderPipeline` erases the other lights at and beyond it), so `LightFalloffFilter` has
  * nothing to show outside this box, and PIXI then renders and shades only the box instead of the whole screen.
  *
@@ -73,7 +73,7 @@ export function lightFilterArea(x: number, y: number, radius: number, ppm: numbe
 }
 
 /**
- * Share of a non-player light (torch, Sentry, exit, switch) kept in Hardcore Mode at distance fraction `d`
+ * Share of a non-player light (torch, Sentry, exit, switch) kept in masked play at distance fraction `d`
  * from the player light (0 centre, 1 radius). It is the entity mask's own curve (`maskAlpha` of the player light
  * alone, whose normalised brightness is 1 - d), so other lights glow at their full normal-play strength wherever
  * entities are fully visible, and fade out exactly where entities do.

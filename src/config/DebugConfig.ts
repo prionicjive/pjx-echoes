@@ -1,8 +1,8 @@
 /**
  * Defaults for the `?debug` flags (core/DebugFlags). Frozen: nothing mutates config, the live toggle state
  * lives in `createDebugFlags`. Normal play (no `?debug`) always runs on exactly these values.
- * Each flag is one button in the `?debug` overlay's DEBUG row (dev/DebugOverlay). The Hardcore button there is not
- * a debug flag: it toggles the persisted Hardcore Mode (`ModeSettings`).
+ * Each flag is one button in the `?debug` overlay's DEBUG row (dev/DebugOverlay). The Masked button there is not
+ * a debug flag: it toggles the persisted masked play (`ModeSettings`, the Full Sight switch's inverse).
  */
 export const DebugConfig = Object.freeze({
     showWallRim: false, // Wall Rim: outline the rounded cave walls (Config.WallRender rim*)

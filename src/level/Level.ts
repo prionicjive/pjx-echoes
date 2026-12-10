@@ -57,7 +57,7 @@ export interface LevelOptions {
     lightFadePerSecond: number;
     /**
      * The last Stalker of a cave that spawned any just died at (x, y) meters (once per level). World decides the
-     * reward (Hardcore Mode: `revealCleared` and a wider view).
+     * reward (masked play: `revealCleared` and a wider view).
      */
     onStalkersCleared?(x: number, y: number): void;
 }
@@ -65,7 +65,7 @@ export interface LevelOptions {
 export interface LevelContainers {
     levelGeometryContainer: PIXI.Container;
     wallsContainer: PIXI.Container;
-    /** The player's trail: outside the entity group, so Hardcore Mode never masks it. */
+    /** The player's trail: outside the entity group, so masked play never masks it. */
     playerTrailContainer: PIXI.Container;
     preEntitiesContainer: PIXI.Container;
     entitiesContainer: PIXI.Container;

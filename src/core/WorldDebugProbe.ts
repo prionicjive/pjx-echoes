@@ -24,7 +24,7 @@ export interface WorldDebugSources {
     /** `FlowLabels.caveDebugLine` for the active cave. */
     caveLine: string;
     skinName: string;
-    hardcore: boolean;
+    masked: boolean;
     audioLine: string;
     stalkerStrategy: string;
     /** Each live Stalker's mode and hits left (allocated at 4 Hz, `?debug` only). */
@@ -69,7 +69,8 @@ export function sampleWorldDebug(s: WorldDebugSources): DebugSample {
             player: playerState(s.player),
             camera: { x: world.x, y: world.y },
             skinName: s.skinName,
-            hardcore: s.hardcore,
+            masked: s.masked,
+            lightmapRebuilds: s.lightPipeline.getChildRebuildCount(),
             audioLine: s.audioLine,
             stalkerStrategy: s.stalkerStrategy,
             stalkers: s.stalkers,

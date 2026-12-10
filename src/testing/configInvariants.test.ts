@@ -31,7 +31,7 @@ describe('debug defaults', () => {
     });
 });
 
-describe('Hardcore Mode soft mask', () => {
+describe('Masked play soft mask', () => {
     it('fade window (fractions of the player light peak) is ordered and keeps the inner half opaque', () => {
         const { maskFadeStart, maskFadeEnd } = HardcoreConfig;
         expect(Object.isFrozen(HardcoreConfig)).toBe(true);
@@ -53,11 +53,11 @@ describe('Hardcore Mode soft mask', () => {
 describe('Modes drawer rows', () => {
     const { rows, scrimCenterAlpha, scrimEdgeAlpha, panelDimAlpha } = Config.Intro.modes;
 
-    it('one row per persisted ModeSettings flag, no duplicates, Hardcore first', () => {
+    it('one row per persisted ModeSettings flag, no duplicates, Full Sight first', () => {
         const keys = rows.map(row => row.key);
         expect(new Set(keys).size).toBe(keys.length);
         for (const key of keys) expect(Object.keys(DEFAULT_MODE_SETTINGS)).toContain(key);
-        expect(keys[0]).toBe('hardcore');
+        expect(keys[0]).toBe('unmasked');
     });
 
     it('every row has a label and a short one-line description', () => {
@@ -192,7 +192,7 @@ describe('skin colors stay distinct from entity colors', () => {
         expect(deltaE(0x000000, 0xffffff)).toBeCloseTo(100, 0);
     });
 
-    it('every skin light keeps a full 0xff channel through its colour tween (Hardcore Mode normalises by it)', () => {
+    it('every skin light keeps a full 0xff channel through its colour tween (masked play normalises by it)', () => {
         // HardcoreMask.lightmapPeak assumes the player light's brightest channel is 1: the tint tweens between
         // lightStart and lightEnd per channel, so both need 0xff in the same channel
         const channels = (c: number) => [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff];

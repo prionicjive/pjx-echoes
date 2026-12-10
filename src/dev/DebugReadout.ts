@@ -16,7 +16,8 @@ export interface DebugStateSample {
     /** World container offset (px). */
     camera: { x: number; y: number };
     skinName: string;
-    hardcore: boolean;
+    /** Masked play on (the default; off in Full Sight). */
+    masked: boolean;
     /** `AudioManager.getDebugLine()`. */
     audioLine: string;
     /** Pursuit strategy every Stalker runs ('senses' or 'alwaysKnows'). */
@@ -27,6 +28,8 @@ export interface DebugStateSample {
     segsPerLightAvg: number;
     segsPerLightMax: number;
     raySegmentTests: number;
+    /** `LightRenderPipeline.getChildRebuildCount()`: lightmap child-list rebuilds so far (should rise only when lights enter or leave). */
+    lightmapRebuilds: number;
 }
 
 /** Every A/B and debug switch, so a copied reading records the setup it was taken with. */
@@ -41,7 +44,7 @@ export interface OverlayToggleState {
     wireframe: boolean;
     mapReveal: boolean;
     stalkerAlwaysKnows: boolean;
-    hardcore: boolean;
+    masked: boolean;
 }
 
 /** `12345678` -> `12,345,678`, independent of the browser locale (so tests and copied readings agree). */
@@ -62,10 +65,10 @@ export function debugStateLines(s: DebugStateSample): string[] {
         `seed ${s.seed || 'n/a'}`,
         s.caveLine,
         playerLine,
-        `camera ${Math.floor(s.camera.x)},${Math.floor(s.camera.y)}  skin ${s.skinName}  hardcore ${onOff(s.hardcore)}`,
+        `camera ${Math.floor(s.camera.x)},${Math.floor(s.camera.y)}  skin ${s.skinName}  masked ${onOff(s.masked)}`,
         s.audioLine,
         `stalkers ${s.stalkers.length} (${s.stalkerStrategy})${s.stalkers.length ? ': ' + s.stalkers.map(k => `${k.mode} ${k.hp}hp`).join(', ') : ''}`,
-        `segs/light avg ${s.segsPerLightAvg.toFixed(1)} max ${s.segsPerLightMax}  ray×seg ${groupThousands(s.raySegmentTests)}/frame`,
+        `segs/light avg ${s.segsPerLightAvg.toFixed(1)} max ${s.segsPerLightMax}  ray×seg ${groupThousands(s.raySegmentTests)}/frame  rebuilds ${groupThousands(s.lightmapRebuilds)}`,
     ];
 }
 
@@ -74,7 +77,7 @@ export function togglesLine(t: OverlayToggleState): string {
     return `toggles bloom ${onOff(t.bloomOn)} ${t.bloomHalf ? 'half' : 'full'}  crt ${onOff(t.crtOn)}  lights ${onOff(t.lightsOn)}` +
         `  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
         ` | rim ${onOff(t.wallRim)}  collisions ${onOff(t.collisions)}  wireframe ${onOff(t.wireframe)}` +
-        `  reveal ${onOff(t.mapReveal)}  stalker ${t.stalkerAlwaysKnows ? 'always' : 'senses'}  hardcore ${onOff(t.hardcore)}`;
+        `  reveal ${onOff(t.mapReveal)}  stalker ${t.stalkerAlwaysKnows ? 'always' : 'senses'}  masked ${onOff(t.masked)}`;
 }
 
 /** What the Copy header records about the bundle and the device. */

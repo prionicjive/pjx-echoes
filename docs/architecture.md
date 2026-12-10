@@ -5,7 +5,7 @@ Linked from `CLAUDE.md`, which keeps the short map and the extension checklists;
 
 ## Game loop
 
-`World.update`: player input → deferred physics cleanup → 0-5 fixed 60 Hz steps (`FixedStepClock`; each: flush deferred destroys, `Level.fixedUpdate` → `BaseEntity.beginStep`, `world.step(1/60)`) → light-out check (`World.checkLightOut()`: light as health) → transitions (`TransitionDirector.afterPhysicsStep()`) → entity updates (`Level.update(dt, alpha)`: visuals interpolated between the last two steps) → particles → LIDAR (`LidarManager.onPulseFront` hands the pulse's front to `Level.onPulseFront()`: Stalker hits) → camera (`CameraManager`) → light rendering (`LightRenderPipeline`; then `MaskingSystem.clipToLight()` limits Hardcore Mode's entity filter to the player light's box) → LIDAR render → post-processing (`PostFx`). The `?debug` overlay laps each stage and samples everything else at 4 Hz.
+`World.update`: player input → deferred physics cleanup → 0-5 fixed 60 Hz steps (`FixedStepClock`; each: flush deferred destroys, `Level.fixedUpdate` → `BaseEntity.beginStep`, `world.step(1/60)`) → light-out check (`World.checkLightOut()`: light as health) → transitions (`TransitionDirector.afterPhysicsStep()`) → entity updates (`Level.update(dt, alpha)`: visuals interpolated between the last two steps) → particles → LIDAR (`LidarManager.onPulseFront` hands the pulse's front to `Level.onPulseFront()`: Stalker hits) → camera (`CameraManager`) → light rendering (`LightRenderPipeline`; then `MaskingSystem.clipToLight()` limits masked play's entity filter to the player light's box) → LIDAR render → post-processing (`PostFx`). The `?debug` overlay laps each stage and samples everything else at 4 Hz.
 
 ## World and its collaborators (`core/`)
 
@@ -21,7 +21,7 @@ Events with more than one possible subscriber use the pure `Emitter<T>` (`on()` 
 
 ### Container hierarchy
 
-`StageLayers.setUpContainersInOrder()` defines render order. `lightsContainer` is offset to counteract camera movement (viewport-aligned). `wallsContainer` sits **above `lightsContainer`** (below map reveal, LIDAR and entities), so the opaque rock fill clips the lightmap exactly at the physics contour. `entityContainerGroup` wraps the pre/main/post entity layers so Hardcore Mode's `LightFalloffFilter` (via `MaskingSystem`) fades them as one.
+`StageLayers.setUpContainersInOrder()` defines render order. `lightsContainer` is offset to counteract camera movement (viewport-aligned). `wallsContainer` sits **above `lightsContainer`** (below map reveal, LIDAR and entities), so the opaque rock fill clips the lightmap exactly at the physics contour. `entityContainerGroup` wraps the pre/main/post entity layers so masked play's `LightFalloffFilter` (via `MaskingSystem`) fades them as one.
 
 ## Level build
 

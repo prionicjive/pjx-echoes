@@ -19,7 +19,7 @@ interface Ring {
 
 /**
  * Short fading rings on the LIDAR layer (a Stalker hit by a pulse, its death reveal). `lidarContainer` is unmasked in
- * Hardcore Mode, so they show outside the player's light. One additive Graphics, attached once and re-stroked only
+ * masked play, so they show outside the player's light. One additive Graphics, attached once and re-stroked only
  * while rings are alive; each ring grows from `style.from` to `style.to` meters over `style.grow` seconds at full
  * alpha, then fades over `style.fade`. Owned by `LidarManager` (page lifetime, `reset()` per level).
  */

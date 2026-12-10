@@ -12,7 +12,7 @@ const RESIZE_DEBOUNCE_MS = 150;
 
 /**
  * The PIXI stage: every container and its render order, the lightmap RenderTexture + sprite, the entity group that
- * Hardcore Mode's `LightFalloffFilter` filters (set by MaskingSystem), the window resize (lightmap rebuild debounced on shrink) and the `?debug` overlay's Layer / Lights /
+ * Masked play's `LightFalloffFilter` filters (set by MaskingSystem), the window resize (lightmap rebuild debounced on shrink) and the `?debug` overlay's Layer / Lights /
  * Map Reveal toggles. Containers are created once and live for the page; `attach()` / `detach()` (the `stage` lifecycle
  * step) only add them to and remove them from the stage.
  */
@@ -27,7 +27,7 @@ export class StageLayers {
     readonly mapRevealContainer = new PIXI.Container(); // Glowy cave borders after the Sentry reward
     readonly lidarContainer = new PIXI.Container();
     /**
-     * The player's particle trail, right under the entity layers but outside `entityContainerGroup`, so Hardcore Mode
+     * The player's particle trail, right under the entity layers but outside `entityContainerGroup`, so masked play
      * never masks it: like LIDAR, it shows where the player has been. Identical to the old placement in normal play.
      */
     readonly playerTrailContainer = new PIXI.Container();
@@ -36,7 +36,7 @@ export class StageLayers {
     // Scratch container never added anywhere: lights are rendered into it, then into the lightmap texture
     readonly tempLightmapContainer = new PIXI.Container();
 
-    // Hardcore Mode: MaskingSystem filters the group
+    // Masked play: MaskingSystem filters the group
     readonly entityContainerGroup = new PIXI.Container(); // Groups pre/main/post entity containers for one filter
 
     // Lightmap used for our render-to-texture'ing and post processing of lights
@@ -249,7 +249,7 @@ export class StageLayers {
         this.preEntitiesContainer.removeChildren();
         this.playerTrailContainer.removeChildren();
 
-        // The Hardcore filter on the group is page-lifetime (MaskingSystem) and stays across resets
+        // The masked-play filter on the group is page-lifetime (MaskingSystem) and stays across resets
         this.entityContainerGroup.removeChildren();
 
         this.lidarContainer.removeChildren();
@@ -278,9 +278,9 @@ export class StageLayers {
         this.worldContainer.addChild(this.mapRevealContainer); // Under LIDAR so pulses draw on top
         this.syncMapRevealVisibility();
         this.worldContainer.addChild(this.lidarContainer);
-        this.worldContainer.addChild(this.playerTrailContainer); // Unmasked in Hardcore Mode (outside the entity group)
+        this.worldContainer.addChild(this.playerTrailContainer); // Unmasked in masked play (outside the entity group)
 
-        // Group the three entity layers so one filter (Hardcore Mode) applies to all of them
+        // Group the three entity layers so one filter (masked play) applies to all of them
         this.entityContainerGroup.addChild(this.preEntitiesContainer);
         this.entityContainerGroup.addChild(this.entitiesContainer);
         this.entityContainerGroup.addChild(this.postEntitiesContainer);

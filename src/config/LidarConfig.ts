@@ -37,7 +37,7 @@ export const LidarConfig = {
     cooldown: 0.5,             // seconds before another pulse can fire
 
     // Sentry Echoes (Modes drawer, off by default): a Sentry's wall hit lights that wall for a moment.
-    // Drawn in the LIDAR layer (unmasked in Hardcore Mode), in the Sentry light's purple. See EdgeRevealLayer.
+    // Drawn in the LIDAR layer (unmasked in masked play), in the Sentry light's purple. See EdgeRevealLayer.
     sentryEcho: {
         reach: 3,              // meters of wall lit either side of the hit at most; an outside corner stops it sooner
         hold: 0.3,             // seconds at full alpha

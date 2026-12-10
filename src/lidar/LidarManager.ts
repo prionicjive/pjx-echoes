@@ -112,7 +112,7 @@ export class LidarManager {
         this.reveals.push({ wave, cx, cy, radius, gradient });
     }
 
-    /** A short fading ring at (x, y), meters, on the LIDAR layer (visible in Hardcore Mode). */
+    /** A short fading ring at (x, y), meters, on the LIDAR layer (visible in masked play). */
     ring(x: number, y: number, style: PulseRingStyle, color: number): void {
         this.rings.add(x, y, style, color);
     }

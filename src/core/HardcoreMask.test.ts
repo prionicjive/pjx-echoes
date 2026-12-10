@@ -107,7 +107,7 @@ describe('HardcoreMask: entity filter area (player light box)', () => {
     });
 });
 
-describe('HardcoreMask: other lights in Hardcore Mode (light visibility eraser)', () => {
+describe('HardcoreMask: other lights in masked play (light visibility eraser)', () => {
     const vis = (d: number) => lightVisibility(d, maskFadeStart, maskFadeEnd);
 
     it('keeps other lights at full strength where entities are fully visible, and none beyond the radius', () => {

@@ -104,7 +104,7 @@ export class ModesDrawer {
         return this.openState;
     }
 
-    /** Re-reads every switch from `ModeSettings` (the owner calls it on `onChange`, so the `?debug` Hardcore button stays in sync). */
+    /** Re-reads every switch from `ModeSettings` (the owner calls it on `onChange`, so the `?debug` Masked button stays in sync). */
     sync(): void {
         this.switches.forEach((button, key) => button.setAttribute('aria-checked', String(this.settings.isOn(key))));
     }

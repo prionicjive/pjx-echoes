@@ -11,6 +11,7 @@ import { LightManager, LightUpdateStats } from '../light/LightManager.ts';
 import { Light, DynamicLight } from '../light/Light.ts';
 import { LightUtils } from '../utils/LightUtils.ts';
 import { lightFanIndices, writeLightFanPositions } from '../utils/LightPolygon.ts';
+import { syncChildren } from '../utils/syncChildren.ts';
 
 export class LightRenderPipeline implements LevelBound<Level, Player> {
     private player: Player | null = null;
@@ -27,24 +28,25 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     private readonly renderer: PIXI.Renderer;
     private readonly tempLightmapContainer: PIXI.Container;
     private readonly transparentBgRect: PIXI.Graphics;
-    /** Hardcore Mode: the player light's polygon as a fan mesh in lightmap space, the clip for the other lights (built on first use). */
+    /** Masked play: the player light's polygon as a fan mesh in lightmap space, the clip for the other lights (built on first use). */
     private playerViewMask: PIXI.Mesh<PIXI.MeshGeometry, PIXI.Shader> | null = null;
-    /** Hardcore Mode: holds the non-player lights clipped to `playerViewMask` (page-lifetime). */
+    /** Masked play: holds the non-player lights clipped to `playerViewMask` (page-lifetime). */
     private readonly playerViewGroup = new PIXI.Container();
-    /** Hardcore Mode: fades the non-player light out toward the player light's edge (built on first use). */
+    /** Masked play: fades the non-player light out toward the player light's edge (built on first use). */
     private visibilityEraser: PIXI.Sprite | null = null;
-    /** Hardcore Mode: the player light's lightmap peak this frame (`LightFalloffFilter` normalises by it). */
-    private hardcorePeak = lightmapPeak(1);
+    /** Masked play: the player light's lightmap peak this frame (`LightFalloffFilter` normalises by it). */
+    private maskedPeak = lightmapPeak(1);
     /** Lights drawn into the lightmap last frame (`?debug` counter). */
     private drawnLights = 0;
     /**
-     * Normal play: the lights whose sprite and mask are children of `tempLightmapContainer`, in draw order. They stay
-     * attached across frames, so PIXI rebuilds the lightmap's draw list only when this set changes (#93), not every
-     * frame. Emptied whenever Hardcore Mode or a teardown changes the container's children.
+     * Child-list rebuilds of the lightmap containers so far (`?debug` counter). Every light stays attached across
+     * frames (`syncChildren`), so PIXI rebuilds a draw list only when a light enters or leaves it (#93, PERF-6).
      */
-    private readonly attachedLights: Light[] = [];
-    /** Normal play: this frame's on-screen lights (scratch, reused). */
-    private readonly onScreenLights: Light[] = [];
+    private childRebuilds = 0;
+    /** This frame's wanted children of `tempLightmapContainer` (scratch, reused). */
+    private readonly wantedChildren: PIXI.Container[] = [];
+    /** Masked play: this frame's wanted children of `playerViewGroup` (scratch, reused). */
+    private readonly wantedGroupChildren: PIXI.Container[] = [];
 
     // Mutable — replaced on every resize via setLightmapTexture()
     private lightmapTexture: PIXI.RenderTexture;
@@ -92,13 +94,18 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         return this.drawnLights;
     }
 
-    /** The player light's lightmap peak on the last Hardcore frame (`HardcoreMask.lightmapPeak`). */
-    getHardcorePeak(): number {
-        return this.hardcorePeak;
+    /** The player light's lightmap peak on the last masked frame (`HardcoreMask.lightmapPeak`). */
+    getMaskedPeak(): number {
+        return this.maskedPeak;
+    }
+
+    /** Lightmap child-list rebuilds so far (`?debug`): flat while the lights in view hold still. */
+    getChildRebuildCount(): number {
+        return this.childRebuilds;
     }
 
     /**
-     * Empties the lightmap. Hardcore Mode uses it when there is nothing to see by: no player light, or the
+     * Empties the lightmap. Masked play uses it when there is nothing to see by: no player light, or the
      * `?debug` Lights toggle skipping `updateAndRenderLights` (the entity filter would otherwise read a stale frame).
      */
     clearLightmap(): void {
@@ -141,10 +148,8 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
 
         this.tempLightmapContainer.scale.set(scale);
 
-        if (this.modes.hardcore) {
-            this.attachedLights.length = 0;
-            this.tempLightmapContainer.removeChildren();
-            // Without a player light nothing is visible in Hardcore Mode (never fall back to every light)
+        if (this.modes.masked) {
+            // Without a player light nothing is visible in masked play (never fall back to every light)
             if (this.player?.light) {
                 this.renderPlayerViewLights(cameraOffset, screenBounds);
             }
@@ -159,21 +164,25 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     }
 
     /**
-     * Hardcore Mode lightmap in one render pass (#98). Same draw order as before: non-player lights overlapping the
+     * Masked-play lightmap in one render pass (#98). Same draw order as before: non-player lights overlapping the
      * player light, clipped to its polygon (`playerViewMask`, a fan mesh: no triangulation); then the `'erase'`
      * sprite that fades them out toward the player light's edge (`HardcoreMask.lightVisibility`); then the player
      * light on top. Four passes into the lightmap became one, and each pass made a tile-based GPU load and store the
-     * whole lightmap.
+     * whole lightmap. Both child lists stay attached between frames (PERF-6), and the group comes before its mask
+     * (RISK-2), so a steady frame adds and removes nothing.
      */
     private renderPlayerViewLights(
         cameraOffset: { x: number; y: number },
         screenBounds: { left: number; top: number; right: number; bottom: number }
     ): void {
         const playerLight = this.player!.light!;
-        this.hardcorePeak = lightmapPeak(playerLight.sprite.alpha); // Light.update() already ran this frame
+        this.maskedPeak = lightmapPeak(playerLight.sprite.alpha); // Light.update() already ran this frame
         const container = this.tempLightmapContainer;
         const group = this.playerViewGroup;
-        group.removeChildren();
+        const wanted = this.wantedChildren;
+        const wantedInGroup = this.wantedGroupChildren;
+        wanted.length = 0;
+        wantedInGroup.length = 0;
 
         const playerPos = playerLight.getPosition();
         const playerRadius = playerLight.radius;
@@ -191,23 +200,27 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
                 const reach = playerRadius + light.radius;
                 if (dx * dx + dy * dy >= reach * reach) continue;
                 if (LightUtils.prepareLight(light, cameraOffset, screenBounds)) {
-                    group.addChild(light.sprite, light.mask);
+                    wantedInGroup.push(light.sprite, light.mask);
                     drawn++;
                 }
             }
         }
         if (drawn > 0) {
+            if (syncChildren(group, wantedInGroup)) this.childRebuilds++;
             const mask = this.updatePlayerViewMask(playerLight, polygon.buffer, polygon.count, cameraOffset);
-            group.mask = mask;
-            container.addChild(mask, group, this.placeEraser(playerPos, playerRadius, cameraOffset));
-        } else {
-            group.mask = null;
+            // Set once and kept (PIXI marks the mask includeInBuild = false here); with no light to clip, the group and
+            // its mask simply leave the lightmap
+            if (group.mask !== mask) group.mask = mask;
+            wanted.push(group, mask, this.placeEraser(playerPos, playerRadius, cameraOffset));
         }
 
         if (LightUtils.prepareLight(playerLight, cameraOffset, screenBounds)) {
-            container.addChild(playerLight.sprite, playerLight.mask);
+            wanted.push(playerLight.sprite, playerLight.mask);
             drawn++;
         }
+        if (syncChildren(container, wanted)) this.childRebuilds++;
+        wanted.length = 0; // drop the refs until next frame
+        wantedInGroup.length = 0;
         this.drawnLights = drawn;
         this.renderer.render({
             container,
@@ -252,7 +265,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         return mask;
     }
 
-    /** The Hardcore `'erase'` sprite over the player light (built on first use). */
+    /** The masked-play `'erase'` sprite over the player light (built on first use). */
     private placeEraser(
         playerPos: { x: number; y: number },
         playerRadius: number,
@@ -275,15 +288,16 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         cameraOffset: { x: number; y: number },
         screenBounds: { left: number; top: number; right: number; bottom: number }
     ): void {
-        const onScreen = this.onScreenLights;
-        onScreen.length = 0;
+        const wanted = this.wantedChildren;
+        wanted.length = 0;
         const lights = LightManager.instance.getAllLights();
         for (let i = 0; i < lights.length; i++) {
-            if (LightUtils.prepareLight(lights[i], cameraOffset, screenBounds)) onScreen.push(lights[i]);
+            if (LightUtils.prepareLight(lights[i], cameraOffset, screenBounds)) wanted.push(lights[i].sprite, lights[i].mask);
         }
-        this.syncAttachedLights(onScreen);
-        this.drawnLights = onScreen.length;
-        onScreen.length = 0; // drop the refs until next frame
+        // Each light's sprite, then its mask, in order; touched only when the set changes (#93)
+        if (syncChildren(this.tempLightmapContainer, wanted)) this.childRebuilds++;
+        this.drawnLights = wanted.length / 2;
+        wanted.length = 0; // drop the refs until next frame
 
         // One pass: clearing in the same render saves a full-lightmap load and store on tile-based GPUs (#98)
         this.renderer.render({
@@ -291,27 +305,5 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
             target: this.lightmapTexture,
             clear: true
         });
-    }
-
-    /**
-     * Makes `tempLightmapContainer` hold exactly `lights` (each light's sprite, then its mask, in order). Touches the
-     * children only when the list differs from last frame's, or something else (a teardown, a destroyed light)
-     * changed them: adding or removing a child makes PIXI rebuild the container's whole draw list.
-     */
-    private syncAttachedLights(lights: Light[]): void {
-        const attached = this.attachedLights;
-        const container = this.tempLightmapContainer;
-        let same = attached.length === lights.length && container.children.length === lights.length * 2;
-        for (let i = 0; same && i < lights.length; i++) {
-            same = attached[i] === lights[i] && container.children[i * 2] === lights[i].sprite;
-        }
-        if (same) return;
-
-        container.removeChildren();
-        attached.length = 0;
-        for (let i = 0; i < lights.length; i++) {
-            container.addChild(lights[i].sprite, lights[i].mask);
-            attached.push(lights[i]);
-        }
     }
 }

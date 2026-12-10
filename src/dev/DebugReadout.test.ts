@@ -7,18 +7,19 @@ const STATE: DebugStateSample = {
     player: { x: 330.7, y: 161.2, vx: 2.345, vy: -0.06, light: 5.37, stings: 1 },
     camera: { x: -812.4, y: -300.9 },
     skinName: 'Ember',
-    hardcore: false,
+    masked: false,
     audioLine: 'Audio: ON (M) | Music: playing',
     stalkerStrategy: 'senses',
     stalkers: [{ mode: 'hunt', hp: 3 }, { mode: 'idle', hp: 1 }],
     segsPerLightAvg: 34.25,
     segsPerLightMax: 120,
     raySegmentTests: 1234567,
+    lightmapRebuilds: 4321,
 };
 
 const TOGGLES: OverlayToggleState = {
     bloomOn: true, crtOn: true, bloomHalf: true, lightsOn: true, hiddenLayer: 'all',
-    wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, hardcore: false,
+    wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, masked: false,
 };
 
 describe('groupThousands', () => {
@@ -33,10 +34,10 @@ describe('debugStateLines', () => {
             'seed abc123def456ghi789',
             'Depth 6 | Cave 120x80',
             'player px 330,161  tile 20,10  vel 2.3,-0.1 m/s  light 5.4 m  stung 1',
-            'camera -813,-301  skin Ember  hardcore off',
+            'camera -813,-301  skin Ember  masked off',
             'Audio: ON (M) | Music: playing',
             'stalkers 2 (senses): hunt 3hp, idle 1hp',
-            'segs/light avg 34.3 max 120  ray×seg 1,234,567/frame',
+            'segs/light avg 34.3 max 120  ray×seg 1,234,567/frame  rebuilds 4,321',
         ]);
     });
 
@@ -45,27 +46,27 @@ describe('debugStateLines', () => {
     });
 
     it('survives a missing player and seed (between levels)', () => {
-        const lines = debugStateLines({ ...STATE, player: null, seed: '', hardcore: true });
+        const lines = debugStateLines({ ...STATE, player: null, seed: '', masked: true });
         expect(lines[0]).toBe('seed n/a');
         expect(lines[2]).toBe('player n/a');
-        expect(lines[3]).toContain('hardcore on');
+        expect(lines[3]).toContain('masked on');
     });
 });
 
 describe('togglesLine', () => {
     it('is the unmodified game by default', () => {
         expect(togglesLine(TOGGLES)).toBe(
-            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  hardcore off',
+            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  masked off',
         );
     });
 
     it('records every changed switch', () => {
         const line = togglesLine({
             bloomOn: false, crtOn: false, bloomHalf: false, lightsOn: false, hiddenLayer: 'walls',
-            wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, hardcore: true,
+            wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, masked: true,
         });
         expect(line).toBe(
-            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  hardcore on',
+            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  masked on',
         );
     });
 });

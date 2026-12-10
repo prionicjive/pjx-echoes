@@ -50,8 +50,8 @@ void main(void)
 `;
 
 /**
- * Hardcore Mode's soft player-view mask: fades the filtered container (the entity layers) by the brightness of
- * the lightmap, which in Hardcore Mode holds only the player light and the non-player light inside it
+ * Masked play's soft player-view mask: fades the filtered container (the entity layers) by the brightness of
+ * the lightmap, which in masked play holds only the player light and the non-player light inside it
  * (`LightRenderPipeline`). Entities therefore follow the player light's radial gradient, radius flicker and
  * line-of-sight polygon instead of a hard stencil edge. Brightness is divided by the player light's current
  * peak (`peak()`, see `HardcoreMask`), so a low spawn alpha or a sting never dims the orb.
@@ -68,7 +68,7 @@ export class LightFalloffFilter extends Filter {
     private readonly falloffUniforms: { uInvPeak: number };
     private boundTexture: Texture;
 
-    /** `peak` returns the player light's current lightmap peak (`LightRenderPipeline.getHardcorePeak`). */
+    /** `peak` returns the player light's current lightmap peak (`LightRenderPipeline.getMaskedPeak`). */
     constructor(private readonly lightmapSprite: Sprite, private readonly peak: () => number) {
         const maskMatrix = new Matrix();
         const falloffUniforms = new UniformGroup({

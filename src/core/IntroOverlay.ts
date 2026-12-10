@@ -178,7 +178,7 @@ export class IntroOverlay {
         this.unsubscribeMute = AudioManager.instance.onMuteChanged(muted => this.renderMute(muted));
         if (modeSettings) {
             this.renderModes(modeSettings);
-            // Drawer switches and the active dot follow every change (drawer, `?debug` Hardcore button)
+            // Drawer switches and the active dot follow every change (drawer, `?debug` Masked button)
             this.unsubscribeModes = modeSettings.onChange(() => this.renderModes(modeSettings));
         }
         window.addEventListener('keydown', this.onKeyDown);
@@ -287,13 +287,16 @@ export class IntroOverlay {
 
     // ---- Modes drawer ----------------------------------------------------------------------
 
-    /** Active dot + aria-label on the Modes button ("Modes — Hardcore Mode on"), and the drawer's switches. */
+    /**
+     * Active dot + aria-label on the Modes button ("Modes — Sentry Echoes on"), and the drawer's switches. The dot
+     * marks a change from the defaults (Sentry Echoes is on out of the box, so "any switch on" would always light it).
+     */
     private renderModes(settings: ModeSettings) {
         const C = Config.Intro.modes;
         const active = settings.activeFlags(C.rows.map(row => row.key));
         const labels = C.rows.filter(row => active.includes(row.key)).map(row => row.label);
         if (this.modesBtn) {
-            this.modesBtn.toggleAttribute('data-active', active.length > 0);
+            this.modesBtn.toggleAttribute('data-active', settings.changedFromDefaults(C.rows.map(row => row.key)));
             this.modesBtn.setAttribute('aria-label',
                 labels.length ? `${C.buttonLabel} — ${labels.join(', ')} ${C.activeSuffix}` : C.buttonLabel);
         }

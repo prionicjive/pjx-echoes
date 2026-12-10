@@ -19,7 +19,7 @@ interface Ping {
  *
  * - `queue()` runs inside the physics step (Planck begin-contact), so it only records the hit point; `update()`
  *   finds the wall and traces the stretch outside the step.
- * - One additive Graphics in `lidarContainer` (Hardcore Mode leaves that layer unmasked, like LIDAR). It is attached
+ * - One additive Graphics in `lidarContainer` (masked play leaves that layer unmasked, like LIDAR). It is attached
  *   once (re-adding a child every frame would rebuild the stage's instruction set) and re-stroked only while pings
  *   are alive: one stroke per traced line.
  * - Page lifetime, like `LidarManager`: `reset()` on every level teardown and when the mode is switched off.

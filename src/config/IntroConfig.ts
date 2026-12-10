@@ -43,11 +43,11 @@ export const IntroConfig = {
         buttonLabel: 'Modes',
         title: 'Modes',
         closeLabel: 'Close modes',
-        /** Appended to the trigger's aria-label when modes are on ("Modes — Hardcore Mode on"). */
+        /** Appended to the trigger's aria-label when modes are on ("Modes — Full Sight on"). */
         activeSuffix: 'on',
         /** Add a modifier: a `ModeSettingsData` boolean + one row here. Order = drawer order. */
         rows: [
-            { key: 'hardcore', label: 'Hardcore Mode', description: 'World hidden outside your light; LIDAR persists' },
+            { key: 'unmasked', label: 'Full Sight', description: 'See every lit area, not only your own light' },
             { key: 'sentryEchoes', label: 'Sentry Echoes', description: 'Walls glow where Sentries bounce' },
         ] as const satisfies readonly ModeRow[],
         /** Drawer slide in / out (reduced motion: a fade only). */

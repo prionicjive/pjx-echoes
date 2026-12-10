@@ -106,7 +106,7 @@ export const StalkerConfig = {
     },
 
     /**
-     * Hardcore Mode reward (#123): killing the last Stalker in a cave that had any maps the whole cave from the death
+     * Masked-play reward (#123): killing the last Stalker in a cave that had any maps the whole cave from the death
      * point, through rock, as one LIDAR-style wave on `revealGradient` (its radius reaches the farthest corner).
      * The camera eases out to `HardcoreConfig.clearZoom` with it.
      */

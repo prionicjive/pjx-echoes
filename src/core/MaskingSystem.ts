@@ -6,7 +6,7 @@ import { lightFilterArea, type ViewRect } from './HardcoreMask.ts';
 import { LightFalloffFilter } from './LightFalloffFilter.ts';
 
 /**
- * Hardcore Mode's player-view mask on the entity layers (`StageLayers.entityContainerGroup`): a
+ * Masked play's player-view mask on the entity layers (`StageLayers.entityContainerGroup`): a
  * `LightFalloffFilter` reading the lightmap, so entities fade with the player light. The filter samples the
  * lightmap the pipeline already rendered that frame; the only per-frame step is `clipToLight()`, which limits the
  * filter to the player light's box. Off = no filter on the group at all (no extra render pass). LIDAR and the
@@ -22,11 +22,11 @@ export class MaskingSystem {
     constructor(
         private readonly entityContainerGroup: PIXI.Container,
         private readonly lightmapSprite: PIXI.Sprite,
-        /** The player light's current lightmap peak (`LightRenderPipeline.getHardcorePeak`). */
+        /** The player light's current lightmap peak (`LightRenderPipeline.getMaskedPeak`). */
         private readonly peak: () => number,
     ) {}
 
-    /** On a Hardcore Mode change (and once at start). The filter is built on first use and kept for the page. */
+    /** On a Full Sight change (and once at start). The filter is built on first use and kept for the page. */
     setEnabled(on: boolean): void {
         this.enabled = on;
         if (!on) {
@@ -44,7 +44,7 @@ export class MaskingSystem {
 
     /**
      * Every frame, after the lightmap is drawn: limits the filter to the player light's box (`lightFilterArea`).
-     * The Hardcore lightmap is black outside it, so PIXI no longer walks the entity tree for bounds or renders and
+     * The masked lightmap is black outside it, so PIXI no longer walks the entity tree for bounds or renders and
      * shades the whole screen for a mask that hides everything outside the light. With no light, or a box off the
      * view, the group falls back to automatic bounds: still fully masked, only slower.
      * `cameraOffset` / viewport / `scale` are the values `LightRenderPipeline.updateAndRenderLights` drew with.

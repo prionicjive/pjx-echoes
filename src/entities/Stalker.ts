@@ -87,7 +87,7 @@ export class Stalker extends BaseEntity {
         this.haloBaseScale = this.halo.scale.x;
         this.halo.position.set(center.x * Config.PixelsPerMeter, center.y * Config.PixelsPerMeter);
         this.halo.alpha = this.glow.alpha;
-        // Under the body, in the same (Hardcore-masked) container: it shows only where the player's light reaches
+        // Under the body, in the same (masked) container: it shows only where the player's light reaches
         const parent = options.containers.containerForEntity;
         parent.addChildAt(this.halo, parent.getChildIndex(this.sprite));
     }

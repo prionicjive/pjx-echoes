@@ -1,14 +1,17 @@
 import { Emitter, type Unsubscribe } from '../core/Emitter.ts';
 
 /**
- * Persisted game modes / modifiers (Hardcore Mode today; the intro's Modes drawer, `ModesDrawer`, binds to this).
+ * Persisted game modes / modifiers (the intro's Modes drawer, `ModesDrawer`, binds to this).
+ *
+ * Default play is masked (L-1, #139): entities show only inside the player's light, LIDAR and map reveals stay
+ * unmasked, and every cave starts at `HardcoreConfig.startZoom`. `unmasked` opts back into the old open view.
  *
  * Pure module (no `window` / PIXI): the store is injected. In the game it is a `SafeStorage` under
  * `MODE_SETTINGS_KEY`; tests pass an in-memory fake.
  */
 export interface ModeSettingsData {
-    /** LIDAR persists, everything else only shows inside the player's light (soft falloff). */
-    hardcore: boolean;
+    /** Full Sight: every lit area shows, not only the player's light; the zoom carries over between caves. */
+    unmasked: boolean;
     /** Sentry Echoes: a Sentry's wall hit lights that wall for a moment (`EdgeRevealLayer`). */
     sentryEchoes: boolean;
 }
@@ -24,14 +27,24 @@ export interface ModeSettingsStore {
 
 export const MODE_SETTINGS_KEY = 'pjx-echoes:settings:v1';
 
-export const DEFAULT_MODE_SETTINGS: Readonly<ModeSettingsData> = Object.freeze({ hardcore: false, sentryEchoes: false });
+/** A fresh install: masked play with Sentry Echoes on (L-1, PLAY-2). */
+export const DEFAULT_MODE_SETTINGS: Readonly<ModeSettingsData> = Object.freeze({ unmasked: false, sentryEchoes: true });
 
-/** Whatever was parsed from disk -> valid settings (unknown or mistyped fields fall back to the defaults). */
+/**
+ * Whatever was parsed from disk -> valid settings (unknown or mistyped fields fall back to the defaults).
+ *
+ * A save from before #139 has `hardcore` and no `unmasked`. Nothing is saved until a player flips a switch, so it
+ * holds a choice they made: Hardcore off keeps them unmasked, Hardcore on keeps them masked. Those saves always
+ * wrote both flags, so their `sentryEchoes` may be the old default rather than a choice: it takes the new default.
+ */
 export function sanitizeModeSettings(raw: unknown, defaults: Readonly<ModeSettingsData>): ModeSettingsData {
     const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     const flag = (key: ModeFlag) => (typeof r[key] === 'boolean' ? r[key] as boolean : defaults[key]);
+    if (!('unmasked' in r) && typeof r.hardcore === 'boolean') {
+        return { unmasked: !r.hardcore, sentryEchoes: defaults.sentryEchoes };
+    }
     return {
-        hardcore: flag('hardcore'),
+        unmasked: flag('unmasked'),
         sentryEchoes: flag('sentryEchoes'),
     };
 }
@@ -41,8 +54,9 @@ export class ModeSettings {
 
     constructor(private readonly store: ModeSettingsStore) {}
 
-    get hardcore(): boolean {
-        return this.isOn('hardcore');
+    /** Masked play (the default): entities only inside the player's light (`MaskingSystem`). */
+    get masked(): boolean {
+        return !this.isOn('unmasked');
     }
 
     isOn(flag: ModeFlag): boolean {
@@ -61,14 +75,15 @@ export class ModeSettings {
         return flags.filter(flag => this.isOn(flag));
     }
 
-    setHardcore(on: boolean): void {
-        this.set('hardcore', on);
+    /** True when any of the given flags differs from `DEFAULT_MODE_SETTINGS` (the Modes button's active dot). */
+    changedFromDefaults(flags: readonly ModeFlag[]): boolean {
+        return flags.some(flag => this.isOn(flag) !== DEFAULT_MODE_SETTINGS[flag]);
     }
 
-    /** Flips Hardcore Mode and returns the new value. */
-    toggleHardcore(): boolean {
-        this.setHardcore(!this.hardcore);
-        return this.hardcore;
+    /** Flips masked play (the `?debug` Masked button) and returns the new value. */
+    toggleMasked(): boolean {
+        this.set('unmasked', this.masked);
+        return this.masked;
     }
 
     /** Called after every actual change, with the new settings. */

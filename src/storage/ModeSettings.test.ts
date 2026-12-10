@@ -15,7 +15,7 @@ function memoryStore(initial: ModeSettingsData = { ...DEFAULT_MODE_SETTINGS }) {
 
 describe('sanitizeModeSettings', () => {
     it('a fresh install plays masked with Sentry Echoes on (L-1, PLAY-2)', () => {
-        expect(DEFAULT_MODE_SETTINGS).toEqual({ unmasked: false, sentryEchoes: true });
+        expect(DEFAULT_MODE_SETTINGS).toEqual({ unmasked: false, sentryEchoes: true, wander: false });
         expect(Object.isFrozen(DEFAULT_MODE_SETTINGS)).toBe(true);
         expect(new ModeSettings(memoryStore().store).masked).toBe(true);
     });
@@ -23,33 +23,33 @@ describe('sanitizeModeSettings', () => {
     it.each([
         null, undefined, 42, 'x', [], {},
         { unmasked: 'true' }, { unmasked: 1 }, { unmasked: null }, { sentryEchoes: 'yes' }, { sentryEchoes: 0 },
-        { hardcore: 'false' },
+        { hardcore: 'false' }, { wander: 'on' },
     ])('falls back to the defaults for %j', raw => {
         expect(sanitizeModeSettings(raw, DEFAULT_MODE_SETTINGS)).toEqual(DEFAULT_MODE_SETTINGS);
     });
 
     it('keeps valid booleans and drops unknown fields', () => {
         expect(sanitizeModeSettings({ unmasked: true, sentryEchoes: false, extra: 5 }, DEFAULT_MODE_SETTINGS))
-            .toEqual({ unmasked: true, sentryEchoes: false });
+            .toEqual({ unmasked: true, sentryEchoes: false, wander: false });
     });
 
     it('sanitizes each field on its own', () => {
-        expect(sanitizeModeSettings({ unmasked: true }, DEFAULT_MODE_SETTINGS)).toEqual({ unmasked: true, sentryEchoes: true });
+        expect(sanitizeModeSettings({ unmasked: true }, DEFAULT_MODE_SETTINGS)).toEqual({ unmasked: true, sentryEchoes: true, wander: false });
         expect(sanitizeModeSettings({ unmasked: 'x', sentryEchoes: false }, DEFAULT_MODE_SETTINGS))
-            .toEqual({ unmasked: false, sentryEchoes: false });
+            .toEqual({ unmasked: false, sentryEchoes: false, wander: false });
     });
 
     it('a save from before #139 keeps its Hardcore choice; Sentry Echoes takes the new default', () => {
         expect(sanitizeModeSettings({ hardcore: false, sentryEchoes: false }, DEFAULT_MODE_SETTINGS))
-            .toEqual({ unmasked: true, sentryEchoes: true });
+            .toEqual({ unmasked: true, sentryEchoes: true, wander: false });
         expect(sanitizeModeSettings({ hardcore: true, sentryEchoes: false }, DEFAULT_MODE_SETTINGS))
-            .toEqual({ unmasked: false, sentryEchoes: true });
-        expect(sanitizeModeSettings({ hardcore: false }, DEFAULT_MODE_SETTINGS)).toEqual({ unmasked: true, sentryEchoes: true });
+            .toEqual({ unmasked: false, sentryEchoes: true, wander: false });
+        expect(sanitizeModeSettings({ hardcore: false }, DEFAULT_MODE_SETTINGS)).toEqual({ unmasked: true, sentryEchoes: true, wander: false });
     });
 
     it('once a save has `unmasked`, a leftover `hardcore` field is ignored', () => {
         expect(sanitizeModeSettings({ hardcore: false, unmasked: false, sentryEchoes: false }, DEFAULT_MODE_SETTINGS))
-            .toEqual({ unmasked: false, sentryEchoes: false });
+            .toEqual({ unmasked: false, sentryEchoes: false, wander: false });
     });
 });
 
@@ -112,13 +112,31 @@ describe('ModeSettings', () => {
 
     it('changedFromDefaults lights the Modes dot only off the defaults (Sentry Echoes is on out of the box)', () => {
         const settings = new ModeSettings(memoryStore().store);
-        const flags = ['unmasked', 'sentryEchoes'] as const;
+        const flags = ['unmasked', 'sentryEchoes', 'wander'] as const;
         expect(settings.changedFromDefaults(flags)).toBe(false);
         settings.set('sentryEchoes', false);
         expect(settings.changedFromDefaults(flags)).toBe(true);
         settings.set('sentryEchoes', true);
         settings.set('unmasked', true);
         expect(settings.changedFromDefaults(flags)).toBe(true);
+    });
+
+    it('Wander Mode keeps the normal zoom; only masked play without it zooms in', () => {
+        const settings = new ModeSettings(memoryStore().store);
+        expect(settings.wander).toBe(false);
+        expect(settings.zoomsIn).toBe(true);
+        settings.set('wander', true);
+        expect(settings.wander).toBe(true);
+        expect(settings.masked).toBe(true); // Wander Mode does not lift the mask
+        expect(settings.zoomsIn).toBe(false);
+        settings.set('wander', false);
+        settings.set('unmasked', true);
+        expect(settings.zoomsIn).toBe(false);
+    });
+
+    it('keeps a saved Wander Mode', () => {
+        expect(sanitizeModeSettings({ unmasked: false, sentryEchoes: true, wander: true }, DEFAULT_MODE_SETTINGS))
+            .toEqual({ unmasked: false, sentryEchoes: true, wander: true });
     });
 
     it('stops notifying after unsubscribe', () => {

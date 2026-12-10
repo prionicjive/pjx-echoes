@@ -48,6 +48,7 @@ export const IntroConfig = {
         /** Add a modifier: a `ModeSettingsData` boolean + one row here. Order = drawer order. */
         rows: [
             { key: 'unmasked', label: 'Full Sight', description: 'See every lit area, not only your own light' },
+            { key: 'wander', label: 'Wander Mode', description: 'No Stalkers, and your light never fades' },
             { key: 'sentryEchoes', label: 'Sentry Echoes', description: 'Walls glow where Sentries bounce' },
         ] as const satisfies readonly ModeRow[],
         /** Drawer slide in / out (reduced motion: a fade only). */

@@ -39,7 +39,7 @@ export class Player extends BaseEntity {
     private readonly onFireLidar: (origin: Point) => void;
     private readonly dynamicLight: DynamicLight;
     private readonly ctx: LevelContext;
-    private readonly lightFadePerSecond: number;
+    private lightFadePerSecond: number;
     /** Stalker stings taken by this light (`stingsTaken()`). */
     private stings = 0;
     /** Low-light warning (guttering), stepped once per frame in `update`. */
@@ -234,6 +234,11 @@ export class Player extends BaseEntity {
     /** Drops the steering command (each input frame starts here; World also calls it while input is locked). */
     clearSteering() {
         this.steerIntensity = 0;
+    }
+
+    /** Wander Mode switched mid-cave (`World`): 0 stops the fade, the cave's rate restarts it. */
+    setLightFade(perSecond: number): void {
+        this.lightFadePerSecond = perSecond;
     }
 
     /**

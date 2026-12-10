@@ -4,7 +4,7 @@ import { PracticeConfig } from '../config/PracticeConfig';
 import { buildCaveContours } from '../utils/CaveContourUtils';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { parseAsciiRoom } from './AsciiRoom';
-import { buildAsciiBlueprint, buildPracticeBlueprint, buildProcGenBlueprint, type BlueprintPhase, type LevelBlueprint } from './LevelBlueprint';
+import { buildAsciiBlueprint, buildPracticeBlueprint, buildProcGenBlueprint, withoutStalkers, type BlueprintPhase, type LevelBlueprint } from './LevelBlueprint';
 import { distinctColors } from '../utils/ColorMath';
 import { isSolid } from '../utils/TileKind';
 
@@ -135,5 +135,19 @@ describe('buildAsciiBlueprint', () => {
             expect(bp.contours).toEqual(buildCaveContours(map, CONTOUR));
             expect(phases).toEqual(['map', 'contours']);
         });
+    });
+});
+
+describe('withoutStalkers (Wander Mode)', () => {
+    it('drops only the Stalkers: same seed, map and every other placement', () => {
+        const { options } = resolveProcGenForDepth(6);
+        const cave = buildProcGenBlueprint(options, 'wander-1');
+        expect(cave.skeleton.stalkerPositions.length).toBeGreaterThan(0);
+        const wander = withoutStalkers(cave);
+        expect(wander.skeleton.stalkerPositions).toEqual([]);
+        expect({ ...wander.skeleton, stalkerPositions: cave.skeleton.stalkerPositions }).toEqual(cave.skeleton);
+        expect(wander.seed).toBe(cave.seed);
+        expect(wander.map).toBe(cave.map);
+        expect(cave.skeleton.stalkerPositions.length).toBeGreaterThan(0); // the original is untouched
     });
 });

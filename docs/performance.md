@@ -150,7 +150,7 @@ IDs in brackets): each is a mechanism read from the code (and the PIXI 8.9 sourc
   off-screen, each its own draw; plus the 256x256 soft-circle frame drawn at 2 to 12 px from a non-power-of-two
   atlas without mipmaps. Read the draw count at Depth 6 and the frame time with the entity layer toggled.
   **Built in #149, reading pending:** `ParticleEffectManager.update(dt, view)` stops drawing an effect whose particles
-  cannot reach the camera view (`container.renderable`, never detached; pure `particleReach` / `circleInView`, 48 px
+  cannot reach the camera view (PIXI `renderable` on its container, never detached; pure `particleReach` / `circleInView`, 48 px
   margin) and skips stepping a static off-screen emitter; `?debug` shows `effects culled N` (13 at Depth 6 in a
   headless check). The atlas is 256x512 with a 32 px `circle_soft_small` frame used by the effects drawn at 32 px or
   less (bursts, Sentry and switch glows); the 40 px torch / exit glows keep the 256 px frame. A frame's emissions are

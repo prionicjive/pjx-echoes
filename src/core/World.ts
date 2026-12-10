@@ -53,6 +53,8 @@ export class World {
     private app: PIXI.Application;
     /** The camera's visible world rect, reused every frame for particle culling (#149). */
     private readonly particleView = { x: 0, y: 0, width: 0, height: 0 };
+    /** Wall chunks hidden last frame (`?debug`). */
+    private wallsCulled = 0;
 
     // Physics related
     private physicsManager: PhysicsManager | null = null;
@@ -167,6 +169,7 @@ export class World {
             sample: () => sampleWorldDebug({
                 overlay: this.debugOverlay!, stage: this.stage, lightPipeline: this.lightRenderPipeline, lidar: this.lidarManager,
                 echoPings: this.edgeReveals.liveCount,
+                walls: { culled: this.wallsCulled, total: this.level?.wallChunkCount() ?? 0 },
                 camera: this.cameraManager, particles: this.levelServices.particles,
                 practice: this.flow.practiceProgress(), depth: this.getDepth(), seed: this.level?.getSeed() ?? '',
                 player: this.player,
@@ -596,6 +599,13 @@ export class World {
         // Update camera
         this.cameraManager.updateCamera(deltaTime);
         perf?.lap(PerfStage.Camera);
+
+        // Wall chunks off this frame's view are not drawn (#151)
+        {
+            const offset = this.cameraManager.getCameraOffset();
+            const scale = this.cameraManager.getScale();
+            this.wallsCulled = this.level!.cullWalls(offset.x, offset.y, this.app.screen.width / scale, this.app.screen.height / scale);
+        }
 
         // Update and render the lights (the `?debug` Lights toggle can switch them off entirely to measure their cost)
         const viewport = this.stage.viewport();

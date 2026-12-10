@@ -14,6 +14,8 @@ export interface WorldDebugSources {
     lidar: LidarManager;
     /** Live Sentry Echoes pings. */
     echoPings: number;
+    /** Wall chunks hidden last frame, of all in the cave (#151). */
+    walls: { culled: number; total: number };
     camera: CameraManager;
     particles: ParticleEffectManager;
     practice: { index: number; total: number } | null;
@@ -57,6 +59,8 @@ export function sampleWorldDebug(s: WorldDebugSources): DebugSample {
         particlesAlive: particles.alive,
         particlesCapacity: particles.capacity,
         effectsCulled: s.particles.culledLastFrame,
+        wallsCulled: s.walls.culled,
+        wallChunks: s.walls.total,
         effectsActive: effects.active,
         effectsPooled: effects.pooled,
         entities: s.stage.entityCount(),
@@ -78,6 +82,7 @@ export function sampleWorldDebug(s: WorldDebugSources): DebugSample {
             segsPerLightAvg: lights.avgSegmentsPerLight,
             segsPerLightMax: lights.maxSegmentsPerLight,
             raySegmentTests: lights.totalRaySegmentTests,
+            reusedPolygons: lights.reusedPolygonCount,
         },
     };
 }

@@ -11,6 +11,8 @@ export interface LightUpdateStats {
     maxSegmentsPerLight: number;
     /** Sum of (numRays × nearbySegments) across all DynamicLights — actual intersection test count. */
     totalRaySegmentTests: number;
+    /** In-view DynamicLights that kept last frame's polygon (unchanged pose, PERF-7): no raycast, no mask upload. */
+    reusedPolygonCount: number;
 }
 
 export type LightId = string;
@@ -22,12 +24,16 @@ export class LightManager {
     private pendingRemove: Set<LightId> = new Set();
     private static _instance: LightManager | null = null;
     private lights: Map<LightId, Light> = new Map();
+    /** `getAllLights()`'s array, rebuilt only after an add / remove (PERF-8 / ARCH-10: no per-frame `Array.from`). */
+    private lightList: Light[] = [];
+    private listStale = false;
     private lastUpdateStats: LightUpdateStats = {
         activeLightCount: 0,
         culledLightCount: 0,
         avgSegmentsPerLight: 0,
         maxSegmentsPerLight: 0,
         totalRaySegmentTests: 0,
+        reusedPolygonCount: 0,
     };
 
     private constructor() {}
@@ -44,6 +50,7 @@ export class LightManager {
      */
     addLight(light: Light): void {
         this.lights.set(light.id, light);
+        this.listStale = true;
     }
 
     /**
@@ -63,6 +70,7 @@ export class LightManager {
             light.destroy();
             this.lights.delete(light.id);
             this.pendingRemove.delete(light.id);
+            this.listStale = true;
         }
     }
 
@@ -87,6 +95,7 @@ export class LightManager {
             if (light) {
                 this.lights.delete(id);
                 light.destroy();
+                this.listStale = true;
             }
         }
         this.pendingRemove.clear();
@@ -102,6 +111,7 @@ export class LightManager {
 
         this.lights.clear();
         this.pendingRemove.clear();
+        this.listStale = true;
     }
 
     /** Number of registered lights (dev leak check). */
@@ -116,6 +126,7 @@ export class LightManager {
         let totalSegments = 0;
         let maxSegments = 0;
         let totalTests = 0;
+        let reusedCount = 0;
 
         for (const light of this.lights.values()) {
             if (!light.isFadingOut) {
@@ -126,7 +137,8 @@ export class LightManager {
                     const segs = light.lastNearbySegmentCount;
                     totalSegments += segs;
                     if (segs > maxSegments) maxSegments = segs;
-                    totalTests += light.options.numRays * segs;
+                    if (light.reusedPolygon) reusedCount++;
+                    else totalTests += light.options.numRays * segs;
                 } else {
                     light.update(null);
                 }
@@ -139,6 +151,7 @@ export class LightManager {
             avgSegmentsPerLight: dynamicCount > 0 ? totalSegments / dynamicCount : 0,
             maxSegmentsPerLight: maxSegments,
             totalRaySegmentTests: totalTests,
+            reusedPolygonCount: reusedCount,
         };
     }
 
@@ -146,7 +159,13 @@ export class LightManager {
         return this.lastUpdateStats;
     }
 
-    getAllLights(): Light[] {
-        return Array.from(this.lights.values());
+    /** Every registered light, in insertion order. A shared array, valid until the next add / remove: do not keep or mutate it. */
+    getAllLights(): readonly Light[] {
+        if (this.listStale) {
+            this.lightList.length = 0;
+            for (const light of this.lights.values()) this.lightList.push(light);
+            this.listStale = false;
+        }
+        return this.lightList;
     }
 }

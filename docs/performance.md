@@ -162,7 +162,18 @@ IDs in brackets): each is a mechanism read from the code (and the PIXI 8.9 sourc
   (`Glow mesh` / `Glow strokes`, applied from the next cave) brings back the stroked chunks for the A/B. If the mesh
   wins on the iPad, delete the stroke path, `GlowChunkPacker` and the timed (`glowDuration > 0`) path (ARCH-2c).
 - **The Bloom / CRT combine pass (PERF-4).** `highp` maths and a `sin` hash on every pixel, and vignette and
-  curvature computed even at 0. The Bloom OFF / CRT OFF reading above decides it.
+  curvature computed even at 0. The Bloom OFF / CRT OFF reading above decides it. **Built in #150, reading
+  pending:** the grain samples a 128 px seeded noise texture (pure `CrtNoise`, shifted per frame by `noiseShift`)
+  instead of the `sin` hash, fades out over the darks (`grainWeight`: black stays black, which also stopped the grain
+  lifting alpha), the curvature branch is skipped at 0, and the bloom blur is the Kawase pass inlined in
+  `BloomCrtFilter` (`pixi-filters` is gone). `highp` stays: the scanline `cos` argument runs to the screen height.
+- **Lightmap blend, walls, light polygons, allocations (PERF-5, PERF-7, PERF-8, ARCH-10; built in #151, reading
+  pending).** The lightmap sprite draws with normal blend (it is the world's first draw onto a cleared target, so
+  the image is unchanged). The wall fill is clipped into 256 px chunk meshes and `Level.cullWalls()` hides the ones
+  off screen (`walls N drawn / M chunks` in `?debug`; 19 of 49 drawn at Depth 6 full screen in a headless check). A
+  `DynamicLight` whose position and radius did not change keeps last frame's polygon and skips the mask upload
+  (`kept N` on the segments line: torches, the player at rest). `getAllLights()` and `getPosition()` no longer
+  allocate per call. Read the Depth 6 frame with `-walls` and the Lights toggle against the previous build.
 - **Masked play as every player's path (PERF-6, RISK-2; fixed in #139, reading pending).** The masked lightmap
   rebuilt its player-view group's children every frame and added its mask before the group. Both child lists now stay
   attached (`syncChildren`) and the group comes first; PIXI 8.9 also hides the mask from the build as soon as

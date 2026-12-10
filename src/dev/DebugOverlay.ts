@@ -47,6 +47,9 @@ export interface DebugSample {
     particlesCapacity: number;
     /** Effects off screen last frame, not drawn (#149). */
     effectsCulled: number;
+    /** Wall chunks off screen last frame, of all in the cave (#151). */
+    wallsCulled: number;
+    wallChunks: number;
     effectsActive: number;
     effectsPooled: number;
     entities: number;
@@ -538,6 +541,7 @@ export class DebugOverlay {
         extra.push(`lidar glow ${s.glowSegments} segs, ${s.glowPoints} pts  echoes ${s.echoPings}`);
         extra.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} preallocated  effects culled ${s.effectsCulled}`);
         extra.push(`effects ${s.effectsActive} active / ${s.effectsPooled} pooled  ents ${s.entities}`);
+        extra.push(`walls ${s.wallChunks - s.wallsCulled} drawn / ${s.wallChunks} chunks`);
         const b = this.buildMs;
         extra.push(`build ${this.buildTotalMs.toFixed(1)} ms (reset ${this.resetTotalMs.toFixed(1)})`);
         extra.push(` map+place ${b[BuildPhase.Map].toFixed(1)}  contours ${b[BuildPhase.Contours].toFixed(1)}`);

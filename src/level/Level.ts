@@ -452,6 +452,16 @@ export class Level implements LevelContext {
         return this.contours.loops;
     }
 
+    /** Hides wall chunks outside the camera view (world px); returns how many are hidden (#151). */
+    cullWalls(viewX: number, viewY: number, viewWidth: number, viewHeight: number): number {
+        return this.wallRenderer?.cull(viewX, viewY, viewWidth, viewHeight) ?? 0;
+    }
+
+    /** Wall chunk meshes in this cave (`?debug`). */
+    wallChunkCount(): number {
+        return this.wallRenderer?.chunkCount ?? 0;
+    }
+
     getLightCollision(): LightCollisionData {
         return this.lightCollision;
     }

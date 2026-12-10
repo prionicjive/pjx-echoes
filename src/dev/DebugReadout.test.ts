@@ -14,6 +14,7 @@ const STATE: DebugStateSample = {
     segsPerLightAvg: 34.25,
     segsPerLightMax: 120,
     raySegmentTests: 1234567,
+    reusedPolygons: 3,
     lightmapRebuilds: 4321,
 };
 
@@ -37,7 +38,7 @@ describe('debugStateLines', () => {
             'camera -813,-301  skin Ember  masked off',
             'Audio: ON (M) | Music: playing',
             'stalkers 2 (senses): hunt 3hp, idle 1hp',
-            'segs/light avg 34.3 max 120  ray×seg 1,234,567/frame  rebuilds 4,321',
+            'segs/light avg 34.3 max 120  ray×seg 1,234,567/frame  kept 3  rebuilds 4,321',
         ]);
     });
 

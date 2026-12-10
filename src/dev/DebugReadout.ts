@@ -28,6 +28,8 @@ export interface DebugStateSample {
     segsPerLightAvg: number;
     segsPerLightMax: number;
     raySegmentTests: number;
+    /** In-view lights that kept last frame's polygon (PERF-7). */
+    reusedPolygons: number;
     /** `LightRenderPipeline.getChildRebuildCount()`: lightmap child-list rebuilds so far (should rise only when lights enter or leave). */
     lightmapRebuilds: number;
 }
@@ -73,7 +75,7 @@ export function debugStateLines(s: DebugStateSample): string[] {
         `camera ${Math.floor(s.camera.x)},${Math.floor(s.camera.y)}  skin ${s.skinName}  masked ${onOff(s.masked)}`,
         s.audioLine,
         `stalkers ${s.stalkers.length} (${s.stalkerStrategy})${s.stalkers.length ? ': ' + s.stalkers.map(k => `${k.mode} ${k.hp}hp`).join(', ') : ''}`,
-        `segs/light avg ${s.segsPerLightAvg.toFixed(1)} max ${s.segsPerLightMax}  ray×seg ${groupThousands(s.raySegmentTests)}/frame  rebuilds ${groupThousands(s.lightmapRebuilds)}`,
+        `segs/light avg ${s.segsPerLightAvg.toFixed(1)} max ${s.segsPerLightMax}  ray×seg ${groupThousands(s.raySegmentTests)}/frame  kept ${s.reusedPolygons}  rebuilds ${groupThousands(s.lightmapRebuilds)}`,
     ];
 }
 

@@ -63,7 +63,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 **Done (v0.3 beta):** menus checked on a physical gamepad; rendering performance pass (light masks, particles, the world filter) and code cleanup.
 
-**v0.6.0:** stable and polished, no known bugs: every bug fixed, Hardcore as the default with a gentler Wander Mode, and the performance work.
+**v0.6.0:** stable and polished, no known bugs: every bug fixed, Hardcore as the default with a gentler Wander Mode, a quieter intro with one Cool Cyan look (the skin picker goes), and the performance work.
 
 **v0.7.0 (the true beta):** effects and new gameplay on top of v0.6.0, then a wide playtest with friends and family.
 - [ ] Special cave surfaces (new tile types)
@@ -74,6 +74,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 **1.0.0:** the release, after the beta playtest.
 - [ ] Final art and sound for the Stalker and the light-out card (placeholders today)
 - [ ] Licensing audit of text, art, audio, music and dependencies
+- [ ] Customization screen: ball, light, trail and LIDAR colours, and post-processing switches (spec first)
 - [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)
 
 ## Contributing

@@ -6,8 +6,8 @@ export const FiltersConfig = {
         vignetting: 0,
         vignettingAlpha: 1,
         vignettingBlur: 0.3,
-        // CRT noise is added to every pixel (including black), so pure #000 is impossible while
-        // noise > 0. Kept low so darks stay crisp.
+        // CRT grain amplitude. Since #150 it fades out on dark pixels (CrtNoise.grainWeight), so pure black stays
+        // black; kept low so lit gradients stay crisp.
         noise: 0.087,
         noiseSize: 1,
     },

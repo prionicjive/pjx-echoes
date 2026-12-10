@@ -64,7 +64,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 **Done (v0.3 beta):** menus checked on a physical gamepad; rendering performance pass (light masks, particles, the world filter) and code cleanup.
 
-**v0.6.0:** stable and polished, no known bugs: every bug fixed, Hardcore as the default with a gentler Wander Mode, a quieter intro with one Cool Cyan look (the skin picker goes), and the performance work.
+**v0.6.0:** stable and polished, no known bugs: every bug fixed, Hardcore as the default with a gentler Wander Mode, a quieter intro with one Cool Cyan look (the skin picker goes), and the performance work. All of it is built (2026-12-10) and waiting on the owner's play-test and iPad readings before the tag.
 
 **v0.7.0 (the true beta):** effects and new gameplay on top of v0.6.0, then a wide playtest with friends and family.
 - [ ] Special cave surfaces (new tile types)

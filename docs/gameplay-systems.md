@@ -64,6 +64,12 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
 - It is visible in masked play, like LIDAR (rendering-and-input.md). `?debug` counts the live pings (`echoes N` on the LIDAR counter line).
 - Cleared on every level teardown (the lifecycle `levelEffects` detach step).
 
+## Wander Mode (Modes drawer, PLAY-1, #139)
+
+- The pressure-free mode (`ModeSettingsData.wander`, off by default; one `Config.Intro.modes` row). Procedural caves are built without their Stalkers (`withoutStalkers`: the same seed and every other draw, so a seed still names the same cave), the player light never fades (`World.lightFadeRate()` returns 0, like practice rooms), and caves keep the normal zoom instead of `HardcoreConfig.startZoom` (`ModeSettings.zoomsIn`). The mask stays on: Wander Mode is not Full Sight.
+- With no Stalkers and no fade nothing can put the light out, so it has no light-out card set (owner, 2026-12-10).
+- Switched mid-cave (title or pause screen): on, the live cave's Stalkers leave quietly (`Level.removeStalkers()`: no burst, reveal or clear reward) and the fade stops (`Player.setLightFade`); off, the fade restarts and Stalkers return from the next cave. Practice rooms keep their Stalkers.
+
 ## Contacts during transitions
 
 Physics keeps stepping through every phase but the intro (`boot`, `menu`), so each `CONTACT_RULES` handler counts only where its gate in `ContactRouting.CONTACT_GATES` is open (`contactGateOpen`, checked by `CollisionDispatcher` before the handler runs; the phase table is pinned in `ContactRouting.test.ts`):

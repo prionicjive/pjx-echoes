@@ -26,6 +26,7 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Visuals:** particle effects, bloom and CRT post-processing, soft-follow camera, and subtle game-feel juice for gates and pickups
 - **Installable PWA:** add it to your home screen and play offline
 - **Masked by default:** every cave starts zoomed in, and LIDAR persists while everything else is only visible inside your light, which fades out softly at its edge; killing a cave's last Stalker maps the whole cave. **Full Sight** in the **Modes** drawer (title / pause screen) turns the mask off (saved setting)
+- **Wander Mode:** a pressure-free **Modes** drawer setting: no Stalkers and a light that never fades, to explore at your own pace
 - **Sentry Echoes:** on by default (switch it off in the **Modes** drawer): the wall a Sentry bounces off glows briefly in its purple, so Sentries read as moving sonar
 - **Debug mode** (`?debug`): one tappable overlay on any device: live frame timings, counters and game state, A/B toggles (bloom, CRT, bloom resolution, lights, layers) and debug toggles (wall rim, collision markers, contour wireframe, Sentry map reveal, Stalker senses / always, masked play), plus Copy for a pasteable snapshot
 

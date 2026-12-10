@@ -151,7 +151,10 @@ IDs in brackets): each is a mechanism read from the code (and the PIXI 8.9 sourc
   atlas without mipmaps. Read the draw count at Depth 6 and the frame time with the entity layer toggled.
 - **`render*` climbing to 7.4 ms with retained glows (PERF-2).** Hypothesis: `EdgeGlowSegment.render` strokes each
   0.16 m chord separately, about 8,800 batch entries after 15+ pulses, packed by time so no chunk can be culled.
-  Read `render*` and the glow count after 15+ pulses at Depth 6.
+  Read `render*` and the glow count after 15+ pulses at Depth 6. **Built in #152, reading pending:** retained glows
+  are now one append-only `GlowMesh` (one draw call, uploads only on frames that add quads); the `?debug` Glow button
+  (`Glow mesh` / `Glow strokes`, applied from the next cave) brings back the stroked chunks for the A/B. If the mesh
+  wins on the iPad, delete the stroke path, `GlowChunkPacker` and the timed (`glowDuration > 0`) path (ARCH-2c).
 - **The Bloom / CRT combine pass (PERF-4).** `highp` maths and a `sin` hash on every pixel, and vignette and
   curvature computed even at 0. The Bloom OFF / CRT OFF reading above decides it.
 - **Masked play as every player's path (PERF-6, RISK-2; fixed in #139, reading pending).** The masked lightmap

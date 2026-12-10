@@ -92,7 +92,7 @@ export class World {
     );
 
     // LIDAR
-    private lidarManager: LidarManager = new LidarManager();
+    private lidarManager: LidarManager;
     // Sentry Echoes (Modes drawer): brief purple glows where Sentries hit walls, drawn in the LIDAR layer
     private readonly edgeReveals = new EdgeRevealLayer();
 
@@ -151,6 +151,8 @@ export class World {
         // `?debug`: the read-only flags every subsystem reads; only the DebugOverlay gets the writer (null without `?debug`)
         const debugSetup = createDebugFlags(window.location.search);
         this.debug = debugSetup.flags;
+        // #152: retained LIDAR glows are one mesh; the `?debug` Glow button brings back the stroked chunks per level
+        this.lidarManager = new LidarManager(() => this.debug.lidarGlowStrokes);
         this.flow = new GameFlow({
             practiceRoomCount: Config.Practice.rooms.length,
             seedOverride: new URLSearchParams(window.location.search).get('seed'),

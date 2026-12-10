@@ -342,6 +342,8 @@ export class DebugOverlay {
             // FEEL-7 mouse tuning (read live by World every frame, so no re-apply)
             this.toggleButton('Hover Steer', () => this.flags.mouseHoverSteer, () => this.flipFlag('mouseHoverSteer', null)),
             this.button(() => `Snap ${this.flags.mouseNoSnap ? 'off' : 'on'}`, () => this.flipFlag('mouseNoSnap', null)),
+            // #152 A/B: read at the next cave (a light-out restart or exit), so the glow already drawn stays as it is
+            this.button(() => `Glow ${this.flags.lidarGlowStrokes ? 'strokes' : 'mesh'}`, () => this.flipFlag('lidarGlowStrokes', null)),
         ]);
         const actions = this.group('Panel', [
             this.toggleButton('Freeze', () => this.frozen, () => { this.frozen = !this.frozen; }),
@@ -437,6 +439,7 @@ export class DebugOverlay {
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
             stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows,
             mouseHoverSteer: this.flags.mouseHoverSteer, mouseNoSnap: this.flags.mouseNoSnap,
+            glowStrokes: this.flags.lidarGlowStrokes,
             masked: this.hooks.modeSettings.masked,
         };
     }

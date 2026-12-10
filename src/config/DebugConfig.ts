@@ -11,5 +11,6 @@ export const DebugConfig = Object.freeze({
     showMapReveal: true, // Map Reveal: hides the Sentry map-reveal layer (via `renderable`, so reveal()/clear() cannot undo it)
     stalkerAlwaysKnows: false, // Stalker: the 'always knows' pursuit strategy instead of 'senses' (read live every step)
     mouseHoverSteer: false, // Hover Steer (FEEL-7): the mouse steers with no button held, as the Controls drawer's Mouse follow
+    lidarGlowStrokes: false, // Glow strokes (#152 A/B): retained LIDAR glows as stroked Graphics chunks instead of the mesh, from the next cave
     mouseNoSnap: false, // Snap off (FEEL-7): mouse steering keeps momentum instead of snapping onto the cursor direction
 });

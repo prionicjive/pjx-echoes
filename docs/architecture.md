@@ -74,7 +74,7 @@ Each light raycasts against the contour edge segments to build a visibility poly
 
 ## LIDAR
 
-`Level` builds a pure `LidarSurface` once. Each pulse runs the pure `scanLidar()` once (`SpatialGrid.raycast`, then a walk along the contour loop between neighbouring hits), producing arc-length stretches; the pure `LidarWavefront` times them; `LidarCoverage` keeps only never-revealed wall (first colour wins); `traceGlow` strokes them once into retained `GlowChunkPacker` chunks, all destroyed in `LidarManager.reset()`. `LidarManager.revealArea()` (a Stalker's death) feeds the same coverage from a circle instead of a scan. Full pipeline: rendering-and-input.md; scan internals and quality numbers: performance.md; benchmarks: perf-history.md.
+`Level` builds a pure `LidarSurface` once. Each pulse runs the pure `scanLidar()` once (`SpatialGrid.raycast`, then a walk along the contour loop between neighbouring hits), producing arc-length stretches; the pure `LidarWavefront` times them; `LidarCoverage` keeps only never-revealed wall (first colour wins); `traceGlow` turns them once into quads of one retained `GlowMesh` (#152; `?debug` A/B: stroked `GlowChunkPacker` chunks), all cleared in `LidarManager.reset()`. `LidarManager.revealArea()` (a Stalker's death) feeds the same coverage from a circle instead of a scan. Full pipeline: rendering-and-input.md; scan internals and quality numbers: performance.md; benchmarks: perf-history.md.
 
 ## Cave contours
 

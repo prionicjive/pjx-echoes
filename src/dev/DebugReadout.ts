@@ -47,6 +47,8 @@ export interface OverlayToggleState {
     /** FEEL-7 mouse tuning */
     mouseHoverSteer: boolean;
     mouseNoSnap: boolean;
+    /** #152 A/B: retained glow drawn as strokes (else the mesh) */
+    glowStrokes: boolean;
     masked: boolean;
 }
 
@@ -81,7 +83,7 @@ export function togglesLine(t: OverlayToggleState): string {
         `  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
         ` | rim ${onOff(t.wallRim)}  collisions ${onOff(t.collisions)}  wireframe ${onOff(t.wireframe)}` +
         `  reveal ${onOff(t.mapReveal)}  stalker ${t.stalkerAlwaysKnows ? 'always' : 'senses'}  masked ${onOff(t.masked)}` +
-        `  hover ${onOff(t.mouseHoverSteer)}  snap ${onOff(!t.mouseNoSnap)}`;
+        `  hover ${onOff(t.mouseHoverSteer)}  snap ${onOff(!t.mouseNoSnap)}  glow ${t.glowStrokes ? 'strokes' : 'mesh'}`;
 }
 
 /** What the Copy header records about the bundle and the device. */

@@ -23,6 +23,8 @@ export interface DebugFlags {
     readonly stalkerAlwaysKnows: boolean;
     /** Hover Steer button (FEEL-7): the mouse steers without a button held. */
     readonly mouseHoverSteer: boolean;
+    /** Glow button (#152 A/B): retained LIDAR glows stroked into Graphics chunks (the old path), from the next cave. */
+    readonly lidarGlowStrokes: boolean;
     /** Snap button (FEEL-7): mouse steering stops snapping the velocity onto the cursor direction. */
     readonly mouseNoSnap: boolean;
 }

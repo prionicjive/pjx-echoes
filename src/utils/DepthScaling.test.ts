@@ -61,11 +61,10 @@ describe('resolveProcGenForDepth', () => {
         expect(counts.slice(0, 8).map(r => r.options.minDistanceBetweenPlayerSpawnAndStalker)).toEqual([21, 21, 21, 21, 22, 24, 24, 24]);
     });
 
-    it('never exceeds maxTotalLights and sentryTarget never exceeds sentries', () => {
+    it('never exceeds maxTotalLights', () => {
         for (let d = 1; d <= 50; d++) {
             const { summary } = resolveProcGenForDepth(d);
             expect(summary.totalLights).toBeLessThanOrEqual(DepthScalingConfig.maxTotalLights);
-            expect(summary.sentryTarget).toBeLessThanOrEqual(summary.sentries);
         }
     });
 
@@ -92,7 +91,7 @@ describe('Depth 1 guardrail', () => {
         }, message).toEqual({
             summary: {
                 depth: 1, width: 48, height: 48, percentOpen: 0.6, numExits: 1, torches: 3,
-                sentries: 7, sentryTarget: 3, stalkers: 0, totalLights: 1 + 2 + 3 + 7,
+                sentries: 4, stalkers: 0, totalLights: 1 + 2 + 3 + 4,
             },
             gen: {
                 type: 'DrunkardsWalkWithSmoothing',

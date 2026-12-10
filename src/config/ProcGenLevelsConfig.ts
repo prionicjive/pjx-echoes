@@ -85,8 +85,6 @@ export interface DepthTuning {
     radiusAroundExitForGates: number;
     torches: number;
     sentries: number;
-    /** Sentries needed for the map reveal (clamped to those that spawned) */
-    sentryTarget: number;
     /** Stalkers (no light, so outside the light budget) */
     stalkers: number;
 }
@@ -99,14 +97,17 @@ export const DepthScalingConfig = {
     /** Depth at which (and beyond which) caves are full size. */
     fullSizeDepth: 6,
 
-    /** Early keyframes, ascending by depth and all below `fullSizeDepth`. */
+    /**
+     * Early keyframes, ascending by depth and all below `fullSizeDepth`. The map reveal needs every Sentry in the cave
+     * (#136), so `sentries` is also the reveal target: provisional counts (4 / 6 / 9), tuned in play.
+     */
     ramp: [
-        { depth: 1, size: 48, percentOpen: 0.60, maxWalkers: 8,  numExits: 1, radiusAroundExitForGates: 2, torches: 3, sentries: 7,  sentryTarget: 3, stalkers: 0 },
-        { depth: 3, size: 64, percentOpen: 0.58, maxWalkers: 12, numExits: 2, radiusAroundExitForGates: 2, torches: 4, sentries: 12, sentryTarget: 4, stalkers: 2 },
+        { depth: 1, size: 48, percentOpen: 0.60, maxWalkers: 8,  numExits: 1, radiusAroundExitForGates: 2, torches: 3, sentries: 4, stalkers: 0 },
+        { depth: 3, size: 64, percentOpen: 0.58, maxWalkers: 12, numExits: 2, radiusAroundExitForGates: 2, torches: 4, sentries: 6, stalkers: 2 },
     ] satisfies readonly DepthKeyframe[] as readonly DepthKeyframe[],
 
     /** Entity counts at full size (the rest of the full-size cave comes from `Standard`). */
-    fullSize: { torches: 5, sentries: 20, sentryTarget: 7, stalkers: 4 },
+    fullSize: { torches: 5, sentries: 9, stalkers: 4 },
 
     /**
      * Past full size the cave stops growing (size and light caps), but the hunt keeps climbing: one more Stalker every

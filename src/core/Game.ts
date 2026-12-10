@@ -12,7 +12,6 @@ import { World } from './World.ts';
 import { TransitionOverlay } from './TransitionOverlay.ts';
 import { IntroOverlay } from './IntroOverlay.ts';
 import { HudOverlay } from './HudOverlay.ts';
-import { SkinManager } from './SkinManager.ts';
 import { PracticeHint } from './PracticeHint.ts';
 import { SoundPrompt } from './SoundPrompt.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
@@ -85,14 +84,13 @@ export class Game {
         void this.intro.reveal();
 
         // In-game HUD: starts hidden; shown only while input is unlocked (so never over the
-        // intro or a level transition). The depth is refreshed while it is hidden.
-        this.hud = new HudOverlay(this.hudLabel(), () => this.openTitle());
+        // intro or a level transition). The depth shows on the pause screen ("Resume — Depth N"), not in play (#136).
+        this.hud = new HudOverlay(() => this.openTitle());
         this.hint = new PracticeHint();
         this.soundPrompt = new SoundPrompt();
         this.world.onInputLockChanged(locked => {
             this.playing = !locked;
             if (!locked) {
-                this.hud?.setLabel(this.hudLabel());
                 this.updateHint();
             } else {
                 this.hint?.hide();
@@ -105,18 +103,6 @@ export class Game {
         this.world.onMenuIntent(intent => this.intro?.handleIntent(intent));
         // The first real LIDAR pulse retires the Room 1 hint for good
         this.world.onLidarFired(() => this.hint?.retire());
-        // Sentry pips: reset on every new cave, fill on pickups (initial state pulled once here)
-        const sentries = this.world.getSentryProgress();
-        this.hud.setSentryProgress(sentries.collected, sentries.target);
-        this.world.onSentryProgress(({ collected, target }) => this.hud?.setSentryProgress(collected, target));
-    }
-
-    /** "PRACTICE n / 3" while in practice, otherwise "DEPTH N". */
-    private hudLabel(): string {
-        const practice = this.world?.getPracticeProgress();
-        return practice
-            ? `${Config.Hud.practiceLabel} ${practice.index + 1} / ${practice.total}`
-            : `${Config.Hud.depthLabel} ${this.world?.getDepth() ?? SkinManager.instance.getLevelsCompleted() + 1}`;
     }
 
     /** Room 1 shows the LIDAR hint; leaving Room 1 (or normal play) retires it without a pulse. */

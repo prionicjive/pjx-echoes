@@ -30,11 +30,11 @@ describe('placement golden pin (fallback and edge paths)', () => {
         out.push(`warnings: exit ${warnings.filter(w => w.includes('Exit')).length}, switch ${warnings.filter(w => w.includes('Switch')).length}, re-roll ${warnings.filter(w => w.includes('re-roll')).length}`);
         expect(out).toMatchInlineSnapshot(`
           [
-            "no far tiles (any-tile pool): ff29b610ec85 c99f9e894259 ff5be7a9c04c",
-            "exit fallback (spliced): f3bbba18689c f7871b61949c 2554ba15484f",
-            "switch fallbacks: 51e91e86b858 5574cecba03f b71f6fea178a",
+            "no far tiles (any-tile pool): f789df19a90a 5b8ff4470884 cbb7805b45a2",
+            "exit fallback (spliced): 9dc8525ef802 0a8117d2208a 29a6b9c63ae6",
+            "switch fallbacks: b396edcce9ba 98a18beccc75 e4ee0157ac49",
             "pool exhausted: 8b6fa3c99a2f ea85624bb52a 8519787b6f50",
-            "fractional distances: 2d712f1fc7d1 47b63dc248f8 824abb06385e",
+            "fractional distances: 23b71b90e8f6 74c88d1d4a15 ef9588b19091",
             "warnings: exit 9, switch 6, re-roll 1",
           ]
         `);

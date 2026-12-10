@@ -55,8 +55,8 @@ describe('practice rooms', () => {
             it('gates always come with a switch', () => {
                 if (group.gatesPositions.length > 0) expect(group.switchPosition).toBeDefined();
             });
-            it('sentryTarget never exceeds the sentries present', () => {
-                expect(room.sentryTarget).toBeLessThanOrEqual(skeleton.sentryPositions.length);
+            it('a room that reveals the map has Sentries to collect', () => {
+                if (room.revealsMap) expect(skeleton.sentryPositions.length).toBeGreaterThan(0);
             });
             it('spawn reaches the switch with the gates closed, then the exit and all pickups once it opens them', () => {
                 const solve = solveGates(map, skeleton);

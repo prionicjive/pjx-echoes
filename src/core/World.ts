@@ -27,7 +27,7 @@ import { SkinManager } from './SkinManager.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
 import type { TransitionOverlay } from './TransitionOverlay.ts';
 import { TransitionDirector } from './TransitionDirector.ts';
-import { GameFlow, type SentryProgress } from './GameFlow.ts';
+import { GameFlow } from './GameFlow.ts';
 import { caveDebugLine } from './FlowLabels.ts';
 import { LevelLifecycle, LEVEL_STEP_ORDER, type LevelStepName, type LifecycleStep, type LevelBound, type LevelSession } from './LevelLifecycle.ts';
 import { Emitter, type Unsubscribe } from './Emitter.ts';
@@ -93,7 +93,6 @@ export class World {
 
     // Sentry-collection reward (HUD pips + glowy-borders-only map reveal); the count itself lives in GameFlow
     private readonly sentries: SentryReward;
-    private depthSentryTarget = 0; // Depth-scaled target for the current procedural cave
     // Resolved depth-scaling summary of the current procedural cave (null in practice rooms), for the `?debug` overlay
     private caveSummary: DepthSummary | null = null;
 
@@ -346,9 +345,9 @@ export class World {
             lightPipeline: bind(this.lightRenderPipeline),
             session: {
                 attach: () => {
-                    // Sentry target for this cave: configured value, clamped to the Sentries that spawned
+                    // The map reveal needs every Sentry that spawned (#136); practice rooms opt in per room
                     const room = this.currentPracticeRoom();
-                    this.sentries.beginCave(room ? room.sentryTarget : this.depthSentryTarget, this.level!.getInitialSentryCount());
+                    this.sentries.beginCave(room ? room.revealsMap : true, this.level!.getInitialSentryCount());
                 },
                 detach: () => this.sentries.endCave(),
             },
@@ -420,7 +419,6 @@ export class World {
             this.caveDepth = this.flow.takeDepthOverride() ?? this.currentDepth();
             const resolved = resolveProcGenForDepth(this.caveDepth);
             this.caveSummary = resolved.summary;
-            this.depthSentryTarget = resolved.sentryTarget;
             const blueprint = buildProcGenBlueprint(resolved.options, this.flow.takeSeedOverride() ?? undefined, LevelFactory.markPhase);
             // Wander Mode: the same cave (same seed, same draws), with its Stalkers left out
             this.level = LevelFactory.create(this.modeSettings.wander ? withoutStalkers(blueprint) : blueprint, deps);
@@ -498,15 +496,6 @@ export class World {
     /** Subscribe to input lock/unlock (drives HUD visibility). Fires on every change. */
     onInputLockChanged(cb: (locked: boolean) => void): Unsubscribe {
         return this.inputLockChanged.on(cb);
-    }
-
-    /** Subscribe to Sentry progress (HUD pips). Fires on every pickup and on every new cave. */
-    onSentryProgress(cb: (progress: SentryProgress) => void): Unsubscribe {
-        return this.sentries.onProgress(cb);
-    }
-
-    getSentryProgress(): SentryProgress {
-        return this.sentries.progress();
     }
 
     /** Depth of the cave being entered (levels completed so far + 1). */

@@ -38,7 +38,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - The drawer is a bottom sheet on portrait phones and a right side sheet on wide or landscape screens (`Config.Intro.modes.sideSheetQuery`). It slides in with GSAP, or only fades under reduced motion, and has a near-clear backdrop and a Close button.
   - While the drawer is open the scrim lightens and the intro content dims (`--dim`), so the live cave previews the mode.
   - Rows come from `Config.Intro.modes` (`rows`). Each is a `role=switch` button bound to `ModeSettings` (`isOn` / `set`): a click persists the flag at once, and `World`'s existing `onChange` → `MaskingSystem` path updates the cave. `IntroOverlay` re-renders the switches and the dot on every `onChange`, so the `?debug` Masked button stays in sync (and that button follows the drawer the same way).
-  - Rows today: **Full Sight** (`unmasked`: opt out of masked play, the default since #139) and **Sentry Echoes** (on by default).
+  - Rows today: **Full Sight** (`unmasked`: opt out of masked play, the default since #139), **Wander Mode** (`wander`: no Stalkers, no light fade; gameplay-systems.md) and **Sentry Echoes** (on by default).
   - To add a modifier, add a `ModeSettingsData` boolean and one row. The drawer needs no code change.
   - **Focus trap:** while the drawer is open, `IntroOverlay`'s cursor scope (`navItems`) is only the drawer's switches and Close, and the rest of the intro is `inert`. Tab / Shift+Tab wrap inside that scope (pure `tabStep` in `input/MenuNav`), so focus can't leave for the browser UI.
     - `decideIntroAction` with `drawerOpen` maps Esc / B / Start to `closeDrawer`, never `play`, so the intro stays open and nothing resumes. Focus returns to the Modes button with its ring.

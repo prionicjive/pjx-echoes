@@ -350,6 +350,16 @@ export class Level implements LevelContext {
         return out;
     }
 
+    /**
+     * Wander Mode switched on mid-cave (`World`): every Stalker leaves quietly, with no burst, reveal or clear reward.
+     * Returns how many left.
+     */
+    removeStalkers(): number {
+        const stalkers = [...this.registry.ofType(EntityType.Stalker)];
+        for (const stalker of stalkers) this.gentlyDestroyEntity(stalker);
+        return stalkers.length;
+    }
+
     private killStalker(stalker: Stalker): void {
         const C = Config.Stalker;
         const { x, y } = stalker.body!.getPosition();

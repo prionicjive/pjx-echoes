@@ -32,6 +32,14 @@ export interface LevelBlueprint {
     readonly contours: ContourGeometry;
 }
 
+/**
+ * Wander Mode (#139): the same cave with no Stalkers. Placement already ran, so every other draw (and the seed) is
+ * unchanged: the cave is the one its seed names, minus its hunters.
+ */
+export function withoutStalkers(blueprint: LevelBlueprint): LevelBlueprint {
+    return { ...blueprint, skeleton: { ...blueprint.skeleton, stalkerPositions: [] } };
+}
+
 /** Build stages reported to `onPhase` as each finishes (`?debug` buckets; placement reports as `'map'`). */
 export type BlueprintPhase = 'map' | 'contours';
 type PhaseHook = (phase: BlueprintPhase) => void;

@@ -11,7 +11,7 @@ import { LightManager } from '../light/LightManager.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
 import { LevelFactory } from '../level/LevelFactory.ts';
 import type { LevelServices } from '../level/LevelContext.ts';
-import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint.ts';
+import { buildPracticeBlueprint, buildProcGenBlueprint, withoutStalkers } from '../level/LevelBlueprint.ts';
 import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { FixedStepClock } from '../physics/FixedStep.ts';
@@ -230,14 +230,20 @@ export class World {
             () => this.lightRenderPipeline.getMaskedPeak(),
         );
         this.maskingSystem.setEnabled(this.modeSettings.masked);
-        let maskedWas = this.modeSettings.masked;
+        let zoomsInWas = this.modeSettings.zoomsIn;
+        let wanderWas = this.modeSettings.wander;
         this.modeSettings.onChange(({ sentryEchoes }) => {
-            const masked = this.modeSettings.masked;
-            this.maskingSystem.setEnabled(masked);
-            if (masked !== maskedWas) {
-                // Switching Full Sight previews it in the live cave: ease back to the default zoom, or in to the masked start zoom
-                maskedWas = masked;
-                if (masked) this.cameraManager.zoomTo(Config.Hardcore.startZoom);
+            this.maskingSystem.setEnabled(this.modeSettings.masked);
+            const wander = this.modeSettings.wander;
+            if (wander !== wanderWas) {
+                wanderWas = wander;
+                this.applyWanderToLiveCave(wander);
+            }
+            const zoomsIn = this.modeSettings.zoomsIn;
+            if (zoomsIn !== zoomsInWas) {
+                // Switching Full Sight or Wander Mode previews it in the live cave: ease in to the masked start zoom, or back to the default
+                zoomsInWas = zoomsIn;
+                if (zoomsIn) this.cameraManager.zoomTo(Config.Hardcore.startZoom);
                 else this.cameraManager.resetZoom();
             }
             if (!sentryEchoes) this.edgeReveals.reset(); // switching the mode off clears the live pings at once
@@ -331,8 +337,8 @@ export class World {
             collisions: bind(this.collisionDispatcher),
             camera: {
                 attach: () => {
-                    // Masked play: every cave starts zoomed in; in Full Sight the zoom carries over between caves
-                    if (this.modeSettings.masked) this.cameraManager.snapZoom(Config.Hardcore.startZoom);
+                    // Masked play: every cave starts zoomed in; in Full Sight and Wander Mode the zoom carries over between caves
+                    if (this.modeSettings.zoomsIn) this.cameraManager.snapZoom(Config.Hardcore.startZoom);
                     this.cameraManager.attach(this.session()); // snaps the camera onto the new player
                 },
                 detach: () => this.cameraManager.detach(),
@@ -365,6 +371,23 @@ export class World {
         this.levelServices.audio.playSfx('mapReveal');
     }
 
+    /** This cave's light fade: none in practice rooms (the tutorial) or in Wander Mode. */
+    private lightFadeRate(): number {
+        const fade = Config.Player.lightFade;
+        if (this.currentPracticeRoom()) return fade.practicePerSecond;
+        return this.modeSettings.wander ? 0 : fade.perSecond;
+    }
+
+    /**
+     * Wander Mode switched while a cave is live (the Modes drawer on the title or pause screen). On: the Stalkers
+     * leave quietly and the fade stops. Off: the fade restarts; Stalkers come back from the next cave. Practice rooms
+     * keep theirs (they teach them).
+     */
+    private applyWanderToLiveCave(wander: boolean): void {
+        this.player?.setLightFade(this.lightFadeRate());
+        if (wander && this.level && !this.currentPracticeRoom()) this.level.removeStalkers();
+    }
+
     private currentPracticeRoom() {
         const index = this.flow.practiceIndex;
         return index === null ? null : Config.Practice.rooms[index];
@@ -374,7 +397,6 @@ export class World {
     private buildLevel() {
         this.debugOverlay?.beginBuild(); // the blueprint builders (via LevelFactory.markPhase) and Level add phase marks; endBuild closes it below
         const practiceRoom = this.currentPracticeRoom();
-        const fade = Config.Player.lightFade;
         const deps = {
             physicsWorld: this.world!,
             physicsManager: this.physicsManager!,
@@ -383,8 +405,8 @@ export class World {
             services: this.levelServices,
             debug: this.debug,
             isGameplayActive: () => this.flow.acceptsGameplayEvents(),
-            // Practice rooms are the tutorial: their light doesn't fade (hits still count)
-            lightFadePerSecond: practiceRoom ? fade.practicePerSecond : fade.perSecond,
+            // Practice rooms are the tutorial and Wander Mode is pressure-free: no fade there (hits still count in practice)
+            lightFadePerSecond: this.lightFadeRate(),
             onStalkersCleared: (x: number, y: number) => this.onStalkersCleared(x, y),
         };
         this.caveSummary = null;
@@ -400,7 +422,8 @@ export class World {
             this.caveSummary = resolved.summary;
             this.depthSentryTarget = resolved.sentryTarget;
             const blueprint = buildProcGenBlueprint(resolved.options, this.flow.takeSeedOverride() ?? undefined, LevelFactory.markPhase);
-            this.level = LevelFactory.create(blueprint, deps);
+            // Wander Mode: the same cave (same seed, same draws), with its Stalkers left out
+            this.level = LevelFactory.create(this.modeSettings.wander ? withoutStalkers(blueprint) : blueprint, deps);
 
             // Remember the seed of the level being played
             SkinManager.instance.setLastSeed(this.level.getSeed());

@@ -102,11 +102,11 @@ describe('pointer: attractor vs swipe vs release', () => {
 });
 
 describe('other actions', () => {
-    it('cycleSkin, toggleMute, zoomReset follow their key presses', () => {
-        const a = resolvePlayerActions(snapshot({ keysPressed: ['k', 'M', '0'] }));
-        expect(a.cycleSkin && a.toggleMute && a.zoomReset).toBe(true);
+    it('toggleMute, zoomReset follow their key presses', () => {
+        const a = resolvePlayerActions(snapshot({ keysPressed: ['M', '0'] }));
+        expect(a.toggleMute && a.zoomReset).toBe(true);
         const b = resolvePlayerActions(snapshot());
-        expect(b.cycleSkin || b.toggleMute || b.zoomReset).toBe(false);
+        expect(b.toggleMute || b.zoomReset).toBe(false);
     });
     it('pause fires on an Escape or gamepad Start press only, never while held', () => {
         const padState = (over: { justPressed?: boolean[]; isDown?: boolean[] }) =>

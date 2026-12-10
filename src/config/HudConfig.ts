@@ -5,7 +5,7 @@ import { TransitionConfig } from './TransitionConfig';
 export const HudConfig = {
     muteLabel: 'Mute sound',
     unmuteLabel: 'Unmute sound',
-    titleLabel: 'Return to title and skins',
+    titleLabel: 'Pause and return to title',
 
     fadeInDuration: 0.5,
     fadeOutDuration: 0.25,

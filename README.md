@@ -20,8 +20,8 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Stalker:** a dark enemy with no light that hunts you by sight and by the sound of your LIDAR; its touch stings and its third sting puts your light out, three LIDAR hits kill it, and its death maps the walls around it (from Depth 2)
 - **Light as health:** your light is your health. Hits shrink it, torches restore it, and it fades slowly; when it goes out you restart the same cave
 - **Sentry map reveal:** collect enough Sentries and the cave's walls stay lit for the rest of that depth
-- **HUD:** just mute and title/skins buttons; the depth shows on the pause screen, and Sentry pickups climb in pitch toward the map reveal
-- **Skins:** cosmetic presets, picked on the intro screen, with saved progress
+- **HUD:** just mute and title buttons; the depth shows on the pause screen, and Sentry pickups climb in pitch toward the map reveal
+- **Look:** one Cool Cyan loadout (the skin picker is gone; a customization screen is planned for 1.1.0), with saved progress
 - **Audio:** sound effects and looping music, with a mute toggle (**M**)
 - **Visuals:** particle effects, bloom and CRT post-processing, soft-follow camera, and subtle game-feel juice for gates and pickups
 - **Installable PWA:** add it to your home screen and play offline

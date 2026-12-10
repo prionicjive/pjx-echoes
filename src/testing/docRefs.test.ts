@@ -18,6 +18,7 @@ const ALLOWLIST: { match: string | RegExp; reason: string }[] = [
     { match: 'Howler.autoSuspend', reason: 'Howler.js global (external library)' },
     { match: 'Config.X', reason: 'placeholder in the "Config barrel pattern" gotcha, not a real key' },
     { match: 'world.step()', reason: 'Planck.js World.step (external library)' },
+    { match: 'preview()', reason: "Vite's preview() API (scripts/generate-og.mjs), not a src symbol" },
     { match: 'removeChildren()', reason: 'PIXI.Container.removeChildren (external library)' },
     { match: 'gfx.stroke()', reason: 'PIXI.Graphics.stroke on a local Graphics (external library)' },
     { match: 'Array.from', reason: 'JavaScript built-in' },

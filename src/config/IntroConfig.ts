@@ -8,11 +8,10 @@ export interface ModeRow {
     description: string;
 }
 
-// Copy, timings (seconds) and look of the title / skin-picker screen shown on boot.
+// Copy, timings (seconds) and look of the title screen shown on boot (and as the pause menu).
 export const IntroConfig = {
     title: 'ECHOES',
     tagline: 'Navigate the unknown and unseen.',
-    skinsLabel: 'Choose your light',
 
     playLabel: 'Play',
     /** Shown instead of playLabel once the player has completed at least one level ("Continue — Depth N"). */

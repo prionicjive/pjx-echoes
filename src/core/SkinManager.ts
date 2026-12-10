@@ -2,7 +2,7 @@ import { Config } from '../config/Config';
 import type { SkinPreset } from '../config/SkinsConfig';
 import { SafeStorage } from '../storage/SafeStorage';
 
-interface SaveData {
+export interface SaveData {
     activeSkinId: string;
     levelsCompleted: number;
     lastSeed: string | null;
@@ -16,7 +16,8 @@ const DEFAULT_SAVE: SaveData = {
     lastSeed: null,
 };
 
-function sanitizeSave(raw: unknown, defaults: SaveData): SaveData {
+/** Pure: a save naming a skin that no longer exists (every one but Cool Cyan since #178) loads as the default. */
+export function sanitizeSave(raw: unknown, defaults: SaveData): SaveData {
     const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     const knownSkin = Config.Skins.presets.some(p => p.id === r.activeSkinId);
     return {
@@ -47,13 +48,7 @@ export class SkinManager {
         return presets.find(p => p.id === this.storage.get().activeSkinId) ?? presets[0];
     }
 
-    /** Switches to the next preset (wrapping), persists it, and notifies subscribers. */
-    cycleNext(): SkinPreset {
-        const presets = Config.Skins.presets;
-        const index = presets.findIndex(p => p.id === this.getActiveSkin().id);
-        return this.setSkin(presets[(index + 1) % presets.length].id);
-    }
-
+    /** Kept for the customization screen (#179): nothing calls it since the picker went (#178). */
     setSkin(id: string): SkinPreset {
         const skin = Config.Skins.presets.find(p => p.id === id) ?? this.getActiveSkin();
         this.storage.update({ activeSkinId: skin.id });

@@ -14,8 +14,6 @@ export interface PlayerActions {
     pointerReleasedScreenPos: Point | null;
     /** True on the frame LIDAR should fire (Space, double-tap, Gamepad A/RB) */
     fireLidar: boolean;
-    /** True on the frame the skin preview should advance (K) */
-    cycleSkin: boolean;
     /** True on the frame audio mute should toggle (M) */
     toggleMute: boolean;
     /** True on the frame the pause menu should open (Esc, gamepad Start). Edge only: holding it never repeats. */
@@ -42,7 +40,6 @@ export interface InputSnapshot {
 /** Key / button bindings. Edit here to remap. Gamepad indices follow the W3C "standard" mapping. */
 const ActionBindings = {
     fireLidar: { keys: [' '], gamepadButtons: [0, 5] }, // Space; A, RB
-    cycleSkin: { keys: ['k', 'K'] }, // Temporary live skin preview
     toggleMute: { keys: ['m', 'M'] },
     pause: { keys: ['Escape'], gamepadButtons: [9] }, // Esc; Start / Menu
     zoomIn: { keys: ['=', '+'], gamepadTrigger: 7, gamepadButtons: [12] },   // RT (analog), D-pad Up
@@ -113,8 +110,6 @@ export function resolvePlayerActions(input: InputSnapshot): PlayerActions {
         }
     }
 
-    const cycleSkin = ActionBindings.cycleSkin.keys.some(k => keys.get(k)?.justPressed);
-
     const toggleMute = ActionBindings.toggleMute.keys.some(k => keys.get(k)?.justPressed);
 
     const pause = ActionBindings.pause.keys.some(k => keys.get(k)?.justPressed) ||
@@ -126,7 +121,6 @@ export function resolvePlayerActions(input: InputSnapshot): PlayerActions {
         swipeVelocityPx,
         pointerReleasedScreenPos,
         fireLidar,
-        cycleSkin,
         toggleMute,
         pause,
         zoomImpulse: input.zoomImpulse,

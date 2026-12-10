@@ -4,7 +4,7 @@ import { Config } from '../config/Config';
 import { AudioManager } from '../audio/AudioManager';
 import { ICON_SOUND_ON, ICON_SOUND_OFF } from './IntroOverlay';
 
-// Static, trusted markup; 24x24 viewBox drawn with currentColor. 2x2 grid = "skins / title".
+// Static, trusted markup; 24x24 viewBox drawn with currentColor. 2x2 grid = "title / pause menu".
 const ICON_TITLE =
     '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">' +
     '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/>' +

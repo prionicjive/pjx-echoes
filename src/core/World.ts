@@ -672,10 +672,6 @@ export class World {
             return;
         }
 
-        if (actions.cycleSkin) {
-            SkinManager.instance.cycleNext();
-        }
-
         // Zoom (ignored during the intro and transitions by the guard above)
         if (actions.zoomReset) this.cameraManager.resetZoom();
         this.cameraManager.applyZoomInput(actions.zoomImpulse + actions.zoomRate * Config.Camera.Zoom.keyRatePerSecond * deltaTime);

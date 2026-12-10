@@ -1,6 +1,6 @@
 # UI & game flow
 
-Intro screen, HUD, practice mode, skins and level transitions.
+Intro screen, HUD, practice mode, the skin (one loadout) and level transitions.
 Linked from `CLAUDE.md`.
 
 Session state lives in `core/GameFlow` (pure, tested); `World` owns one instance as `flow`.
@@ -10,8 +10,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 ## Intro screen & boot flow
 
 - `IntroOverlay` (DOM, z-index 1100, above `TransitionOverlay`'s 1000) is created in `Game.init` after the world is built.
-- It sits over a dim scrim so the live cave previews the selected skin (ball/light/trail/bloom/CRT).
-  The preview goes through the normal `SkinManager.setSkin` → `World.applySkin` path.
+- It sits over a dim scrim so the live cave shows behind it. Title, tagline, Play (+ the secondary pill), Modes top-left and Mute top-right: there is no skin picker since #178 (Cool Cyan is the one loadout; see **Skins & persistence**).
 - While it is open the flow is in `boot` (or `menu`): input is locked and physics is held.
   - There is no `world.step()`, so sentries can't be consumed behind the menu.
   - Lights and particles still animate.
@@ -25,9 +24,9 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - then sets `pointer-events: none` and removes the element.
 - Finally `World.startPlay()` runs `inputManager.clearState()` and `flow.startPlay()` (`boot`/`menu` → `playing`).
   Clearing drops the Space/tap that pressed Play, so it can't fire LIDAR or push the ball.
-- **Keyboard / gamepad navigation:** a virtual cursor walks every control (Play, the secondary pill, the 5 skin cards, Modes, Mute).
-  - Arrows / WASD / D-pad / Left Stick move it by geometry (`moveFocus` in `input/MenuNav`), so it follows the card grid however it wraps (2/3/5 per row). There is no wrap at row ends.
-  - Enter / Space / A press the highlighted control. On a skin card that *selects* it (live preview, persisted); moving onto a card only highlights it, so passing through the card row never rewrites the saved skin.
+- **Keyboard / gamepad navigation:** a virtual cursor walks every control (Play, the secondary pill, Modes, Mute).
+  - Arrows / WASD / D-pad / Left Stick move it by geometry (`moveFocus` in `input/MenuNav`), so it follows the layout however the actions wrap (Play and the pill stack on portrait phones). There is no wrap at row ends.
+  - Enter / Space / A press the highlighted control.
   - Esc / B resume a mid-cave menu and are a no-op on the boot screen. Start acts as Play in both. All of this goes through `decideIntroAction`, and once an action was taken everything is ignored (first press wins).
   - Keys reach `IntroOverlay` through its own window listener (the OS key-repeat repeats moves; Enter / Space / Esc need a fresh press, so a held Esc that opened the menu can't close it).
     The gamepad arrives as `MenuIntent`s from `World.pollMenuInput` → `World.onMenuIntent` → `IntroOverlay.handleIntent`.
@@ -47,7 +46,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - Rotating or resizing across `sideSheetQuery` swaps the sheet in place. A slide still in flight is cut short at its end state (open, or closed and hidden), so it never finishes along the old axis.
   - `dismiss()` tears it down (`ModesDrawer.destroy()` cancels its animation and media listener; the `onChange` subscription is dropped). Every intro builds a fresh drawer. Play / Resume can't fire while the drawer is open.
 - `intro.css` is a real stylesheet (hover/focus/media queries), unlike `TransitionOverlay`'s inline styles.
-  Per-skin colors are passed as CSS custom properties.
+  The accent (title glow, Play ring) is the active skin's `lightStart`, passed as the `--accent` custom property.
 - Touch targets are ≥ 44px.
 - Light colors change only via `Light.setColors()` (tweenables, per the GSAP rule).
 - Sprite textures are pure white so `sprite.tint` is the true color: keep new skinnable textures white.
@@ -82,8 +81,8 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - Storage failures fall back to memory silently.
   - Saved skin ids that no longer exist fall back to the default.
 - `Player` reads the active skin at construction, so level resets keep the look.
-- Live changes flow `SkinManager.setSkin` → `World.applySkin` → `Player.applySkin` + `PostFx.applySkin`.
-- Skins are picked on the intro screen; **K** (`ActionBindings.cycleSkin`, temporary preview control) still cycles them in gameplay.
+- Live changes flow `SkinManager.setSkin` → `World.applySkin` → `Player.applySkin` + `PostFx.applySkin`. Nothing calls `setSkin` today: the path stays for the customization screen (#179).
+- **One loadout (#178):** `SkinsConfig.presets` holds Cool Cyan only; the intro skin picker and the K preview key are gone (Ember, Retro Neon CRT, Ghost and High-Bloom Solar are in git history). A save naming any other skin loads as Cool Cyan with its depth and seed untouched (`sanitizeSave`, `SkinManager.test.ts`).
 - **Skin color rule:** skins recolor only the player.
   - Keep each skin's ball / light start / trail start at roughly CIELAB ΔE ≥ 30 (or a clear hue gap) from every entity color.
     Entity colors: Torch gold, Sentry purple, Switch/Gate blue, Exit green/aqua, Stalker crimson.

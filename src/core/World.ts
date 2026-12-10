@@ -51,6 +51,8 @@ type StepHooks = Omit<LifecycleStep, 'name'>;
  */
 export class World {
     private app: PIXI.Application;
+    /** The camera's visible world rect, reused every frame for particle culling (#149). */
+    private readonly particleView = { x: 0, y: 0, width: 0, height: 0 };
 
     // Physics related
     private physicsManager: PhysicsManager | null = null;
@@ -575,8 +577,15 @@ export class World {
         this.level!.update(deltaTime, this.clock.alpha);
         perf?.lap(PerfStage.Level);
 
-        // Update particle effects
-        ParticleEffectManager.instance.update(deltaTime);
+        // Update particle effects, culled by last frame's camera view (#149; the margin covers one frame of scroll)
+        const camOffset = this.cameraManager.getCameraOffset();
+        const camScale = this.cameraManager.getScale();
+        const view = this.particleView;
+        view.x = camOffset.x;
+        view.y = camOffset.y;
+        view.width = this.app.screen.width / camScale;
+        view.height = this.app.screen.height / camScale;
+        ParticleEffectManager.instance.update(deltaTime, view);
         perf?.lap(PerfStage.Particles);
 
         // Update LIDAR

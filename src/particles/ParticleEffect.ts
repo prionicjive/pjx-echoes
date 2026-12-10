@@ -2,6 +2,7 @@ import { Color, Particle as PixiParticle, ParticleContainer, Texture } from 'pix
 import { Point } from '../utils/types';
 import { MathUtils } from '../utils/MathUtils';
 import { ColorUtils } from '../utils/ColorUtils';
+import { emissionFraction, particleReach } from './ParticleCulling';
 
 export interface ParticleEffectOptions {
     texture: string;
@@ -113,6 +114,10 @@ export class ParticleEffect {
     private readonly texHeight: number;
     private maxParticles: number;
     private position: Point = { x: 0, y: 0 };
+    /** Emitter position at the end of the previous update: a frame's emissions are spread from here (RISK-7). */
+    private prevPosition: Point = { x: 0, y: 0 };
+    /** False until the first update after `play()`: an owner may position the effect only after starting it. */
+    private prevValid = false;
     private numAliveParticles: number = 0;
     private emissionStopped: boolean = false;
     private emptyCallback?: () => void;
@@ -188,12 +193,31 @@ export class ParticleEffect {
         this.position.y = y;
     }
 
+    /** Emitter position, world px (culling). */
+    get x(): number { return this.position.x; }
+    get y(): number { return this.position.y; }
+
+    /** How far from the emitter its particles can be drawn (px; `particleReach`, read live: the player trail grows). */
+    get reach(): number {
+        return particleReach(this.template);
+    }
+
+    /**
+     * Still emitting from where it was last frame (a torch, a switch, a resting Sentry): when such an effect is off
+     * screen, skipping its update changes nothing anyone sees (#149). A burst or a moving emitter keeps updating.
+     */
+    isStaticEmitter(): boolean {
+        return this._isPlaying && !this.emissionStopped && this.prevValid
+            && this.position.x === this.prevPosition.x && this.position.y === this.prevPosition.y;
+    }
+
     play() {
       if (this._isPlaying) return;
 
       this._isPlaying = true;
       this.emissionStopped = false;
       this.timeElapsed = 0;
+      this.prevValid = false;
 
       // Start everything off by emitting a single particle
       // with the assumption that the emit per second really
@@ -249,14 +273,22 @@ export class ParticleEffect {
 
         this.accum += dt;
         const emitInterval = 1 / this.emitPerSecond;
+        if (!this.prevValid) {
+            this.prevPosition.x = this.position.x;
+            this.prevPosition.y = this.position.y;
+            this.prevValid = true;
+        }
 
         // Keep emitting particles until told not to
         if (!this.emissionStopped) {
             while (this.accum >= emitInterval) {
                 this.accum -= emitInterval;
-                this._emitOne();
+                // RISK-7: place it where the emitter was when it fell due, between last frame's position and this one
+                this._emitOne(emissionFraction(this.accum, dt));
             }
         }
+        this.prevPosition.x = this.position.x;
+        this.prevPosition.y = this.position.y;
 
         // Update properties to the emitter itself
 
@@ -347,14 +379,15 @@ export class ParticleEffect {
         this.emissionStopped = true;
     }
 
-    private _emitOne(): void {
+    /** `along`: 0 = the emitter's previous position, 1 = its current one (default). */
+    private _emitOne(along = 1): void {
         const particle = this.getNextParticle();
         if (!particle) {
           return;
         }
 
         // Ready the particle
-        this.readyParticle(particle);
+        this.readyParticle(particle, along);
         this.numAliveParticles++;
     }
 
@@ -371,7 +404,7 @@ export class ParticleEffect {
       return null; // Pool exhausted
   }
 
-    private readyParticle(particle: Particle): void {
+    private readyParticle(particle: Particle, along: number): void {
         particle.alive = true;
         particle.age = 0;
 
@@ -416,8 +449,8 @@ export class ParticleEffect {
         const s = particle.view;
 
         s.alpha = particle.startAlpha;
-        s.x = this.position.x;
-        s.y = this.position.y;
+        s.x = this.prevPosition.x + (this.position.x - this.prevPosition.x) * along;
+        s.y = this.prevPosition.y + (this.position.y - this.prevPosition.y) * along;
         s.scaleX = particle.width * particle.startScaleX / this.texWidth;
         s.scaleY = particle.height * particle.startScaleY / this.texHeight;
         s.tint = ColorUtils.rgbToBgr(this.packRgb(particle.startTint));

@@ -56,6 +56,7 @@ export function sampleWorldDebug(s: WorldDebugSources): DebugSample {
         echoPings: s.echoPings,
         particlesAlive: particles.alive,
         particlesCapacity: particles.capacity,
+        effectsCulled: s.particles.culledLastFrame,
         effectsActive: effects.active,
         effectsPooled: effects.pooled,
         entities: s.stage.entityCount(),

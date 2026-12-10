@@ -17,7 +17,7 @@ function burst(o: {
     maxPoolSize?: number;
 }): ParticleEffectOptions {
     return {
-        texture: Config.Spritesheet.Textures.Particles.circleSoft,
+        texture: Config.Spritesheet.Textures.Particles.circleSoftSmall, // Drawn at 32 px or less (#149)
         emitPerSecond: 1, // Unused in burst mode, but must be positive
         maxParticles: o.count,
         burstCount: o.count,
@@ -87,7 +87,7 @@ export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOpt
         }
     },
     SentryTrail: {
-        texture: Config.Spritesheet.Textures.Particles.circleSoft,
+        texture: Config.Spritesheet.Textures.Particles.circleSoftSmall, // Drawn at 32 px or less (#149)
         emitPerSecond: 10,
         maxParticles: 100,
         emitAngle: 0,
@@ -165,7 +165,7 @@ export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOpt
         }
     },
     SwitchEffect: {
-        texture: Config.Spritesheet.Textures.Particles.circleSoft,
+        texture: Config.Spritesheet.Textures.Particles.circleSoftSmall, // Drawn at 32 px or less (#149)
         emitPerSecond: 20,
         maxParticles: 50,
         emitAngle: 0,

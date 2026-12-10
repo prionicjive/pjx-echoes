@@ -74,8 +74,10 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 **1.0.0:** the release, after the beta playtest.
 - [ ] Final art and sound for the Stalker and the light-out card (placeholders today)
 - [ ] Licensing audit of text, art, audio, music and dependencies
-- [ ] Customization screen: ball, light, trail and LIDAR colours, and post-processing switches (spec first)
 - [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)
+
+**1.1.0:** after the release.
+- [ ] Customization screen: ball, light, trail and LIDAR colours, and post-processing switches (spec first)
 
 ## Contributing
 

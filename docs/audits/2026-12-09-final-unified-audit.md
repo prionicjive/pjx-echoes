@@ -44,7 +44,7 @@ These override everything below. Section 9 is the dated log of every decision.
 | O-2 | **Nothing customizable is gated behind gameplay.** Skins, sonar looks and any other customization are always free to choose (PLAY-9). |
 | O-3 | **Control schemes.** Touch keeps the instant direction change; whether letting go keeps inertia is playtested (FEEL-6). Gamepad and mouse get selectable schemes, existing and thrust (FEEL-5), so feel is settled by playing. Turn-rate steering is parked (FEEL-3). |
 | O-4 | **Sentries and HUD.** Every Sentry must be caught for the map reveal (PLAY-10). No Sentry pips (PLAY-11). The depth shows on the pause screen only (PLAY-12). |
-| O-5 | **One loadout on the menu (2026-12-10).** The intro's light / skin picker goes: it suits experimenting but works against the minimal, understated identity. Cool Cyan is the look everyone plays (UI-1, #178). Customization returns later, out of the way, on a dedicated screen (UI-2, #179), still free under O-2. |
+| O-5 | **One loadout on the menu (2026-12-10).** The intro's light / skin picker goes: it suits experimenting but works against the minimal, understated identity. Cool Cyan is the look everyone plays (UI-1, #178). Customization returns in a later release (1.1.0), out of the way, on a dedicated screen (UI-2, #179), still free under O-2. |
 
 ### 1.2 Locked product decisions
 
@@ -493,7 +493,7 @@ In the default, masked darkness a player may find the sanctuary first or a switc
 | Chromatic split on stings? | Prototype behind a `?debug` toggle and judge by eye (JUICE-5). | Owner, 2026-12-09 |
 | Light-out card tone | Wander Mode gets a gentler set; default play keeps the current lines. | Owner, 2026-12-09 |
 | Keep the skin picker on the intro? | No. Remove it; Cool Cyan is the one loadout, then polish the intro (O-5, UI-1, #178, v0.6.0). | Owner, 2026-12-10 |
-| Any customization at all? | Later: a dedicated screen for ball, light, trail and LIDAR colours, maybe post-processing switches (UI-2, #179, 1.0.0, spec first). | Owner, 2026-12-10 |
+| Any customization at all? | Later: a dedicated screen for ball, light, trail and LIDAR colours, maybe post-processing switches (UI-2, #179, 1.1.0 after the release, spec first). | Owner, 2026-12-10 |
 
 ### 9.2 Follow-up work from the 2026-12-09 answers
 
@@ -614,7 +614,7 @@ Every ID in this document, the plan item (section 8.6) that schedules it, and wh
 | PLAY-11 | Remove the Sentry pips | 1.9 | - |
 | PLAY-12 | Depth on the pause screen only | 1.9 | - |
 | UI-1 | Remove the intro skin picker; Cool Cyan only; intro polish (O-5, added 2026-12-10) | #178, v0.6.0 | Owner looks at the intro |
-| UI-2 | Customization screen: ball, light, trail, LIDAR colours, post-processing switches (added 2026-12-10) | #179, 1.0.0 | A spec; UI-1; ARCH-6 (4.1); PERF-2 (2.2) for sonar colour; JUICE-7 / #118 may fold in |
+| UI-2 | Customization screen: ball, light, trail, LIDAR colours, post-processing switches (added 2026-12-10) | #179, 1.1.0 | A spec; UI-1; ARCH-6 (4.1); PERF-2 (2.2) for sonar colour; JUICE-7 / #118 may fold in |
 
 **Open GitHub issues and where they sit here.** #118 (customizable sonar look) is JUICE-7 with ARCH-2b and the wall-cling part of PERF-2; its colour half overlaps UI-2 (#179), whose spec decides whether #118 folds in. #178 is UI-1. #96 and #97 (Stalker and light-out sound and art) and #119 (licensing audit) are in the park list in section 8.6.
 

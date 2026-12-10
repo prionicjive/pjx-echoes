@@ -164,9 +164,10 @@ IDs in brackets): each is a mechanism read from the code (and the PIXI 8.9 sourc
 - **The Bloom / CRT combine pass (PERF-4).** `highp` maths and a `sin` hash on every pixel, and vignette and
   curvature computed even at 0. The Bloom OFF / CRT OFF reading above decides it. **Built in #150, reading
   pending:** the grain samples a 128 px seeded noise texture (pure `CrtNoise`, shifted per frame by `noiseShift`)
-  instead of the `sin` hash, fades out over the darks (`grainWeight`: black stays black, which also stopped the grain
-  lifting alpha), the curvature branch is skipped at 0, and the bloom blur is the Kawase pass inlined in
-  `BloomCrtFilter` (`pixi-filters` is gone). `highp` stays: the scanline `cos` argument runs to the screen height.
+  instead of the `sin` hash and no longer adds to alpha, the curvature branch is skipped at 0, and the bloom blur is the Kawase pass inlined in
+  `BloomCrtFilter` (`pixi-filters` is gone). `highp` stays: the scanline `cos` argument runs to the screen height. The grain
+  still covers every pixel at full strength: a version that faded it out over the darks (JUICE-6) left the player's
+  light looking flat, and the owner kept the old look (2026-12-10).
 - **Lightmap blend, walls, light polygons, allocations (PERF-5, PERF-7, PERF-8, ARCH-10; built in #151, reading
   pending).** The lightmap sprite draws with normal blend (it is the world's first draw onto a cleared target, so
   the image is unchanged). The wall fill is clipped into 256 px chunk meshes and `Level.cullWalls()` hides the ones

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grainWeight, makeNoiseBytes, NOISE_SIZE, noiseShift } from './CrtNoise.ts';
+import { makeNoiseBytes, NOISE_SIZE, noiseShift } from './CrtNoise.ts';
 
 describe('CRT noise texture (#150)', () => {
     it('is deterministic and roughly uniform', () => {
@@ -20,15 +20,5 @@ describe('CRT noise texture (#150)', () => {
             expect(out[0]).toBeGreaterThanOrEqual(0);
             expect(out[1]).toBeLessThan(NOISE_SIZE);
         }
-    });
-});
-
-describe('grainWeight (JUICE-6)', () => {
-    it('black gets no grain, lit gradients all of it, smooth between', () => {
-        expect(grainWeight(0)).toBe(0);
-        expect(grainWeight(0.02)).toBe(0);
-        expect(grainWeight(0.35)).toBe(1);
-        expect(grainWeight(1)).toBe(1);
-        expect(grainWeight(0.185)).toBeCloseTo(0.5);
     });
 });

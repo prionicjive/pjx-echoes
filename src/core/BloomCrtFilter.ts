@@ -1,6 +1,6 @@
 import { BufferImageSource, Filter, GlProgram, RendererType, Texture, TexturePool } from 'pixi.js';
 import type { FilterSystem, RenderSurface } from 'pixi.js';
-import { GRAIN_LUMA_FULL, GRAIN_LUMA_START, makeNoiseBytes, NOISE_SIZE, noiseShift } from './CrtNoise.ts';
+import { makeNoiseBytes, NOISE_SIZE, noiseShift } from './CrtNoise.ts';
 
 /** PIXI's default filter vertex shader (the one pixi-filters exported), inlined with the Kawase blur (#150). */
 const vertex = `in vec2 aPosition;
@@ -71,8 +71,9 @@ void main(void)
  * texel covers AFTER thresholding them, so a small bright pixel keeps its energy instead of being averaged
  * away before the threshold.
  *
- * #150: the CRT grain samples a 128x128 noise texture shifted every frame (no `sin` hash per pixel), fades out on
- * dark pixels (`grainWeight`: black stays black, JUICE-6) and leaves alpha alone (it used to add alpha to itself);
+ * #150: the CRT grain samples a 128x128 noise texture shifted every frame (no `sin` hash per pixel) and leaves alpha
+ * alone (it used to add alpha to itself). It covers every pixel at full strength, darks included: fading it out over
+ * the darks (JUICE-6) left the player's light flat, and the owner wants the grain texture (2026-12-10);
  * curvature maths only runs when curvature is on; the Kawase blur is inlined and ping-pongs between the two bloom
  * targets (no third pooled texture, no pixi-filters).
  *
@@ -209,10 +210,8 @@ void main(void)
 
         if (uNoise[0] > 0.0 && uNoise[1] > 0.0)
         {
-            // JUICE-6: grain on lit pixels only (twin: CrtNoise.grainWeight); colour only, alpha untouched
-            float luma = dot(finalColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-            float n = noise(vTextureCoord) * smoothstep(${GRAIN_LUMA_START}, ${GRAIN_LUMA_FULL}, luma);
-            finalColor.rgb += vec3(n);
+            // Grain on every pixel at full strength (the owner's look); colour only, alpha untouched
+            finalColor.rgb += vec3(noise(vTextureCoord));
         }
 
         if (uVignette[0] > 0.)

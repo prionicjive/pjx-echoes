@@ -6,8 +6,7 @@ export const FiltersConfig = {
         vignetting: 0,
         vignettingAlpha: 1,
         vignettingBlur: 0.3,
-        // CRT grain amplitude. Since #150 it fades out on dark pixels (CrtNoise.grainWeight), so pure black stays
-        // black; kept low so lit gradients stay crisp.
+        // CRT grain amplitude, on every pixel (darks too: the owner keeps the grain texture over the whole frame).
         noise: 0.087,
         noiseSize: 1,
     },

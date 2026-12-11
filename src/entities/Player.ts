@@ -10,13 +10,13 @@ import * as planck from 'planck';
 import { Color } from 'pixi.js';
 import { Config } from '../config/Config';
 import type { SkinPreset } from '../config/SkinsConfig';
-import { SkinManager } from '../core/SkinManager';
 import { PlayerActions } from '../input/ActionMapping';
 import { LevelContext } from '../level/LevelContext';
 import { DynamicLight } from '../light/Light';
-import { lightIsOut, stungRadius } from '../light/LightHealth';
+import { PlayerHealth } from '../light/PlayerHealth';
 import { createLowLight, stepLowLight, type LowLightFrame } from '../light/LowLight';
 import { ParticleEffect } from '../particles/ParticleEffect';
+import { TrailHistory } from '../physics/TrailHistory';
 import { inPointerStopZone, movementForce, snapSpeed, turnToward } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
 import { Point } from '../utils/types';
@@ -40,11 +40,13 @@ export class Player extends BaseEntity {
     private readonly dynamicLight: DynamicLight;
     private readonly ctx: LevelContext;
     private lightFadePerSecond: number;
-    /** Stalker stings taken by this light (`stingsTaken()`). */
-    private stings = 0;
+    /** The player's health (ARCH-7): canonical radius + stings; the light is driven toward `health.radius`. */
+    readonly health: PlayerHealth;
     /** Low-light warning (guttering), stepped once per frame in `update`. */
     private readonly lowLight = createLowLight();
     private readonly lowLightFrame: LowLightFrame = { radiusMul: 1, alphaMul: 1 };
+    /** Where the player has been (meters, one point per physics step) and how long the trail lasts (ARCH-2a). */
+    readonly trail: TrailHistory;
 
     /**
      * Steering command from the latest input frame (unit direction, intensity 0..1; 0 = none). Input frames and
@@ -65,13 +67,13 @@ export class Player extends BaseEntity {
     constructor(options: PlayerOptions) {
         const preset = EntitiesConfig.Player;
         const center = Player.centerOf(options.spawnPoint, preset);
-        const skin = SkinManager.instance.getActiveSkin();
+        const skin = options.levelContext.services.skins.getActiveSkin();
         const sprite = Player.buildSprite(preset, options.spawnPoint, skin.ballColor);
         const body = Player.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
         // Create the light (colors come from the active skin). Its options must stay this per-player copy: the light
-        // is the player's health, and the fade and hits write `options.baseRadius` (a shared object would carry the
-        // damage into every later cave).
+        // mirrors the player's health (`PlayerHealth`) in `options.baseRadius` (a shared object would carry the damage
+        // into every later cave).
         const light = new DynamicLight(
             {...body.getPosition()},
             options.levelContext.getLightCollision(),
@@ -91,6 +93,7 @@ export class Player extends BaseEntity {
         }) : undefined;
 
         super({
+            services: options.levelContext.services,
             type: EntityType.Player,
             sprite,
             body,
@@ -103,6 +106,13 @@ export class Player extends BaseEntity {
         this.dynamicLight = light;
         this.ctx = options.levelContext;
         this.lightFadePerSecond = options.lightFadePerSecond;
+        this.health = new PlayerHealth(light.options.baseRadius, Config.Player);
+        this.trail = new TrailHistory({
+            stepSeconds: 1 / Config.Physics.Step.hz,
+            initialSeconds: baseEffect?.particleOptions.maxAge ?? 0, // no trail in player.json: it starts at 0 and Sentries still grow it
+            incrementSeconds: Config.Player.particleTrailMaxAgeIncrement,
+            capSeconds: Config.Player.particleTrailMaxAgeCap,
+        });
 
         // Set initial position
         EntityUtils.syncEffectToSprite(this);
@@ -269,6 +279,8 @@ export class Player extends BaseEntity {
      * game is being played (not behind the exit card or the intro).
      */
     protected override fixedUpdate(step: number) {
+        const at = this.body!.getPosition();
+        this.trail.record(at.x, at.y);
         if (this.steerIntensity > 0) {
             this.applyDirectionalForce(new planck.Vec2(this.steerX, this.steerY), this.steerIntensity);
         } else if (this.coastActive) {
@@ -278,24 +290,24 @@ export class Player extends BaseEntity {
             const turned = turnToward({ x: v.x, y: v.y }, { x: this.coastX, y: this.coastY }, maxTurn);
             this.body!.setLinearVelocity(new planck.Vec2(turned.x, turned.y));
         }
-        if (this.lightFadePerSecond > 0 && this.ctx.isGameplayActive()) {
-            this.dynamicLight.fadeBaseRadius(this.lightFadePerSecond * step);
+        if (this.lightFadePerSecond > 0 && this.ctx.isGameplayActive() && this.health.fade(this.lightFadePerSecond * step)) {
+            this.dynamicLight.fadeBaseRadiusTo(this.health.radius);
         }
     }
 
-    /** The player's health: the light's base radius in meters (the target its tweens head for). */
+    /** The player's health: `PlayerHealth.radius`, meters (the target the light's tweens head for). */
     lightHealth(): number {
-        return this.dynamicLight.options.baseRadius;
+        return this.health.radius;
     }
 
     /** Stalker stings taken since this light was lit (a restart builds a new Player, so a new light starts at 0). */
     stingsTaken(): number {
-        return this.stings;
+        return this.health.stingsTaken;
     }
 
     /** True once the light is out (World then restarts the cave; a torch no longer relights it). */
     isLightOut(): boolean {
-        return lightIsOut(this.dynamicLight.options.baseRadius, Config.Player.lightOutRadius);
+        return this.health.isOut();
     }
 
     /**
@@ -303,7 +315,8 @@ export class Player extends BaseEntity {
      * as the card fades in (#160). Health drops to 0, so it stays out.
      */
     snuffLight(): void {
-        this.dynamicLight.decreaseBaseRadius(0, 0, Config.Player.lightOutSnuffDuration);
+        this.health.snuff();
+        this.dynamicLight.decreaseBaseRadius(this.health.radius, 0, Config.Player.lightOutSnuffDuration);
     }
 
     /**
@@ -340,7 +353,7 @@ export class Player extends BaseEntity {
     override update(deltaTime: number, alpha: number) {
         const pose = this.renderPose(alpha);
         const low = stepLowLight(
-            this.lowLight, deltaTime, this.dynamicLight.options.baseRadius, Config.Player.lightOutRadius, Config.GameFeel.LowLight,
+            this.lowLight, deltaTime, this.health.radius, Config.Player.lightOutRadius, Config.GameFeel.LowLight,
             this.lowLightFrame,
         );
         this.dynamicLight.setGutter(low.radiusMul, low.alphaMul);
@@ -356,10 +369,10 @@ export class Player extends BaseEntity {
         switch (type) {
             case EntityType.Torch:
                 // A light that is out stays out: the restart card is already on its way
-                if (this.isLightOut()) break;
+                if (!this.health.heal()) break;
                 // Grow the light, overshooting the new size slightly before settling
                 this.dynamicLight.pulseBaseRadius(
-                    this.dynamicLight.options.baseRadius + Config.Player.lightRadiusIncrement,
+                    this.health.radius,
                     Config.Player.maxLightRadius,
                     Config.GameFeel.TorchPulse.overshoot,
                     Config.GameFeel.TorchPulse.riseDuration,
@@ -368,9 +381,9 @@ export class Player extends BaseEntity {
                 break;
             case EntityType.Stalker: // the sting
                 // Shrink the light; the third sting puts it out, whatever its size
-                this.stings++;
-                this.light?.decreaseBaseRadius(
-                    stungRadius(this.dynamicLight.options.baseRadius, this.stings, Config.Player),
+                this.health.sting();
+                this.dynamicLight.decreaseBaseRadius(
+                    this.health.radius,
                     0,
                     Config.Player.lightChangeDuration
                 );
@@ -382,11 +395,9 @@ export class Player extends BaseEntity {
                 );
                 break;
             case EntityType.Sentry:
-                // Increase the age of the particle trail
-                if(this.particleEffect) {
-                    this.particleEffect.template.maxAge += Config.Player.particleTrailMaxAgeIncrement;
-                    this.particleEffect.template.maxAge = Math.min(this.particleEffect.template.maxAge, Config.Player.particleTrailMaxAgeCap);
-                }
+                // The trail lasts longer (capped); the particle trail's lifetime follows it
+                this.trail.lengthen();
+                if (this.particleEffect) this.particleEffect.template.maxAge = this.trail.lengthSeconds;
                 break;
             default:
                 break;

@@ -84,7 +84,7 @@ export class Stalker extends BaseEntity {
             ? new DynamicLight({ ...body.getPosition() }, options.levelContext.getLightCollision(), { ...preset.light })
             : undefined;
         const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
-        super({ type: EntityType.Stalker, sprite, body, light, particleEffect, containers: options.containers });
+        super({ type: EntityType.Stalker, sprite, body, light, particleEffect, containers: options.containers, services: options.levelContext.services });
         this.tint = preset.sprite.color;
         EntityUtils.syncEffectToSprite(this);
         this.particleEffect?.play();

@@ -27,7 +27,6 @@ import { buildLidarSurface, type LidarSurface } from '../lidar/LidarSurface';
 import type { PulseFront } from '../lidar/PulseFront';
 import type { ContourGeometry } from '../utils/CaveContourUtils';
 import { GridRayHit, LightCollisionData, SpatialGrid, createLightCollisionData } from '../utils/SpatialGrid';
-import { ParticleEffectManager } from '../particles/ParticleEffectManager';
 import { ColorUtils } from '../utils/ColorUtils';
 import { RandomGenerator } from '../utils/RandomGenerator';
 import type { TileMap } from '../utils/TileKind';
@@ -379,7 +378,7 @@ export class Level implements LevelContext {
         const center = gate.body?.getPosition();
         if (!center) return;
 
-        ParticleEffectManager.instance.playBurst(
+        this.services.particles.playBurst(
             this.containers.postEntitiesContainer,
             'GateDissolve',
             { x: center.x * Config.PixelsPerMeter, y: center.y * Config.PixelsPerMeter },

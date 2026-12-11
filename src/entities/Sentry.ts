@@ -38,6 +38,7 @@ export class Sentry extends BaseEntity {
         const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
 
         super({
+            services: options.levelContext.services,
             type: EntityType.Sentry,
             sprite,
             body,

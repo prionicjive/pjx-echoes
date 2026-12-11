@@ -9,10 +9,7 @@ import type { MenuIntent } from '../input/MenuNav.ts';
 import { Level } from '../level/Level.ts';
 import { LightManager } from '../light/LightManager.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
-import { LevelFactory } from '../level/LevelFactory.ts';
 import type { LevelServices } from '../level/LevelContext.ts';
-import { buildPracticeBlueprint, buildProcGenBlueprint, withoutStalkers } from '../level/LevelBlueprint.ts';
-import { DepthSummary, resolveProcGenForDepth } from '../utils/DepthScaling.ts';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { FixedStepClock } from '../physics/FixedStep.ts';
 import { worldToScreenPx } from '../physics/movementForce';
@@ -23,6 +20,7 @@ import { MaskingSystem } from './MaskingSystem.ts';
 import { CameraManager } from './CameraManager.ts';
 import { LightRenderPipeline } from './LightRenderPipeline.ts';
 import { CollisionDispatcher } from './CollisionDispatcher.ts';
+import { CaveSession } from './CaveSession.ts';
 import { SkinManager } from './SkinManager.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
 import type { TransitionOverlay } from './TransitionOverlay.ts';
@@ -34,6 +32,7 @@ import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { StageLayers } from './StageLayers.ts';
 import { PostFx } from './PostFx.ts';
 import { SafeStorage } from '../storage/SafeStorage.ts';
+import { DEFAULT_SAVE_PROGRESS, LEGACY_SAVE_KEY, SAVE_PROGRESS_KEY, SaveProgress, sanitizeProgress } from '../storage/SaveProgress.ts';
 import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
 import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
 import { SentryReward } from './SentryReward.ts';
@@ -67,11 +66,8 @@ export class World {
     // Input related
     private inputManager: InputManager;
 
-    // The player
-    private player: Player | null = null;
-
-    // The level (with all its entities)
-    private level: Level | null = null;
+    // The cave being played: its Level and Player, depth, and the per-cave rules (light out, Wander switch, Stalker clear)
+    private readonly cave: CaveSession;
 
     // PIXI stage: containers, render order, lightmap texture/sprite, window resize
     private readonly stage: StageLayers;
@@ -90,6 +86,10 @@ export class World {
     readonly modeSettings = new ModeSettings(
         new SafeStorage(MODE_SETTINGS_KEY, DEFAULT_MODE_SETTINGS, sanitizeModeSettings),
     );
+    /** Run progress (caves completed, last seed; ARCH-6): migrated once from the old combined skin save. */
+    readonly saveProgress = new SaveProgress(
+        new SafeStorage(SAVE_PROGRESS_KEY, DEFAULT_SAVE_PROGRESS, sanitizeProgress, LEGACY_SAVE_KEY),
+    );
     /** Per-device control schemes (#142): the Modes drawer's Controls rows write them, `getActions` reads them each frame. */
     readonly controlSettings = new ControlSettings(
         new SafeStorage(CONTROL_SETTINGS_KEY, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings),
@@ -102,16 +102,12 @@ export class World {
 
     // Sentry-collection reward (HUD pips + glowy-borders-only map reveal); the count itself lives in GameFlow
     private readonly sentries: SentryReward;
-    // Resolved depth-scaling summary of the current procedural cave (null in practice rooms), for the `?debug` overlay
-    private caveSummary: DepthSummary | null = null;
 
     // Session / flow state (intro hold, play, exit transitions, menu, practice progression, Sentry count,
     // one-shot `?seed=` / `?debug&depth=` overrides): pure and unit-tested. The physics step only runs while the
     // intro is closed, so sentries can't drift into the idle player behind the menu. Practice rooms never touch
     // saved progress (levelsCompleted / lastSeed). Built in the constructor, after the `?debug` parse.
     private readonly flow: GameFlow;
-    // Depth the current procedural cave was built at (the `?debug&depth=` override or saved progress + 1); null in practice
-    private caveDepth: number | null = null;
     // Level-exit transition: overlay + music sequencing on top of the flow
     private readonly transitions: TransitionDirector;
     private readonly lidarFired = new Emitter();
@@ -132,6 +128,7 @@ export class World {
         lights: LightManager.instance,
         particles: ParticleEffectManager.instance,
         audio: AudioManager.instance,
+        skins: SkinManager.instance,
     };
 
     // `?debug` overlay (docs/performance.md): null in normal play, where it costs one null check per timed stage
@@ -162,6 +159,13 @@ export class World {
             seedOverride: new URLSearchParams(window.location.search).get('seed'),
             depthOverride: debugSetup.depthOverride,
         });
+        this.cave = new CaveSession({
+            flow: this.flow,
+            modeSettings: this.modeSettings,
+            saveProgress: this.saveProgress,
+            services: this.levelServices,
+            zoomOutTo: zoom => this.cameraManager.zoomOutTo(zoom),
+        });
 
         // Created before the filters and the first level so their toggles and build marks are seen.
         // The sample callback only runs from the overlay's 4 Hz interval, after construction.
@@ -169,16 +173,16 @@ export class World {
             sample: () => sampleWorldDebug({
                 overlay: this.debugOverlay!, stage: this.stage, lightPipeline: this.lightRenderPipeline, lidar: this.lidarManager,
                 echoPings: this.edgeReveals.liveCount,
-                walls: { culled: this.wallsCulled, total: this.level?.wallChunkCount() ?? 0 },
+                walls: { culled: this.wallsCulled, total: this.cave.level?.wallChunkCount() ?? 0 },
                 camera: this.cameraManager, particles: this.levelServices.particles,
-                practice: this.flow.practiceProgress(), depth: this.getDepth(), seed: this.level?.getSeed() ?? '',
-                player: this.player,
-                caveLine: caveDebugLine(this.caveSummary, this.flow.practiceProgress(), this.currentDepth()),
+                practice: this.flow.practiceProgress(), depth: this.getDepth(), seed: this.cave.level?.getSeed() ?? '',
+                player: this.cave.player,
+                caveLine: caveDebugLine(this.cave.summary, this.flow.practiceProgress(), this.cave.nextDepth()),
                 skinName: SkinManager.instance.getActiveSkin().name,
                 masked: this.modeSettings.masked,
                 audioLine: this.levelServices.audio.getDebugLine(),
                 stalkerStrategy: this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses',
-                stalkers: this.level?.stalkerStates() ?? [],
+                stalkers: this.cave.level?.stalkerStates() ?? [],
             }),
             onToggle: toggle => this.onOverlayToggle(toggle),
             modeSettings: this.modeSettings,
@@ -203,15 +207,15 @@ export class World {
             // the transition itself starts after world.step()
             onExitReached: () => {
                 if (!this.flow.requestExit()) return;
-                if (this.flow.practiceIndex === null) SkinManager.instance.recordLevelCompleted();
+                if (this.flow.practiceIndex === null) this.saveProgress.recordLevelCompleted();
                 this.levelServices.audio.playSfx('exit');
             },
-            onSentryCollected: () => this.sentries.onPickup(this.level, this.player),
+            onSentryCollected: () => this.sentries.onPickup(this.cave.level, this.cave.player),
             // A sting (a Stalker's touch): a micro-shake, but never while a transition is covering the cave
             onPlayerStung: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
             flow: this.flow,
             onSentryHitWall: (x, y, ox, oy) => {
-                if (this.level && this.modeSettings.isOn('sentryEchoes')) this.edgeReveals.queue(x, y, ox, oy, this.level.getLidarSurface());
+                if (this.cave.level && this.modeSettings.isOn('sentryEchoes')) this.edgeReveals.queue(x, y, ox, oy, this.cave.level.getLidarSurface());
             },
         });
 
@@ -221,7 +225,7 @@ export class World {
             this.lidarFired.emit();
         };
         // The pulse's front each frame: Stalkers hear it, take hits and die to it
-        this.lidarManager.onPulseFront = (front) => this.level?.onPulseFront(front);
+        this.lidarManager.onPulseFront = (front) => this.cave.level?.onPulseFront(front);
 
         // Camera manager (moves the world container, keeps the lights container viewport-aligned)
         this.cameraManager = new CameraManager(this.stage.worldContainer, this.stage.lightsContainer, () => this.stage.viewport());
@@ -248,7 +252,7 @@ export class World {
             const wander = this.modeSettings.wander;
             if (wander !== wanderWas) {
                 wanderWas = wander;
-                this.applyWanderToLiveCave(wander);
+                this.cave.applyWander(wander);
             }
             const zoomsIn = this.modeSettings.zoomsIn;
             if (zoomsIn !== zoomsInWas) {
@@ -275,7 +279,7 @@ export class World {
             flow: this.flow,
             overlay,
             audio: this.levelServices.audio,
-            currentDepth: () => this.currentDepth(),
+            currentDepth: () => this.cave.nextDepth(),
             caveDepth: () => this.getDepth(),
             swapLevel: () => {
                 this.debugOverlay?.skipFrame();
@@ -338,12 +342,7 @@ export class World {
             },
             level: {
                 attach: () => this.buildLevel(),
-                detach: () => {
-                    // Destroys every entity (player included): sprites, lights, effects; bodies are queued
-                    this.level?.destroy();
-                    this.level = null;
-                    this.player = null;
-                },
+                detach: () => this.cave.destroy(), // every entity (player included); bodies are queued
             },
             collisions: bind(this.collisionDispatcher),
             camera: {
@@ -358,8 +357,8 @@ export class World {
             session: {
                 attach: () => {
                     // The map reveal needs every Sentry that spawned (#136); practice rooms opt in per room
-                    const room = this.currentPracticeRoom();
-                    this.sentries.beginCave(room ? room.revealsMap : true, this.level!.getInitialSentryCount());
+                    const room = this.cave.practiceRoom();
+                    this.sentries.beginCave(room ? room.revealsMap : true, this.cave.level!.getInitialSentryCount());
                 },
                 detach: () => this.sentries.endCave(),
             },
@@ -368,84 +367,24 @@ export class World {
     }
 
     private session(): LevelSession<Level, Player> {
-        return { level: this.level!, player: this.player! };
+        return this.cave.session();
     }
 
-    /**
-     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`). Masked play rewards it (#123): the whole
-     * cave is mapped from the death point in the Stalker's reveal gradient, and the view eases out to `clearZoom`.
-     */
-    private onStalkersCleared(x: number, y: number): void {
-        if (!this.modeSettings.masked || !this.flow.acceptsGameplayEvents()) return;
-        this.level?.revealCleared(x, y);
-        this.cameraManager.zoomOutTo(Config.Hardcore.clearZoom);
-        this.levelServices.audio.playSfx('mapReveal');
-    }
-
-    /** This cave's light fade: none in practice rooms (the tutorial) or in Wander Mode. */
-    private lightFadeRate(): number {
-        const fade = Config.Player.lightFade;
-        if (this.currentPracticeRoom()) return fade.practicePerSecond;
-        return this.modeSettings.wander ? 0 : fade.perSecond;
-    }
-
-    /**
-     * Wander Mode switched while a cave is live (the Modes drawer on the title or pause screen). On: the Stalkers
-     * leave quietly and the fade stops. Off: the fade restarts; Stalkers come back from the next cave. Practice rooms
-     * keep theirs (they teach them).
-     */
-    private applyWanderToLiveCave(wander: boolean): void {
-        this.player?.setLightFade(this.lightFadeRate());
-        if (wander && this.level && !this.currentPracticeRoom()) this.level.removeStalkers();
-    }
-
-    private currentPracticeRoom() {
-        const index = this.flow.practiceIndex;
-        return index === null ? null : Config.Practice.rooms[index];
-    }
-
-    /** Builds the practice room or the depth-scaled procedural cave the flow points at. */
+    /** Builds the cave the flow points at (`CaveSession.build`), timed for the `?debug` level-build buckets. */
     private buildLevel() {
-        this.debugOverlay?.beginBuild(); // the blueprint builders (via LevelFactory.markPhase) and Level add phase marks; endBuild closes it below
-        const practiceRoom = this.currentPracticeRoom();
-        const deps = {
+        this.debugOverlay?.beginBuild(); // the blueprint builders (via LevelFactory.markPhase) and Level add phase marks
+        this.cave.build({
             physicsWorld: this.world!,
             physicsManager: this.physicsManager!,
             containers: this.stage.levelContainers(),
             lidarManager: this.lidarManager,
-            services: this.levelServices,
             debug: this.debug,
-            isGameplayActive: () => this.flow.acceptsGameplayEvents(),
-            // Practice rooms are the tutorial and Wander Mode is pressure-free: no fade there (hits still count in practice)
-            lightFadePerSecond: this.lightFadeRate(),
-            onStalkersCleared: (x: number, y: number) => this.onStalkersCleared(x, y),
-        };
-        this.caveSummary = null;
-        this.caveDepth = null;
-        if (practiceRoom) {
-            // Hand-crafted room: same Level pipeline, but never recorded as the last seed
-            const blueprint = buildPracticeBlueprint(this.flow.practiceIndex!, LevelFactory.markPhase);
-            this.level = LevelFactory.create(blueprint, deps);
-        } else {
-            // Create a procedurally generated level, scaled to the current depth (or the one-shot `?debug&depth=`)
-            this.caveDepth = this.flow.takeDepthOverride() ?? this.currentDepth();
-            const resolved = resolveProcGenForDepth(this.caveDepth);
-            this.caveSummary = resolved.summary;
-            const blueprint = buildProcGenBlueprint(resolved.options, this.flow.takeSeedOverride() ?? undefined, LevelFactory.markPhase);
-            // Wander Mode: the same cave (same seed, same draws), with its Stalkers left out
-            this.level = LevelFactory.create(this.modeSettings.wander ? withoutStalkers(blueprint) : blueprint, deps);
-
-            // Remember the seed of the level being played
-            SkinManager.instance.setLastSeed(this.level.getSeed());
-        }
-
-        // Get the player - our "first class" entity (built with the active skin)
-        this.player = this.level.getPlayer();
+        });
         this.debugOverlay?.endBuild();
     }
 
     private applySkin(skin: SkinPreset) {
-        this.player?.applySkin(skin);
+        this.cave.player?.applySkin(skin);
         this.postFx.applySkin(skin);
     }
 
@@ -510,17 +449,9 @@ export class World {
         return this.inputLockChanged.on(cb);
     }
 
-    /** Depth of the cave being entered (levels completed so far + 1). */
-    private currentDepth(): number {
-        return SkinManager.instance.getLevelsCompleted() + 1;
-    }
-
-    /**
-     * Depth shown for the current cave (HUD, intro labels, `?debug`): the depth the procedural cave was built at, so a
-     * `?debug&depth=` cave reads right; in practice, the depth the next procedural cave will have.
-     */
+    /** Depth shown for the current cave (HUD, intro labels, `?debug`): `CaveSession.depth`. */
     getDepth(): number {
-        return this.caveDepth ?? this.currentDepth();
+        return this.cave.depth();
     }
 
     /**
@@ -559,14 +490,14 @@ export class World {
         const step = this.clock.stepSeconds;
         for (let i = 0; i < steps; i++) {
             if (i > 0) this.physicsManager?.update();
-            this.level!.fixedUpdate(step); // records each body's start pose, then per-step logic (steering, kicks)
+            this.cave.level!.fixedUpdate(step); // records each body's start pose, then per-step logic (steering, kicks)
             this.world!.step(step);
             this.collisionDispatcher.recheckTouches(); // a pinned Stalker stings again after its retreat (BUG-9)
         }
 
         // Light as health: judged after the steps (the fade runs in them, hits land inside contacts), so an exit taken
-        // anywhere in this frame wins
-        this.checkLightOut();
+        // anywhere in this frame wins (`CaveSession.checkLightOut`)
+        this.cave.checkLightOut();
 
         // Exit / restart transition (must run after the physics steps): starts the cover on a fresh exit or light-out;
         // once covered it swaps the level (old one gone, so skip the rest of this frame)
@@ -577,7 +508,7 @@ export class World {
 
         // Update level visuals, interpolated between the last two steps
         // (For player, dynamic entities, static entities with effect, dynamic geometry, etc)
-        this.level!.update(deltaTime, this.clock.alpha);
+        this.cave.level!.update(deltaTime, this.clock.alpha);
         perf?.lap(PerfStage.Level);
 
         // Update particle effects, culled by last frame's camera view (#149; the margin covers one frame of scroll)
@@ -604,7 +535,7 @@ export class World {
         {
             const offset = this.cameraManager.getCameraOffset();
             const scale = this.cameraManager.getScale();
-            this.wallsCulled = this.level!.cullWalls(offset.x, offset.y, this.app.screen.width / scale, this.app.screen.height / scale);
+            this.wallsCulled = this.cave.level!.cullWalls(offset.x, offset.y, this.app.screen.width / scale, this.app.screen.height / scale);
         }
 
         // Update and render the lights (the `?debug` Lights toggle can switch them off entirely to measure their cost)
@@ -618,7 +549,7 @@ export class World {
             this.lightRenderPipeline.clearLightmap();
         }
         // Masked play: the entity filter only covers the player light's box (no-op in Full Sight)
-        this.maskingSystem.clipToLight(this.player?.light, cameraOffset, viewport.width, viewport.height, scale);
+        this.maskingSystem.clipToLight(this.cave.player?.light, cameraOffset, viewport.width, viewport.height, scale);
         perf?.lap(PerfStage.Lights);
         if (perf && perf.lightsOn) {
             // Already measured inside the pipeline: shown as sub-lines under "lights", not timed again
@@ -633,21 +564,6 @@ export class World {
 
         // Re-seed the CRT noise every frame
         this.postFx.reseedNoise();
-    }
-
-    /**
-     * The player's light (their health) went out: ask the flow for a restart of this cave (same seed and depth; a
-     * practice room is rebuilt from its index). Refused outside normal play, so an exit already taken wins; the light
-     * stays out, so nothing is lost by a refused request. An accepted one snuffs what is left of the light (it goes out at
-     * `Config.Player.lightOutRadius`, while it still reads), so the card follows the light looking gone (#160). Cheap
-     * when the light is lit: one comparison per frame.
-     */
-    private checkLightOut(): void {
-        if (!this.player?.isLightOut() || !this.flow.acceptsGameplayEvents() || !this.level) return;
-        const cave = this.caveDepth === null ? null : { seed: this.level.getSeed(), depth: this.caveDepth };
-        if (!this.flow.requestDeath(cave)) return;
-        this.player.snuffLight();
-        this.levelServices.audio.playSfx('lightOut');
     }
 
     /**
@@ -667,14 +583,14 @@ export class World {
     }
 
     private updateFromInput(deltaTime: number) {
-        if (!this.player || !this.player.sprite) return;
+        if (!this.cave.player || !this.cave.player.sprite) return;
         // Steering lasts one input frame: handleInput re-sets it, and a locked or pausing frame leaves it cleared
-        this.player.clearSteering();
+        this.cave.player.clearSteering();
 
         const levelPosition = { x: this.stage.worldContainer.x, y: this.stage.worldContainer.y };
         const scale = this.cameraManager.getScale();
         // The sprite is center-anchored at the drawn (interpolated) body center: the ball the player sees
-        const playerScreenPos = worldToScreenPx(this.player.sprite, scale, levelPosition);
+        const playerScreenPos = worldToScreenPx(this.cave.player.sprite, scale, levelPosition);
 
         const actions = this.inputManager.getActions({
             padThrust: this.controlSettings.isOn('padThrust'),
@@ -706,7 +622,7 @@ export class World {
         if (actions.zoomReset) this.cameraManager.resetZoom();
         this.cameraManager.applyZoomInput(actions.zoomImpulse + actions.zoomRate * Config.Camera.Zoom.keyRatePerSecond * deltaTime);
 
-        this.player.handleInput(actions, { levelPosition, playerScreenPos, scale });
+        this.cave.player.handleInput(actions, { levelPosition, playerScreenPos, scale });
 
         // Reset flags
         this.inputManager.update();
@@ -719,7 +635,7 @@ export class World {
     private onOverlayToggle(toggle: OverlayToggle) {
         if (!this.debugOverlay) return;
         if (toggle === 'filters') this.postFx.applySkin(SkinManager.instance.getActiveSkin());
-        else if (toggle === 'geometry') this.level?.applyDebugGeometryVisibility(); // wall rim / wireframe
+        else if (toggle === 'geometry') this.cave.level?.applyDebugGeometryVisibility(); // wall rim / wireframe
         else this.stage.applyOverlayToggle(toggle); // lights / layers / map reveal
     }
 }

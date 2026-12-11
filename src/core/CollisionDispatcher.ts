@@ -1,6 +1,5 @@
 import planck from 'planck';
 import * as PIXI from 'pixi.js';
-import { AudioManager } from '../audio/AudioManager.ts';
 import { Config } from '../config/Config.ts';
 import { BaseEntity, EntityUserData } from '../entities/BaseEntity.ts';
 import { BodyType } from '../entities/types.ts';
@@ -8,7 +7,7 @@ import { Player } from '../entities/Player.ts';
 import { Stalker } from '../entities/Stalker.ts';
 import { Level } from '../level/Level.ts';
 import type { DebugFlags } from './DebugFlags.ts';
-import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
+import type { LevelServices } from '../level/LevelContext.ts';
 import {
     CONTACT_GATES, buildContactTable, contactGateOpen, forEachTouching, routeContact,
     type ContactHandlerName, type ContactPhase,
@@ -48,6 +47,11 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
     private readonly options: CollisionDispatcherOptions;
     private readonly table = buildContactTable();
 
+    /** The attached level's managers (`Level.services`): contacts only fire while a level is attached. */
+    private get services(): LevelServices {
+        return this.level!.services;
+    }
+
     /** One handler per rule target; a missing one fails tsc. */
     private readonly handlers: { readonly [K in ContactHandlerName]: ContactHandler } = {
         exitReached: () => {
@@ -82,7 +86,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         },
         torchPickup: (_player, torch) => {
             if (torch.entity) {
-                AudioManager.instance.playSfx('torch');
+                this.services.audio.playSfx('torch');
                 this.player!.onPickup(torch.type);
                 this.playPickupBurst('TorchBurst', torch.entity);
                 this.level!.gentlyDestroyEntity(torch.entity);
@@ -92,7 +96,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         switchPressed: (_player, switchData) => {
             if (switchData.entity && switchData.groupId !== undefined && switchData.groupId >= 0) {
                 // The group leaves the level synchronously, so a duplicate contact plays nothing
-                if (this.level!.onSwitchPressed(switchData.groupId)) AudioManager.instance.playSfx('switch');
+                if (this.level!.onSwitchPressed(switchData.groupId)) this.services.audio.playSfx('switch');
             }
         },
     };
@@ -145,7 +149,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
     private stalkerTouched(stalker: EntityUserData): void {
         const entity = stalker.entity;
         if (!(entity instanceof Stalker) || !entity.sting()) return;
-        AudioManager.instance.playSfx('sting');
+        this.services.audio.playSfx('sting');
         this.player!.onPickup(stalker.type);
         this.options.onPlayerStung();
     }
@@ -154,7 +158,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
     private playPickupBurst(type: 'TorchBurst', entity: BaseEntity): void {
         const pos = entity.body?.getPosition();
         if (!pos) return;
-        ParticleEffectManager.instance.playBurst(
+        this.services.particles.playBurst(
             this.options.postEntitiesContainer,
             type,
             { x: pos.x * Config.PixelsPerMeter, y: pos.y * Config.PixelsPerMeter }
@@ -174,7 +178,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         const impactSpeed = normal
             ? Math.abs(velocity.x * normal.x + velocity.y * normal.y)
             : velocity.length();
-        AudioManager.instance.playBump(impactSpeed);
+        this.services.audio.playBump(impactSpeed);
     }
 
     /** First world point of the contact manifold (meters), or null when the shapes only overlap by AABB. */
@@ -193,7 +197,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
 
         for (let i = 0; i < manifold.pointCount; i++) {
             const point = worldManifold.points[i];
-            ParticleEffectManager.instance.playEffect(
+            this.services.particles.playEffect(
                 this.options.preEntitiesContainer,
                 "EdgeImpact",
                 {

@@ -17,7 +17,7 @@ import { DynamicLight } from '../light/Light';
 import { lightIsOut, stungRadius } from '../light/LightHealth';
 import { createLowLight, stepLowLight, type LowLightFrame } from '../light/LowLight';
 import { ParticleEffect } from '../particles/ParticleEffect';
-import { inPointerStopZone, movementForce } from '../physics/movementForce';
+import { inPointerStopZone, movementForce, snapSpeed, turnToward } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
 import { Point } from '../utils/types';
 import { BaseEntity, EntityContainers } from './BaseEntity';
@@ -55,6 +55,12 @@ export class Player extends BaseEntity {
     private steerIntensity = 0;
     /** This input frame snaps the velocity onto the steering direction (`PlayerActions.snapDirection`; `?debug` Snap off clears it for the mouse). */
     private steerSnap = true;
+    /** This frame's steering came from a pointer: its snap keeps only the speed already heading that way (`snapSpeed`). */
+    private steerFromPointer = false;
+    /** Gamepad Thrust coast: unit stick direction the momentum turns toward, or no coast when `coastActive` is false. */
+    private coastActive = false;
+    private coastX = 0;
+    private coastY = 0;
 
     constructor(options: PlayerOptions) {
         const preset = EntitiesConfig.Player;
@@ -140,6 +146,10 @@ export class Player extends BaseEntity {
         }
         if (actions.moveVector && !actions.attractorScreenPos) {
             this.handleDirectionalMove(actions.moveVector);
+        } else if (actions.coastDirection && !actions.attractorScreenPos) {
+            this.coastActive = true;
+            this.coastX = actions.coastDirection.x;
+            this.coastY = actions.coastDirection.y;
         }
     }
 
@@ -231,6 +241,7 @@ export class Player extends BaseEntity {
             levelRelativePositionInPixels.y / Config.PixelsPerMeter - playerPos.y
         ));
         this.steer(direction.x, direction.y, 1);
+        this.steerFromPointer = true;
     }
 
     /** Records this input frame's steering; `fixedUpdate` applies it on every physics step until input changes it. */
@@ -243,6 +254,8 @@ export class Player extends BaseEntity {
     /** Drops the steering command (each input frame starts here; World also calls it while input is locked). */
     clearSteering() {
         this.steerIntensity = 0;
+        this.steerFromPointer = false;
+        this.coastActive = false;
     }
 
     /** Wander Mode switched mid-cave (`World`): 0 stops the fade, the cave's rate restarts it. */
@@ -258,6 +271,12 @@ export class Player extends BaseEntity {
     protected override fixedUpdate(step: number) {
         if (this.steerIntensity > 0) {
             this.applyDirectionalForce(new planck.Vec2(this.steerX, this.steerY), this.steerIntensity);
+        } else if (this.coastActive) {
+            // Gamepad Thrust, A up: the stick turns the coasting momentum (no force, so it still dwindles)
+            const v = this.body!.getLinearVelocity();
+            const maxTurn = (Config.Movement.thrustCoastTurnDegPerSecond * Math.PI / 180) * step;
+            const turned = turnToward({ x: v.x, y: v.y }, { x: this.coastX, y: this.coastY }, maxTurn);
+            this.body!.setLinearVelocity(new planck.Vec2(turned.x, turned.y));
         }
         if (this.lightFadePerSecond > 0 && this.ctx.isGameplayActive()) {
             this.dynamicLight.fadeBaseRadius(this.lightFadePerSecond * step);
@@ -304,7 +323,9 @@ export class Player extends BaseEntity {
         const speed: number = Math.min(currLinearVelocity.length(), Config.Movement.maxSpeed);
 
         if (Config.Movement.instantlyChangeDirection && this.steerSnap) {
-            this.body!.setLinearVelocity(PhysicsUtils.normalizeVector(force).mul(speed));
+            // A pointer behind the heading keeps none of the speed (no hop toward the click); sticks and keys keep it all
+            const kept = this.steerFromPointer ? snapSpeed(currLinearVelocity, direction, speed) : speed;
+            this.body!.setLinearVelocity(PhysicsUtils.normalizeVector(force).mul(kept));
         } else if (speed !== 0 && !isNaN(speed)) {
             this.body!.setLinearVelocity(PhysicsUtils.normalizeVector(currLinearVelocity).mul(speed));
         }

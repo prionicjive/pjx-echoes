@@ -49,7 +49,7 @@ describe('cave determinism (golden pins)', () => {
             },
           },
         ],
-        "sentries": 4,
+        "sentries": 5,
         "size": "48x48",
         "spawn": {
           "x": 39,

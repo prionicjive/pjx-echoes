@@ -99,10 +99,10 @@ export const DepthScalingConfig = {
 
     /**
      * Early keyframes, ascending by depth and all below `fullSizeDepth`. The map reveal needs every Sentry in the cave
-     * (#136), so `sentries` is also the reveal target: provisional counts (4 / 6 / 9), tuned in play.
+     * (#136), so `sentries` is also the reveal target: provisional counts (5 / 6 / 9; Depth 1 raised from 4 after the owner play-test, 2026-12-11).
      */
     ramp: [
-        { depth: 1, size: 48, percentOpen: 0.60, maxWalkers: 8,  numExits: 1, radiusAroundExitForGates: 2, torches: 3, sentries: 4, stalkers: 0 },
+        { depth: 1, size: 48, percentOpen: 0.60, maxWalkers: 8,  numExits: 1, radiusAroundExitForGates: 2, torches: 3, sentries: 5, stalkers: 0 },
         { depth: 3, size: 64, percentOpen: 0.58, maxWalkers: 12, numExits: 2, radiusAroundExitForGates: 2, torches: 4, sentries: 6, stalkers: 2 },
     ] satisfies readonly DepthKeyframe[] as readonly DepthKeyframe[],
 

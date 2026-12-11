@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Config } from '../config/Config';
 import { EntitiesConfig } from '../config/EntitiesConfig';
 import { FixedStepClock } from './FixedStep';
-import { MOVEMENT_REFERENCE_HZ, inPointerStopZone, movementForce, worldToScreenPx } from './movementForce';
+import { MOVEMENT_REFERENCE_HZ, inPointerStopZone, movementForce, snapSpeed, turnToward, worldToScreenPx } from './movementForce';
 
 const K = Config.Movement.forceFactorPerSecond;
 const MASS = Math.PI * Config.Player.radius ** 2 * (EntitiesConfig.Player.body?.fixture.density ?? NaN); // Planck circle mass
@@ -120,5 +120,31 @@ describe('pointer stop zone (BUG-2, #137)', () => {
         const corner = worldToScreenPx({ x: (body.x - R) * PPM, y: (body.y - R) * PPM }, scale, offset);
         const center = worldToScreenPx({ x: body.x * PPM, y: body.y * PPM }, scale, offset);
         expect(inPointerStopZone(corner, center, scale, PPM)).toBe(false);
+    });
+});
+
+describe('snapSpeed (pointer snap, no hop behind the heading)', () => {
+    it('keeps the speed already heading the new way, none behind', () => {
+        expect(snapSpeed({ x: 3, y: 0 }, { x: 1, y: 0 }, 3)).toBeCloseTo(3);
+        expect(snapSpeed({ x: 3, y: 0 }, { x: Math.SQRT1_2, y: Math.SQRT1_2 }, 3)).toBeCloseTo(3 * Math.SQRT1_2);
+        expect(snapSpeed({ x: 3, y: 0 }, { x: 0, y: 1 }, 3)).toBeCloseTo(0);
+        expect(snapSpeed({ x: 3, y: 0 }, { x: -1, y: 0 }, 3)).toBe(0);
+        expect(snapSpeed({ x: 0, y: 0 }, { x: 1, y: 0 }, 0)).toBe(0);
+    });
+});
+
+describe('turnToward (thrust coast steering)', () => {
+    it('turns by at most the step angle and keeps the speed', () => {
+        const v = turnToward({ x: 2, y: 0 }, { x: 0, y: 1 }, Math.PI / 4);
+        expect(Math.hypot(v.x, v.y)).toBeCloseTo(2);
+        expect(Math.atan2(v.y, v.x)).toBeCloseTo(Math.PI / 4);
+        const w = turnToward({ x: 2, y: 0 }, { x: 0, y: -1 }, Math.PI);
+        expect(w.x).toBeCloseTo(0);
+        expect(w.y).toBeCloseTo(-2);
+    });
+    it('takes the short way round and leaves a stopped ball stopped', () => {
+        const v = turnToward({ x: -1, y: 0.01 }, { x: -1, y: -0.01 }, 1);
+        expect(v.x).toBeCloseTo(-1);
+        expect(turnToward({ x: 0, y: 0 }, { x: 1, y: 0 }, 1)).toEqual({ x: 0, y: 0 });
     });
 });

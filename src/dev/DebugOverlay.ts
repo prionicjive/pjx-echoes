@@ -539,9 +539,10 @@ export class DebugOverlay {
         lines.push(`jank >17.5ms${pct(17.5)}%  >25ms${pct(25)}%  >34ms${pct(34)}%`);
         extra.push(`lights ${s.lightsDrawn} drawn / ${s.lightsCulled} culled / ${s.lightsTotal} total`);
         extra.push(`lidar glow ${s.glowSegments} segs, ${s.glowPoints} pts  echoes ${s.echoPings}`);
-        extra.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} preallocated  effects culled ${s.effectsCulled}`);
-        extra.push(`effects ${s.effectsActive} active / ${s.effectsPooled} pooled  ents ${s.entities}`);
-        extra.push(`walls ${s.wallChunks - s.wallsCulled} drawn / ${s.wallChunks} chunks`);
+        // Short lines: the counters column is 340 px wide and clips (a longer particles line hid the culled count)
+        extra.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} preallocated`);
+        extra.push(`effects ${s.effectsActive} active / ${s.effectsPooled} pooled / ${s.effectsCulled} culled`);
+        extra.push(`ents ${s.entities}  walls ${s.wallChunks - s.wallsCulled} drawn / ${s.wallChunks} chunks`);
         const b = this.buildMs;
         extra.push(`build ${this.buildTotalMs.toFixed(1)} ms (reset ${this.resetTotalMs.toFixed(1)})`);
         extra.push(` map+place ${b[BuildPhase.Map].toFixed(1)}  contours ${b[BuildPhase.Contours].toFixed(1)}`);

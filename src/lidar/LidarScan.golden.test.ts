@@ -50,12 +50,12 @@ describe('LIDAR scan golden pin (3 caves x 3 origins)', () => {
               "triggerMin": "0.875967",
             },
             "lidar-golden-1@1 sentryN": {
-              "hitRays": 339,
-              "stretchHash": "1a6ddb56",
-              "stretches": 372,
-              "totalLength": "76.754335",
+              "hitRays": 356,
+              "stretchHash": "6845abef",
+              "stretches": 396,
+              "totalLength": "68.826564",
               "triggerMax": "25.000000",
-              "triggerMin": "3.074795",
+              "triggerMin": "1.500228",
             },
             "lidar-golden-1@1 spawn": {
               "hitRays": 353,

@@ -5,12 +5,10 @@ import sentry from './entities/sentry.json';
 import nebula from './entities/sentry.nebula.json';
 import shard from './entities/sentry.shard.json';
 import voidLook from './entities/sentry.void.json';
-import watcher from './entities/sentry.watcher.json';
-import maw from './entities/sentry.maw.json';
 import { DEFAULT_SENTRY_LOOK, SENTRY_LOOK_NAMES } from './SentryLookNames';
 
 // #187: every Sentry look file parses, and its body is the silhouette the player sees (inside the sprite, filling it)
-const FILES = { default: sentry, nebula, shard, void: voidLook, watcher, maw } as const;
+const FILES = { default: sentry, nebula, shard, void: voidLook } as const;
 
 describe('Sentry look files (#187)', () => {
     it('one file per look name; sentry.json is the default look', () => {

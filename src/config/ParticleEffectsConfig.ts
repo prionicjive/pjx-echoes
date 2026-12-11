@@ -302,4 +302,80 @@ export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOpt
     TorchBurst: burst({ count: 10, tint: Config.Torch.color, endTint: 0xfff0a0, maxAge: 0.6, speed: [46, 8], sizePx: 8 }),
     // A Stalker killed by LIDAR
     StalkerBurst: burst({ count: 14, tint: 0xffffff, endTint: Config.Stalker.color, maxAge: 0.6, speed: [52, 6], sizePx: 8 }),
+
+    // ---- Sentry looks (#187): picked per look in `SentryLooks`. Curves as plain keys (#188) ----
+    // Shard: sparks thrown off the spikes, flaring white then cooling through magenta to violet
+    SentryShardEmbers: {
+        texture: Config.Spritesheet.Textures.Particles.circleSoftSmall,
+        blendMode: 'add',
+        emitPerSecond: 16,
+        maxParticles: 40,
+        emitAngle: 0,
+        spreadAmount: 360,
+        particleOptions: {
+            maxAge: 1.1,
+            maxAgeVariance: { min: 0.6, max: 1.3 },
+            spawn: { radius: 6, innerRadius: 3, direction: 'outward' },
+            speed: [{ t: 0, v: 26, ease: 'outQuart' }, { t: 1, v: 0 }],
+            speedVariance: { min: 0.5, max: 1.2 },
+            endDirection: { x: 0, y: -0.4 }, // they drift up a little as they cool
+            alpha: [{ t: 0, v: 0, ease: 'out' }, { t: 0.08, v: 1 }, { t: 0.5, v: 0.8, ease: 'in' }, { t: 1, v: 0 }],
+            scaleX: [{ t: 0, v: 1 }, { t: 1, v: 0.3 }],
+            scaleY: [{ t: 0, v: 1 }, { t: 1, v: 0.3 }],
+            scaleVariance: { min: 0.6, max: 1.3 },
+            width: 5,
+            height: 5,
+            tint: [{ t: 0, color: '#ffffff' }, { t: 0.25, color: '#ff4fd8', ease: 'out' }, { t: 1, color: '#3a0080' }],
+        }
+    },
+    // Void: torn wisps drawn into the maw, darkening as they fall in
+    SentryVoidMaw: {
+        texture: Config.Spritesheet.Textures.Particles.wisp,
+        blendMode: 'add',
+        emitPerSecond: 12,
+        maxParticles: 30,
+        emitAngle: 0,
+        spreadAmount: 0,
+        particleOptions: {
+            maxAge: 1.5,
+            maxAgeVariance: { min: 0.8, max: 1.2 },
+            spawn: { radius: 20, innerRadius: 13, direction: 'inward' },
+            speed: [{ t: 0, v: 4, ease: 'in' }, { t: 1, v: 16 }],
+            alpha: [{ t: 0, v: 0, ease: 'out' }, { t: 0.35, v: 0.75 }, { t: 1, v: 0 }],
+            scaleX: [{ t: 0, v: 1.2, ease: 'in' }, { t: 1, v: 0.25 }],
+            scaleY: [{ t: 0, v: 1.2, ease: 'in' }, { t: 1, v: 0.25 }],
+            scaleVariance: { min: 0.7, max: 1.2 },
+            width: 14,
+            height: 14,
+            spawnRotation: { min: 0, max: 360 },
+            rotation: [{ t: 0, v: 0, ease: 'in' }, { t: 1, v: 220 }],
+            rotationVariance: { min: -1, max: 1 },
+            tint: [{ t: 0, color: '#c46bff' }, { t: 0.6, color: '#5a12c8', ease: 'in' }, { t: 1, color: '#000000' }],
+        }
+    },
+    // Nebula: a slow swirl of gas left in the Sentry's wake, swelling as it fades
+    SentryNebula: {
+        texture: Config.Spritesheet.Textures.Particles.wisp,
+        blendMode: 'add',
+        emitPerSecond: 14,
+        maxParticles: 40,
+        emitAngle: 0,
+        spreadAmount: 0,
+        particleOptions: {
+            maxAge: 2.2,
+            maxAgeVariance: { min: 0.8, max: 1.2 },
+            spawn: { radius: 5, direction: 'tangent' },
+            speed: [{ t: 0, v: 9, ease: 'out' }, { t: 1, v: 2 }],
+            alpha: [{ t: 0, v: 0, ease: 'out' }, { t: 0.2, v: 0.55 }, { t: 1, v: 0, ease: 'inOut' }],
+            scaleX: [{ t: 0, v: 0.5, ease: 'outQuart' }, { t: 1, v: 1.7 }],
+            scaleY: [{ t: 0, v: 0.5, ease: 'outQuart' }, { t: 1, v: 1.7 }],
+            scaleVariance: { min: 0.7, max: 1.3 },
+            width: 14,
+            height: 14,
+            spawnRotation: { min: 0, max: 360 },
+            rotation: [{ t: 0, v: 0 }, { t: 1, v: 90 }],
+            rotationVariance: { min: -1, max: 1 },
+            tint: [{ t: 0, color: '#f0b8ff' }, { t: 0.3, color: '#9a2cff', ease: 'out' }, { t: 0.75, color: '#2a0f8a' }, { t: 1, color: '#000010' }],
+        }
+    },
 };

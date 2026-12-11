@@ -72,8 +72,8 @@ export const EntitiesConfig: Record<EntityType, EntityPreset> = {
                     | Config.Physics.Collision.categoryGate
             }
         },
-        light: LightsConfig.SentryLight,
-        particleEffect: ParticleEffectsConfig.SentryTrail
+        // Sprite, light, particle effect and collision shape come from the Sentry's look (SentryLooksConfig, #187);
+        // this preset keeps the fixture settings (category, mask, elastic bounce) every look's pieces share
     },
     Player: {
         sprite: {

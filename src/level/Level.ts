@@ -158,6 +158,7 @@ export class Level implements LevelContext {
             containers: this.containers,
             fireLidar: (origin) => this.lidarManager.fire(origin, this.lidarSurface),
             lightFadePerSecond: options.lightFadePerSecond,
+            sentryLook: this.debug.sentryLook,
             stalker: {
                 nav: this.nav,
                 strategy: () => (this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses'),

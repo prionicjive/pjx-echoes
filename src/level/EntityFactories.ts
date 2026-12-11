@@ -8,6 +8,7 @@
 import type { NavPath } from '../ai/NavGrid';
 import type { StalkerStrategyName } from '../ai/StalkerBrain';
 import { Config } from '../config/Config';
+import type { SentryLookName } from '../config/SentryLooksConfig';
 import type { BaseEntity } from '../entities/BaseEntity';
 import { Exit } from '../entities/Exit';
 import { Gate } from '../entities/Gate';
@@ -32,6 +33,8 @@ export interface SpawnEnv {
     /** How fast the player's light (their health) fades while playing, meters per second. */
     lightFadePerSecond: number;
     stalker: StalkerEnv;
+    /** Which Sentry look to build (#187; `?debug&sentry=`). */
+    sentryLook: SentryLookName;
 }
 
 /** Stalker AI wiring from the level. */
@@ -57,7 +60,7 @@ const ENTITY_FACTORIES: { [K in EntityType]: EntityFactory<K> } = {
         onFireLidar: fireLidar,
         lightFadePerSecond,
     }),
-    Sentry: (spawn, { ctx, containers }) => new Sentry({
+    Sentry: (spawn, { ctx, containers, sentryLook }) => new Sentry({
         spawnPoint: spawn.position,
         containers: {
             containerForEntity: containers.entitiesContainer,
@@ -65,6 +68,7 @@ const ENTITY_FACTORIES: { [K in EntityType]: EntityFactory<K> } = {
         },
         initialVelocity: PhysicsUtils.randomUnitVector().mul(Config.Sentry.maxSpeed),
         levelContext: ctx,
+        look: sentryLook,
     }),
     Torch: (spawn, { ctx, containers }) => new Torch({
         spawnPoint: spawn.position,

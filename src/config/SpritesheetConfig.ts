@@ -3,6 +3,9 @@ export const SpritesheetConfig = {
     Textures: {
         player: 'player.png',
         sentry: 'sentry.png',
+        /** Sentry looks (#187): grey frames for tinting, drawn by scripts/sentry-art.py */
+        sentryShard: 'sentry_shard.png',
+        sentryVoid: 'sentry_void.png',
         gate: 'gate.png',
         switch: 'switch.png',
         torch: 'torch.png',
@@ -13,7 +16,9 @@ export const SpritesheetConfig = {
             circle: 'particles/circle.png',
             circleSoft: 'particles/circle_soft.png',
             /** 32 px soft circle (#149): for particles drawn at 32 px or less, so the GPU never minifies the 256 px frame */
-            circleSoftSmall: 'particles/circle_soft_small.png'
+            circleSoftSmall: 'particles/circle_soft_small.png',
+            /** 64 px torn smoke puff (#187 Sentry looks) */
+            wisp: 'particles/wisp.png'
         }
     }
 } as const;

@@ -5,44 +5,37 @@ import { DynamicLight } from '../light/Light';
 import { ParticleEffect } from '../particles/ParticleEffect';
 import { Point } from '../utils/types';
 import { BaseEntity, EntityContainers } from './BaseEntity';
-import { EntitiesConfig } from '../config/EntitiesConfig';
+import { SentryLooks } from '../config/SentryLooksConfig';
+import { DEFAULT_SENTRY_LOOK, type SentryLookName } from '../config/SentryLookNames';
 import { EntityType } from './types';
 import { EntityUtils } from '../utils/EntityUtils';
-import { EntityPreset } from '../config/EntitiesConfig';
-import { ParticleEffectsConfig } from '../config/ParticleEffectsConfig';
-import { DEFAULT_SENTRY_LOOK, SentryLook, SentryLookName, SentryLooks } from '../config/SentryLooksConfig';
 
 export interface SentryOptions { 
     spawnPoint: Point,
     containers: EntityContainers, 
     initialVelocity?: planck.Vec2,
     levelContext: LevelContext,
-    /** Which `SentryLooks` entry (#187); the default look when left out. */
+    /** Which look (#187, `SentryLooksConfig`); sentry.json's when left out. */
     look?: SentryLookName,
 }
 
-export class Sentry extends BaseEntity {
-    /** The look's spin cap (rad/s): bounces may add spin, but never past this. */
-    private readonly maxSpin: number;
+/** Spin at spawn for a Sentry that may turn (rad/s, random sign and amount); bounces may add up to 3x this. */
+const SPAWN_SPIN = 1.2;
 
+export class Sentry extends BaseEntity {
     constructor(options: SentryOptions) {
-        const look: SentryLook = SentryLooks[options.look ?? DEFAULT_SENTRY_LOOK];
-        const preset: EntityPreset = {
-            ...EntitiesConfig.Sentry,
-            sprite: { texture: look.texture, widthInMeters: look.size, heightInMeters: look.size, color: look.tint },
-        };
+        const preset = SentryLooks[options.look ?? DEFAULT_SENTRY_LOOK];
         const center = Sentry.centerOf(options.spawnPoint, preset);
         const sprite = Sentry.buildSprite(preset, options.spawnPoint);
-        const body = Sentry.buildLookBody(look, center, options.levelContext.getPhysicsWorld());
+        const body = Sentry.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
-        const light = new DynamicLight(
+        // Light and effect are optional in sentry.json
+        const light = preset.light ? new DynamicLight(
             {...body.getPosition()},
             options.levelContext.getLightCollision(),
-            { ...look.light },
-        );
-
-        // Create the particle effect and set initial position
-        const particleEffect = new ParticleEffect(ParticleEffectsConfig[look.particleEffect]);
+            { ...preset.light },
+        ) : undefined;
+        const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
 
         super({
             type: EntityType.Sentry,
@@ -57,36 +50,24 @@ export class Sentry extends BaseEntity {
         EntityUtils.syncEffectToSprite(this);
 
         // Play the effect
-        this.particleEffect!.play();
+        this.particleEffect?.play();
 
         // Set an initial velocity if provided
         if( options.initialVelocity) {
             this.body!.setLinearVelocity(options.initialVelocity);
         }
-        this.maxSpin = look.spin * 3;
-        if (look.spin > 0) this.body!.setAngularVelocity((Math.random() < 0.5 ? -1 : 1) * look.spin * (0.4 + 0.6 * Math.random()));
+
+        // A shape that may turn starts turning, at a random angle (a circle turning shows nothing: it keeps still)
+        const turns = !preset.body!.fixedRotation && preset.body!.shapes!.some(s => s.shape !== 'circle');
+        this.maxSpin = turns ? SPAWN_SPIN * 3 : 0;
+        if (turns) {
+            this.body!.setAngle(Math.random() * Math.PI * 2);
+            this.body!.setAngularVelocity((Math.random() < 0.5 ? -1 : 1) * SPAWN_SPIN * (0.4 + 0.6 * Math.random()));
+        }
     }
 
-    /**
-     * The look's body: one fixture per convex piece, all with the Sentry preset's fixture settings (category, mask,
-     * elastic bounce), so contacts route exactly as for the old circle. Starts at a random angle.
-     */
-    private static buildLookBody(look: SentryLook, center: { x: number, y: number }, world: planck.World): planck.Body {
-        const preset = EntitiesConfig.Sentry.body!;
-        const body = world.createBody({
-            type: 'dynamic',
-            position: new planck.Vec2(center.x, center.y),
-            angle: look.spin > 0 ? Math.random() * Math.PI * 2 : 0,
-            linearDamping: preset.linearDamping ?? 0,
-        });
-        for (const f of look.fixtures) {
-            const shape = f.shape === 'circle'
-                ? new planck.Circle(f.radius)
-                : new planck.Polygon(f.points.map(([x, y]) => new planck.Vec2(x, y)));
-            body.createFixture(shape, preset.fixture);
-        }
-        return body;
-    }
+    /** Bounces may add spin, but never past this (rad/s). */
+    private readonly maxSpin: number;
 
     /** Per physics step: keeps the Sentry bouncing (kicks it off any axis it has stopped moving along). */
     protected override fixedUpdate(_step: number) {

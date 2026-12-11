@@ -20,17 +20,11 @@ export class Torch extends BaseEntity {
         const sprite = Torch.buildSprite(preset, options.spawnPoint);
         const body = Torch.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
-        // Construct a static light
-        const light = new StaticLight(
-            center,
-            options.levelContext.getLightCollision(),
-            { ...EntitiesConfig.Torch.light! }
-        );
-
-        // Create the particle effect and set initial position
-        const particleEffect = new ParticleEffect({
-            ...EntitiesConfig.Torch.particleEffect!,
-        });
+        // Light and effect are optional in torch.json
+        const light = preset.light
+            ? new StaticLight(center, options.levelContext.getLightCollision(), { ...preset.light })
+            : undefined;
+        const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
 
         super({
             type: EntityType.Torch,
@@ -41,10 +35,8 @@ export class Torch extends BaseEntity {
             containers: options.containers,
         });
 
-        // Set the initial position of the particle effect
+        // Set the initial position of the particle effect, then play it
         EntityUtils.syncEffectToSprite(this);
-
-        // Play the effect
-        this.particleEffect!.play();
+        this.particleEffect?.play();
     }
 }

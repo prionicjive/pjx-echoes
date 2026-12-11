@@ -8,7 +8,7 @@
 import type { NavPath } from '../ai/NavGrid';
 import type { StalkerStrategyName } from '../ai/StalkerBrain';
 import { Config } from '../config/Config';
-import type { SentryLookName } from '../config/SentryLooksConfig';
+import type { SentryLookName } from '../config/SentryLookNames';
 import type { BaseEntity } from '../entities/BaseEntity';
 import { Exit } from '../entities/Exit';
 import { Gate } from '../entities/Gate';

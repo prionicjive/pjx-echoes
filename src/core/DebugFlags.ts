@@ -1,5 +1,5 @@
 import { DebugConfig } from '../config/DebugConfig.ts';
-import { DEFAULT_SENTRY_LOOK, isSentryLookName, type SentryLookName } from '../config/SentryLooksConfig.ts';
+import { DEFAULT_SENTRY_LOOK, isSentryLookName, type SentryLookName } from '../config/SentryLookNames.ts';
 
 /**
  * The `?debug` flags as every reader sees them: read-only. In normal play (no `?debug`) this is the frozen

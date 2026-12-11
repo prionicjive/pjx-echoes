@@ -1,7 +1,7 @@
 import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
 import { LidarConfig } from '../config/LidarConfig';
-import { LightsConfig } from '../config/LightsConfig';
+import { EntityLooks } from '../config/EntityLooks';
 import { nearestEdge, pingAlpha, pingExpired, shouldMerge, wallRunRanges } from './EdgeReveal';
 import { traceLoopInterval, type LidarSurface, type TracedPoint } from './LidarSurface';
 
@@ -103,7 +103,7 @@ export class EdgeRevealLayer {
         const C = LidarConfig.sentryEcho;
         const ppm = Config.PixelsPerMeter;
         const offset = C.thickness * 0.5; // sit on the wall face, not inset into the rock (as EdgeGlowSegment)
-        const color = LightsConfig.SentryLight.startColor;
+        const color = EntityLooks.Sentry.light?.startColor ?? EntityLooks.Sentry.sprite.color;
         const g = this.gfx;
         g.clear();
         for (const ping of this.pings) {

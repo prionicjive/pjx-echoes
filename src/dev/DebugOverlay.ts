@@ -2,7 +2,7 @@ import { UPDATE_PRIORITY } from 'pixi.js';
 import type * as PIXI from 'pixi.js';
 import { FiltersConfig } from '../config/FiltersConfig.ts';
 import type { DebugSetup, DebugToggleKey, DebugToggles, DebugFlags } from '../core/DebugFlags.ts';
-import { SENTRY_LOOK_NAMES } from '../config/SentryLooksConfig.ts';
+import { SENTRY_LOOK_NAMES } from '../config/SentryLookNames.ts';
 import type { ModeSettings } from '../storage/ModeSettings.ts';
 import { copyHeaderLines, debugStateLines, togglesLine, type DebugStateSample } from './DebugReadout.ts';
 import { RollingStats } from './rollingStats';

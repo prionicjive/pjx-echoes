@@ -10,7 +10,7 @@ import { DebugConfig } from '../config/DebugConfig';
 import { FiltersConfig } from '../config/FiltersConfig';
 import { HardcoreConfig } from '../config/HardcoreConfig';
 import { LidarConfig } from '../config/LidarConfig';
-import { LightsConfig } from '../config/LightsConfig';
+import { EntityLooks } from '../config/EntityLooks';
 import { PhysicsConfig } from '../config/PhysicsConfig';
 import { DepthScalingConfig } from '../config/ProcGenLevelsConfig';
 import { SkinsConfig } from '../config/SkinsConfig';
@@ -298,7 +298,7 @@ describe('Stalker tuning', () => {
 
 describe('light as health', () => {
     const P = Config.Player;
-    const start = LightsConfig.PlayerLight.baseRadius;
+    const start = EntityLooks.Player.light!.baseRadius;
 
     it('the third sting puts the light out; earlier stings stop at a floor above "out"', () => {
         expect(P.stingsToFadeOut).toBe(3);
@@ -354,7 +354,7 @@ describe('light budget', () => {
 
 describe('light options', () => {
     // Light's constructor does not validate its options: these pins replace those runtime checks
-    it.each(Object.entries(LightsConfig))('%s: radius, alpha and ray count are in range', (_name, o) => {
+    it.each(Object.entries(EntityLooks).flatMap(([type, look]) => look.light ? [[type, look.light] as const] : []))('%s light: radius, alpha and ray count are in range', (_name, o) => {
         expect(Number.isFinite(o.baseRadius)).toBe(true);
         expect(o.radiusVariance).toBeGreaterThanOrEqual(0);
         expect(o.baseRadius).toBeGreaterThan(o.radiusVariance); // the smallest spawn radius stays positive

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DebugConfig } from '../config/DebugConfig';
-import { DEFAULT_SENTRY_LOOK } from '../config/SentryLooksConfig';
+import { DEFAULT_SENTRY_LOOK } from '../config/SentryLookNames';
 import { createDebugFlags, type DebugToggleKey } from './DebugFlags';
 
 const KEYS: DebugToggleKey[] = [

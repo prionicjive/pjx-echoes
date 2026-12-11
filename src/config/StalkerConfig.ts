@@ -1,5 +1,6 @@
 // Stalker tuning (pure: no PIXI imports, so the pure `StalkerBrain` can read it). Meters, seconds, m/s.
-// Look/body presets live in `EntitiesConfig.Stalker`; placement counts in `DepthScalingConfig`.
+// Look and body: `src/config/entities/stalker.json` (#191, via `EntitiesConfig.Stalker`); placement counts in `DepthScalingConfig`.
+import { EntityLooks } from './EntityLooks';
 
 /** A fading ring drawn on the LIDAR layer (circle traced as chords; radius grows from `from` to `to` meters). */
 export interface PulseRingStyle {
@@ -16,13 +17,13 @@ export interface PulseRingStyle {
 
 export const StalkerConfig = {
     /** Crimson: pure red sat too close to the retired Ember skin's light (skin ΔE test); kept clear of warm skins for #179. */
-    color: 0xff0040,
+    color: EntityLooks.Stalker.sprite.color, // stalker.json
     /** Sprite tint while stunned by a LIDAR hit. */
     stunTint: 0xffffff,
-    radius: 0.35,
+    /** Half the sprite width, meters (stalker.json). */
+    radius: EntityLooks.Stalker.sprite.width / 2,
     /** LIDAR pulses it takes to die. */
     hp: 3,
-    linearDamping: 1.5,
     /** Steering acceleration cap, m/s². */
     maxAccel: 12,
 

@@ -10,7 +10,6 @@ import * as planck from 'planck';
 import { Color } from 'pixi.js';
 import { Config } from '../config/Config';
 import type { SkinPreset } from '../config/SkinsConfig';
-import { SkinManager } from '../core/SkinManager';
 import { PlayerActions } from '../input/ActionMapping';
 import { LevelContext } from '../level/LevelContext';
 import { DynamicLight } from '../light/Light';
@@ -65,7 +64,7 @@ export class Player extends BaseEntity {
     constructor(options: PlayerOptions) {
         const preset = EntitiesConfig.Player;
         const center = Player.centerOf(options.spawnPoint, preset);
-        const skin = SkinManager.instance.getActiveSkin();
+        const skin = options.levelContext.services.skins.getActiveSkin();
         const sprite = Player.buildSprite(preset, options.spawnPoint, skin.ballColor);
         const body = Player.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
@@ -91,6 +90,7 @@ export class Player extends BaseEntity {
         });
 
         super({
+            services: options.levelContext.services,
             type: EntityType.Player,
             sprite,
             body,

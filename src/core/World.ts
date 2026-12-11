@@ -137,6 +137,7 @@ export class World {
         lights: LightManager.instance,
         particles: ParticleEffectManager.instance,
         audio: AudioManager.instance,
+        skins: SkinManager.instance,
     };
 
     // `?debug` overlay (docs/performance.md): null in normal play, where it costs one null check per timed stage

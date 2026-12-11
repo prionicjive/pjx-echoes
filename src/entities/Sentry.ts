@@ -36,6 +36,7 @@ export class Sentry extends BaseEntity {
         });
 
         super({
+            services: options.levelContext.services,
             type: EntityType.Sentry,
             sprite,
             body,

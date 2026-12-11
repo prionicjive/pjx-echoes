@@ -33,6 +33,7 @@ export class Torch extends BaseEntity {
         });
 
         super({
+            services: options.levelContext.services,
             type: EntityType.Torch,
             sprite,
             body,

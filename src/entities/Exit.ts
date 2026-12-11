@@ -27,6 +27,7 @@ export class Exit extends BaseEntity {
         );
 
         super({
+            services: options.levelContext.services,
             type: EntityType.Exit,
             sprite,
             body,

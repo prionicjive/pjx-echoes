@@ -71,7 +71,7 @@ export class Stalker extends BaseEntity {
         const center = Stalker.centerOf(options.spawnPoint, preset);
         const sprite = Stalker.buildSprite(preset, options.spawnPoint);
         const body = Stalker.buildBody(preset, center, options.levelContext.getPhysicsWorld());
-        super({ type: EntityType.Stalker, sprite, body, containers: options.containers });
+        super({ type: EntityType.Stalker, sprite, body, containers: options.containers, services: options.levelContext.services });
 
         this.ctx = options.levelContext;
         this.nav = options.nav;

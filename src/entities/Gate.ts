@@ -23,6 +23,7 @@ export class Gate extends BaseEntity {
         const body = Gate.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
         super({
+            services: options.levelContext.services,
             type: EntityType.Gate,
             sprite,
             body,

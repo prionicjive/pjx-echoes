@@ -6,6 +6,8 @@ export const SpritesheetConfig = {
         /** Sentry looks (#187): grey frames for tinting, drawn by scripts/sentry-art.py */
         sentryShard: 'sentry_shard.png',
         sentryVoid: 'sentry_void.png',
+        /** Void Stalker look: grey frame for tinting, drawn by scripts/stalker-art.py */
+        stalkerVoid: 'stalker_void.png',
         gate: 'gate.png',
         switch: 'switch.png',
         torch: 'torch.png',

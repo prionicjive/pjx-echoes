@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DebugConfig } from '../config/DebugConfig';
 import { DEFAULT_SENTRY_LOOK } from '../config/SentryLookNames';
+import { DEFAULT_STALKER_LOOK } from '../config/StalkerLookNames';
 import { createDebugFlags, type DebugToggleKey } from './DebugFlags';
 
 const KEYS: DebugToggleKey[] = [
@@ -23,7 +24,7 @@ describe('debug off (normal play)', () => {
     it('is the frozen DebugConfig defaults and nothing else', () => {
         const { flags } = createDebugFlags('');
         expect(Object.isFrozen(flags)).toBe(true);
-        expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK });
+        expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK });
         expect(flags.showMapReveal).toBe(true);
         for (const key of KEYS.filter(k => k !== 'showMapReveal')) expect(flags[key], key).toBe(false);
     });
@@ -41,7 +42,7 @@ describe('debug off (normal play)', () => {
 
 describe('debug on', () => {
     it('starts from the defaults with enabled set', () => {
-        expect(createDebugFlags('?debug').flags).toEqual({ enabled: true, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK });
+        expect(createDebugFlags('?debug').flags).toEqual({ enabled: true, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK });
     });
 
     it.each(KEYS)('toggling %s flips only that flag, visible through the read-only view', key => {
@@ -89,5 +90,15 @@ describe('?debug&sentry= (#187 Sentry look)', () => {
         expect(createDebugFlags('?debug&sentry=toString').flags.sentryLook).toBe(DEFAULT_SENTRY_LOOK);
         expect(createDebugFlags('?debug').flags.sentryLook).toBe(DEFAULT_SENTRY_LOOK);
         expect(createDebugFlags('?sentry=void').flags.sentryLook).toBe(DEFAULT_SENTRY_LOOK);
+    });
+});
+
+describe('?debug&stalker= (Stalker look)', () => {
+    it('picks a known look, falls back to the default otherwise, and is ignored without ?debug', () => {
+        expect(createDebugFlags('?debug&stalker=void').flags.stalkerLook).toBe('void');
+        expect(createDebugFlags('?debug&stalker=default').flags.stalkerLook).toBe('default');
+        expect(createDebugFlags('?debug&stalker=toString').flags.stalkerLook).toBe(DEFAULT_STALKER_LOOK);
+        expect(createDebugFlags('?debug&sentry=void').flags.stalkerLook).toBe(DEFAULT_STALKER_LOOK);
+        expect(createDebugFlags('?stalker=void').flags.stalkerLook).toBe(DEFAULT_STALKER_LOOK);
     });
 });

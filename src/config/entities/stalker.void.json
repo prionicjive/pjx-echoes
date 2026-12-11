@@ -1,0 +1,23 @@
+{
+  "sprite": {
+    "texture": "stalker_void.png",
+    "width": 0.93,
+    "height": 0.93,
+    "tint": "#d0102a"
+  },
+  "light": null,
+  "particleEffect": "StalkerVoidMaw",
+  "body": {
+    "density": 1,
+    "friction": 0,
+    "restitution": 0.2,
+    "linearDamping": 1.5,
+    "fixedRotation": false,
+    "shapes": [
+      {
+        "shape": "circle",
+        "radius": 0.35
+      }
+    ]
+  }
+}

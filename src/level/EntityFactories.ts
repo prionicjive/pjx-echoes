@@ -9,6 +9,7 @@ import type { NavPath } from '../ai/NavGrid';
 import type { StalkerStrategyName } from '../ai/StalkerBrain';
 import { Config } from '../config/Config';
 import type { SentryLookName } from '../config/SentryLookNames';
+import type { StalkerLookName } from '../config/StalkerLookNames';
 import type { BaseEntity } from '../entities/BaseEntity';
 import { Exit } from '../entities/Exit';
 import { Gate } from '../entities/Gate';
@@ -35,6 +36,8 @@ export interface SpawnEnv {
     stalker: StalkerEnv;
     /** Which Sentry look to build (#187; `?debug&sentry=`). */
     sentryLook: SentryLookName;
+    /** Which Stalker look to build (`?debug&stalker=`). */
+    stalkerLook: StalkerLookName;
 }
 
 /** Stalker AI wiring from the level. */
@@ -78,13 +81,18 @@ const ENTITY_FACTORIES: { [K in EntityType]: EntityFactory<K> } = {
         },
         levelContext: ctx,
     }),
-    Stalker: (spawn, { ctx, containers, stalker }) => new Stalker({
+    Stalker: (spawn, { ctx, containers, stalker, stalkerLook }) => new Stalker({
         spawnPoint: spawn.position,
-        containers: { containerForEntity: containers.entitiesContainer },
+        containers: {
+            containerForEntity: containers.entitiesContainer,
+            // under the body, inside the masked group: a look's particles never give it away in the dark
+            containerForParticleEffects: containers.preEntitiesContainer,
+        },
         levelContext: ctx,
         nav: stalker.nav,
         strategy: stalker.strategy,
         random: stalker.randomFor(spawn.position),
+        look: stalkerLook,
     }),
     Exit: (spawn, { ctx, containers }) => new Exit({
         spawnPoint: spawn.position,

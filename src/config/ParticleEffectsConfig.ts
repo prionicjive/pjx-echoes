@@ -378,4 +378,30 @@ export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOpt
             tint: [{ t: 0, color: '#f0b8ff' }, { t: 0.3, color: '#9a2cff', ease: 'out' }, { t: 0.75, color: '#2a0f8a' }, { t: 1, color: '#000010' }],
         }
     },
+    // ---- Stalker looks (`StalkerLooks`) ----
+    // Void Stalker: torn crimson smoke dragged into the maw, blackening as it falls in. Normal blend, not additive, so
+    // the black end darkens what is behind it; drawn under the body (preEntitiesContainer), masked like the body.
+    StalkerVoidMaw: {
+        texture: Config.Spritesheet.Textures.Particles.wisp,
+        emitPerSecond: 18,
+        maxParticles: 34,
+        emitAngle: 0,
+        spreadAmount: 0,
+        particleOptions: {
+            maxAge: 1.6,
+            maxAgeVariance: { min: 0.8, max: 1.2 },
+            spawn: { radius: 34, innerRadius: 20, direction: 'inward' },
+            speed: [{ t: 0, v: 5, ease: 'in' }, { t: 1, v: 26 }],
+            alpha: [{ t: 0, v: 0, ease: 'out' }, { t: 0.3, v: 0.9 }, { t: 0.85, v: 0.8 }, { t: 1, v: 0 }],
+            scaleX: [{ t: 0, v: 1.3, ease: 'in' }, { t: 1, v: 0.3 }],
+            scaleY: [{ t: 0, v: 1.3, ease: 'in' }, { t: 1, v: 0.3 }],
+            scaleVariance: { min: 0.7, max: 1.2 },
+            width: 24,
+            height: 24,
+            spawnRotation: { min: 0, max: 360 },
+            rotation: [{ t: 0, v: 0, ease: 'in' }, { t: 1, v: -260 }],
+            rotationVariance: { min: 0.6, max: 1 },
+            tint: [{ t: 0, color: '#ff3b3b' }, { t: 0.4, color: '#8a0018', ease: 'in' }, { t: 1, color: '#000000' }],
+        }
+    },
 };

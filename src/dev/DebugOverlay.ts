@@ -3,6 +3,7 @@ import type * as PIXI from 'pixi.js';
 import { FiltersConfig } from '../config/FiltersConfig.ts';
 import type { DebugSetup, DebugToggleKey, DebugToggles, DebugFlags } from '../core/DebugFlags.ts';
 import { SENTRY_LOOK_NAMES } from '../config/SentryLookNames.ts';
+import { STALKER_LOOK_NAMES } from '../config/StalkerLookNames.ts';
 import type { ModeSettings } from '../storage/ModeSettings.ts';
 import { copyHeaderLines, debugStateLines, togglesLine, type DebugStateSample } from './DebugReadout.ts';
 import { RollingStats } from './rollingStats';
@@ -355,6 +356,13 @@ export class DebugOverlay {
                 const i = SENTRY_LOOK_NAMES.indexOf(this.flags.sentryLook);
                 const params = new URLSearchParams(location.search);
                 params.set('sentry', SENTRY_LOOK_NAMES[(i + 1) % SENTRY_LOOK_NAMES.length]);
+                location.search = params.toString();
+            }),
+            // Stalker look play-test: reloads with the next look, like the Sentry button
+            this.button(() => `Stalker look ${this.flags.stalkerLook}`, () => {
+                const i = STALKER_LOOK_NAMES.indexOf(this.flags.stalkerLook);
+                const params = new URLSearchParams(location.search);
+                params.set('stalker', STALKER_LOOK_NAMES[(i + 1) % STALKER_LOOK_NAMES.length]);
                 location.search = params.toString();
             }),
         ]);

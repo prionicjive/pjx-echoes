@@ -4,8 +4,11 @@ import type { NavPath } from '../ai/NavGrid';
 import { createGlow, glowPhaseFor, stepGlow, type GlowState } from '../ai/StalkerGlow';
 import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName, type StalkerView, type Steer } from '../ai/StalkerBrain';
 import { Config } from '../config/Config';
-import { EntitiesConfig } from '../config/EntitiesConfig';
+import { DEFAULT_STALKER_LOOK, type StalkerLookName } from '../config/StalkerLookNames';
+import { StalkerLookDrawing, StalkerLooks } from '../config/StalkerLooksConfig';
 import type { LevelContext } from '../level/LevelContext';
+import { ParticleEffect } from '../particles/ParticleEffect';
+import { EntityUtils } from '../utils/EntityUtils';
 import { PulseFrontTracker, pulseReachesDisc, type PulseFront, type WallBlocks } from '../lidar/PulseFront';
 import type { PhysicsManager } from '../physics/PhysicsManager';
 import type { GridRayHit } from '../utils/SpatialGrid';
@@ -22,6 +25,8 @@ export interface StalkerOptions {
     strategy(): StalkerStrategyName;
     /** Seeded random source for wandering (never `Math.random`: AI stays deterministic). */
     random: () => number;
+    /** Which look (`StalkerLooksConfig`); stalker.json's when left out. */
+    look?: StalkerLookName;
 }
 
 /** What one pulse front did to a Stalker. */
@@ -44,6 +49,10 @@ export class Stalker extends BaseEntity {
     private knockX = 0;
     private knockY = 0;
     private tintedStunned = false;
+    /** The look's sprite tint (restored after the stun flash). */
+    private readonly tint: number;
+    /** The look's sprite turn and halo strength (`StalkerLookDrawing`). */
+    private readonly drawing: { readonly spin: number; readonly haloAlpha: number };
     /** The ominous glow (#122): an additive halo under the body, breathing with its mode. Not a light. */
     private readonly halo: PIXI.Sprite;
     private readonly glow: GlowState;
@@ -67,11 +76,17 @@ export class Stalker extends BaseEntity {
     };
 
     constructor(options: StalkerOptions) {
-        const preset = EntitiesConfig.Stalker;
+        const preset = StalkerLooks[options.look ?? DEFAULT_STALKER_LOOK];
         const center = Stalker.centerOf(options.spawnPoint, preset);
         const sprite = Stalker.buildSprite(preset, options.spawnPoint);
         const body = Stalker.buildBody(preset, center, options.levelContext.getPhysicsWorld());
-        super({ type: EntityType.Stalker, sprite, body, containers: options.containers });
+        // Never a light (a dark hunter); a look may bring a particle effect
+        const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
+        super({ type: EntityType.Stalker, sprite, body, particleEffect, containers: options.containers });
+        this.tint = preset.sprite.color;
+        this.drawing = StalkerLookDrawing[options.look ?? DEFAULT_STALKER_LOOK];
+        EntityUtils.syncEffectToSprite(this);
+        this.particleEffect?.play();
 
         this.ctx = options.levelContext;
         this.nav = options.nav;
@@ -86,7 +101,7 @@ export class Stalker extends BaseEntity {
         this.halo.width = this.halo.height = g.size * Config.PixelsPerMeter;
         this.haloBaseScale = this.halo.scale.x;
         this.halo.position.set(center.x * Config.PixelsPerMeter, center.y * Config.PixelsPerMeter);
-        this.halo.alpha = this.glow.alpha;
+        this.halo.alpha = this.glow.alpha * this.drawing.haloAlpha;
         // Under the body, in the same (masked) container: it shows only where the player's light reaches
         const parent = options.containers.containerForEntity;
         parent.addChildAt(this.halo, parent.getChildIndex(this.sprite));
@@ -170,16 +185,18 @@ export class Stalker extends BaseEntity {
         const pose = this.renderPose(alpha);
         this.sprite.x = pose.x * Config.PixelsPerMeter;
         this.sprite.y = pose.y * Config.PixelsPerMeter;
+        EntityUtils.syncEffectToSprite(this);
         const stunned = this.brain.stunned;
         if (stunned !== this.tintedStunned) {
-            this.sprite.tint = stunned ? Config.Stalker.stunTint : Config.Stalker.color;
+            this.sprite.tint = stunned ? Config.Stalker.stunTint : this.tint;
             this.tintedStunned = stunned;
         }
 
         const glow = this.glow;
         stepGlow(glow, this.brain.mode, deltaTime, Config.Stalker.glow);
+        if (this.drawing.spin !== 0) this.sprite.rotation += this.drawing.spin * glow.tempo * deltaTime;
         this.halo.position.set(pose.x * Config.PixelsPerMeter, pose.y * Config.PixelsPerMeter);
-        this.halo.alpha = glow.alpha;
+        this.halo.alpha = glow.alpha * this.drawing.haloAlpha;
         this.halo.scale.set(this.haloBaseScale * glow.scale);
     }
 

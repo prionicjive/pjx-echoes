@@ -124,7 +124,7 @@ export const StalkerConfig = {
         /** The wider flash stroke during the wave. */
         flashColor: 0xffb8c8,
         /** Meters around the player that light up (owner play-test 2026-12-11: a sizeable area, not the whole cave). */
-        radius: 32,
+        radius: 20,
         /** The wave's steady speed, m/s: the same as the death reveal's (`deathReveal.speed`). */
         speed: 12,
     },

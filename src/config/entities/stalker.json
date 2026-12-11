@@ -1,0 +1,23 @@
+{
+  "sprite": {
+    "texture": "sentry.png",
+    "width": 0.7,
+    "height": 0.7,
+    "tint": "#ff0040"
+  },
+  "light": null,
+  "particleEffect": null,
+  "body": {
+    "density": 1,
+    "friction": 0,
+    "restitution": 0.2,
+    "linearDamping": 1.5,
+    "fixedRotation": false,
+    "shapes": [
+      {
+        "shape": "circle",
+        "radius": 0.35
+      }
+    ]
+  }
+}

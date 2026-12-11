@@ -2,9 +2,11 @@ import { EntityType } from "../entities/types";
 import { LightOptions } from "../light/Light";
 import { CreateBodyOptions } from "../utils/PhysicsUtils";
 import { Config } from "./Config";
-import { LightsConfig } from "./LightsConfig";
 import { ParticleEffectOptions } from "../particles/ParticleEffect";
 import { ParticleEffectsConfig } from "./ParticleEffectsConfig";
+import { ParticleEffectType } from "../particles/types";
+import { EntityLooks } from "./EntityLooks";
+import type { EntityLook } from "./EntityLook";
 
 interface EntitySprite {
     texture: string;
@@ -20,182 +22,104 @@ export interface EntityPreset {
     particleEffect?: ParticleEffectOptions;
 }
 
-export const EntitiesConfig: Record<EntityType, EntityPreset> = {
-    Stalker: {
-        // Placeholder art: the Sentry disc, tinted (no Stalker frame in the spritesheet yet). No light (dark hunter).
+/** What only code decides about an entity's body: its Planck type and collision filter (contact routing). */
+interface BodyRules {
+    type: 'static' | 'dynamic';
+    isSensor?: boolean;
+    filterCategoryBits: number;
+    filterMaskBits: number;
+}
+
+/** Resolves a look file's particle effect name, failing loudly on a typo. */
+function particleEffectOf(name: string | undefined, type: EntityType): ParticleEffectOptions | undefined {
+    if (name === undefined) return undefined;
+    const effect = (ParticleEffectsConfig as Record<string, ParticleEffectOptions>)[name];
+    if (!effect) {
+        throw new Error(`${type.toLowerCase()}.json: unknown particleEffect "${name}" (one of ${Object.keys(ParticleEffectsConfig).join(', ')})`);
+    }
+    return effect;
+}
+
+/**
+ * One entity type's preset: the look (sprite, tint, light, particle effect, body shapes and material) from its file in
+ * `src/config/entities/` (#191), plus the body rules that stay in code.
+ */
+function presetFrom(type: EntityType, look: EntityLook, rules: BodyRules): EntityPreset {
+    const { isSensor, filterCategoryBits, filterMaskBits } = rules;
+    return {
         sprite: {
-            texture: Config.Spritesheet.Textures.sentry,
-            widthInMeters: Config.Stalker.radius * 2,
-            heightInMeters: Config.Stalker.radius * 2,
-            color: Config.Stalker.color
+            texture: look.sprite.texture,
+            widthInMeters: look.sprite.width,
+            heightInMeters: look.sprite.height,
+            color: look.sprite.color,
         },
         body: {
-            type: 'dynamic',
-            linearDamping: Config.Stalker.linearDamping,
-            shape: {
-                type: 'circle',
-                radius: Config.Stalker.radius
-            },
+            type: rules.type,
+            linearDamping: look.body.linearDamping,
+            fixedRotation: look.body.fixedRotation,
+            shapes: look.body.shapes,
             fixture: {
-                friction: 0,
-                density: 1,
-                restitution: 0.2,
-                filterCategoryBits: Config.Physics.Collision.categoryStalker,
-                filterMaskBits: Config.Physics.Collision.categoryEdge
-                    | Config.Physics.Collision.categoryPlayer
-                    | Config.Physics.Collision.categoryGate
-                    | Config.Physics.Collision.categoryStalker
-            }
+                friction: look.body.friction,
+                density: look.body.density,
+                restitution: look.body.restitution,
+                isSensor: isSensor ?? false,
+                filterCategoryBits,
+                filterMaskBits,
+            },
         },
+        light: look.light ? { ...look.light } : undefined,
+        particleEffect: particleEffectOf(look.particleEffect as ParticleEffectType | undefined, type),
+    };
+}
+
+const C = Config.Physics.Collision;
+
+/**
+ * Body rules per entity type. The look and body shape live in the JSON files; the collision filter stays here (every
+ * pair these masks let touch needs a `CONTACT_RULES` row; `collisionMasks.ts` reads these literals).
+ */
+const ENTITY_BODY_RULES: Record<EntityType, BodyRules> = {
+    Stalker: {
+        type: 'dynamic',
+        filterCategoryBits: C.categoryStalker,
+        filterMaskBits: C.categoryEdge | C.categoryPlayer | C.categoryGate | C.categoryStalker,
     },
     Sentry: {
-        sprite: {
-            texture: Config.Spritesheet.Textures.sentry,
-            widthInMeters: Config.Sentry.radius * 2,
-            heightInMeters: Config.Sentry.radius * 2,
-            color: Config.Sentry.color
-        },
-        body: {
-            type: 'dynamic',
-            shape: { 
-                type: 'circle', 
-                radius: Config.Sentry.radius 
-            },
-            fixture: {
-                friction: 0,
-                density: 1,
-                restitution: 1, // Perfect elasticity
-                filterCategoryBits: Config.Physics.Collision.categorySentry,
-                filterMaskBits: Config.Physics.Collision.categoryEdge
-                    | Config.Physics.Collision.categoryPlayer
-                    | Config.Physics.Collision.categorySentry
-                    | Config.Physics.Collision.categoryGate
-            }
-        },
-        light: LightsConfig.SentryLight,
-        particleEffect: ParticleEffectsConfig.SentryTrail
+        type: 'dynamic',
+        filterCategoryBits: C.categorySentry,
+        filterMaskBits: C.categoryEdge | C.categoryPlayer | C.categorySentry | C.categoryGate,
     },
     Player: {
-        sprite: {
-            texture: Config.Spritesheet.Textures.player,
-            widthInMeters: Config.Player.radius * 2,
-            heightInMeters: Config.Player.radius * 2,
-            color: Config.Player.color
-        },
-        body: {
-            type: 'dynamic',
-            shape: { 
-                type: 'circle', 
-                radius: Config.Player.radius 
-            },
-            fixture: {
-                friction: 0,
-                density: 1,
-                restitution: 0, // No bounce
-                filterCategoryBits: Config.Physics.Collision.categoryPlayer,
-                filterMaskBits: Config.Physics.Collision.categoryEdge
-                    | Config.Physics.Collision.categorySentry
-                    | Config.Physics.Collision.categoryExit
-                    | Config.Physics.Collision.categoryTorch
-                    | Config.Physics.Collision.categoryGate
-                    | Config.Physics.Collision.categorySwitch
-                    | Config.Physics.Collision.categoryStalker
-            },
-            linearDamping: Config.Physics.Player.linearDamping
-        },
-        light: LightsConfig.PlayerLight,
-        particleEffect: ParticleEffectsConfig.PlayerTrail
+        type: 'dynamic',
+        filterCategoryBits: C.categoryPlayer,
+        filterMaskBits: C.categoryEdge | C.categorySentry | C.categoryExit | C.categoryTorch | C.categoryGate
+            | C.categorySwitch | C.categoryStalker,
     },
     Torch: {
-        sprite: {
-            texture: Config.Spritesheet.Textures.torch,
-            widthInMeters: Config.Torch.width,
-            heightInMeters: Config.Torch.height,
-            color: Config.Torch.color
-        },
-        body: {
-            type: 'static',
-            shape: { 
-                type: 'box', 
-                width: Config.Torch.width, 
-                height: Config.Torch.height 
-            },
-            fixture: {
-                isSensor: true,
-                filterCategoryBits: Config.Physics.Collision.categoryTorch,
-                filterMaskBits: Config.Physics.Collision.categoryPlayer,
-            }
-        },
-        light: LightsConfig.TorchLight,
-        particleEffect: ParticleEffectsConfig.TorchRadiance,
+        type: 'static',
+        isSensor: true,
+        filterCategoryBits: C.categoryTorch,
+        filterMaskBits: C.categoryPlayer,
     },
     Exit: {
-        sprite: {
-            texture: Config.Spritesheet.Textures.exit,
-            widthInMeters: Config.Exit.width,
-            heightInMeters: Config.Exit.height,
-            color: Config.Exit.color
-        },
-        body: {
-            type: 'static',
-            shape: { 
-                type: 'box', 
-                width: Config.Exit.width, 
-                height: Config.Exit.height 
-            },
-            fixture: {
-                isSensor: true,
-                filterCategoryBits: Config.Physics.Collision.categoryExit,
-                filterMaskBits: Config.Physics.Collision.categoryPlayer,
-            }
-        },
-        light: LightsConfig.ExitLight,
+        type: 'static',
+        isSensor: true,
+        filterCategoryBits: C.categoryExit,
+        filterMaskBits: C.categoryPlayer,
     },
     Gate: {
-        sprite: {
-            texture: Config.Spritesheet.Textures.gate,
-            widthInMeters: Config.Gate.width,
-            heightInMeters: Config.Gate.height,
-            color: Config.Gate.color
-        },
-        body: {
-            type: 'static',
-            shape: { 
-                type: 'box', 
-                width: Config.Gate.width, 
-                height: Config.Gate.height 
-            },
-            fixture: {
-                restitution: Config.Physics.Gate.restitution,
-                friction: 0,
-                filterCategoryBits: Config.Physics.Collision.categoryGate,
-                filterMaskBits: Config.Physics.Collision.categoryPlayer
-                    | Config.Physics.Collision.categorySentry
-                    | Config.Physics.Collision.categoryStalker,
-            }
-        },
+        type: 'static',
+        filterCategoryBits: C.categoryGate,
+        filterMaskBits: C.categoryPlayer | C.categorySentry | C.categoryStalker,
     },
     Switch: {
-        sprite: {
-            texture: Config.Spritesheet.Textures.switch,
-            widthInMeters: Config.Switch.width,
-            heightInMeters: Config.Switch.height,
-            color: Config.Switch.color
-        },
-        body: {
-            type: 'static',
-            shape: { 
-                type: 'box', 
-                width: Config.Switch.width, 
-                height: Config.Switch.height 
-            },
-            fixture: {
-                isSensor: true,
-                filterCategoryBits: Config.Physics.Collision.categorySwitch,
-                filterMaskBits: Config.Physics.Collision.categoryPlayer,
-            }
-        },
-        particleEffect: ParticleEffectsConfig.SwitchEffect,
-        light: LightsConfig.SwitchLight,
-    }
+        type: 'static',
+        isSensor: true,
+        filterCategoryBits: C.categorySwitch,
+        filterMaskBits: C.categoryPlayer,
+    },
 };
+
+export const EntitiesConfig = Object.fromEntries(
+    (Object.keys(ENTITY_BODY_RULES) as EntityType[]).map(type => [type, presetFrom(type, EntityLooks[type], ENTITY_BODY_RULES[type])]),
+) as Record<EntityType, EntityPreset>;

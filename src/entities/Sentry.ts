@@ -23,17 +23,13 @@ export class Sentry extends BaseEntity {
         const sprite = Sentry.buildSprite(preset, options.spawnPoint);
         const body = Sentry.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
-        // Create the light
-        const light = EntitiesConfig.Sentry.light ? new DynamicLight(
+        // Light and effect are optional in sentry.json
+        const light = preset.light ? new DynamicLight(
             {...body.getPosition()},
             options.levelContext.getLightCollision(),
-            { ...EntitiesConfig.Sentry.light! },
+            { ...preset.light },
         ) : undefined;
-
-        // Create the particle effect and set initial position
-        const particleEffect = new ParticleEffect({
-            ...EntitiesConfig.Sentry.particleEffect!,
-        });
+        const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
 
         super({
             type: EntityType.Sentry,
@@ -48,7 +44,7 @@ export class Sentry extends BaseEntity {
         EntityUtils.syncEffectToSprite(this);
 
         // Play the effect
-        this.particleEffect!.play();
+        this.particleEffect?.play();
 
         // Set an initial velocity if provided
         if( options.initialVelocity) {

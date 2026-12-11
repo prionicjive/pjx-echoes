@@ -114,7 +114,7 @@ export const StalkerConfig = {
     },
 
     /**
-     * Masked-play reward (#123, #204): killing the last Stalker in a cave that had any lights the cave's borders within `radius`
+     * Masked-play reward (#123, #204): killing the last Stalker in a cave that had any lights the cave's borders within `radius` of the player
      * from the death point in the Sentry reward's style (`MapRevealLayer`, timings from `Config.MapReveal`), in these
      * colours. The camera eases out to `HardcoreConfig.clearZoom` with it.
      */
@@ -123,8 +123,8 @@ export const StalkerConfig = {
         color: 0xff2050,
         /** The wider flash stroke during the wave. */
         flashColor: 0xffb8c8,
-        /** Meters around the death point that light up (owner play-test 2026-12-11: a sizeable area, not the whole cave). */
-        radius: 16,
+        /** Meters around the player that light up (owner play-test 2026-12-11: a sizeable area, not the whole cave). */
+        radius: 32,
         /** The wave's steady speed, m/s: the same as the death reveal's (`deathReveal.speed`). */
         speed: 12,
     },

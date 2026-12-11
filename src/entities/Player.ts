@@ -16,6 +16,7 @@ import { DynamicLight } from '../light/Light';
 import { lightIsOut, stungRadius } from '../light/LightHealth';
 import { createLowLight, stepLowLight, type LowLightFrame } from '../light/LowLight';
 import { ParticleEffect } from '../particles/ParticleEffect';
+import { TrailHistory } from '../physics/TrailHistory';
 import { inPointerStopZone, movementForce, snapSpeed, turnToward } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
 import { Point } from '../utils/types';
@@ -44,6 +45,8 @@ export class Player extends BaseEntity {
     /** Low-light warning (guttering), stepped once per frame in `update`. */
     private readonly lowLight = createLowLight();
     private readonly lowLightFrame: LowLightFrame = { radiusMul: 1, alphaMul: 1 };
+    /** Where the player has been (meters, one point per physics step) and how long the trail lasts (ARCH-2a). */
+    readonly trail: TrailHistory;
 
     /**
      * Steering command from the latest input frame (unit direction, intensity 0..1; 0 = none). Input frames and
@@ -103,6 +106,12 @@ export class Player extends BaseEntity {
         this.dynamicLight = light;
         this.ctx = options.levelContext;
         this.lightFadePerSecond = options.lightFadePerSecond;
+        this.trail = new TrailHistory({
+            stepSeconds: 1 / Config.Physics.Step.hz,
+            initialSeconds: baseEffect.particleOptions.maxAge,
+            incrementSeconds: Config.Player.particleTrailMaxAgeIncrement,
+            capSeconds: Config.Player.particleTrailMaxAgeCap,
+        });
 
         // Set initial position
         EntityUtils.syncEffectToSprite(this);
@@ -269,6 +278,8 @@ export class Player extends BaseEntity {
      * game is being played (not behind the exit card or the intro).
      */
     protected override fixedUpdate(step: number) {
+        const at = this.body!.getPosition();
+        this.trail.record(at.x, at.y);
         if (this.steerIntensity > 0) {
             this.applyDirectionalForce(new planck.Vec2(this.steerX, this.steerY), this.steerIntensity);
         } else if (this.coastActive) {
@@ -382,11 +393,9 @@ export class Player extends BaseEntity {
                 );
                 break;
             case EntityType.Sentry:
-                // Increase the age of the particle trail
-                if(this.particleEffect) {
-                    this.particleEffect.template.maxAge += Config.Player.particleTrailMaxAgeIncrement;
-                    this.particleEffect.template.maxAge = Math.min(this.particleEffect.template.maxAge, Config.Player.particleTrailMaxAgeCap);
-                }
+                // The trail lasts longer (capped); the particle trail's lifetime follows it
+                this.trail.lengthen();
+                if (this.particleEffect) this.particleEffect.template.maxAge = this.trail.lengthSeconds;
                 break;
             default:
                 break;

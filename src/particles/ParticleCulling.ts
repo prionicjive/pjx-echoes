@@ -15,41 +15,64 @@ export function maxVaried(base: number, variance?: Variance): number {
     return Math.max(base * (variance.min ?? 1), base * (variance.max ?? 1));
 }
 
-/** What `particleReach` reads from an effect's particle options (px, px/s, seconds). */
+/** A curve's extent (`Curve.maxAbs`): all `particleReach` needs of one. */
+interface CurveExtent {
+    readonly maxAbs: number;
+}
+
+/** What `particleReach` reads from an effect's particle options (px, px/s, seconds; `ParticleOptions`' defaults). */
 export interface ReachOptions {
     maxAge: number;
     maxAgeVariance?: Variance;
-    startSpeed: number;
+    speed?: CurveExtent;
+    speedVariance?: Variance;
+    startSpeed?: number;
     startSpeedVariance?: Variance;
-    endSpeed: number;
+    endSpeed?: number;
     endSpeedVariance?: Variance;
-    startScaleX: number;
+    scaleX?: CurveExtent;
+    scaleY?: CurveExtent;
+    scaleVariance?: Variance;
+    startScaleX?: number;
     startScaleXVariance?: Variance;
-    endScaleX: number;
+    endScaleX?: number;
     endScaleXVariance?: Variance;
-    startScaleY: number;
+    startScaleY?: number;
     startScaleYVariance?: Variance;
-    endScaleY: number;
+    endScaleY?: number;
     endScaleYVariance?: Variance;
     width: number;
     widthVariance?: Variance;
     height: number;
     heightVariance?: Variance;
+    spawn?: { radius: number };
+}
+
+/** The largest absolute value a property can take: its curve times the largest multiplier, or its start / end pair. */
+function maxTrack(
+    curve: CurveExtent | undefined, curveVariance: Variance | undefined,
+    start: number, startVariance: Variance | undefined, end: number, endVariance: Variance | undefined,
+): number {
+    if (curve) return curve.maxAbs * Math.abs(maxVaried(1, curveVariance));
+    return Math.max(Math.abs(maxVaried(start, startVariance)), Math.abs(maxVaried(end, endVariance)));
 }
 
 /**
- * How far (px) a particle can be drawn from where it was emitted: its longest life at its fastest speed, plus half its
- * largest drawn size. A conservative circle around the emitter that holds every particle it emitted, if it stands still.
+ * How far (px) a particle can be drawn from where it was emitted: its spawn radius, plus its longest life at its
+ * fastest speed, plus half its largest drawn size. A conservative circle around the emitter that holds every particle
+ * it emitted, if it stands still.
  */
 export function particleReach(o: ReachOptions): number {
     const age = maxVaried(o.maxAge, o.maxAgeVariance);
-    const speed = Math.max(Math.abs(maxVaried(o.startSpeed, o.startSpeedVariance)), Math.abs(maxVaried(o.endSpeed, o.endSpeedVariance)));
+    const startSpeed = o.startSpeed ?? 0;
+    const speed = maxTrack(o.speed, o.speedVariance, startSpeed, o.startSpeedVariance, o.endSpeed ?? startSpeed, o.endSpeedVariance);
+    const sx = o.startScaleX ?? 1, sy = o.startScaleY ?? 1;
     const scale = Math.max(
-        maxVaried(o.startScaleX, o.startScaleXVariance), maxVaried(o.endScaleX, o.endScaleXVariance),
-        maxVaried(o.startScaleY, o.startScaleYVariance), maxVaried(o.endScaleY, o.endScaleYVariance),
+        maxTrack(o.scaleX, o.scaleVariance, sx, o.startScaleXVariance, o.endScaleX ?? sx, o.endScaleXVariance),
+        maxTrack(o.scaleY, o.scaleVariance, sy, o.startScaleYVariance, o.endScaleY ?? sy, o.endScaleYVariance),
     );
-    const size = Math.max(maxVaried(o.width, o.widthVariance), maxVaried(o.height, o.heightVariance)) * Math.abs(scale);
-    return age * speed + size * 0.5;
+    const size = Math.max(maxVaried(o.width, o.widthVariance), maxVaried(o.height, o.heightVariance)) * scale;
+    return (o.spawn?.radius ?? 0) + age * speed + size * 0.5;
 }
 
 /** A world-px rectangle (the camera's view). */

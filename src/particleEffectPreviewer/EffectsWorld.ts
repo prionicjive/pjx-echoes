@@ -1,56 +1,52 @@
 import * as PIXI from 'pixi.js';
-import { InputManager } from '../input/InputManager';
-import { ParticleEffect } from '../particles/ParticleEffect';
-import { ParticleEffectManager } from '../particles/ParticleEffectManager';
+import { ParticleEffectsConfig } from '../config/ParticleEffectsConfig';
+import { ParticleEffect, ParticleEffectOptions } from '../particles/ParticleEffect';
+import { CurvePanel } from './CurvePanel';
 
+/**
+ * The previewer's scene: one effect at a time, picked and edited in the `CurvePanel` (#188). It follows the pointer;
+ * a click replays it (bursts emit once per play).
+ */
 export class EffectsWorld {
-    private app: PIXI.Application;
-    private container: PIXI.Container;
-    private viewportWidth: number;
-    private viewportHeight: number;
+    private readonly container: PIXI.Container;
+    private effect: ParticleEffect | null = null;
+    private readonly pointer = { x: 0, y: 0 };
 
-    private activeTrailEffect: ParticleEffect | null = null;
-
-    private inputManager: InputManager;
-    
     constructor(app: PIXI.Application) {
-        this.app = app;  
         this.container = new PIXI.Container();
-        this.app.stage.addChild(this.container);
+        app.stage.addChild(this.container);
+        this.pointer.x = window.innerWidth / 2;
+        this.pointer.y = window.innerHeight / 2;
 
-        this.viewportWidth = window.innerWidth;
-        this.viewportHeight = window.innerHeight;
+        app.canvas.addEventListener('pointermove', e => {
+            this.pointer.x = e.offsetX;
+            this.pointer.y = e.offsetY;
+        });
+        app.canvas.addEventListener('pointerdown', () => this.replay());
 
-        // Initialize input manager
-        this.inputManager = new InputManager(app.canvas);
+        const initial = new URLSearchParams(location.search).get('effect') ?? 'SentryTrail';
+        new CurvePanel(ParticleEffectsConfig, initial in ParticleEffectsConfig ? initial : 'SentryTrail', (_name, options) => this.show(options));
+    }
 
-        this.activeTrailEffect = ParticleEffectManager.instance.playEffect(this.container, "SentryTrail", {x: 0, y: 0});
-    }  
+    private show(options: ParticleEffectOptions): void {
+        this.effect?.destroy();
+        this.effect = new ParticleEffect(options);
+        this.container.addChild(this.effect.container);
+        this.replay();
+    }
+
+    private replay(): void {
+        if (!this.effect) return;
+        this.effect.setPosition(this.pointer.x, this.pointer.y);
+        if (this.effect.isPlaying()) this.effect.stop();
+        this.effect.play();
+    }
 
     update(deltaTime: number) {
-        // Update the active trail effect's position based on pointer position
-        const pointerState = this.inputManager.getPointerState();
-        if (this.activeTrailEffect) {
-            this.activeTrailEffect.setPosition(pointerState.screen.x, pointerState.screen.y);
-        }
-
-        // Create certain effects when needed (e.g. on key press)
-        if (this.inputManager.getKeysState().keys.get("1")?.justPressed) {
-            console.log("Key 1 pressed - SPAWN TIME");
-            ParticleEffectManager.instance.playEffect(this.container, "BlueFlame", {x: Math.random() * this.viewportWidth, y: Math.random() * this.viewportHeight}, 5);
-        }
-
-        if (this.inputManager.getKeysState().keys.get("2")?.justPressed) {
-            console.log("Key 2 pressed - SPAWN TIME");
-            ParticleEffectManager.instance.playEffect(this.container, "Explosion", {x: Math.random() * this.viewportWidth, y: Math.random() * this.viewportHeight}, 0.5);
-        }
-
-        this.inputManager.update();
-        ParticleEffectManager.instance.update(deltaTime);
+        if (!this.effect) return;
+        this.effect.setPosition(this.pointer.x, this.pointer.y);
+        this.effect.update(deltaTime);
     }
 
-    onResize(width: number, height: number) {
-        this.viewportWidth = width;
-        this.viewportHeight = height;
-    }
+    onResize(_width: number, _height: number) {}
 }

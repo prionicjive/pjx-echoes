@@ -74,6 +74,9 @@ export abstract class Light {
 
     // Gentle-removal fade (LightManager.gentlyRemoveLight). Owned here so destroy() always kills it.
     private fadeTween?: gsap.core.Tween;
+    // Torch micro-life (#154): the radius breathing loop and the settle into an ember
+    private breathTween?: gsap.core.Tween;
+    private emberTween?: gsap.core.Tween;
     private _destroyed = false;
 
     constructor(pos: Point, collisionData: LightCollisionData, options: LightOptions) {
@@ -222,6 +225,46 @@ export abstract class Light {
         this.oscillateColor(startColor, endColor);
     }
 
+    /**
+     * Organic flicker (#154, JUICE-8): the radius breathes down by up to `depth` (fraction) and back, each swell its
+     * own random depth and length between `minDuration` and `maxDuration` seconds, so no two torches move together.
+     * Uses the `radiusMul` channel, which only the player light's sting stutter uses otherwise. Only ever below 1: a
+     * static light's polygon was cast at its full radius.
+     */
+    public breatheRadius(depth: number, minDuration: number, maxDuration: number): void {
+        this.breathTween?.kill();
+        this.breathTween = gsap.to(this.tweenables, {
+            radiusMul: 1 - Math.random() * depth,
+            duration: minDuration + Math.random() * (maxDuration - minDuration),
+            ease: 'sine.inOut',
+            onComplete: () => this.breatheRadius(depth, minDuration, maxDuration),
+        });
+    }
+
+    /**
+     * Kindled afterglow (#154, JUICE-8): a collected torch's light settles to a small, dim ember instead of going out,
+     * a quiet "I've been here" mark at no extra raycast (a static light keeps the polygon it already cast). The alpha
+     * flicker resumes around `alpha` (±20%) once it has settled.
+     */
+    public settleToEmber(radius: number, alpha: number, duration: number): void {
+        if (this._destroyed) return;
+        this.options.baseRadius = radius;
+        this.options.baseAlpha = alpha * 0.8;
+        this.options.alphaVariance = alpha * 0.4;
+        this.alphaTween?.kill();
+        this.emberTween?.kill();
+        this.emberTween = gsap.to(this.tweenables, {
+            radius,
+            alpha,
+            duration,
+            ease: 'power2.out',
+            onComplete: () => {
+                this.emberTween = undefined;
+                this.flickerAlpha();
+            },
+        });
+    }
+
     /** Low-light guttering (pure `LowLight`): radius / alpha multipliers applied from the next `update()` on. */
     public setGutter(radiusMul: number, alphaMul: number): void {
         this.gutterRadiusMul = radiusMul;
@@ -262,7 +305,9 @@ export abstract class Light {
         this.colorTween?.kill();
         this.alphaTween?.kill();
         this.fadeTween?.kill();
-        this.colorTween = this.alphaTween = this.fadeTween = undefined;
+        this.breathTween?.kill();
+        this.emberTween?.kill();
+        this.colorTween = this.alphaTween = this.fadeTween = this.breathTween = this.emberTween = undefined;
         // Backstop: anything else still targeting the proxy or the sprite (timelines included)
         gsap.killTweensOf([this.tweenables, this.sprite]);
 

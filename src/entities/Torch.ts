@@ -4,6 +4,7 @@ import { ParticleEffect } from '../particles/ParticleEffect';
 import { Point } from '../utils/types';
 import { BaseEntity, EntityContainers } from './BaseEntity';
 import { EntitiesConfig } from '../config/EntitiesConfig';
+import { Config } from '../config/Config';
 import { EntityType } from './types';
 import { EntityUtils } from '../utils/EntityUtils';
 
@@ -35,6 +36,10 @@ export class Torch extends BaseEntity {
             particleEffect,
             containers: options.containers,
         });
+
+        // Organic flicker (#154): the radius breathes on top of the alpha flicker
+        const T = Config.GameFeel.MicroLife.torch;
+        this.light?.breatheRadius(T.breathDepth, T.breathMin, T.breathMax);
 
         // Set the initial position of the particle effect, then play it
         EntityUtils.syncEffectToSprite(this);

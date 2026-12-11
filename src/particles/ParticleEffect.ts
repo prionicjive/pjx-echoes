@@ -3,6 +3,7 @@ import { Point } from '../utils/types';
 import { MathUtils } from '../utils/MathUtils';
 import { ColorUtils } from '../utils/ColorUtils';
 import { emissionFraction, particleReach } from './ParticleCulling';
+import { ColorCurve, ColorCurveSpec, Curve, CurveSpec, resolveColorCurve, resolveCurve } from './Curve';
 
 export interface ParticleEffectOptions {
     texture: string;
@@ -26,46 +27,83 @@ interface Variance {
     absolute?: boolean;
 }
 
-interface ParticleOptions {
+type ChannelVariance = { r?: Variance; g?: Variance; b?: Variance };
+
+/**
+ * Where a particle is born around the emitter (#188): a disc or ring of `radius` px (`innerRadius` 0 by default),
+ * points spread evenly over its area. `direction` picks its starting heading: the emitter's angle and spread (`emit`,
+ * the default), away from the centre (`outward`), toward it (`inward`) or around it, clockwise on screen (`tangent`).
+ */
+interface SpawnShape {
+    radius: number;
+    innerRadius?: number;
+    direction?: 'emit' | 'outward' | 'inward' | 'tangent';
+}
+
+/**
+ * How one particle looks over its life. Each animated property is either a curve over life (`alpha`, `scaleX`,
+ * `scaleY`, `speed`, `tint`, `rotation`: a `Curve` or its keys as plain data, see `Curve`, #188) or the older start / end pair, a straight line. A curve
+ * wins over its pair; its `*Variance` multiplies the whole curve per particle. Properties left out keep their default:
+ * alpha 1, scale 1, speed 0, white, no rotation.
+ */
+export interface ParticleOptions {
     maxAge: number;
     maxAgeVariance?: Variance;
-    startAlpha: number;
+
+    alpha?: CurveSpec;
+    alphaVariance?: Variance;
+    startAlpha?: number;
     startAlphaVariance?: Variance;
-    endAlpha: number;
+    endAlpha?: number;
     endAlphaVariance?: Variance;
-    startScaleX: number;
+
+    /** Multiplies the width over life; `scaleVariance` multiplies both axes by one draw, keeping the shape. */
+    scaleX?: CurveSpec;
+    scaleY?: CurveSpec;
+    scaleVariance?: Variance;
+    startScaleX?: number;
     startScaleXVariance?: Variance;
-    startScaleY: number;
+    startScaleY?: number;
     startScaleYVariance?: Variance;
-    endScaleX: number;
+    endScaleX?: number;
     endScaleXVariance?: Variance;
-    endScaleY: number;
+    endScaleY?: number;
     endScaleYVariance?: Variance;
-    startTint: Color;
-    startTintVariance?: {
-        r?: Variance;
-        g?: Variance;
-        b?: Variance;
-    };
-    endTint: Color;
-    endTintVariance?: {
-        r?: Variance;
-        g?: Variance;
-        b?: Variance;
-    };
+
+    tint?: ColorCurveSpec;
+    tintVariance?: ChannelVariance;
+    startTint?: Color;
+    startTintVariance?: ChannelVariance;
+    endTint?: Color;
+    endTintVariance?: ChannelVariance;
+
     width: number;
     widthVariance?: Variance;
     height: number;
     heightVariance?: Variance;
-    startSpeed: number;
+
+    /** px/s. */
+    speed?: CurveSpec;
+    speedVariance?: Variance;
+    startSpeed?: number;
     startSpeedVariance?: Variance;
-    endSpeed: number;
+    endSpeed?: number;
     endSpeedVariance?: Variance;
-    endDirection: { x: number, y: number };
+    /** The heading the particle turns toward over its life (a straight line from its emitted heading). Left out: it keeps that heading. */
+    endDirection?: { x: number, y: number };
     endDirectionVariance?: {
         x?: Variance;
         y?: Variance;
     };
+
+    /** Degrees turned over life, added to the spawn rotation; `rotationVariance` multiplies it (a negative min spins some the other way). */
+    rotation?: CurveSpec;
+    rotationVariance?: Variance;
+    /** Degrees at birth, drawn evenly between min and max (absolute). Default 0. */
+    spawnRotation?: { min: number; max: number };
+
+    /** Born around the emitter instead of at it. */
+    spawn?: SpawnShape;
 }
 
 // Tint channels stored as pre-extracted [r, g, b] in [0, 1] range — avoids per-frame Color allocations
@@ -79,6 +117,7 @@ interface Particle {
     maxAge: number;
     startDirection: { x: number, y: number };
     endDirection: { x: number, y: number };
+    /** With a curve, the start* field holds the particle's multiplier on it and end* is unused. */
     startSpeed: number;
     endSpeed: number;
     startScaleX: number;
@@ -89,9 +128,17 @@ interface Particle {
     endAlpha: number;
     startTint: RgbTuple;
     endTint: RgbTuple;
+    /** Radians at birth, and the multiplier on the rotation curve. */
+    spawnRotation: number;
+    rotationScale: number;
     width: number;
     height: number;
 }
+
+const WHITE = new Color(0xffffff);
+const DEG = Math.PI / 180;
+/** Scratch for a tint curve's value (one effect updates at a time). */
+const tintScratch: RgbTuple = [0, 0, 0];
 
 export class ParticleEffect {
     private _isPlaying: boolean = false;
@@ -135,6 +182,11 @@ export class ParticleEffect {
         return this.maxParticles;
     }
 
+    /** The template's curves, built (`resolveCurve`): refreshed once per update and emit, since the template can be swapped. */
+    private readonly curves: {
+        alpha?: Curve; scaleX?: Curve; scaleY?: Curve; speed?: Curve; rotation?: Curve; tint?: ColorCurve;
+    } = {};
+
     private emitPerSecond: number;
     private emitAngle: number;
     private spreadAmount: number;
@@ -143,8 +195,9 @@ export class ParticleEffect {
     private burstCount: number;
 
     constructor(options: ParticleEffectOptions) {
-        // Position, size and colour change every frame; the texture and anchor never do
-        this.container = new ParticleContainer({ dynamicProperties: { position: true, vertex: true, color: true } });
+        // Position, size and colour change every frame; the texture and anchor never do. Rotation only when it is used.
+        const rotates = options.particleOptions.rotation !== undefined || options.particleOptions.spawnRotation !== undefined;
+        this.container = new ParticleContainer({ dynamicProperties: { position: true, vertex: true, color: true, rotation: rotates } });
         const texture = Texture.from(options.texture);
         this.texWidth = texture.orig.width;
         this.texHeight = texture.orig.height;
@@ -182,6 +235,8 @@ export class ParticleEffect {
                 endAlpha: 0,
                 startTint: [0, 0, 0],
                 endTint: [0, 0, 0],
+                spawnRotation: 0,
+                rotationScale: 0,
                 width: 0,
                 height: 0,
             });
@@ -262,6 +317,7 @@ export class ParticleEffect {
     update(dt: number): void {
         // If we're not playing, do nothing
         if (!this._isPlaying) return;
+        this.resolveCurves();
         
         // If there is a finite duration to be had, see if we've crossed that threshold and stop emission if need be
         if (this.duration !== undefined) {
@@ -321,9 +377,10 @@ export class ParticleEffect {
             active[kept++] = particle;
 
             const s = particle.view;
+            const c = this.curves;
 
-            // Lerp speed and direction
-            const speed = this.lerp(particle.startSpeed, particle.endSpeed, t);
+            // Speed and heading
+            const speed = c.speed ? particle.startSpeed * c.speed.evaluate(t) : this.lerp(particle.startSpeed, particle.endSpeed, t);
             const directionX = this.lerp(particle.startDirection.x, particle.endDirection.x, t);
             const directionY = this.lerp(particle.startDirection.y, particle.endDirection.y, t);
 
@@ -331,13 +388,7 @@ export class ParticleEffect {
             s.x += directionX * speed * dt;
             s.y += directionY * speed * dt;
 
-            // Update alpha, scale and tint using per-particle variance values
-            s.alpha = this.lerp(particle.startAlpha, particle.endAlpha, t);
-            const scaleX = this.lerp(particle.startScaleX, particle.endScaleX, t);
-            const scaleY = this.lerp(particle.startScaleY, particle.endScaleY, t);
-            s.scaleX = particle.width * scaleX / this.texWidth;
-            s.scaleY = particle.height * scaleY / this.texHeight;
-            s.tint = ColorUtils.rgbToBgr(ColorUtils.lerpRgb01(particle.startTint, particle.endTint, t));
+            this.applyLook(particle, t);
         }
         active.length = kept;
         if (this.particlesChanged) this.syncContainer();
@@ -408,52 +459,129 @@ export class ParticleEffect {
         particle.alive = true;
         particle.age = 0;
 
+        const o = this.template;
+        this.resolveCurves();
         // Apply variance to particle properties
-        particle.maxAge = this.applyVariance(this.template.maxAge, this.template.maxAgeVariance);
+        particle.maxAge = this.applyVariance(o.maxAge, o.maxAgeVariance);
 
-        const emitAngle = -MathUtils.getRandomAngleInSpread(
-            MathUtils.degreesToRadians(this.emitAngle), 
-            MathUtils.degreesToRadians(this.spreadAmount)
-        );
-        particle.startDirection = { x: Math.cos(emitAngle), y: Math.sin(emitAngle) };
+        // Birth place and heading: at the emitter (or on its spawn shape), between last frame's position and this one
+        let x = this.prevPosition.x + (this.position.x - this.prevPosition.x) * along;
+        let y = this.prevPosition.y + (this.position.y - this.prevPosition.y) * along;
+        const shape = o.spawn;
+        let dirX: number, dirY: number;
+        let around = 0;
+        if (shape) {
+            around = Math.random() * Math.PI * 2;
+            const inner = shape.innerRadius ?? 0;
+            const r = Math.sqrt(inner * inner + Math.random() * (shape.radius * shape.radius - inner * inner)); // even over the area
+            x += Math.cos(around) * r;
+            y += Math.sin(around) * r;
+        }
+        const heading = shape?.direction ?? 'emit';
+        if (heading === 'emit') {
+            const emitAngle = -MathUtils.getRandomAngleInSpread(
+                MathUtils.degreesToRadians(this.emitAngle),
+                MathUtils.degreesToRadians(this.spreadAmount)
+            );
+            dirX = Math.cos(emitAngle);
+            dirY = Math.sin(emitAngle);
+        } else if (heading === 'tangent') {
+            dirX = -Math.sin(around);
+            dirY = Math.cos(around);
+        } else {
+            const sign = heading === 'outward' ? 1 : -1;
+            dirX = sign * Math.cos(around);
+            dirY = sign * Math.sin(around);
+        }
+        particle.startDirection.x = dirX;
+        particle.startDirection.y = dirY;
 
-        // Apply variance to end direction
-        particle.endDirection = {
-            x: this.applyVariance(this.template.endDirection.x, this.template.endDirectionVariance?.x),
-            y: this.applyVariance(this.template.endDirection.y, this.template.endDirectionVariance?.y)
-        };
+        // The heading it turns toward (with variance); none given: it keeps its own
+        particle.endDirection.x = o.endDirection ? this.applyVariance(o.endDirection.x, o.endDirectionVariance?.x) : dirX;
+        particle.endDirection.y = o.endDirection ? this.applyVariance(o.endDirection.y, o.endDirectionVariance?.y) : dirY;
 
-        // Apply variance to speed
-        particle.startSpeed = this.applyVariance(this.template.startSpeed, this.template.startSpeedVariance);
-        particle.endSpeed = this.applyVariance(this.template.endSpeed, this.template.endSpeedVariance);
+        // Speed: a curve's multiplier, or the start / end pair
+        if (o.speed) {
+            particle.startSpeed = this.applyVariance(1, o.speedVariance);
+        } else {
+            particle.startSpeed = this.applyVariance(o.startSpeed ?? 0, o.startSpeedVariance);
+            particle.endSpeed = this.applyVariance(o.endSpeed ?? o.startSpeed ?? 0, o.endSpeedVariance);
+        }
 
-        // Apply variance to scale
-        particle.startScaleX = this.applyVariance(this.template.startScaleX, this.template.startScaleXVariance);
-        particle.startScaleY = this.applyVariance(this.template.startScaleY, this.template.startScaleYVariance);
-        particle.endScaleX = this.applyVariance(this.template.endScaleX, this.template.endScaleXVariance);
-        particle.endScaleY = this.applyVariance(this.template.endScaleY, this.template.endScaleYVariance);
+        // Scale: one multiplier for both axes' curves (the shape holds), or each pair's own variance
+        const scaleMul = this.applyVariance(1, o.scaleVariance);
+        if (o.scaleX) {
+            particle.startScaleX = scaleMul;
+        } else {
+            particle.startScaleX = this.applyVariance(o.startScaleX ?? 1, o.startScaleXVariance);
+            particle.endScaleX = this.applyVariance(o.endScaleX ?? o.startScaleX ?? 1, o.endScaleXVariance);
+        }
+        if (o.scaleY) {
+            particle.startScaleY = scaleMul;
+        } else {
+            particle.startScaleY = this.applyVariance(o.startScaleY ?? 1, o.startScaleYVariance);
+            particle.endScaleY = this.applyVariance(o.endScaleY ?? o.startScaleY ?? 1, o.endScaleYVariance);
+        }
 
-        // Apply variance to alpha
-        particle.startAlpha = this.applyVariance(this.template.startAlpha, this.template.startAlphaVariance);
-        particle.endAlpha = this.applyVariance(this.template.endAlpha, this.template.endAlphaVariance);
+        // Alpha
+        if (o.alpha) {
+            particle.startAlpha = this.applyVariance(1, o.alphaVariance);
+        } else {
+            particle.startAlpha = this.applyVariance(o.startAlpha ?? 1, o.startAlphaVariance);
+            particle.endAlpha = this.applyVariance(o.endAlpha ?? o.startAlpha ?? 1, o.endAlphaVariance);
+        }
 
-        // Apply variance to tint — stored as [r, g, b] in [0, 1] to avoid per-frame Color allocations
-        particle.startTint = this.applyColorVariance(this.template.startTint, this.template.startTintVariance);
-        particle.endTint = this.applyColorVariance(this.template.endTint, this.template.endTintVariance);
+        // Tint, stored as [r, g, b] in [0, 1] to avoid per-frame Color allocations (with a curve: per-channel multipliers)
+        if (o.tint) {
+            this.applyColorVariance(WHITE, o.tintVariance, particle.startTint);
+        } else {
+            this.applyColorVariance(o.startTint ?? WHITE, o.startTintVariance, particle.startTint);
+            this.applyColorVariance(o.endTint ?? o.startTint ?? WHITE, o.endTintVariance, particle.endTint);
+        }
+
+        // Rotation
+        particle.spawnRotation = o.spawnRotation ? MathUtils.getRandomFloat(o.spawnRotation.min, o.spawnRotation.max) * DEG : 0;
+        particle.rotationScale = this.applyVariance(1, o.rotationVariance);
 
         // Apply variance to dimensions
-        particle.width = this.applyVariance(this.template.width, this.template.widthVariance);
-        particle.height = this.applyVariance(this.template.height, this.template.heightVariance);
+        particle.width = this.applyVariance(o.width, o.widthVariance);
+        particle.height = this.applyVariance(o.height, o.heightVariance);
 
-        // Init the particle using the per-particle variance values computed above
+        particle.view.x = x;
+        particle.view.y = y;
+        this.applyLook(particle, 0);
+    }
+
+    private resolveCurves(): void {
+        const o = this.template, c = this.curves;
+        c.alpha = resolveCurve(o.alpha);
+        c.scaleX = resolveCurve(o.scaleX);
+        c.scaleY = resolveCurve(o.scaleY);
+        c.speed = resolveCurve(o.speed);
+        c.rotation = resolveCurve(o.rotation);
+        c.tint = resolveColorCurve(o.tint);
+    }
+
+    /** Alpha, size, tint and rotation at life fraction `t`, from the template's curves or the particle's pairs. No allocation. */
+    private applyLook(particle: Particle, t: number): void {
+        const o = this.curves;
         const s = particle.view;
-
-        s.alpha = particle.startAlpha;
-        s.x = this.prevPosition.x + (this.position.x - this.prevPosition.x) * along;
-        s.y = this.prevPosition.y + (this.position.y - this.prevPosition.y) * along;
-        s.scaleX = particle.width * particle.startScaleX / this.texWidth;
-        s.scaleY = particle.height * particle.startScaleY / this.texHeight;
-        s.tint = ColorUtils.rgbToBgr(this.packRgb(particle.startTint));
+        s.alpha = o.alpha ? particle.startAlpha * o.alpha.evaluate(t) : this.lerp(particle.startAlpha, particle.endAlpha, t);
+        const scaleX = o.scaleX ? particle.startScaleX * o.scaleX.evaluate(t) : this.lerp(particle.startScaleX, particle.endScaleX, t);
+        const scaleY = o.scaleY ? particle.startScaleY * o.scaleY.evaluate(t) : this.lerp(particle.startScaleY, particle.endScaleY, t);
+        s.scaleX = particle.width * scaleX / this.texWidth;
+        s.scaleY = particle.height * scaleY / this.texHeight;
+        if (o.tint) {
+            o.tint.evaluateInto(t, tintScratch);
+            const m = particle.startTint;
+            tintScratch[0] *= m[0];
+            tintScratch[1] *= m[1];
+            tintScratch[2] *= m[2];
+            s.tint = ColorUtils.rgbToBgr(this.packRgb(tintScratch));
+        } else {
+            s.tint = ColorUtils.rgbToBgr(ColorUtils.lerpRgb01(particle.startTint, particle.endTint, t));
+        }
+        s.rotation = o.rotation ? particle.spawnRotation + particle.rotationScale * o.rotation.evaluate(t) * DEG : particle.spawnRotation;
     }
 
     private applyVariance(base: number, variance?: Variance): number {
@@ -470,14 +598,11 @@ export class ParticleEffect {
       }
     }
 
-    /** Extracts [r, g, b] in [0, 1] range, applying per-channel variance. Called once at emit time. */
-    private applyColorVariance(color: Color, variance?: { r?: Variance, g?: Variance, b?: Variance }): RgbTuple {
-        const [r, g, b] = color.toRgbArray();
-        return [
-            this.applyVariance(r, variance?.r),
-            this.applyVariance(g, variance?.g),
-            this.applyVariance(b, variance?.b)
-        ];
+    /** Writes [r, g, b] in [0, 1] range into `out`, applying per-channel variance. Called once at emit time. */
+    private applyColorVariance(color: Color, variance: ChannelVariance | undefined, out: RgbTuple): void {
+        out[0] = this.applyVariance(color.red, variance?.r);
+        out[1] = this.applyVariance(color.green, variance?.g);
+        out[2] = this.applyVariance(color.blue, variance?.b);
     }
 
     private lerp(a: number, b: number, t: number): number {

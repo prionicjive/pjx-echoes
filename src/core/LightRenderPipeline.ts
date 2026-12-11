@@ -23,6 +23,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         avgSegmentsPerLight: 0,
         maxSegmentsPerLight: 0,
         totalRaySegmentTests: 0,
+        reusedPolygonCount: 0,
     };
 
     private readonly renderer: PIXI.Renderer;

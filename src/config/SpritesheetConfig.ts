@@ -11,7 +11,9 @@ export const SpritesheetConfig = {
             ring: 'particles/ring.png',
             ringSoft: 'particles/ring_soft.png',
             circle: 'particles/circle.png',
-            circleSoft: 'particles/circle_soft.png'
+            circleSoft: 'particles/circle_soft.png',
+            /** 32 px soft circle (#149): for particles drawn at 32 px or less, so the GPU never minifies the 256 px frame */
+            circleSoftSmall: 'particles/circle_soft_small.png'
         }
     }
 } as const;

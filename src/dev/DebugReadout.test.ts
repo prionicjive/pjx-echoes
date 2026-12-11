@@ -14,12 +14,13 @@ const STATE: DebugStateSample = {
     segsPerLightAvg: 34.25,
     segsPerLightMax: 120,
     raySegmentTests: 1234567,
+    reusedPolygons: 3,
     lightmapRebuilds: 4321,
 };
 
 const TOGGLES: OverlayToggleState = {
     bloomOn: true, crtOn: true, bloomHalf: true, lightsOn: true, hiddenLayer: 'all',
-    wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, masked: false,
+    wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, mouseHoverSteer: false, mouseNoSnap: false, glowStrokes: false, masked: false,
 };
 
 describe('groupThousands', () => {
@@ -37,7 +38,7 @@ describe('debugStateLines', () => {
             'camera -813,-301  skin Ember  masked off',
             'Audio: ON (M) | Music: playing',
             'stalkers 2 (senses): hunt 3hp, idle 1hp',
-            'segs/light avg 34.3 max 120  ray×seg 1,234,567/frame  rebuilds 4,321',
+            'segs/light avg 34.3 max 120  ray×seg 1,234,567/frame  kept 3  rebuilds 4,321',
         ]);
     });
 
@@ -56,17 +57,17 @@ describe('debugStateLines', () => {
 describe('togglesLine', () => {
     it('is the unmodified game by default', () => {
         expect(togglesLine(TOGGLES)).toBe(
-            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  masked off',
+            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses  masked off  hover off  snap on  glow mesh',
         );
     });
 
     it('records every changed switch', () => {
         const line = togglesLine({
             bloomOn: false, crtOn: false, bloomHalf: false, lightsOn: false, hiddenLayer: 'walls',
-            wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, masked: true,
+            wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, mouseHoverSteer: true, mouseNoSnap: true, glowStrokes: true, masked: true,
         });
         expect(line).toBe(
-            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  masked on',
+            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always  masked on  hover on  snap off  glow strokes',
         );
     });
 });

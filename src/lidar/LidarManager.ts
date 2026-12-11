@@ -6,6 +6,7 @@ import { Point } from '../utils/types';
 import { edgesInCircle, revealStretches } from './EdgeReveal';
 import { EdgeGlowSegment } from './EdgeGlowSegment';
 import { GlowChunkPacker } from './GlowChunkPacker';
+import { GlowMesh } from './GlowMesh';
 import { LidarCoverage } from './LidarCoverage';
 import { LidarPulse } from './LidarPulse';
 import { stretchRanges, traceGlow, traceGradientGlow, type RevealGradient, type ScanStretch } from './LidarScan';
@@ -29,8 +30,10 @@ export class LidarManager {
 
     // Edge glows come in two modes, chosen by LidarConfig.glowDuration:
     //  - Retained (0 = glows never expire, the shipped setting): each revealed stretch of wall is claimed in
-    //    `coverage` and only its not-yet-covered parts are stroked, ONCE, into a chunked Graphics and kept. So
-    //    the first pulse to reveal a stretch keeps its colour, and the glow count is bounded by the cave's walls.
+    //    `coverage` and only its not-yet-covered parts are drawn, ONCE, and kept. So the first pulse to reveal a
+    //    stretch keeps its colour, and the glow count is bounded by the cave's walls. Drawn as quads appended to one
+    //    mesh (`GlowMesh`, #152), or, behind the `?debug` Glow A/B button (`lidarGlowStrokes`), stroked into chunked
+    //    Graphics (`GlowChunkPacker`, the path before #152). The choice is made per level (`useSurface`).
     //  - Timed (> 0): glows fade, so every stretch becomes its own glow (no coverage) and `activeGlows` is
     //    re-stroked into one shared Graphics each frame.
     private activeGlows: EdgeGlowSegment[] = [];
@@ -39,6 +42,9 @@ export class LidarManager {
     private readonly glowLayer = new PIXI.Container();
     private readonly glowChunks: PIXI.Graphics[] = [];
     private readonly packer = new GlowChunkPacker(LidarConfig.glowChunkSegments);
+    private readonly glowMesh = new GlowMesh();
+    /** This level's retained glows go to the stroked chunks instead of the mesh (`?debug` A/B, read per level). */
+    private strokeRetained = false;
     /** Stroked sub-segments (one stroke each, the unit `glowChunkSegments` and the `?debug` baselines count). */
     private retainedSegments = 0;
     private retainedPoints = 0;
@@ -70,7 +76,8 @@ export class LidarManager {
      */
     onPulseFront: ((front: PulseFront) => void) | null = null;
 
-    constructor() {
+    /** @param useStrokes `?debug` A/B: retained glows as stroked chunks (the pre-#152 path), read at each new level. */
+    constructor(private readonly useStrokes: () => boolean = () => false) {
         this.edgeGlowGraphics.blendMode = 'add';
     }
 
@@ -127,6 +134,9 @@ export class LidarManager {
         this.reveals.length = 0;
         this.surface = surface;
         this.coverage = new LidarCoverage(surface.loopLength);
+        this.strokeRetained = this.useStrokes();
+        // The mesh stays a child of the glow layer (never re-added), hidden while the strokes are in use
+        if (!this.strokeRetained && this.glowMesh.mesh.parent !== this.glowLayer) this.glowLayer.addChildAt(this.glowMesh.mesh, 0);
     }
 
     update(dt: number): void {
@@ -213,10 +223,16 @@ export class LidarManager {
         ranges.length = 0;
     }
 
-    /** Strokes a new glow once into the open chunk (a new chunk Graphics is created when the packer says so). */
+    /** Appends a new glow to the mesh, or (`?debug` strokes) strokes it once into the open chunk. */
     private retainGlow(glow: EdgeGlowSegment): void {
         const subSegments = glow.points.length - 1;
         if (subSegments < 1) return;
+        if (!this.strokeRetained) {
+            this.glowMesh.add(glow.points, Config.PixelsPerMeter, LidarConfig.glowThickness, glow.getAlpha());
+            this.retainedSegments += subSegments;
+            this.retainedPoints += glow.points.length;
+            return;
+        }
         const { chunk, opened } = this.packer.place(subSegments);
         if (opened) {
             const gfx = new PIXI.Graphics();
@@ -246,8 +262,12 @@ export class LidarManager {
             pulse.renderArc();
         }
 
-        // Persistent edge glows: retained chunks are static (nothing to do per frame), timed ones are re-stroked
-        if (this.isRetained()) return;
+        // Persistent edge glows: retained ones are static (the mesh uploads only on a frame that added quads), timed
+        // ones are re-stroked
+        if (this.isRetained()) {
+            this.glowMesh.flush();
+            return;
+        }
         this.edgeGlowGraphics.clear();
         const ppm = Config.PixelsPerMeter;
 
@@ -285,8 +305,11 @@ export class LidarManager {
 
     /** Destroys every retained chunk (a Graphics that was only removed from its parent would keep its GPU geometry). */
     private clearRetainedGlows(): void {
-        this.glowLayer.removeChildren();
-        for (const gfx of this.glowChunks) gfx.destroy();
+        for (const gfx of this.glowChunks) {
+            this.glowLayer.removeChild(gfx);
+            gfx.destroy();
+        }
+        this.glowMesh.clear();
         this.glowChunks.length = 0;
         this.packer.reset();
         this.retainedSegments = 0;
@@ -297,6 +320,7 @@ export class LidarManager {
     destroy(): void {
         this.reset();
         this.edgeGlowGraphics.destroy();
+        this.glowMesh.destroy();
         this.glowLayer.destroy();
         this.rings.destroy();
     }

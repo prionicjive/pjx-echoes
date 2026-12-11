@@ -9,8 +9,8 @@
 
 interface PracticeRoom {
     rows: readonly string[];
-    /** Sentries needed for the map reveal (clamped to those present). 0 hides the HUD pips. */
-    sentryTarget: number;
+    /** Whether collecting every Sentry in the room reveals its map (#136: the reveal always needs all of them). */
+    revealsMap: boolean;
     /** Transition card subtitle shown while entering this room (omitted: a positive aphorism). */
     subtitle?: string;
 }
@@ -19,7 +19,7 @@ const rooms: readonly PracticeRoom[] = [
     // Room 1: light & pickups. Torch right ahead of spawn, then a 3-high lane (sentries and a second
     // torch), open exit.
     {
-        sentryTarget: 0,
+        revealsMap: false,
         rows: [
             '##############################',
             '#.......##############.......#',
@@ -33,7 +33,7 @@ const rooms: readonly PracticeRoom[] = [
     // Room 2: switch & gate. The exit is visible straight ahead through a 3-tall gate; the switch sits in
     // a wide alcove just above the hall.
     {
-        sentryTarget: 0,
+        revealsMap: false,
         subtitle: 'Find the switch',
         rows: [
             '##############################',
@@ -47,10 +47,10 @@ const rooms: readonly PracticeRoom[] = [
             '##############################',
         ],
     },
-    // Room 3: mini-cave. Spawn + torch, a sentry pocket (4 sentries, target 3 triggers the map reveal), a
+    // Room 3: mini-cave. Spawn + torch, a sentry pocket (catching all 4 triggers the map reveal), a
     // wide shaft down to the switch hall, a 3-tall gate, exit.
     {
-        sentryTarget: 3,
+        revealsMap: true,
         subtitle: 'Everything you have learned',
         rows: [
             '################################',

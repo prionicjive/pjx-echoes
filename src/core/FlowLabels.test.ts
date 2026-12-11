@@ -58,9 +58,9 @@ describe('caveDebugLine', () => {
     it('procedural cave summary', () => {
         const summary = {
             depth: 3, width: 60, height: 40, percentOpen: 0.45, numExits: 2,
-            torches: 5, sentries: 4, sentryTarget: 3, stalkers: 1, totalLights: 14,
+            torches: 5, sentries: 4, stalkers: 1, totalLights: 14,
         };
         expect(caveDebugLine(summary, null, 3))
-            .toBe('Depth 3 | Cave 60x40 | open 0.45 | exits 2 | T5 S4 K1 | reveal 3 | lights 14');
+            .toBe('Depth 3 | Cave 60x40 | open 0.45 | exits 2 | T5 S4 K1 | lights 14');
     });
 });

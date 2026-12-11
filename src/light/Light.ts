@@ -6,7 +6,7 @@ import { GraphicsUtils } from '../utils/GraphicsUtils';
 import { buildLightPolygon, lightFanIndices, writeLightFanPositions } from '../utils/LightPolygon';
 import { Point, Segment } from '../utils/types';
 import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
-import { ViewBounds, isLightInView } from './LightCulling';
+import { ViewBounds, isLightInView, samePolygonPose } from './LightCulling';
 import { EntityUtils } from '../utils/EntityUtils';
 import { fadeRadius, scaleDrawnRadius } from './LightHealth';
 
@@ -281,8 +281,12 @@ export abstract class Light {
         this.pos = {...pos};
     }
 
-    public getPosition(): Point {
-        return {...this.pos};
+    /**
+     * The light's position (world meters). Not a copy: `pos` is only ever replaced, never written in place, so the
+     * returned object is a snapshot that never changes under the caller (PERF-8). Do not mutate it.
+     */
+    public getPosition(): Readonly<Point> {
+        return this.pos;
     }
 
     /** The live polygon buffer ([x, y] pairs, world meters) and its vertex count. Do not hold across frames. */
@@ -304,6 +308,15 @@ export class DynamicLight extends Light {
     /** True when the last update skipped raycasting because the light was outside the view. */
     public culled: boolean = false;
 
+    /** Pose the current polygon was built for (`hasPolygon` false: none, e.g. after a cull emptied it). */
+    private builtX = 0;
+    private builtY = 0;
+    private builtRadius = 0;
+    private hasPolygon = false;
+
+    /** True when the last update kept the previous polygon (pose unchanged since it was built). */
+    public reusedPolygon = false;
+
     public override update(pos: Point | null = null, view: ViewBounds | null = null) {
         super.update(pos);
 
@@ -312,10 +325,23 @@ export class DynamicLight extends Light {
             this.culled = true;
             this.lastNearbySegmentCount = 0;
             this.polygonCount = 0; // never expose a stale polygon through getPolygon()
+            this.hasPolygon = false;
+            this.reusedPolygon = false;
             return;
         }
         this.culled = false;
+        // PERF-7: the walls a light sees are static for the level (light collision is the contour only), so an
+        // unchanged position and radius give the same polygon. Keep it, and the mask upload behind isDirty.
+        if (this.hasPolygon && samePolygonPose(this.builtX, this.builtY, this.builtRadius, this.pos.x, this.pos.y, this.radius)) {
+            this.reusedPolygon = true;
+            return;
+        }
+        this.reusedPolygon = false;
         this.lastNearbySegmentCount = this.rebuildPolygon(this.pos);
+        this.builtX = this.pos.x;
+        this.builtY = this.pos.y;
+        this.builtRadius = this.radius;
+        this.hasPolygon = true;
     }
 
     /** Meters of slack around the view so radius growth / camera motion never pops a light in late. */

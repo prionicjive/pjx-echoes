@@ -1,6 +1,54 @@
-import { Filter, GlProgram, RendererType, Texture, TexturePool } from 'pixi.js';
+import { BufferImageSource, Filter, GlProgram, RendererType, Texture, TexturePool } from 'pixi.js';
 import type { FilterSystem, RenderSurface } from 'pixi.js';
-import { KawaseBlurFilter, vertex } from 'pixi-filters';
+import { makeNoiseBytes, NOISE_SIZE, noiseShift } from './CrtNoise.ts';
+
+/** PIXI's default filter vertex shader (the one pixi-filters exported), inlined with the Kawase blur (#150). */
+const vertex = `in vec2 aPosition;
+out vec2 vTextureCoord;
+
+uniform vec4 uInputSize;
+uniform vec4 uOutputFrame;
+uniform vec4 uOutputTexture;
+
+vec4 filterVertexPosition( void )
+{
+    vec2 position = aPosition * uOutputFrame.zw + uOutputFrame.xy;
+
+    position.x = position.x * (2.0 / uOutputTexture.x) - 1.0;
+    position.y = position.y * (2.0*uOutputTexture.z / uOutputTexture.y) - uOutputTexture.z;
+
+    return vec4(position, 0.0, 1.0);
+}
+
+vec2 filterTextureCoord( void )
+{
+    return aPosition * (uOutputFrame.zw * uInputSize.zw);
+}
+
+void main(void)
+{
+    gl_Position = filterVertexPosition();
+    vTextureCoord = filterTextureCoord();
+}
+`;
+
+/** One Kawase pass (pixi-filters' `KawaseBlurFilter` shader, inlined so the package can go, #150). */
+const KAWASE_FRAGMENT = `
+in vec2 vTextureCoord;
+out vec4 finalColor;
+
+uniform sampler2D uTexture;
+uniform vec2 uOffset;
+
+void main(void)
+{
+    vec4 color = texture(uTexture, vec2(vTextureCoord.x - uOffset.x, vTextureCoord.y + uOffset.y));
+    color += texture(uTexture, vec2(vTextureCoord.x + uOffset.x, vTextureCoord.y + uOffset.y));
+    color += texture(uTexture, vec2(vTextureCoord.x + uOffset.x, vTextureCoord.y - uOffset.y));
+    color += texture(uTexture, vec2(vTextureCoord.x - uOffset.x, vTextureCoord.y - uOffset.y));
+    finalColor = color * 0.25;
+}
+`;
 
 /**
  * Bloom and CRT in ONE filter. The world used to run `AdvancedBloomFilter` then `CRTFilter` as two filters in
@@ -22,6 +70,12 @@ import { KawaseBlurFilter, vertex } from 'pixi-filters';
  * intermediate textures are smaller. The extract averages the four full-resolution pixels each half-resolution
  * texel covers AFTER thresholding them, so a small bright pixel keeps its energy instead of being averaged
  * away before the threshold.
+ *
+ * #150: the CRT grain samples a 128x128 noise texture shifted every frame (no `sin` hash per pixel) and leaves alpha
+ * alone (it used to add alpha to itself). It covers every pixel at full strength, darks included: fading it out over
+ * the darks (JUICE-6) left the player's light flat, and the owner wants the grain texture (2026-12-10);
+ * curvature maths only runs when curvature is on; the Kawase blur is inlined and ping-pongs between the two bloom
+ * targets (no third pooled texture, no pixi-filters).
  *
  * `bloomEnabled` / `crtEnabled` switch each half off without touching the other (bloom off skips the extract
  * and blur passes entirely). The property names match `CRTFilter` and `AdvancedBloomFilter` so skins can be
@@ -73,6 +127,8 @@ out vec4 finalColor;
 
 uniform sampler2D uTexture;
 uniform sampler2D uMapTexture;
+uniform sampler2D uNoiseTexture;
+uniform vec2 uNoiseShift;
 uniform float uBloomOn;
 uniform float uCrtOn;
 uniform float uBloomScale;
@@ -88,10 +144,6 @@ uniform vec4 uInputSize;
 
 const float SQRT_2 = 1.414213;
 
-float rand(vec2 co) {
-    return fract(sin(dot(co.xy, vec2(12.9898, 78.233))) * 43758.5453);
-}
-
 float vignette(vec3 co, vec2 coord)
 {
     float outter = SQRT_2 - uVignette[0] * SQRT_2;
@@ -103,10 +155,9 @@ float vignette(vec3 co, vec2 coord)
 
 float noise(vec2 coord)
 {
-    vec2 pixelCoord = coord * uInputSize.xy;
-    pixelCoord.x = floor(pixelCoord.x / uNoise[1]);
-    pixelCoord.y = floor(pixelCoord.y / uNoise[1]);
-    return (rand(pixelCoord * uNoise[1] * uSeed) - 0.5) * uNoise[0];
+    // One texel of the tiled noise texture per noiseSize x noiseSize block of pixels, shifted every frame
+    vec2 block = floor(coord * uInputSize.xy / uNoise[1]);
+    return (texture(uNoiseTexture, (block + uNoiseShift + 0.5) / ${NOISE_SIZE}.0).r - 0.5) * uNoise[0];
 }
 
 vec3 interlaceLines(vec3 co, vec2 coord)
@@ -120,9 +171,13 @@ vec3 interlaceLines(vec3 co, vec2 coord)
 
     vec2 dir = vec2(coord * uInputSize.xy / uDimensions - 0.5);
 
-    float _c = curvature > 0. ? curvature : 1.;
-    float k = curvature > 0. ? (length(dir * dir) * 0.25 * _c * _c + 0.935 * _c) : 1.;
-    vec2 uv = dir * k;
+    float _c = 1.;
+    vec2 uv = dir;
+    if (curvature > 0.)
+    {
+        _c = curvature;
+        uv = dir * (length(dir * dir) * 0.25 * _c * _c + 0.935 * _c);
+    }
     float v = verticalLine > 0.5 ? uv.x * uDimensions.x : uv.y * uDimensions.y;
     v *= min(1.0, 2.0 / lineWidth ) / _c;
     float j = 1. + cos(v * 1.2 - uTime) * 0.5 * lineContrast;
@@ -155,8 +210,8 @@ void main(void)
 
         if (uNoise[0] > 0.0 && uNoise[1] > 0.0)
         {
-            float n = noise(vTextureCoord);
-            finalColor += vec4(n, n, n, finalColor.a);
+            // Grain on every pixel at full strength (the owner's look); colour only, alpha untouched
+            finalColor.rgb += vec3(noise(vTextureCoord));
         }
 
         if (uVignette[0] > 0.)
@@ -228,7 +283,11 @@ export class BloomCrtFilter extends Filter {
     time: number;
 
     private readonly extract: Filter;
-    private readonly blur: KawaseBlurFilter;
+    private readonly blur: Filter;
+    private readonly blurOffset: Float32Array;
+    private blurKernels: number[] = [0, 1, 2, 3];
+    private blurPixelSize = 1;
+    private readonly noiseTexture: Texture;
     /** 1 = full-resolution bloom; 2 = the blur runs at half resolution. */
     private downscale = 1;
     private readonly fx: {
@@ -255,6 +314,8 @@ export class BloomCrtFilter extends Filter {
                     uDimensions: { value: new Float32Array(2), type: 'vec2<f32>' },
                 },
                 uMapTexture: Texture.WHITE,
+                uNoiseTexture: Texture.WHITE.source,
+                noiseUniforms: { uNoiseShift: { value: new Float32Array(2), type: 'vec2<f32>' } },
             },
             compatibleRenderers: RendererType.WEBGL,
         });
@@ -266,10 +327,21 @@ export class BloomCrtFilter extends Filter {
         this.time = o.time;
 
         this.extract = createExtractFilter(o.threshold, o.knee);
-        // Kernels are assigned after construction, exactly as the World did for AdvancedBloomFilter (the
-        // constructor path for custom kernels is overridden by default blur/quality options)
-        this.blur = new KawaseBlurFilter();
-        this.blur.kernels = [...(options.kernels ?? [0, 1, 2, 3])];
+        this.blur = new Filter({
+            glProgram: GlProgram.from({ vertex, fragment: KAWASE_FRAGMENT, name: 'bloom-crt-kawase' }),
+            resources: { kawaseUniforms: { uOffset: { value: new Float32Array(2), type: 'vec2<f32>' } } },
+            compatibleRenderers: RendererType.WEBGL,
+        });
+        this.blurOffset = this.blur.resources.kawaseUniforms.uniforms.uOffset;
+        this.kernels = [...(options.kernels ?? [0, 1, 2, 3])];
+
+        // Tiled single-channel grain; nearest so each texel stays one crisp block of noise
+        const noiseSource = new BufferImageSource({
+            resource: makeNoiseBytes(), width: NOISE_SIZE, height: NOISE_SIZE, format: 'r8unorm',
+            addressMode: 'repeat', scaleMode: 'nearest', autoGenerateMipmaps: false,
+        });
+        this.noiseTexture = new Texture({ source: noiseSource });
+        this.resources.uNoiseTexture = noiseSource;
 
         this.curvature = o.curvature;
         this.lineWidth = o.lineWidth;
@@ -292,6 +364,7 @@ export class BloomCrtFilter extends Filter {
         fx.uBloomOn = this.bloomEnabled ? 1 : 0;
         fx.uBloomScale = this.bloomScale;
         fx.uBrightness = this.brightness;
+        noiseShift(this.seed, this.resources.noiseUniforms.uniforms.uNoiseShift);
 
         if (!this.bloomEnabled) {
             this.resources.uMapTexture = input.source; // bound but never sampled
@@ -313,13 +386,21 @@ export class BloomCrtFilter extends Filter {
         this.extract.resources.extractUniforms.uniforms.uDownscale = down;
         this.extract.apply(filterManager, input, brightTarget, true);
         const bloomTarget = TexturePool.getOptimalTexture(fw, fh, res, false);
-        this.blur.apply(filterManager, brightTarget, bloomTarget, true);
+        const blurred = this.blurPasses(filterManager, brightTarget, bloomTarget);
 
-        this.resources.uMapTexture = bloomTarget.source;
+        this.resources.uMapTexture = blurred.source;
         filterManager.applyFilter(this, input, output, clearMode);
 
         TexturePool.returnTexture(bloomTarget);
         TexturePool.returnTexture(brightTarget);
+    }
+
+    /** Also frees the extract and blur passes and the noise texture (none are shared). */
+    override destroy(): void {
+        this.extract.destroy();
+        this.blur.destroy();
+        this.noiseTexture.destroy(true);
+        super.destroy();
     }
 
     // ---- bloom ---------------------------------------------------------------------------------------------
@@ -329,8 +410,29 @@ export class BloomCrtFilter extends Filter {
     get knee(): number { return this.extract.resources.extractUniforms.uniforms.uKnee; }
     set knee(value: number) { this.extract.resources.extractUniforms.uniforms.uKnee = value; }
 
-    get kernels(): number[] { return this.blur.kernels; }
-    set kernels(value: number[]) { this.blur.kernels = value; }
+    get kernels(): number[] { return this.blurKernels; }
+    set kernels(value: number[]) { this.blurKernels = value.length > 0 ? [...value] : [0]; }
+
+    /**
+     * The Kawase passes, ping-ponging between the two bloom targets (pixi-filters' `KawaseBlurFilter.apply` took a
+     * third pooled texture for it). Same offsets: `(kernel + 0.5) * pixelSize` texels of the source. Returns the
+     * target that holds the result: `a` after an even number of passes, `b` after an odd one.
+     */
+    private blurPasses(filterManager: FilterSystem, a: Texture, b: Texture): Texture {
+        const uvX = this.blurPixelSize / a.source.width;
+        const uvY = this.blurPixelSize / a.source.height;
+        let source = a;
+        let target = b;
+        for (const kernel of this.blurKernels) {
+            this.blurOffset[0] = (kernel + 0.5) * uvX;
+            this.blurOffset[1] = (kernel + 0.5) * uvY;
+            filterManager.applyFilter(this.blur, source, target, true);
+            const done = target;
+            target = source;
+            source = done;
+        }
+        return source;
+    }
 
     /**
      * Runs the bloom blur at `1 / downscale` of the resolution (1 or 2). `pixelSize` scales the Kawase offsets:
@@ -341,8 +443,8 @@ export class BloomCrtFilter extends Filter {
      */
     setBlurResolution(downscale: 1 | 2, kernels: readonly number[], pixelSize: number = downscale): void {
         this.downscale = downscale;
-        this.blur.pixelSize = pixelSize;
-        this.blur.kernels = [...kernels];
+        this.blurPixelSize = pixelSize;
+        this.kernels = [...kernels];
     }
 
     // ---- CRT (same names / units as pixi-filters' CRTFilter) -------------------------------------------------

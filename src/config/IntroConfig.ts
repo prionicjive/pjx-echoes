@@ -1,5 +1,6 @@
 import { TransitionConfig } from './TransitionConfig';
 import type { ModeFlag } from '../storage/ModeSettings';
+import type { ControlFlag } from '../storage/ControlSettings';
 
 /** One Modes drawer switch: the `ModeSettings` flag it binds and its copy (keep the description to one line). */
 export interface ModeRow {
@@ -8,11 +9,17 @@ export interface ModeRow {
     description: string;
 }
 
-// Copy, timings (seconds) and look of the title / skin-picker screen shown on boot.
+/** One Controls switch in the same drawer, bound to a `ControlSettings` flag (#142). */
+export interface ControlRow {
+    key: ControlFlag;
+    label: string;
+    description: string;
+}
+
+// Copy, timings (seconds) and look of the title screen shown on boot (and as the pause menu).
 export const IntroConfig = {
     title: 'ECHOES',
     tagline: 'Navigate the unknown and unseen.',
-    skinsLabel: 'Choose your light',
 
     playLabel: 'Play',
     /** Shown instead of playLabel once the player has completed at least one level ("Continue — Depth N"). */
@@ -51,6 +58,12 @@ export const IntroConfig = {
             { key: 'wander', label: 'Wander Mode', description: 'No Stalkers, and your light never fades' },
             { key: 'sentryEchoes', label: 'Sentry Echoes', description: 'Walls glow where Sentries bounce' },
         ] as const satisfies readonly ModeRow[],
+        /** Controls section under the modes (#142): one scheme switch per device; touch has none (O-1). */
+        controlsTitle: 'Controls',
+        controlRows: [
+            { key: 'padThrust', label: 'Gamepad Thrust', description: 'Stick aims, A thrusts; Y or RB fire LIDAR' },
+            { key: 'mouseFollow', label: 'Mouse Follow', description: 'Your light follows the cursor, no button needed' },
+        ] as const satisfies readonly ControlRow[],
         /** Drawer slide in / out (reduced motion: a fade only). */
         openDuration: 0.35,
         closeDuration: 0.25,

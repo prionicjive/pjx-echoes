@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLightInView, viewBoundsFromPixels } from './LightCulling';
+import { isLightInView, samePolygonPose, viewBoundsFromPixels } from './LightCulling';
 
 const view = { minX: 10, maxX: 30, minY: 10, maxY: 20 };
 
@@ -35,5 +35,14 @@ describe('viewBoundsFromPixels', () => {
         expect(isLightInView(100, 10, 1, at(1))).toBe(false);
         expect(isLightInView(100, 10, 1, at(0.6))).toBe(true);
         expect(isLightInView(50, 10, 1, at(2))).toBe(false);
+    });
+});
+
+describe('samePolygonPose', () => {
+    it('reuses only an exact pose match', () => {
+        expect(samePolygonPose(1, 2, 3, 1, 2, 3)).toBe(true);
+        expect(samePolygonPose(1, 2, 3, 1.0001, 2, 3)).toBe(false);
+        expect(samePolygonPose(1, 2, 3, 1, 2.5, 3)).toBe(false);
+        expect(samePolygonPose(1, 2, 3, 1, 2, 2.99)).toBe(false);
     });
 });

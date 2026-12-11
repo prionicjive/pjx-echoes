@@ -28,6 +28,8 @@ export interface DebugStateSample {
     segsPerLightAvg: number;
     segsPerLightMax: number;
     raySegmentTests: number;
+    /** In-view lights that kept last frame's polygon (PERF-7). */
+    reusedPolygons: number;
     /** `LightRenderPipeline.getChildRebuildCount()`: lightmap child-list rebuilds so far (should rise only when lights enter or leave). */
     lightmapRebuilds: number;
 }
@@ -44,6 +46,11 @@ export interface OverlayToggleState {
     wireframe: boolean;
     mapReveal: boolean;
     stalkerAlwaysKnows: boolean;
+    /** FEEL-7 mouse tuning */
+    mouseHoverSteer: boolean;
+    mouseNoSnap: boolean;
+    /** #152 A/B: retained glow drawn as strokes (else the mesh) */
+    glowStrokes: boolean;
     masked: boolean;
 }
 
@@ -68,7 +75,7 @@ export function debugStateLines(s: DebugStateSample): string[] {
         `camera ${Math.floor(s.camera.x)},${Math.floor(s.camera.y)}  skin ${s.skinName}  masked ${onOff(s.masked)}`,
         s.audioLine,
         `stalkers ${s.stalkers.length} (${s.stalkerStrategy})${s.stalkers.length ? ': ' + s.stalkers.map(k => `${k.mode} ${k.hp}hp`).join(', ') : ''}`,
-        `segs/light avg ${s.segsPerLightAvg.toFixed(1)} max ${s.segsPerLightMax}  ray×seg ${groupThousands(s.raySegmentTests)}/frame  rebuilds ${groupThousands(s.lightmapRebuilds)}`,
+        `segs/light avg ${s.segsPerLightAvg.toFixed(1)} max ${s.segsPerLightMax}  ray×seg ${groupThousands(s.raySegmentTests)}/frame  kept ${s.reusedPolygons}  rebuilds ${groupThousands(s.lightmapRebuilds)}`,
     ];
 }
 
@@ -77,7 +84,8 @@ export function togglesLine(t: OverlayToggleState): string {
     return `toggles bloom ${onOff(t.bloomOn)} ${t.bloomHalf ? 'half' : 'full'}  crt ${onOff(t.crtOn)}  lights ${onOff(t.lightsOn)}` +
         `  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
         ` | rim ${onOff(t.wallRim)}  collisions ${onOff(t.collisions)}  wireframe ${onOff(t.wireframe)}` +
-        `  reveal ${onOff(t.mapReveal)}  stalker ${t.stalkerAlwaysKnows ? 'always' : 'senses'}  masked ${onOff(t.masked)}`;
+        `  reveal ${onOff(t.mapReveal)}  stalker ${t.stalkerAlwaysKnows ? 'always' : 'senses'}  masked ${onOff(t.masked)}` +
+        `  hover ${onOff(t.mouseHoverSteer)}  snap ${onOff(!t.mouseNoSnap)}  glow ${t.glowStrokes ? 'strokes' : 'mesh'}`;
 }
 
 /** What the Copy header records about the bundle and the device. */

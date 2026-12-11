@@ -1,8 +1,7 @@
-// Sentry-collection reward: collect enough Sentries in a cave and its wall borders (only the
+// Sentry-collection reward: collect every Sentry in a cave and its wall borders (only the
 // glowing outline, no tiles) stay lit for the rest of that depth. See MapRevealLayer / SentryReward.
 export const MapRevealConfig = {
-    // The Sentry target is depth-driven: see `sentryTarget` in DepthScalingConfig (ProcGenLevelsConfig.ts).
-    // SentryReward clamps it per cave to the Sentries that actually spawned.
+    // The reveal needs every Sentry in the cave (#136); the counts are `sentries` in DepthScalingConfig (ProcGenLevelsConfig.ts).
 
     /** Border color (matches the Sentry tint, Config.Sentry.color) */
     color: 0xBB32FF,

@@ -49,7 +49,7 @@ describe('cave determinism (golden pins)', () => {
             },
           },
         ],
-        "sentries": 7,
+        "sentries": 5,
         "size": "48x48",
         "spawn": {
           "x": 39,
@@ -85,7 +85,7 @@ describe('cave determinism (golden pins)', () => {
             },
           },
         ],
-        "sentries": 12,
+        "sentries": 6,
         "size": "64x64",
         "spawn": {
           "x": 26,
@@ -132,7 +132,7 @@ describe('cave determinism (golden pins)', () => {
             },
           },
         ],
-        "sentries": 20,
+        "sentries": 9,
         "size": "96x96",
         "spawn": {
           "x": 51,
@@ -179,7 +179,7 @@ describe('cave determinism (golden pins)', () => {
             },
           },
         ],
-        "sentries": 20,
+        "sentries": 9,
         "size": "96x96",
         "spawn": {
           "x": 3,

@@ -12,7 +12,7 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Progressive depths:** caves start small and grow with each depth until they reach full size (Depth 6)
 - **Dynamic lighting:** raycasted occlusion against the rounded wall contours, so you only see what your light reaches
 - **LIDAR pulse:** ping from the player and the wave traces every wall it reaches, following curves continuously; revealed walls keep the colour of the first pulse that found them
-- **Physics movement:** force-based control via mouse, touch (swipe/flick), keyboard, or gamepad; physics steps at a fixed 60 Hz and drawing is interpolated between steps, so it feels the same at 30-144 Hz
+- **Physics movement:** force-based control via mouse, touch (swipe/flick), keyboard, or gamepad; physics steps at a fixed 60 Hz and drawing is interpolated between steps, so it feels the same at 30-144 Hz; gamepad and mouse each offer a second control scheme (Gamepad Thrust, Mouse Follow) in the Modes drawer
 - **Zoom:** pinch or scroll to zoom from 0.6x to 2.0x
 - **Progression:** find a switch to open gates and unlock the exit, then descend to the next depth
 - **Practice mode:** a short 3-room tutorial sequence that teaches movement, LIDAR, switches, and Sentries
@@ -20,8 +20,8 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Stalker:** a dark enemy with no light that hunts you by sight and by the sound of your LIDAR; its touch stings and its third sting puts your light out, three LIDAR hits kill it, and its death maps the walls around it (from Depth 2)
 - **Light as health:** your light is your health. Hits shrink it, torches restore it, and it fades slowly; when it goes out you restart the same cave
 - **Sentry map reveal:** collect enough Sentries and the cave's walls stay lit for the rest of that depth
-- **HUD:** minimal depth label, Sentry progress, and mute and title/skins buttons
-- **Skins:** cosmetic presets, picked on the intro screen, with saved progress
+- **HUD:** just mute and title buttons; the depth shows on the pause screen, and Sentry pickups climb in pitch toward the map reveal
+- **Look:** one Cool Cyan loadout (the skin picker is gone; a customization screen is planned for 1.1.0), with saved progress
 - **Audio:** sound effects and looping music, with a mute toggle (**M**)
 - **Visuals:** particle effects, bloom and CRT post-processing, soft-follow camera, and subtle game-feel juice for gates and pickups
 - **Installable PWA:** add it to your home screen and play offline
@@ -64,7 +64,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 **Done (v0.3 beta):** menus checked on a physical gamepad; rendering performance pass (light masks, particles, the world filter) and code cleanup.
 
-**v0.6.0:** stable and polished, no known bugs: every bug fixed, Hardcore as the default with a gentler Wander Mode, a quieter intro with one Cool Cyan look (the skin picker goes), and the performance work.
+**v0.6.0:** stable and polished, no known bugs: every bug fixed, Hardcore as the default with a gentler Wander Mode, a quieter intro with one Cool Cyan look (the skin picker goes), and the performance work. All of it is built (2026-12-10) and waiting on the owner's play-test and iPad readings before the tag.
 
 **v0.7.0 (the true beta):** effects and new gameplay on top of v0.6.0, then a wide playtest with friends and family.
 - [ ] Special cave surfaces (new tile types)

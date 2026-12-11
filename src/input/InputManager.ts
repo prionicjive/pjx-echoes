@@ -1,7 +1,10 @@
 import { Config } from "../config/Config";
 import { Point } from "../utils/types";
 import { GestureRecognizer } from "./GestureRecognizer";
-import { PlayerActions, resolvePlayerActions } from "./ActionMapping";
+import { type ControlSchemes, PlayerActions, resolvePlayerActions } from "./ActionMapping";
+
+/** A mousemove this soon after a touch ends is the browser's compatibility event, not a mouse (ms). */
+const TOUCH_MOUSE_GRACE_MS = 800;
 import { pressKey, releaseKey } from "./KeyEdges";
 import { isSteeringButton } from "./MouseButtons";
 import { PadButtonEdges, StickSnapBackFilter } from "./PadEdges";
@@ -10,6 +13,10 @@ export interface PointerState {
     screen: Point,
     isDown: boolean,
     justReleased: boolean,
+    /** The device that last moved or pressed the pointer: the mouse follow scheme and FEEL-6 tell them apart. */
+    kind: 'mouse' | 'touch',
+    /** The mouse cursor is over the canvas (mouse follow scheme: it steers with no button held). */
+    hovering: boolean,
 }
 
 export interface TouchState {
@@ -49,6 +56,8 @@ export class InputManager {
         screen: { x: 0, y: 0 },
         isDown: false,
         justReleased: false,
+        kind: 'mouse',
+        hovering: false,
     };
 
     private touchState: TouchState = {
@@ -70,6 +79,7 @@ export class InputManager {
 
     private lastTapTime = 0;
     private doubleTapped = false;
+    private lastTouchEndAt = -Infinity;
 
     private gamepadState: GamepadState = {
         connected: false,
@@ -105,6 +115,8 @@ export class InputManager {
         // browser still reports to a drag that began in the page) must end the attractor
         window.addEventListener('mouseup', this.onMouseUp.bind(this));
         canvas.addEventListener('mousemove', this.onMouseMove.bind(this));
+        // The cursor left the canvas (or went over a DOM overlay): the follow scheme stops steering
+        canvas.addEventListener('mouseleave', () => { this.pointer.hovering = false; });
 
         canvas.addEventListener('touchstart', this.onTouchStart.bind(this));
         canvas.addEventListener('touchend', this.onTouchEnd.bind(this));
@@ -124,6 +136,9 @@ export class InputManager {
 
     private onMouseDown(e: MouseEvent) {
         if (!isSteeringButton(e.button)) return;
+        // A tap's compatibility mousedown (touch browsers fire one after touchend): the touch already counted
+        if (this.touchState.active || performance.now() - this.lastTouchEndAt <= TOUCH_MOUSE_GRACE_MS) return;
+        this.pointer.kind = 'mouse';
         this.pointer.isDown = true;
         this.pointer.justReleased = false;
         this.updatePointerScreen(e);
@@ -142,6 +157,11 @@ export class InputManager {
     private onMouseMove(e: MouseEvent) {
         if (!this.touchState.active) {
             this.updatePointerScreen(e);
+            // Touch browsers fire one compatibility mousemove after a tap; it must not turn the finger into a hover
+            if (performance.now() - this.lastTouchEndAt > TOUCH_MOUSE_GRACE_MS) {
+                this.pointer.kind = 'mouse';
+                this.pointer.hovering = true;
+            }
         }
     }
 
@@ -191,6 +211,8 @@ export class InputManager {
         const touch = e.touches[0];
         this.pointer.isDown = true;
         this.pointer.justReleased = false;
+        this.pointer.kind = 'touch';
+        this.pointer.hovering = false;
         this.pointer.screen = { x: touch.clientX, y: touch.clientY };
 
         const now = performance.now();
@@ -205,6 +227,7 @@ export class InputManager {
 
     private onTouchEnd(e: TouchEvent) {
         this.activeTouches = e.touches.length;
+        this.lastTouchEndAt = performance.now();
         if (this.suppressUntilAllUp) {
             this.pinching = e.touches.length >= 2;
             if (this.pinching) this.lastPinchDist = this.touchDistance(e); // Re-baseline on finger set change
@@ -330,6 +353,7 @@ export class InputManager {
     public clearState() {
         this.pointer.isDown = false;
         this.pointer.justReleased = false;
+        this.pointer.hovering = false; // The next mousemove brings the follow scheme back
         this.touchState.active = false;
         this.touchState.history = [];
         this.touchState.lastSwipeTime = 0;
@@ -357,7 +381,7 @@ export class InputManager {
     public getTouchState(): TouchState { return { ...this.touchState }; }
     public getKeysState(): KeysState { return { ...this.keysState }; }
     public getGamepadState(): GamepadState { return { ...this.gamepadState, leftStick: { ...this.gamepadState.leftStick } }; }
-    public getActions(): PlayerActions {
+    public getActions(schemes?: ControlSchemes): PlayerActions {
         return resolvePlayerActions({
             pointer: this.getPointerState(),
             touchState: this.getTouchState(),
@@ -365,7 +389,7 @@ export class InputManager {
             keys: this.keysState.keys,
             doubleTapped: this.doubleTapped,
             zoomImpulse: this.zoomImpulse,
-        });
+        }, schemes);
     }
     /** True if any gamepad button went down on the latest poll (allocation-free; for audio unlock nudges). */
     public anyGamepadButtonJustPressed(): boolean { return this.gamepadState.justPressed.some(Boolean); }

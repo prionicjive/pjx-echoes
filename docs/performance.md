@@ -149,11 +149,32 @@ IDs in brackets): each is a mechanism read from the code (and the PIXI 8.9 sourc
 - **The entity layer's 4 ms on the iPad (PERF-1).** Hypothesis: about 29 particle containers at Depth 6, none culled
   off-screen, each its own draw; plus the 256x256 soft-circle frame drawn at 2 to 12 px from a non-power-of-two
   atlas without mipmaps. Read the draw count at Depth 6 and the frame time with the entity layer toggled.
+  **Built in #149, reading pending:** `ParticleEffectManager.update(dt, view)` stops drawing an effect whose particles
+  cannot reach the camera view (PIXI `renderable` on its container, never detached; pure `particleReach` / `circleInView`, 48 px
+  margin) and skips stepping a static off-screen emitter; `?debug` shows `N culled` on its effects line (13 at Depth 6 in a
+  headless check). The atlas is 256x512 with a 32 px `circle_soft_small` frame used by the effects drawn at 32 px or
+  less (bursts, Sentry and switch glows); the 40 px torch / exit glows keep the 256 px frame. A frame's emissions are
+  spread between the emitter's previous and current position (`emissionFraction`, RISK-7).
 - **`render*` climbing to 7.4 ms with retained glows (PERF-2).** Hypothesis: `EdgeGlowSegment.render` strokes each
   0.16 m chord separately, about 8,800 batch entries after 15+ pulses, packed by time so no chunk can be culled.
-  Read `render*` and the glow count after 15+ pulses at Depth 6.
+  Read `render*` and the glow count after 15+ pulses at Depth 6. **Built in #152, reading pending:** retained glows
+  are now one append-only `GlowMesh` (one draw call, uploads only on frames that add quads); the `?debug` Glow button
+  (`Glow mesh` / `Glow strokes`, applied from the next cave) brings back the stroked chunks for the A/B. If the mesh
+  wins on the iPad, delete the stroke path, `GlowChunkPacker` and the timed (`glowDuration > 0`) path (ARCH-2c).
 - **The Bloom / CRT combine pass (PERF-4).** `highp` maths and a `sin` hash on every pixel, and vignette and
-  curvature computed even at 0. The Bloom OFF / CRT OFF reading above decides it.
+  curvature computed even at 0. The Bloom OFF / CRT OFF reading above decides it. **Built in #150, reading
+  pending:** the grain samples a 128 px seeded noise texture (pure `CrtNoise`, shifted per frame by `noiseShift`)
+  instead of the `sin` hash and no longer adds to alpha, the curvature branch is skipped at 0, and the bloom blur is the Kawase pass inlined in
+  `BloomCrtFilter` (`pixi-filters` is gone). `highp` stays: the scanline `cos` argument runs to the screen height. The grain
+  still covers every pixel at full strength: a version that faded it out over the darks (JUICE-6) left the player's
+  light looking flat, and the owner kept the old look (2026-12-10).
+- **Lightmap blend, walls, light polygons, allocations (PERF-5, PERF-7, PERF-8, ARCH-10; built in #151, reading
+  pending).** The lightmap sprite draws with normal blend (it is the world's first draw onto a cleared target, so
+  the image is unchanged). The wall fill is clipped into 256 px chunk meshes and `Level.cullWalls()` hides the ones
+  off screen (`walls N drawn / M chunks` in `?debug`; 19 of 49 drawn at Depth 6 full screen in a headless check). A
+  `DynamicLight` whose position and radius did not change keeps last frame's polygon and skips the mask upload
+  (`kept N` on the segments line: torches, the player at rest). `getAllLights()` and `getPosition()` no longer
+  allocate per call. Read the Depth 6 frame with `-walls` and the Lights toggle against the previous build.
 - **Masked play as every player's path (PERF-6, RISK-2; fixed in #139, reading pending).** The masked lightmap
   rebuilt its player-view group's children every frame and added its mask before the group. Both child lists now stay
   attached (`syncChildren`) and the group comes first; PIXI 8.9 also hides the mask from the build as soon as

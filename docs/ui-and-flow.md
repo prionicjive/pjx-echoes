@@ -1,6 +1,6 @@
 # UI & game flow
 
-Intro screen, HUD, practice mode, skins and level transitions.
+Intro screen, HUD, practice mode, the skin (one loadout) and level transitions.
 Linked from `CLAUDE.md`.
 
 Session state lives in `core/GameFlow` (pure, tested); `World` owns one instance as `flow`.
@@ -10,8 +10,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 ## Intro screen & boot flow
 
 - `IntroOverlay` (DOM, z-index 1100, above `TransitionOverlay`'s 1000) is created in `Game.init` after the world is built.
-- It sits over a dim scrim so the live cave previews the selected skin (ball/light/trail/bloom/CRT).
-  The preview goes through the normal `SkinManager.setSkin` → `World.applySkin` path.
+- It sits over a dim scrim so the live cave shows behind it. Title, tagline, Play (+ the secondary pill), Modes top-left and Mute top-right: there is no skin picker since #178 (Cool Cyan is the one loadout; see **Skins & persistence**).
 - While it is open the flow is in `boot` (or `menu`): input is locked and physics is held.
   - There is no `world.step()`, so sentries can't be consumed behind the menu.
   - Lights and particles still animate.
@@ -25,9 +24,9 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - then sets `pointer-events: none` and removes the element.
 - Finally `World.startPlay()` runs `inputManager.clearState()` and `flow.startPlay()` (`boot`/`menu` → `playing`).
   Clearing drops the Space/tap that pressed Play, so it can't fire LIDAR or push the ball.
-- **Keyboard / gamepad navigation:** a virtual cursor walks every control (Play, the secondary pill, the 5 skin cards, Modes, Mute).
-  - Arrows / WASD / D-pad / Left Stick move it by geometry (`moveFocus` in `input/MenuNav`), so it follows the card grid however it wraps (2/3/5 per row). There is no wrap at row ends.
-  - Enter / Space / A press the highlighted control. On a skin card that *selects* it (live preview, persisted); moving onto a card only highlights it, so passing through the card row never rewrites the saved skin.
+- **Keyboard / gamepad navigation:** a virtual cursor walks every control (Play, the secondary pill, Modes, Mute).
+  - Arrows / WASD / D-pad / Left Stick move it by geometry (`moveFocus` in `input/MenuNav`), so it follows the layout however the actions wrap (Play and the pill stack on portrait phones). There is no wrap at row ends.
+  - Enter / Space / A press the highlighted control.
   - Esc / B resume a mid-cave menu and are a no-op on the boot screen. Start acts as Play in both. All of this goes through `decideIntroAction`, and once an action was taken everything is ignored (first press wins).
   - Keys reach `IntroOverlay` through its own window listener (the OS key-repeat repeats moves; Enter / Space / Esc need a fresh press, so a held Esc that opened the menu can't close it).
     The gamepad arrives as `MenuIntent`s from `World.pollMenuInput` → `World.onMenuIntent` → `IntroOverlay.handleIntent`.
@@ -38,6 +37,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - The drawer is a bottom sheet on portrait phones and a right side sheet on wide or landscape screens (`Config.Intro.modes.sideSheetQuery`). It slides in with GSAP, or only fades under reduced motion, and has a near-clear backdrop and a Close button.
   - While the drawer is open the scrim lightens and the intro content dims (`--dim`), so the live cave previews the mode.
   - Rows come from `Config.Intro.modes` (`rows`). Each is a `role=switch` button bound to `ModeSettings` (`isOn` / `set`): a click persists the flag at once, and `World`'s existing `onChange` → `MaskingSystem` path updates the cave. `IntroOverlay` re-renders the switches and the dot on every `onChange`, so the `?debug` Masked button stays in sync (and that button follows the drawer the same way).
+  - A **Controls** section follows the mode rows (#142): **Gamepad Thrust** and **Mouse Follow**, bound to `ControlSettings` (`Config.Intro.modes.controlRows`; rendering-and-input.md). They never light the Modes dot.
   - Rows today: **Full Sight** (`unmasked`: opt out of masked play, the default since #139), **Wander Mode** (`wander`: no Stalkers, no light fade; gameplay-systems.md) and **Sentry Echoes** (on by default).
   - To add a modifier, add a `ModeSettingsData` boolean and one row. The drawer needs no code change.
   - **Focus trap:** while the drawer is open, `IntroOverlay`'s cursor scope (`navItems`) is only the drawer's switches and Close, and the rest of the intro is `inert`. Tab / Shift+Tab wrap inside that scope (pure `tabStep` in `input/MenuNav`), so focus can't leave for the browser UI.
@@ -47,7 +47,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - Rotating or resizing across `sideSheetQuery` swaps the sheet in place. A slide still in flight is cut short at its end state (open, or closed and hidden), so it never finishes along the old axis.
   - `dismiss()` tears it down (`ModesDrawer.destroy()` cancels its animation and media listener; the `onChange` subscription is dropped). Every intro builds a fresh drawer. Play / Resume can't fire while the drawer is open.
 - `intro.css` is a real stylesheet (hover/focus/media queries), unlike `TransitionOverlay`'s inline styles.
-  Per-skin colors are passed as CSS custom properties.
+  The accent (title glow, Play ring) is the active skin's `lightStart`, passed as the `--accent` custom property.
 - Touch targets are ≥ 44px.
 - Light colors change only via `Light.setColors()` (tweenables, per the GSAP rule).
 - Sprite textures are pure white so `sprite.tint` is the true color: keep new skinnable textures white.
@@ -55,7 +55,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 ## HUD
 
 - `HudOverlay` (DOM + `hud.css`, z-index 900) sits above the canvas, below `TransitionOverlay` (1000) and the intro (1100).
-- It shows `DEPTH N` top-left and Mute + Title/Skins buttons top-right, padded by `env(safe-area-inset-*)`. There is no health meter: the player's light is the readout (light as health, gameplay-systems.md).
+- It shows only the Mute and Title buttons, top-right (#136: no depth label and no Sentry pips in play; the depth or practice room reads on the pause screen's `Resume — Depth N` / `Resume — Practice n / 3` button), padded by `env(safe-area-inset-*)`. There is no health meter: the player's light is the readout (light as health, gameplay-systems.md).
   Copy lives in `Config.Hud`.
 - It owns no state:
   - `Game` shows/hides it from `World.onInputLockChanged` (an `Emitter` fed by `GameFlow`'s lock listener, which fires only when the lock flips).
@@ -82,8 +82,8 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   - Storage failures fall back to memory silently.
   - Saved skin ids that no longer exist fall back to the default.
 - `Player` reads the active skin at construction, so level resets keep the look.
-- Live changes flow `SkinManager.setSkin` → `World.applySkin` → `Player.applySkin` + `PostFx.applySkin`.
-- Skins are picked on the intro screen; **K** (`ActionBindings.cycleSkin`, temporary preview control) still cycles them in gameplay.
+- Live changes flow `SkinManager.setSkin` → `World.applySkin` → `Player.applySkin` + `PostFx.applySkin`. Nothing calls `setSkin` today: the path stays for the customization screen (#179).
+- **One loadout (#178):** `SkinsConfig.presets` holds Cool Cyan only; the intro skin picker and the K preview key are gone (Ember, Retro Neon CRT, Ghost and High-Bloom Solar are in git history). A save naming any other skin loads as Cool Cyan with its depth and seed untouched (`sanitizeSave`, `SkinManager.test.ts`).
 - **Skin color rule:** skins recolor only the player.
   - Keep each skin's ball / light start / trail start at roughly CIELAB ΔE ≥ 30 (or a clear hue gap) from every entity color.
     Entity colors: Torch gold, Sentry purple, Switch/Gate blue, Exit green/aqua, Stalker crimson.
@@ -108,15 +108,13 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - **Practice never calls `recordLevelCompleted` or `setLastSeed`.**
   - Saved `levelsCompleted`/`lastSeed` are untouched.
   - Practice progress is not persisted (a reload returns to the intro).
-- Per-room `sentryTarget` clamps the map-reveal target.
-  - 0 in Rooms 1 & 2 hides the pips.
-  - Room 3 has 4 Sentries for a target of 3.
+- Per-room `revealsMap`: Rooms 1 & 2 have no map reveal; Room 3's reveal needs all 4 of its Sentries (#136).
 - Transition cards come from `FlowLabels.transitionCard(flow.nextLevel(), depth, quote)`.
   - Going deeper: `DEPTH N` over a positive aphorism (`public/text/positive-aphorisms.txt`, `Config.Transition.exit`; the same `AphorismDeck` no-repeat rule and fallback as the light-out card).
   - Practice: `PRACTICE n / 3` over the room's subtitle (a positive aphorism if it has none).
   - Hand-off: the normal `DEPTH N` card with `handoffSubtitle`.
   - `TransitionOverlay.show()` takes `{ title, subtitle?, quote? }`.
-- `HudOverlay.setLabel()` shows `PRACTICE n / 3`; `Game.hudLabel()` derives it.
+- The pause screen's Play button reads `Resume — Practice n / 3` (`Config.Intro.resumePracticeLabel`).
 - **Intro:** `IntroOverlay` takes `IntroOptions` (`resume`, `playLabel`, `secondary`).
   - The secondary pill beside Play is **Practice** on boot (`Game.handlePractice`).
   - It is **Skip practice** when re-opened mid-practice (`handleSkipPractice`).
@@ -130,7 +128,7 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 
 ## Level transitions
 
-- **Skippable hold:** a card's hold (exit or light-out) ends early on a tap / click on the card (`TransitionOverlay.onTap`) or Space, Esc, gamepad A / RB / Start (World's locked-input branch: `fireLidar` or `pause` → `TransitionDirector.skipHold()`), but not in its first `Config.Transition.skipAfterSeconds` (0.35 s, pure `HoldGate.canSkipHold`). Presses outside a hold do nothing; the fades are never cut. `InputManager.clearState()` on reveal keeps the skipping press from firing LIDAR.
+- **Skippable hold:** a card's hold (exit or light-out) ends early on a tap / click on the card (`TransitionOverlay.onTap`) or Space, Esc, gamepad A / Y / RB / Start in either pad scheme (World's locked-input branch: `PlayerActions.skipCard` → `TransitionDirector.skipHold()`), but not in its first `Config.Transition.skipAfterSeconds` (0.35 s, pure `HoldGate.canSkipHold`). Presses outside a hold do nothing; the fades are never cut. `InputManager.clearState()` on reveal keeps the skipping press from firing LIDAR.
 - `TransitionOverlay` is an HTML/CSS overlay: DOM, outside the canvas.
   - It survives level rebuilds, ignores bloom/CRT, and stays full-screen on resize via CSS.
   - It is created opaque in `Game.init` before the world as the boot cover, then fades out under the intro screen.
@@ -150,6 +148,6 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
   1. After the physics steps, `World.checkLightOut()` calls `requestDeath(cave)`: `playing → deathPending` (refused anywhere else, so an exit taken in the same frame wins). The `lightOut` SFX plays once.
   2. `beginTransition()`: `deathPending → covering`; the music falls silent (`AudioManager.silenceMusic()`, so the optional `lightOut` rings alone; `restoreMusic()` brings it back as the cave fades in) and the overlay fades in with `FlowLabels.restartCard` (no title: a line from the negative aphorisms, in smaller type, over a quiet `DEPTH N` or `PRACTICE n / 3`) over `Config.Transition.death.fadeInDuration`, slower than an exit's, so the light visibly goes out first.
   3. `coverComplete()`, then `takeSwap()` returns the current level: a practice room keeps its index; a procedural cave's seed and depth are re-armed as the one-shot overrides, so `World.buildLevel()` rebuilds it exactly. Nothing is recorded (`recordLevelCompleted` is for exits only).
-  4. The card holds `Config.Transition.death.holdDuration`, then reveals the fresh cave (light 7 m again, pips, pickups, Stalkers and LIDAR map all reset).
+  4. The card holds `Config.Transition.death.holdDuration`, then reveals the fresh cave (light 7 m again, Sentry count, pickups, Stalkers and LIDAR map all reset).
 - Input is discarded (edge flags drained) for the whole sequence, because `isInputLocked()` is true outside `playing`.
 - Depth shown on an exit card is `levelsCompleted + 1`; the restart card shows the cave's own depth (`World.getDepth()`, so a `?debug&depth=` cave keeps its number).

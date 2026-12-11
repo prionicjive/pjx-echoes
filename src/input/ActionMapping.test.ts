@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolvePlayerActions, type InputSnapshot } from './ActionMapping';
+import { DEFAULT_SCHEMES, resolvePlayerActions, type ControlSchemes, type InputSnapshot } from './ActionMapping';
 import { Config } from '../config/Config';
 import type { KeyState } from './InputManager';
 
@@ -10,7 +10,7 @@ function snapshot(over: Partial<InputSnapshot> & { keysDown?: string[]; keysPres
     for (const k of over.keysDown ?? []) keys.set(k, key({ isDown: true }));
     for (const k of over.keysPressed ?? []) keys.set(k, key({ isDown: true, justPressed: true }));
     return {
-        pointer: { screen: { x: 100, y: 50 }, isDown: false, justReleased: false },
+        pointer: { screen: { x: 100, y: 50 }, isDown: false, justReleased: false, kind: 'mouse', hovering: false },
         touchState: {
             active: false, startTime: 0, startPos: { x: 0, y: 0 }, lastPos: { x: 0, y: 0 }, history: [],
             lastSwipeTime: 0, lastSwipeSpeedPixelsPerSecond: 0, lastSwipeDirection: { x: 0, y: 0 },
@@ -48,7 +48,7 @@ describe('movement', () => {
 });
 
 describe('fireLidar', () => {
-    it('fires on Space press, gamepad A / RB press, or double-tap only', () => {
+    it('fires on Space press, gamepad A / Y / RB press, or double-tap only', () => {
         expect(resolvePlayerActions(snapshot()).fireLidar).toBe(false);
         expect(resolvePlayerActions(snapshot({ keysPressed: [' '] })).fireLidar).toBe(true);
         expect(resolvePlayerActions(snapshot({ keysDown: [' '] })).fireLidar).toBe(false); // held, not pressed
@@ -58,15 +58,100 @@ describe('fireLidar', () => {
             return { connected: true, leftStick: { x: 0, y: 0 }, isDown: [], justPressed, buttonValues: [] };
         };
         expect(resolvePlayerActions(snapshot({ gamepad: padPress(0) })).fireLidar).toBe(true);
+        expect(resolvePlayerActions(snapshot({ gamepad: padPress(3) })).fireLidar).toBe(true);
         expect(resolvePlayerActions(snapshot({ gamepad: padPress(5) })).fireLidar).toBe(true);
         expect(resolvePlayerActions(snapshot({ gamepad: padPress(1) })).fireLidar).toBe(false);
+    });
+});
+
+// ---- #142: control schemes ----------------------------------------------------------------------
+
+const schemes = (over: Partial<ControlSchemes>): ControlSchemes => ({ ...DEFAULT_SCHEMES, ...over });
+const pad = (over: { x?: number; y?: number; down?: number[]; pressed?: number[] } = {}) => {
+    const isDown: boolean[] = [], justPressed: boolean[] = [];
+    for (const b of over.down ?? []) isDown[b] = true;
+    for (const b of over.pressed ?? []) { justPressed[b] = true; isDown[b] = true; }
+    return { connected: true, leftStick: { x: over.x ?? 0, y: over.y ?? 0 }, isDown, justPressed, buttonValues: [] };
+};
+
+describe('gamepad thrust scheme', () => {
+    const thrust = schemes({ padThrust: true });
+
+    it('the stick alone only aims: no movement without A', () => {
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ x: 0.6 }) }), thrust).moveVector).toBeNull();
+    });
+    it('A thrusts at full force along the stick', () => {
+        const v = resolvePlayerActions(snapshot({ gamepad: pad({ x: 0.3, y: -0.4, down: [0] }) }), thrust).moveVector!;
+        expect(v.x).toBeCloseTo(0.6);
+        expect(v.y).toBeCloseTo(-0.8);
+    });
+    it('A released: the stick direction steers the coast (no force), A held: no coast steering', () => {
+        const c = resolvePlayerActions(snapshot({ gamepad: pad({ x: 0.3, y: -0.4 }) }), thrust).coastDirection!;
+        expect(c.x).toBeCloseTo(0.6);
+        expect(c.y).toBeCloseTo(-0.8);
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ x: 0.3, down: [0] }) }), thrust).coastDirection).toBeNull();
+        expect(resolvePlayerActions(snapshot({ gamepad: pad() }), thrust).coastDirection).toBeNull();
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ x: 0.6 }) })).coastDirection).toBeNull(); // default scheme
+    });
+    it('A with the stick inside the deadzone does nothing: the ball coasts', () => {
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ down: [0] }) }), thrust).moveVector).toBeNull();
+    });
+    it('keys still move in the thrust scheme', () => {
+        expect(resolvePlayerActions(snapshot({ gamepad: pad(), keysDown: ['d'] }), thrust).moveVector).toEqual({ x: 1, y: 0 });
+    });
+    it('Y and RB fire LIDAR, A does not; Space works in both schemes', () => {
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ pressed: [0] }) }), thrust).fireLidar).toBe(false);
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ pressed: [3] }) }), thrust).fireLidar).toBe(true);
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ pressed: [5] }) }), thrust).fireLidar).toBe(true);
+        expect(resolvePlayerActions(snapshot({ keysPressed: [' '] }), thrust).fireLidar).toBe(true);
+    });
+    it('A, Y, RB and Start skip a card in both schemes; B does not', () => {
+        for (const s of [DEFAULT_SCHEMES, thrust]) {
+            for (const b of [0, 3, 5, 9]) expect(resolvePlayerActions(snapshot({ gamepad: pad({ pressed: [b] }) }), s).skipCard, `button ${b}`).toBe(true);
+            expect(resolvePlayerActions(snapshot({ gamepad: pad({ pressed: [1] }) }), s).skipCard).toBe(false);
+        }
+    });
+});
+
+describe('mouse follow scheme and touch release (#142)', () => {
+    const pointer = (over: Partial<InputSnapshot['pointer']>): InputSnapshot['pointer'] =>
+        ({ screen: { x: 40, y: 30 }, isDown: false, justReleased: false, kind: 'mouse', hovering: true, ...over });
+
+    it('a hovering mouse steers only in the follow scheme, flagged as a hover', () => {
+        expect(resolvePlayerActions(snapshot({ pointer: pointer({}) })).attractorScreenPos).toBeNull();
+        const a = resolvePlayerActions(snapshot({ pointer: pointer({}) }), schemes({ mouseFollow: true }));
+        expect(a.attractorScreenPos).toEqual({ x: 40, y: 30 });
+        expect(a.attractorHover).toBe(true);
+    });
+    it('no hover once the cursor leaves the canvas, and never for touch', () => {
+        const follow = schemes({ mouseFollow: true });
+        expect(resolvePlayerActions(snapshot({ pointer: pointer({ hovering: false }) }), follow).attractorScreenPos).toBeNull();
+        expect(resolvePlayerActions(snapshot({ pointer: pointer({ kind: 'touch' }) }), follow).attractorScreenPos).toBeNull();
+    });
+    it('a held button is not a hover', () => {
+        const a = resolvePlayerActions(snapshot({ pointer: pointer({ isDown: true }) }), schemes({ mouseFollow: true }));
+        expect(a.attractorScreenPos).toEqual({ x: 40, y: 30 });
+        expect(a.attractorHover).toBe(false);
+    });
+    it('FEEL-6: a touch release always coasts (no release position); the mouse keeps its stop in the existing scheme only', () => {
+        const release = (kind: 'mouse' | 'touch') => snapshot({ pointer: pointer({ kind, justReleased: true }) });
+        expect(resolvePlayerActions(release('touch')).pointerReleasedScreenPos).toBeNull();
+        expect(resolvePlayerActions(release('mouse')).pointerReleasedScreenPos).toEqual({ x: 40, y: 30 });
+        expect(resolvePlayerActions(release('mouse'), schemes({ mouseFollow: true })).pointerReleasedScreenPos).toBeNull();
+    });
+    it('?debug Snap off: mouse steering stops snapping; touch and pad always snap', () => {
+        const noSnap = schemes({ mouseNoSnap: true });
+        expect(resolvePlayerActions(snapshot({ pointer: pointer({ isDown: true }) }), noSnap).snapDirection).toBe(false);
+        expect(resolvePlayerActions(snapshot({ pointer: pointer({ isDown: true, kind: 'touch' }) }), noSnap).snapDirection).toBe(true);
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ x: 1 }) }), noSnap).snapDirection).toBe(true);
+        expect(resolvePlayerActions(snapshot({ pointer: pointer({ isDown: true }) })).snapDirection).toBe(true);
     });
 });
 
 describe('pointer: attractor vs swipe vs release', () => {
     const swipeWindow = Config.Movement.Gesture.swipeReleaseWindowInMs;
     const released = (lastSwipeTime: number) => snapshot({
-        pointer: { screen: { x: 100, y: 50 }, isDown: false, justReleased: true },
+        pointer: { screen: { x: 100, y: 50 }, isDown: false, justReleased: true, kind: 'mouse', hovering: true },
         touchState: {
             active: false, startTime: 0, startPos: { x: 0, y: 0 }, lastPos: { x: 0, y: 0 }, history: [],
             lastSwipeTime, lastSwipeSpeedPixelsPerSecond: 500, lastSwipeDirection: { x: 0, y: -1 },
@@ -74,7 +159,7 @@ describe('pointer: attractor vs swipe vs release', () => {
     });
 
     it('holding the pointer yields a copy of the screen position as the attractor', () => {
-        const snap = snapshot({ pointer: { screen: { x: 7, y: 9 }, isDown: true, justReleased: false } });
+        const snap = snapshot({ pointer: { screen: { x: 7, y: 9 }, isDown: true, justReleased: false, kind: 'mouse', hovering: true } });
         const a = resolvePlayerActions(snap);
         expect(a.attractorScreenPos).toEqual({ x: 7, y: 9 });
         expect(a.attractorScreenPos).not.toBe(snap.pointer.screen);
@@ -102,11 +187,11 @@ describe('pointer: attractor vs swipe vs release', () => {
 });
 
 describe('other actions', () => {
-    it('cycleSkin, toggleMute, zoomReset follow their key presses', () => {
-        const a = resolvePlayerActions(snapshot({ keysPressed: ['k', 'M', '0'] }));
-        expect(a.cycleSkin && a.toggleMute && a.zoomReset).toBe(true);
+    it('toggleMute, zoomReset follow their key presses', () => {
+        const a = resolvePlayerActions(snapshot({ keysPressed: ['M', '0'] }));
+        expect(a.toggleMute && a.zoomReset).toBe(true);
         const b = resolvePlayerActions(snapshot());
-        expect(b.cycleSkin || b.toggleMute || b.zoomReset).toBe(false);
+        expect(b.toggleMute || b.zoomReset).toBe(false);
     });
     it('pause fires on an Escape or gamepad Start press only, never while held', () => {
         const padState = (over: { justPressed?: boolean[]; isDown?: boolean[] }) =>

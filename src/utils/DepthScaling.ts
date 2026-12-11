@@ -21,8 +21,8 @@ export interface DepthSummary {
     percentOpen: number;
     numExits: number;
     torches: number;
+    /** Also the map-reveal target: every Sentry in the cave (#136). */
     sentries: number;
-    sentryTarget: number;
     /** Stalkers have no light: not part of `totalLights`. */
     stalkers: number;
     /** player + (exit + switch) per group + torches + sentries */
@@ -31,8 +31,6 @@ export interface DepthSummary {
 
 export interface ResolvedProcGen {
     options: ProcGenLevelOptions;
-    /** Sentries needed for the map reveal (World still clamps it to the Sentries that spawned). */
-    sentryTarget: number;
     summary: DepthSummary;
 }
 
@@ -76,7 +74,6 @@ function interpolateTuning(depth: number): DepthTuning {
         radiusAroundExitForGates: int('radiusAroundExitForGates'),
         torches: int('torches'),
         sentries: int('sentries'),
-        sentryTarget: int('sentryTarget'),
         stalkers: int('stalkers'),
     };
 }
@@ -130,7 +127,6 @@ export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
 
     return {
         options,
-        sentryTarget: Math.min(tuning.sentryTarget, sentries),
         summary: {
             depth: d,
             width: tuning.size,
@@ -139,8 +135,7 @@ export function resolveProcGenForDepth(depth: number): ResolvedProcGen {
             numExits: tuning.numExits,
             torches: tuning.torches,
             sentries,
-            sentryTarget: Math.min(tuning.sentryTarget, sentries),
-            stalkers: tuning.stalkers,
+                stalkers: tuning.stalkers,
             totalLights: fixedLights + sentries,
         },
     };

@@ -43,6 +43,14 @@ export const AudioConfig = {
         lightOut: sfx('lightOut', 0.8, 1000),
     } satisfies Record<SfxName, SfxDef>,
 
+    /**
+     * Sentry pickups climb a major pentatonic (#136): pickup n of a cave's N plays `sentry` at the degree N - n below
+     * `topDegree`, so the last one (the map reveal, whose chime follows) always lands on the top note. Degrees count
+     * pentatonic steps from the sample's own pitch (0 = as recorded, 3 = +7 semitones, -5 = an octave down); the
+     * climb never starts below `lowestDegree`.
+     */
+    sentryPitch: { topDegree: 3, lowestDegree: -5 },
+
     /** Wall bumps: ignored below this speed into the wall (m/s). Player max speed is ~7. */
     bumpMinImpactSpeed: 1.5,
 

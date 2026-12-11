@@ -2,6 +2,10 @@ import * as PIXI from 'pixi.js';
 import { ParticleEffectsConfig } from '../config/ParticleEffectsConfig';
 import { ParticleEffect } from './ParticleEffect';
 import { ParticleEffectType } from './types';
+import { circleInView, type ViewRect } from './ParticleCulling';
+
+/** Grows the view for culling (world px), so an effect is drawn a little before it scrolls in and flips rarely. */
+const CULL_MARGIN_PX = 48;
 
 export class ParticleEffectManager {
     private static _instance: ParticleEffectManager;
@@ -123,6 +127,7 @@ export class ParticleEffectManager {
         // Important: Don't destroy the effect or its container
         // Just hide it and clear any callbacks
         effect.container.visible = false;
+        effect.container.renderable = true; // A culled effect comes back drawable
 
         // Clear the container's position/rotation/scale
         effect.container.position.set(0, 0);
@@ -176,9 +181,27 @@ export class ParticleEffectManager {
         return this.playEffect(container, type, position);
     }
 
-    update(deltaTime: number) {
+    /**
+     * Steps every active effect. With a `view` (the camera's visible world rect, #149), an effect whose particles
+     * cannot reach it is not drawn (`container.renderable`, never detached, so PIXI's draw list only changes when an
+     * effect crosses the edge), and a static off-screen emitter is not even stepped.
+     */
+    update(deltaTime: number, view?: ViewRect) {
+        let culled = 0;
         for (const effect of this.activeEffects) {
+            if (view) {
+                const inView = circleInView(effect.x, effect.y, effect.reach, view, CULL_MARGIN_PX);
+                if (effect.container.renderable !== inView) effect.container.renderable = inView;
+                if (!inView) {
+                    culled++;
+                    if (effect.isStaticEmitter()) continue;
+                }
+            }
             effect.update(deltaTime);
         }
+        this.culledLastFrame = culled;
     }
+
+    /** Effects not drawn last frame (`?debug` overlay). */
+    culledLastFrame = 0;
 }

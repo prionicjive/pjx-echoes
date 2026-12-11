@@ -65,7 +65,7 @@ export default defineConfig({
     }),
   ],
   build: {
-    chunkSizeWarningLimit: 800, // vendor-pixi (PIXI.js + pixi-filters) is ~763 KB — expected
+    chunkSizeWarningLimit: 800, // vendor-pixi (PIXI.js) is ~750 KB — expected
     rollupOptions: {
       input: {
         main: 'index.html',
@@ -73,7 +73,7 @@ export default defineConfig({
       },
       output: {
         manualChunks: {
-          'vendor-pixi': ['pixi.js', 'pixi-filters'],
+          'vendor-pixi': ['pixi.js'],
           'vendor-planck': ['planck'],
           'vendor-gsap': ['gsap'],
           'vendor-howler': ['howler'],

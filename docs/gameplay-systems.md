@@ -6,7 +6,7 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
 
 - Procedural caves are a pure function of depth (`levelsCompleted + 1`, via `World.currentDepth()`), so `(seed, depth)` fully determines a cave.
 - `DepthScalingConfig` (in `ProcGenLevelsConfig.ts`) holds:
-  - `ramp` keyframes (Depth 1 and 3): cave `size`, `percentOpen`, `maxWalkers`, `numExits` (= switch/gate groups), gate radius, torch/sentry/stalker counts, `sentryTarget` (the rows are checked with `satisfies`, so a missing field fails tsc);
+  - `ramp` keyframes (Depth 1 and 3): cave `size`, `percentOpen`, `maxWalkers`, `numExits` (= switch/gate groups), gate radius, torch/sentry/stalker counts (the Sentry count is also the map-reveal target, #136; the rows are checked with `satisfies`, so a missing field fails tsc);
   - `fullSizeDepth` (6) and the `fullSize` counts;
   - `beyondFullSize`: past full size, one more Stalker every 3 depths, up to 6;
   - `maxTotalLights` (40).
@@ -15,7 +15,7 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
   - The endpoint keyframe is `Standard`'s own values plus `fullSize`.
   - Every depth ≥ `fullSizeDepth` is the same cave, so deep runs never grow past the caps; only the Stalker count keeps rising (`beyondFullSize`; Stalkers have no light).
   - Spawn/exit/switch distances keep Standard's ratios to the cave size. Stalkers never spawn closer than `STALKER_SPAWN_FLOOR` (21 m: one past their 20 m hearing range, so the first pulse from the spawn cannot call one over).
-- It returns `{ options, sentryTarget, summary }`.
+- It returns `{ options, summary }`.
   - `LevelBlueprint.buildProcGenBlueprint` takes the resolved `ProcGenLevelOptions` (no tuning numbers in it).
   - The optional `torchCount`/`sentryCount` replace the density `*Chance` fields; `stalkerCount` has no `*Chance` (absent = none).
 - **Light budget:** player + 2 per exit group + torches + sentries ≤ `maxTotalLights`.
@@ -28,17 +28,14 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
 ## Sentry map reveal
 
 - `Config.MapReveal` (`MapRevealConfig.ts`) holds border color/thickness/alphas, pulse timings and the synthesized chime notes.
-  It has no `sentryTarget` of its own.
-- The target is depth-driven (`DepthScalingConfig`, see **Depth scaling**).
-  The lifecycle `session` step clamps it per cave to `Level.getInitialSentryCount()` (0 hides the pips).
+- The reveal needs **every** Sentry in the cave (#136): the lifecycle `session` step sets the target to `Level.getInitialSentryCount()` (`SentryReward.beginCave`). The counts per depth are `sentries` in `DepthScalingConfig` (5 / 6 / 9 at Depth 1 / 3 / full size; Depth 1 raised from 4 after the owner play-test, see **Depth scaling**); a practice room opts in with `revealsMap`.
 - The per-cave count lives in `GameFlow`, never persisted:
   - `beginCave(target)` resets it when a level attaches (lifecycle `session` step); `endCave()` clears it on detach.
   - `CollisionDispatcher`'s `onSentryCollected` fires only for first-time pickups (deduped via `Level.hasSentry`).
   - `SentryReward.onPickup` calls `flow.recordSentryPickup()`, which returns `'ignored'`, `'counted'` or `'completed'` (once per cave).
   - It counts pickups during normal play and while the new cave fades in (`acceptsPickups()`: physics already steps in `revealing`, so a Sentry that bounces into the idle player behind the card is consumed and must count, or a target clamped to the spawned Sentries could become unreachable).
     It ignores them behind the intro, in the old cave during an exit, with no target, or past the target.
-- `World` exposes `onSentryProgress(cb)` (an `Emitter` subscription with a `{ collected, target }` payload; returns an unsubscribe) / `getSentryProgress()`, both backed by `SentryReward`.
-  `Game` forwards progress to `HudOverlay.setSentryProgress` (pips under `DEPTH N`).
+- No HUD pips (#136): progress is heard and seen in the world. `SentryReward.onPickup` plays the `sentry` SFX one major-pentatonic step higher per counted pickup (pure `sentryPickupRate`, `Config.Audio.sentryPitch`), ending on the top degree right before the map-reveal chime; the lengthening trail is the visual.
 - On `'completed'`, `MapRevealLayer.reveal` strokes the cave once with `traceContourLoops(level.getContourLoops(), …)`.
   - The input is the rounded contour tessellation: about 5x the old blocky segment count, ~5.8k segments at Depth 6.
   - It is a one-off build, not benchmarked on a tablet: check there if a hitch shows.

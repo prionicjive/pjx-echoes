@@ -17,3 +17,11 @@ export function isLightInView(x: number, y: number, radius: number, view: ViewBo
     const r = radius + margin;
     return dx * dx + dy * dy <= r * r;
 }
+
+/**
+ * True when a light's visibility polygon built at (`ax`, `ay`, `aRadius`) is still exact for (`bx`, `by`, `bRadius`):
+ * the walls are static, so only an exact pose match qualifies (no tolerance; a moved light always rebuilds).
+ */
+export function samePolygonPose(ax: number, ay: number, aRadius: number, bx: number, by: number, bRadius: number): boolean {
+    return ax === bx && ay === by && aRadius === bRadius;
+}

@@ -45,6 +45,11 @@ export interface DebugSample {
     echoPings: number;
     particlesAlive: number;
     particlesCapacity: number;
+    /** Effects off screen last frame, not drawn (#149). */
+    effectsCulled: number;
+    /** Wall chunks off screen last frame, of all in the cave (#151). */
+    wallsCulled: number;
+    wallChunks: number;
     effectsActive: number;
     effectsPooled: number;
     entities: number;
@@ -339,6 +344,11 @@ export class DebugOverlay {
             this.toggleButton('Map Reveal', () => this.flags.showMapReveal, () => this.flipFlag('showMapReveal', 'mapReveal')),
             this.button(() => `Stalker ${this.flags.stalkerAlwaysKnows ? 'always' : 'senses'}`, () => this.flipFlag('stalkerAlwaysKnows', null)),
             this.toggleButton('Masked', () => this.hooks.modeSettings.masked, () => { this.hooks.modeSettings.toggleMasked(); }),
+            // FEEL-7 mouse tuning (read live by World every frame, so no re-apply)
+            this.toggleButton('Hover Steer', () => this.flags.mouseHoverSteer, () => this.flipFlag('mouseHoverSteer', null)),
+            this.button(() => `Snap ${this.flags.mouseNoSnap ? 'off' : 'on'}`, () => this.flipFlag('mouseNoSnap', null)),
+            // #152 A/B: read at the next cave (a light-out restart or exit), so the glow already drawn stays as it is
+            this.button(() => `Glow ${this.flags.lidarGlowStrokes ? 'strokes' : 'mesh'}`, () => this.flipFlag('lidarGlowStrokes', null)),
         ]);
         const actions = this.group('Panel', [
             this.toggleButton('Freeze', () => this.frozen, () => { this.frozen = !this.frozen; }),
@@ -433,6 +443,8 @@ export class DebugOverlay {
             wallRim: this.flags.showWallRim, collisions: this.flags.showCollisionMarkers,
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
             stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows,
+            mouseHoverSteer: this.flags.mouseHoverSteer, mouseNoSnap: this.flags.mouseNoSnap,
+            glowStrokes: this.flags.lidarGlowStrokes,
             masked: this.hooks.modeSettings.masked,
         };
     }
@@ -527,8 +539,10 @@ export class DebugOverlay {
         lines.push(`jank >17.5ms${pct(17.5)}%  >25ms${pct(25)}%  >34ms${pct(34)}%`);
         extra.push(`lights ${s.lightsDrawn} drawn / ${s.lightsCulled} culled / ${s.lightsTotal} total`);
         extra.push(`lidar glow ${s.glowSegments} segs, ${s.glowPoints} pts  echoes ${s.echoPings}`);
+        // Short lines: the counters column is 340 px wide and clips (a longer particles line hid the culled count)
         extra.push(`particles ${s.particlesAlive} alive / ${s.particlesCapacity} preallocated`);
-        extra.push(`effects ${s.effectsActive} active / ${s.effectsPooled} pooled  ents ${s.entities}`);
+        extra.push(`effects ${s.effectsActive} active / ${s.effectsPooled} pooled / ${s.effectsCulled} culled`);
+        extra.push(`ents ${s.entities}  walls ${s.wallChunks - s.wallsCulled} drawn / ${s.wallChunks} chunks`);
         const b = this.buildMs;
         extra.push(`build ${this.buildTotalMs.toFixed(1)} ms (reset ${this.resetTotalMs.toFixed(1)})`);
         extra.push(` map+place ${b[BuildPhase.Map].toFixed(1)}  contours ${b[BuildPhase.Contours].toFixed(1)}`);

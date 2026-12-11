@@ -2,12 +2,12 @@ import gsap from 'gsap';
 import './intro.css';
 import './soundPrompt.css';
 import { Config } from '../config/Config';
-import type { SkinPreset } from '../config/SkinsConfig';
 import { SkinManager } from './SkinManager';
 import { AudioManager } from '../audio/AudioManager';
 import { AnimationSlot } from './AnimationSlot';
 import { decideIntroAction, intentForKey, isNavDir, moveFocus, tabStep, type MenuIntent, type NavDir } from '../input/MenuNav';
 import type { ModeSettings } from '../storage/ModeSettings';
+import type { ControlSettings } from '../storage/ControlSettings';
 import { el } from './dom';
 import { ICON_MODES, ModesDrawer } from './ModesDrawer';
 
@@ -30,21 +30,21 @@ export interface IntroOptions {
     secondary?: { label: string; onSelect: () => void };
     /** Adds the top-left Modes button and its drawer, bound to these settings (`World.modeSettings`). */
     modeSettings?: ModeSettings;
+    /** Adds the drawer's Controls section (#142), bound to `World.controlSettings`. */
+    controlSettings?: ControlSettings;
 }
 
 /**
- * Title + cosmetics screen shown on boot. Plain DOM/CSS (see intro.css) animated with GSAP;
- * it sits above TransitionOverlay and the canvas, over a dim scrim so the live cave and the
- * selected skin's look (ball, light, trail, bloom/CRT) preview behind it.
+ * Title screen shown on boot and as the pause menu (no skin picker since #178: Cool Cyan is the one loadout). Plain DOM/CSS (see intro.css) animated with GSAP;
+ * it sits above TransitionOverlay and the canvas, over a dim scrim so the live cave shows behind it.
  *
- * Responsibilities: pick a skin (persisted by SkinManager), toggle mute, press Play.
+ * Responsibilities: Modes, toggle mute, press Play.
  * It does NOT touch the world, input or music itself: Play invokes the `onPlay` callback
  * synchronously inside the user gesture (required for iOS/Safari audio), and the owner then
  * calls dismiss() and unlocks gameplay.
  *
- * Keyboard / gamepad: a virtual cursor walks every control (Play, the secondary pill, the skin cards, Mute) by
- * geometry (`moveFocus`). Arrows / WASD / D-pad / stick move it, Enter / Space / A press the highlighted item
- * (on a card: select that skin), and Esc / B / Start resume a mid-cave menu (Start also plays from the boot screen).
+ * Keyboard / gamepad: a virtual cursor walks every control (Play, the secondary pill, Modes, Mute) by
+ * geometry (`moveFocus`). Arrows / WASD / D-pad / stick move it, Enter / Space / A press the highlighted item, and Esc / B / Start resume a mid-cave menu (Start also plays from the boot screen).
  * Keys arrive through this class's own window listener, the gamepad through `handleIntent()` (World polls it).
  * The cursor ring is hidden until the first keyboard / gamepad move and again after any pointer press, so the boot
  * screen has no ring and nothing is focused until a nav input. Mouse and touch go through the plain click handlers.
@@ -66,11 +66,9 @@ export class IntroOverlay {
     private readonly modesBtn: HTMLButtonElement | null = null;
     private readonly drawer: ModesDrawer | null = null;
     private readonly titleEl: HTMLElement;
-    private readonly cards = new Map<string, HTMLButtonElement>();
-    private readonly presets: readonly SkinPreset[] = Config.Skins.presets;
 
     private readonly resume: boolean;
-    /** Interactive controls in reading order: Play, the secondary pill, the skin cards, Modes, Mute. */
+    /** Interactive controls in reading order: Play, the secondary pill, Modes, Mute. */
     private readonly mainNavItems: HTMLElement[];
     private cursor = 0; // Index into navItems (the active scope); Play by default so Enter / Start behave as they always did
     private navVisible = false;
@@ -102,19 +100,6 @@ export class IntroOverlay {
         this.titleEl = el('h1', 'echoes-intro__title echoes-intro__item', C.title);
         const tagline = el('p', 'echoes-intro__tagline echoes-intro__item', C.tagline);
 
-        const skinsWrap = el('div', 'echoes-intro__skins-wrap echoes-intro__item');
-        const skinsLabel = el('p', 'echoes-intro__skins-label', C.skinsLabel);
-        skinsLabel.id = 'echoes-skins-label';
-        const skins = el('div', 'echoes-intro__skins');
-        skins.setAttribute('role', 'radiogroup');
-        skins.setAttribute('aria-labelledby', skinsLabel.id);
-        for (const skin of this.presets) {
-            const card = this.buildCard(skin);
-            this.cards.set(skin.id, card);
-            skins.append(card);
-        }
-        skinsWrap.append(skinsLabel, skins);
-
         const playText = options.playLabel ?? (resume ? `${C.resumeLabel} ${depth}`
             : SkinManager.instance.getLevelsCompleted() > 0 ? `${C.continueLabel} ${depth}` : C.playLabel);
         this.playBtn = el('button', 'echoes-intro__play', playText);
@@ -141,7 +126,7 @@ export class IntroOverlay {
             if (!this.started) AudioManager.instance.toggleMute();
         });
 
-        panel.append(this.titleEl, tagline, skinsWrap, actions);
+        panel.append(this.titleEl, tagline, actions);
         this.root.append(panel);
 
         const modeSettings = options.modeSettings;
@@ -159,20 +144,19 @@ export class IntroOverlay {
             this.modesBtn = modesBtn;
         }
         this.root.append(this.muteBtn);
-        if (modeSettings) this.drawer = new ModesDrawer(this.root, modeSettings, () => this.closeDrawer(!this.pointerLast));
+        if (modeSettings) this.drawer = new ModesDrawer(this.root, modeSettings, () => this.closeDrawer(!this.pointerLast), options.controlSettings ?? null);
         document.body.appendChild(this.root);
 
         // Mute stays the last staggered item: generate-og waits for it to be fully opaque
-        this.items = [this.titleEl, tagline, skinsWrap, actions, ...(this.modesBtn ? [this.modesBtn] : []), this.muteBtn];
+        this.items = [this.titleEl, tagline, actions, ...(this.modesBtn ? [this.modesBtn] : []), this.muteBtn];
         this.mainNavItems = [
             this.playBtn,
             ...(this.secondaryBtn ? [this.secondaryBtn] : []),
-            ...this.cards.values(),
             ...(this.modesBtn ? [this.modesBtn] : []),
             this.muteBtn,
         ];
 
-        this.syncSelection();
+        this.applyAccent();
         this.renderMute(AudioManager.instance.isMuted());
         // Stays in sync with the M key and persisted state
         this.unsubscribeMute = AudioManager.instance.onMuteChanged(muted => this.renderMute(muted));
@@ -233,48 +217,11 @@ export class IntroOverlay {
         });
     }
 
-    // ---- Skin picker -----------------------------------------------------------------------
+    // ---- Accent ----------------------------------------------------------------------------
 
-    private buildCard(skin: SkinPreset): HTMLButtonElement {
-        const card = el('button', 'echoes-skin');
-        card.type = 'button';
-        card.dataset.skinId = skin.id;
-        card.setAttribute('role', 'radio');
-        card.setAttribute('aria-label', `${skin.name}, ${skin.vibe}`);
-        card.style.setProperty('--ball', hex(skin.ballColor));
-        card.style.setProperty('--light-a', hex(skin.lightStart));
-        card.style.setProperty('--light-b', hex(skin.lightEnd));
-        card.style.setProperty('--trail-a', hex(skin.trailStart));
-        card.style.setProperty('--trail-b', hex(skin.trailEnd));
-
-        const preview = el('span', 'echoes-skin__preview');
-        preview.append(el('span', 'echoes-skin__trail'), el('span', 'echoes-skin__ball'));
-        card.append(
-            preview,
-            el('span', 'echoes-skin__name', skin.name),
-            el('span', 'echoes-skin__vibe', skin.vibe),
-        );
-
-        card.addEventListener('click', () => this.select(skin.id));
-        return card;
-    }
-
-    /** Persists the skin (SkinManager) and previews it live: World restyles the player and filters. */
-    private select(id: string) {
-        if (this.started) return;
-        SkinManager.instance.setSkin(id);
-        this.syncSelection();
-    }
-
-    /** Reflects the active skin in the radio state, roving tabindex, and title/Play accent color. */
-    private syncSelection() {
-        const active = SkinManager.instance.getActiveSkin();
-        this.cards.forEach((card, id) => {
-            const selected = id === active.id;
-            card.setAttribute('aria-checked', String(selected));
-            card.tabIndex = selected ? 0 : -1;
-        });
-        this.root.style.setProperty('--accent', hex(active.lightStart));
+    /** Title / Play accent: the one loadout's light (Cool Cyan since #178; the customization screen #179 may vary it). */
+    private applyAccent() {
+        this.root.style.setProperty('--accent', hex(SkinManager.instance.getActiveSkin().lightStart));
     }
 
     // ---- Mute ------------------------------------------------------------------------------

@@ -71,8 +71,8 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         sentryPickup: (_player, sentry, contact) => {
             if (sentry.entity) {
                 // Dedupe: a repeat contact before removal must not count the same sentry twice
+                // The pickup sound plays in `SentryReward.onPickup` (its pitch climbs with the count)
                 const firstPickup = this.level!.hasSentry(sentry.entity);
-                AudioManager.instance.playSfx('sentry');
                 this.player!.onPickup(sentry.type);
                 this.level!.gentlyDestroyEntity(sentry.entity);
                 if (firstPickup) this.options.onSentryCollected();

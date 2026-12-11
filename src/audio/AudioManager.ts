@@ -112,7 +112,8 @@ export class AudioManager {
 
     // ---- SFX -----------------------------------------------------------------------------
 
-    playSfx(name: SfxName): void {
+    /** `rate` changes the pitch (and length) of this one play: 1 = as recorded (the rising Sentry pickups, #136). */
+    playSfx(name: SfxName, rate = 1): void {
         if (!this.gestureSeen) return;
         const failed = this.failed.has(`sfx:${name}`);
         // The map-reveal chime is the one SFX with a synthesized fallback (no asset needed)
@@ -135,7 +136,8 @@ export class AudioManager {
         // the sound would wait in it. Try here too (a gesture is what reliably works on iOS).
         this.resumeContext();
         try {
-            howl.play();
+            const id = howl.play();
+            if (rate !== 1) howl.rate(rate, id);
         } catch {
             // Never let audio take the game down.
         }

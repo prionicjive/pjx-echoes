@@ -6,8 +6,8 @@ import path from 'node:path';
 
 export const EDITOR_SAVE_ROUTE = '/__editor/save';
 
-/** Repo-relative, under src/config/, a plain .json file name: no `..`, no absolute paths, no other folders. */
-const SAFE_PATH = /^src\/config\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+\.json$/;
+/** Repo-relative, under src/config/, a plain .json file name (dotted names like `sentry.default.json` too): no `..`, no absolute paths, no other folders. */
+const SAFE_PATH = /^src\/config\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.json$/;
 
 /** @returns {import('vite').Plugin} */
 export function editorSavePlugin() {

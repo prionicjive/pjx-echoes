@@ -1,0 +1,24 @@
+{
+  "sprite": {
+    "texture": "gate.png",
+    "width": 1,
+    "height": 1,
+    "tint": "#0000ff"
+  },
+  "light": null,
+  "particleEffect": null,
+  "body": {
+    "density": 1,
+    "friction": 0,
+    "restitution": 0.15,
+    "linearDamping": 0,
+    "fixedRotation": false,
+    "shapes": [
+      {
+        "shape": "box",
+        "width": 1,
+        "height": 1
+      }
+    ]
+  }
+}

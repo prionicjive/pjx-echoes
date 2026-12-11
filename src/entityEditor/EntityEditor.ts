@@ -5,13 +5,25 @@ import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
 import { ENTITY_BODY_RULES, presetFrom } from '../config/EntitiesConfig';
 import { MAX_POLYGON_POINTS, formatLookJson, toLookFile, type EntityLookFile, type ShapeSpec, type Vec } from '../config/EntityLook';
-import { ENTITY_LOOK_FILES, lookFileName, parseLookFor } from '../config/EntityLooks';
+import { lookFileName, parseLookFor } from '../config/EntityLooks';
 import { ParticleEffectsConfig } from '../config/ParticleEffectsConfig';
 import { EntityType } from '../entities/types';
 import { PreviewScene, type ShapeHandle } from './PreviewScene';
 import { traceSpriteHull } from './ShapeTrace';
 
 const SAVE_ROUTE = '/__editor/save';
+const LOOK_DIR = 'src/config/entities/';
+/** Every look file: `<type>.json` (what the game plays) and named looks `<type>.<name>.json` (e.g. `sentry.default.json`). */
+const LOOK_FILES = Object.fromEntries(
+    Object.entries(import.meta.glob('../config/entities/*.json', { eager: true, import: 'default' }))
+        .map(([path, data]) => [path.slice(path.lastIndexOf('/') + 1), data]),
+) as Record<string, unknown>;
+const LOOK_NAME = /^[a-z0-9-]+$/;
+const SESSION_KEY = 'pjx-echoes:entity-editor:saved';
+
+/** `sentry.shard.json` -> `shard`; the game file `sentry.json` -> ''. */
+const lookNameOf = (type: EntityType, file: string): string =>
+    file === lookFileName(type) ? '' : file.slice(type.length + 1, -'.json'.length);
 const TYPES = Object.values(EntityType) as EntityType[];
 
 /** Notes shown under an entity's name: where the game overrides its file. */
@@ -47,9 +59,12 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 }
 
 export class EntityEditor {
-    private readonly files = {} as Record<EntityType, EntityLookFile>;
-    private readonly savedText = {} as Record<EntityType, string>;
+    /** Working copies and their text on disk, by file name (`sentry.json`, `sentry.default.json`, ...). */
+    private readonly files: Record<string, EntityLookFile> = {};
+    private readonly savedText: Record<string, string> = {};
     private type: EntityType;
+    /** The look file being edited. */
+    private fileName: string;
     private scene!: PreviewScene;
     private frames: string[] = [];
 
@@ -60,13 +75,26 @@ export class EntityEditor {
     private stage = el('div', { class: 'ee-stage' });
 
     constructor(private readonly root: HTMLElement) {
-        for (const type of TYPES) {
-            // Start from the file as it will be saved (defaults filled in), so the dirty check compares like with like
-            this.files[type] = toLookFile(parseLookFor(type, ENTITY_LOOK_FILES[type]));
-            this.savedText[type] = formatLookJson(this.files[type]);
+        // Files saved this session: Vite reloads the page after a save, sometimes before its file list catches up
+        const savedThisSession = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? '{}') as Record<string, string>;
+        const sources: Record<string, unknown> = { ...LOOK_FILES };
+        for (const [name, text] of Object.entries(savedThisSession)) if (!(name in sources)) sources[name] = JSON.parse(text);
+        for (const [name, raw] of Object.entries(sources)) {
+            const type = TYPES.find(t => name === lookFileName(t) || name.startsWith(`${t.toLowerCase()}.`));
+            if (!type) continue;
+            // Start from the file as it will be saved (defaults filled in), so the dirty check compares like with like;
+            // a file that doesn't parse is kept as it is (the editor shows its error)
+            let file: EntityLookFile;
+            try { file = toLookFile(parseLookFor(type, raw)); } catch { file = raw as EntityLookFile; }
+            this.files[name] = file;
+            this.savedText[name] = formatLookJson(file);
         }
-        const wanted = new URLSearchParams(location.search).get('entity');
+        const params = new URLSearchParams(location.search);
+        const wanted = params.get('entity');
         this.type = TYPES.find(t => t.toLowerCase() === wanted?.toLowerCase()) ?? EntityType.Sentry;
+        const look = params.get('look');
+        const lookFile = look ? `${this.type.toLowerCase()}.${look}.json` : '';
+        this.fileName = this.files[lookFile] ? lookFile : lookFileName(this.type);
     }
 
     async init(): Promise<void> {
@@ -82,25 +110,39 @@ export class EntityEditor {
         this.scene.onHandleMoved = (h, to) => this.moveHandle(h, to);
 
         this.renderList();
-        this.select(this.type);
+        this.select(this.type, this.fileName);
         window.addEventListener('beforeunload', e => { if (TYPES.some(t => this.isDirty(t))) e.preventDefault(); });
     }
 
     // ---- state ------------------------------------------------------------------------------------
 
     private get file(): EntityLookFile {
-        return this.files[this.type];
+        return this.files[this.fileName];
+    }
+
+    /** Look files of one entity: the game's first, then the named looks A-Z. */
+    private looksOf(type: EntityType): string[] {
+        const game = lookFileName(type);
+        return [game, ...Object.keys(this.files).filter(n => n !== game && n.startsWith(`${type.toLowerCase()}.`)).sort()];
+    }
+
+    private fileDirty(name: string): boolean {
+        return this.savedText[name] === undefined || formatLookJson(this.files[name]) !== this.savedText[name];
     }
 
     private isDirty(type: EntityType): boolean {
-        return formatLookJson(this.files[type]) !== this.savedText[type];
+        return this.looksOf(type).some(n => this.fileDirty(n));
     }
 
-    private select(type: EntityType): void {
+    private select(type: EntityType, fileName = lookFileName(type)): void {
         this.type = type;
+        this.fileName = fileName;
         if (this.scene) this.scene.refocus = true;
         const url = new URL(location.href);
         url.searchParams.set('entity', type.toLowerCase());
+        const look = lookNameOf(type, fileName);
+        if (look) url.searchParams.set('look', look);
+        else url.searchParams.delete('look');
         history.replaceState(null, '', url);
         this.renderList();
         this.renderForm();
@@ -117,7 +159,8 @@ export class EntityEditor {
         try {
             const look = parseLookFor(this.type, this.file);
             this.scene.setEntity(presetFrom(this.type, look, ENTITY_BODY_RULES[this.type]));
-            this.setStatus(this.isDirty(this.type) ? 'Unsaved changes' : 'Saved', this.isDirty(this.type) ? 'dirty' : 'ok');
+            const dirty = this.fileDirty(this.fileName);
+            this.setStatus(dirty ? 'Unsaved changes' : 'Saved', dirty ? 'dirty' : 'ok');
         } catch (e) {
             this.setStatus(String((e as Error).message), 'error');
         }
@@ -137,7 +180,7 @@ export class EntityEditor {
             ...TYPES.map(type => {
                 const b = el('button', { class: `ee-entity${type === this.type ? ' is-on' : ''}` }, type);
                 if (this.isDirty(type)) b.append(el('span', { class: 'ee-dot', title: 'Unsaved changes' }));
-                b.onclick = () => this.select(type);
+                b.onclick = () => this.select(type, type === this.type ? this.fileName : lookFileName(type));
                 return b;
             }),
             el('p', { class: 'ee-hint' }, 'Files: src/config/entities/'),
@@ -192,13 +235,15 @@ export class EntityEditor {
         copy.onclick = () => void navigator.clipboard.writeText(formatLookJson(this.file)).then(() => this.setStatus('Copied', 'ok'));
         const download = el('button', { class: 'ee-btn' }, 'Download');
         download.onclick = () => {
-            const a = el('a', { href: URL.createObjectURL(new Blob([formatLookJson(this.file)], { type: 'application/json' })), download: lookFileName(this.type) });
+            const a = el('a', { href: URL.createObjectURL(new Blob([formatLookJson(this.file)], { type: 'application/json' })), download: this.fileName });
             a.click();
             URL.revokeObjectURL(a.href);
         };
         const revert = el('button', { class: 'ee-btn' }, 'Revert');
         revert.onclick = () => {
-            this.files[this.type] = JSON.parse(this.savedText[this.type]);
+            const saved = this.savedText[this.fileName];
+            if (saved === undefined) return;
+            this.files[this.fileName] = JSON.parse(saved);
             this.changed({ rebuildForm: true });
         };
         return el('div', { class: 'ee-jsonpane' },
@@ -210,7 +255,7 @@ export class EntityEditor {
 
     private applyJson(): void {
         try {
-            this.files[this.type] = JSON.parse(this.json.value);
+            this.files[this.fileName] = JSON.parse(this.json.value);
         } catch (e) {
             this.setStatus(`JSON: ${(e as Error).message}`, 'error');
             return;
@@ -219,21 +264,25 @@ export class EntityEditor {
     }
 
     private async save(): Promise<void> {
-        const type = this.type;
+        const type = this.type, name = this.fileName;
         try {
-            parseLookFor(type, this.files[type]);
+            parseLookFor(type, this.files[name]);
         } catch (e) {
             this.setStatus(`Not saved: ${(e as Error).message}`, 'error');
             return;
         }
-        const content = formatLookJson(this.files[type]);
-        const path = `src/config/entities/${lookFileName(type)}`;
+        const content = formatLookJson(this.files[name]);
+        const path = `${LOOK_DIR}${name}`;
+        // Noted before the write: the dev server may reload the page as soon as the file lands
+        const session = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? '{}') as Record<string, string>;
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, [name]: content }));
         const res = await fetch(SAVE_ROUTE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, content }) });
         if (!res.ok) {
+            sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
             this.setStatus(`Not saved: ${await res.text()}`, 'error');
             return;
         }
-        this.savedText[type] = content;
+        this.savedText[name] = content;
         this.setStatus(`Saved ${path}`, 'ok');
         this.renderList();
     }
@@ -243,16 +292,57 @@ export class EntityEditor {
     private renderForm(): void {
         const f = this.file;
         const rules = ENTITY_BODY_RULES[this.type];
-        (this.root.querySelector('.ee-path') as HTMLElement | null)?.replaceChildren(`src/config/entities/${lookFileName(this.type)}`);
+        (this.root.querySelector('.ee-path') as HTMLElement | null)?.replaceChildren(`${LOOK_DIR}${this.fileName}`);
         const note = NOTES[this.type];
         this.form.replaceChildren(
             el('h2', {}, this.type),
             ...(note ? [el('p', { class: 'ee-note' }, note)] : []),
+            this.looksSection(),
             this.spriteSection(f),
             this.lightSection(f),
             this.particleSection(f),
             this.bodySection(f, `${rules.type}${rules.isSensor ? ', sensor (touches without bouncing)' : ''}`),
         );
+    }
+
+    /**
+     * The entity's looks: the one the game plays (`<type>.json`) and named ones beside it (`<type>.<name>.json`,
+     * `default` = the look before any editing). Save as new look copies the current fields into a new name; Use in
+     * game copies a named look into `<type>.json` (then Save to keep it).
+     */
+    private looksSection(): HTMLElement {
+        const type = this.type, game = lookFileName(type);
+        const select = el('select');
+        for (const name of this.looksOf(type)) {
+            const label = name === game ? `In game (${name})` : lookNameOf(type, name);
+            select.append(el('option', { value: name }, `${label}${this.fileDirty(name) ? ' •' : ''}`));
+        }
+        select.value = this.fileName;
+        select.onchange = () => this.select(type, select.value);
+
+        const nameInput = el('input', { type: 'text', placeholder: 'new look name', class: 'ee-name' });
+        const saveAs = el('button', { class: 'ee-btn ee-small' }, 'Save as new look');
+        saveAs.onclick = () => {
+            const name = nameInput.value.trim().toLowerCase();
+            const file = `${type.toLowerCase()}.${name}.json`;
+            if (!LOOK_NAME.test(name)) return this.setStatus('Look names use a-z, 0-9 and -', 'error');
+            if (this.files[file]) return this.setStatus(`${file} already exists: pick it in the list`, 'error');
+            this.files[file] = JSON.parse(formatLookJson(this.file));
+            this.select(type, file);
+            if (import.meta.env.DEV) void this.save();
+        };
+        const body: Node[] = [el('label', { class: 'ee-field ee-wide' }, el('span', {}, 'Look'), select)];
+        if (this.fileName !== game) {
+            const use = el('button', { class: 'ee-btn ee-small' }, 'Use in game');
+            use.title = `Copies this look into ${game}, the file the game plays (Save to keep it)`;
+            use.onclick = () => {
+                this.files[game] = JSON.parse(formatLookJson(this.file));
+                this.select(type, game);
+            };
+            body.push(el('div', { class: 'ee-actions' }, use));
+        }
+        body.push(el('div', { class: 'ee-actions' }, nameInput, saveAs));
+        return this.section('Looks', ...body);
     }
 
     private num(label: string, get: () => number | undefined, set: (v: number) => void, step = 0.05): HTMLElement {

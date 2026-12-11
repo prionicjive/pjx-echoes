@@ -8,7 +8,7 @@ import { Point, Segment } from '../utils/types';
 import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
 import { ViewBounds, isLightInView, samePolygonPose } from './LightCulling';
 import { EntityUtils } from '../utils/EntityUtils';
-import { fadeRadius, scaleDrawnRadius } from './LightHealth';
+import { scaleDrawnRadius } from './LightHealth';
 
 export interface LightOptions {
     baseRadius: number;
@@ -391,15 +391,14 @@ export class DynamicLight extends Light {
     }
 
     /**
-     * Light as health: fades the base radius by `delta` meters (never below 0) and scales the drawn radius by the
-     * same ratio, so spawn jitter shrinks with it and both reach 0 together (`LightHealth`). No tween: while a hit or
-     * torch tween runs in `changeRadiusTween`, GSAP sets the drawn radius each tick and its target is a few
+     * Light as health: lowers the base radius to `after` (the faded `PlayerHealth.radius`) and scales the drawn radius
+     * by the same ratio, so spawn jitter shrinks with it and both reach 0 together (`LightHealth`). No tween: while a
+     * hit or torch tween runs in `changeRadiusTween`, GSAP sets the drawn radius each tick and its target is a few
      * hundredths of a meter above the faded base, a gap the ratio then carries down to 0. Allocation-free.
      */
-    public fadeBaseRadius(delta: number) {
+    public fadeBaseRadiusTo(after: number) {
         const before = this.options.baseRadius;
-        const after = fadeRadius(before, delta);
-        if (after === before) return;
+        if (!(after < before)) return;
         this.options.baseRadius = after;
         this.tweenables.radius = scaleDrawnRadius(this.tweenables.radius, before, after);
     }

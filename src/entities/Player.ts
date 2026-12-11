@@ -13,7 +13,7 @@ import type { SkinPreset } from '../config/SkinsConfig';
 import { PlayerActions } from '../input/ActionMapping';
 import { LevelContext } from '../level/LevelContext';
 import { DynamicLight } from '../light/Light';
-import { lightIsOut, stungRadius } from '../light/LightHealth';
+import { PlayerHealth } from '../light/PlayerHealth';
 import { createLowLight, stepLowLight, type LowLightFrame } from '../light/LowLight';
 import { ParticleEffect } from '../particles/ParticleEffect';
 import { TrailHistory } from '../physics/TrailHistory';
@@ -40,8 +40,8 @@ export class Player extends BaseEntity {
     private readonly dynamicLight: DynamicLight;
     private readonly ctx: LevelContext;
     private lightFadePerSecond: number;
-    /** Stalker stings taken by this light (`stingsTaken()`). */
-    private stings = 0;
+    /** The player's health (ARCH-7): canonical radius + stings; the light is driven toward `health.radius`. */
+    readonly health: PlayerHealth;
     /** Low-light warning (guttering), stepped once per frame in `update`. */
     private readonly lowLight = createLowLight();
     private readonly lowLightFrame: LowLightFrame = { radiusMul: 1, alphaMul: 1 };
@@ -72,8 +72,8 @@ export class Player extends BaseEntity {
         const body = Player.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
         // Create the light (colors come from the active skin). Its options must stay this per-player copy: the light
-        // is the player's health, and the fade and hits write `options.baseRadius` (a shared object would carry the
-        // damage into every later cave).
+        // mirrors the player's health (`PlayerHealth`) in `options.baseRadius` (a shared object would carry the damage
+        // into every later cave).
         const light = new DynamicLight(
             {...body.getPosition()},
             options.levelContext.getLightCollision(),
@@ -106,6 +106,7 @@ export class Player extends BaseEntity {
         this.dynamicLight = light;
         this.ctx = options.levelContext;
         this.lightFadePerSecond = options.lightFadePerSecond;
+        this.health = new PlayerHealth(light.options.baseRadius, Config.Player);
         this.trail = new TrailHistory({
             stepSeconds: 1 / Config.Physics.Step.hz,
             initialSeconds: baseEffect.particleOptions.maxAge,
@@ -289,24 +290,24 @@ export class Player extends BaseEntity {
             const turned = turnToward({ x: v.x, y: v.y }, { x: this.coastX, y: this.coastY }, maxTurn);
             this.body!.setLinearVelocity(new planck.Vec2(turned.x, turned.y));
         }
-        if (this.lightFadePerSecond > 0 && this.ctx.isGameplayActive()) {
-            this.dynamicLight.fadeBaseRadius(this.lightFadePerSecond * step);
+        if (this.lightFadePerSecond > 0 && this.ctx.isGameplayActive() && this.health.fade(this.lightFadePerSecond * step)) {
+            this.dynamicLight.fadeBaseRadiusTo(this.health.radius);
         }
     }
 
-    /** The player's health: the light's base radius in meters (the target its tweens head for). */
+    /** The player's health: `PlayerHealth.radius`, meters (the target the light's tweens head for). */
     lightHealth(): number {
-        return this.dynamicLight.options.baseRadius;
+        return this.health.radius;
     }
 
     /** Stalker stings taken since this light was lit (a restart builds a new Player, so a new light starts at 0). */
     stingsTaken(): number {
-        return this.stings;
+        return this.health.stingsTaken;
     }
 
     /** True once the light is out (World then restarts the cave; a torch no longer relights it). */
     isLightOut(): boolean {
-        return lightIsOut(this.dynamicLight.options.baseRadius, Config.Player.lightOutRadius);
+        return this.health.isOut();
     }
 
     /**
@@ -314,7 +315,8 @@ export class Player extends BaseEntity {
      * as the card fades in (#160). Health drops to 0, so it stays out.
      */
     snuffLight(): void {
-        this.dynamicLight.decreaseBaseRadius(0, 0, Config.Player.lightOutSnuffDuration);
+        this.health.snuff();
+        this.dynamicLight.decreaseBaseRadius(this.health.radius, 0, Config.Player.lightOutSnuffDuration);
     }
 
     /**
@@ -351,7 +353,7 @@ export class Player extends BaseEntity {
     override update(deltaTime: number, alpha: number) {
         const pose = this.renderPose(alpha);
         const low = stepLowLight(
-            this.lowLight, deltaTime, this.dynamicLight.options.baseRadius, Config.Player.lightOutRadius, Config.GameFeel.LowLight,
+            this.lowLight, deltaTime, this.health.radius, Config.Player.lightOutRadius, Config.GameFeel.LowLight,
             this.lowLightFrame,
         );
         this.dynamicLight.setGutter(low.radiusMul, low.alphaMul);
@@ -367,10 +369,10 @@ export class Player extends BaseEntity {
         switch (type) {
             case EntityType.Torch:
                 // A light that is out stays out: the restart card is already on its way
-                if (this.isLightOut()) break;
+                if (!this.health.heal()) break;
                 // Grow the light, overshooting the new size slightly before settling
                 this.dynamicLight.pulseBaseRadius(
-                    this.dynamicLight.options.baseRadius + Config.Player.lightRadiusIncrement,
+                    this.health.radius,
                     Config.Player.maxLightRadius,
                     Config.GameFeel.TorchPulse.overshoot,
                     Config.GameFeel.TorchPulse.riseDuration,
@@ -379,9 +381,9 @@ export class Player extends BaseEntity {
                 break;
             case EntityType.Stalker: // the sting
                 // Shrink the light; the third sting puts it out, whatever its size
-                this.stings++;
-                this.light?.decreaseBaseRadius(
-                    stungRadius(this.dynamicLight.options.baseRadius, this.stings, Config.Player),
+                this.health.sting();
+                this.dynamicLight.decreaseBaseRadius(
+                    this.health.radius,
                     0,
                     Config.Player.lightChangeDuration
                 );

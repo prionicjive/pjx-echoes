@@ -3,7 +3,7 @@ import { Point } from '../utils/types';
 import { MathUtils } from '../utils/MathUtils';
 import { ColorUtils } from '../utils/ColorUtils';
 import { emissionFraction, particleReach } from './ParticleCulling';
-import { ColorCurve, Curve } from './Curve';
+import { ColorCurve, ColorCurveSpec, Curve, CurveSpec, resolveColorCurve, resolveCurve } from './Curve';
 
 export interface ParticleEffectOptions {
     texture: string;
@@ -42,7 +42,7 @@ interface SpawnShape {
 
 /**
  * How one particle looks over its life. Each animated property is either a curve over life (`alpha`, `scaleX`,
- * `scaleY`, `speed`, `tint`, `rotation`: see `Curve`, #188) or the older start / end pair, a straight line. A curve
+ * `scaleY`, `speed`, `tint`, `rotation`: a `Curve` or its keys as plain data, see `Curve`, #188) or the older start / end pair, a straight line. A curve
  * wins over its pair; its `*Variance` multiplies the whole curve per particle. Properties left out keep their default:
  * alpha 1, scale 1, speed 0, white, no rotation.
  */
@@ -50,7 +50,7 @@ export interface ParticleOptions {
     maxAge: number;
     maxAgeVariance?: Variance;
 
-    alpha?: Curve;
+    alpha?: CurveSpec;
     alphaVariance?: Variance;
     startAlpha?: number;
     startAlphaVariance?: Variance;
@@ -58,8 +58,8 @@ export interface ParticleOptions {
     endAlphaVariance?: Variance;
 
     /** Multiplies the width over life; `scaleVariance` multiplies both axes by one draw, keeping the shape. */
-    scaleX?: Curve;
-    scaleY?: Curve;
+    scaleX?: CurveSpec;
+    scaleY?: CurveSpec;
     scaleVariance?: Variance;
     startScaleX?: number;
     startScaleXVariance?: Variance;
@@ -70,7 +70,7 @@ export interface ParticleOptions {
     endScaleY?: number;
     endScaleYVariance?: Variance;
 
-    tint?: ColorCurve;
+    tint?: ColorCurveSpec;
     tintVariance?: ChannelVariance;
     startTint?: Color;
     startTintVariance?: ChannelVariance;
@@ -83,7 +83,7 @@ export interface ParticleOptions {
     heightVariance?: Variance;
 
     /** px/s. */
-    speed?: Curve;
+    speed?: CurveSpec;
     speedVariance?: Variance;
     startSpeed?: number;
     startSpeedVariance?: Variance;
@@ -97,7 +97,7 @@ export interface ParticleOptions {
     };
 
     /** Degrees turned over life, added to the spawn rotation; `rotationVariance` multiplies it (a negative min spins some the other way). */
-    rotation?: Curve;
+    rotation?: CurveSpec;
     rotationVariance?: Variance;
     /** Degrees at birth, drawn evenly between min and max (absolute). Default 0. */
     spawnRotation?: { min: number; max: number };
@@ -181,6 +181,11 @@ export class ParticleEffect {
     get particleCapacity(): number {
         return this.maxParticles;
     }
+
+    /** The template's curves, built (`resolveCurve`): refreshed once per update and emit, since the template can be swapped. */
+    private readonly curves: {
+        alpha?: Curve; scaleX?: Curve; scaleY?: Curve; speed?: Curve; rotation?: Curve; tint?: ColorCurve;
+    } = {};
 
     private emitPerSecond: number;
     private emitAngle: number;
@@ -312,6 +317,7 @@ export class ParticleEffect {
     update(dt: number): void {
         // If we're not playing, do nothing
         if (!this._isPlaying) return;
+        this.resolveCurves();
         
         // If there is a finite duration to be had, see if we've crossed that threshold and stop emission if need be
         if (this.duration !== undefined) {
@@ -371,10 +377,10 @@ export class ParticleEffect {
             active[kept++] = particle;
 
             const s = particle.view;
-            const o = this.template;
+            const c = this.curves;
 
             // Speed and heading
-            const speed = o.speed ? particle.startSpeed * o.speed.evaluate(t) : this.lerp(particle.startSpeed, particle.endSpeed, t);
+            const speed = c.speed ? particle.startSpeed * c.speed.evaluate(t) : this.lerp(particle.startSpeed, particle.endSpeed, t);
             const directionX = this.lerp(particle.startDirection.x, particle.endDirection.x, t);
             const directionY = this.lerp(particle.startDirection.y, particle.endDirection.y, t);
 
@@ -454,6 +460,7 @@ export class ParticleEffect {
         particle.age = 0;
 
         const o = this.template;
+        this.resolveCurves();
         // Apply variance to particle properties
         particle.maxAge = this.applyVariance(o.maxAge, o.maxAgeVariance);
 
@@ -545,9 +552,19 @@ export class ParticleEffect {
         this.applyLook(particle, 0);
     }
 
+    private resolveCurves(): void {
+        const o = this.template, c = this.curves;
+        c.alpha = resolveCurve(o.alpha);
+        c.scaleX = resolveCurve(o.scaleX);
+        c.scaleY = resolveCurve(o.scaleY);
+        c.speed = resolveCurve(o.speed);
+        c.rotation = resolveCurve(o.rotation);
+        c.tint = resolveColorCurve(o.tint);
+    }
+
     /** Alpha, size, tint and rotation at life fraction `t`, from the template's curves or the particle's pairs. No allocation. */
     private applyLook(particle: Particle, t: number): void {
-        const o = this.template;
+        const o = this.curves;
         const s = particle.view;
         s.alpha = o.alpha ? particle.startAlpha * o.alpha.evaluate(t) : this.lerp(particle.startAlpha, particle.endAlpha, t);
         const scaleX = o.scaleX ? particle.startScaleX * o.scaleX.evaluate(t) : this.lerp(particle.startScaleX, particle.endScaleX, t);

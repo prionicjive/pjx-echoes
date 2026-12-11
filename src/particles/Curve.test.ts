@@ -69,3 +69,18 @@ describe('ColorCurve (#188)', () => {
         expect(out).toEqual([0, 0, 1]);
     });
 });
+
+describe('plain-data curves (#188, hand-edited / editor configs)', () => {
+    it('keys with preset ease names and hex strings build the same curves, once', async () => {
+        const { resolveCurve, resolveColorCurve } = await import('./Curve.ts');
+        const keys = [{ t: 0, v: 0, ease: 'outQuart' as const }, { t: 1, v: 2 }];
+        const c = resolveCurve(keys)!;
+        expect(c.evaluate(0.3)).toBeCloseTo(line(0, 2, Ease.outQuart).evaluate(0.3), 10);
+        expect(resolveCurve(keys)).toBe(c);
+        const col = resolveColorCurve([{ t: 0, color: '#ff0000' }, { t: 1, color: 0x0000ff }])!;
+        const out: [number, number, number] = [0, 0, 0];
+        col.evaluateInto(0.5, out);
+        expect(out).toEqual([0.5, 0, 0.5]);
+        expect(() => curve({ t: 0, v: 0, ease: 'nope' as never }, { t: 1, v: 1 })).toThrow(/Unknown ease/);
+    });
+});

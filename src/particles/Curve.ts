@@ -22,12 +22,25 @@ export const Ease = {
     inQuart: [0.5, 0, 0.75, 0],
 } as const satisfies Record<string, BezierEase>;
 
+/** An easing: control points, or the name of an `Ease` preset (plain data, easy to write by hand or from an editor). */
+export type EaseSpec = BezierEase | keyof typeof Ease;
+
 export interface CurveKey {
     /** Life fraction, 0 (birth) to 1 (death). */
     t: number;
     v: number;
     /** How the value moves from this key to the next. Linear when left out. */
-    ease?: BezierEase;
+    ease?: EaseSpec;
+}
+
+function easeOf(e: EaseSpec | undefined): BezierEase | undefined {
+    if (e === undefined) return undefined;
+    if (typeof e === 'string') {
+        const preset = Ease[e];
+        if (!preset) throw new Error(`Unknown ease "${e}"`);
+        return preset;
+    }
+    return e;
 }
 
 /** Samples per eased segment: the table is linearly interpolated, well under a 1% error for CSS-like easings. */
@@ -78,7 +91,7 @@ export class Curve {
         this.ts = Float64Array.from(sorted, k => k.t);
         this.vs = Float64Array.from(sorted, k => k.v);
         this.tables = sorted.slice(0, -1).map(k => {
-            const e = k.ease;
+            const e = easeOf(k.ease);
             if (!e || (e[0] === e[1] && e[2] === e[3])) return null; // on the diagonal: linear
             const table = new Float64Array(EASE_SAMPLES + 1);
             for (let i = 0; i <= EASE_SAMPLES; i++) table[i] = solveBezierEase(e, i / EASE_SAMPLES);
@@ -130,15 +143,22 @@ export function curve(...keys: CurveKey[]): Curve {
 }
 
 /** The old start / end pair as a curve: a straight line (or `ease`) from `start` to `end`. */
-export function line(start: number, end: number, ease?: BezierEase): Curve {
+export function line(start: number, end: number, ease?: EaseSpec): Curve {
     return new Curve([{ t: 0, v: start, ease }, { t: 1, v: end }]);
 }
 
 export interface ColorKey {
     t: number;
-    /** 0xRRGGBB. */
-    color: number;
-    ease?: BezierEase;
+    /** 0xRRGGBB, or a '#rrggbb' string. */
+    color: number | string;
+    ease?: EaseSpec;
+}
+
+function rgbOf(color: number | string): number {
+    if (typeof color === 'number') return color;
+    const n = parseInt(color.replace(/^#|^0x/i, ''), 16);
+    if (!Number.isFinite(n)) throw new Error(`Bad colour "${color}"`);
+    return n;
 }
 
 /** A colour over life: one curve per channel, in [0, 1]. */
@@ -150,7 +170,7 @@ export class ColorCurve {
 
     constructor(keys: readonly ColorKey[]) {
         this.keys = [...keys].sort((a, b) => a.t - b.t);
-        const channel = (shift: number) => new Curve(this.keys.map(k => ({ t: k.t, v: ((k.color >> shift) & 0xff) / 255, ease: k.ease })));
+        const channel = (shift: number) => new Curve(this.keys.map(k => ({ t: k.t, v: ((rgbOf(k.color) >> shift) & 0xff) / 255, ease: k.ease })));
         this.r = channel(16);
         this.g = channel(8);
         this.b = channel(0);
@@ -167,4 +187,27 @@ export class ColorCurve {
 /** A colour curve through the keys. */
 export function colorCurve(...keys: ColorKey[]): ColorCurve {
     return new ColorCurve(keys);
+}
+
+/**
+ * A curve in config: a built `Curve`, or just its keys as plain data (what a hand-edited or editor-written config
+ * holds). Plain keys are built once, on first use, and cached by array identity.
+ */
+export type CurveSpec = Curve | readonly CurveKey[];
+export type ColorCurveSpec = ColorCurve | readonly ColorKey[];
+
+const built = new WeakMap<object, Curve | ColorCurve>();
+
+export function resolveCurve(spec: CurveSpec | undefined): Curve | undefined {
+    if (spec === undefined || spec instanceof Curve) return spec;
+    let c = built.get(spec) as Curve | undefined;
+    if (!c) built.set(spec, c = new Curve(spec));
+    return c;
+}
+
+export function resolveColorCurve(spec: ColorCurveSpec | undefined): ColorCurve | undefined {
+    if (spec === undefined || spec instanceof ColorCurve) return spec;
+    let c = built.get(spec) as ColorCurve | undefined;
+    if (!c) built.set(spec, c = new ColorCurve(spec));
+    return c;
 }

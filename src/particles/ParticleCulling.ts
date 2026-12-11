@@ -2,6 +2,8 @@
  * Pure helpers for particle culling and trail emission (#149, PERF-1 / RISK-7). No PIXI.
  */
 
+import { CurveSpec, resolveCurve } from './Curve';
+
 interface Variance {
     min?: number;
     max?: number;
@@ -15,23 +17,19 @@ export function maxVaried(base: number, variance?: Variance): number {
     return Math.max(base * (variance.min ?? 1), base * (variance.max ?? 1));
 }
 
-/** A curve's extent (`Curve.maxAbs`): all `particleReach` needs of one. */
-interface CurveExtent {
-    readonly maxAbs: number;
-}
 
 /** What `particleReach` reads from an effect's particle options (px, px/s, seconds; `ParticleOptions`' defaults). */
 export interface ReachOptions {
     maxAge: number;
     maxAgeVariance?: Variance;
-    speed?: CurveExtent;
+    speed?: CurveSpec;
     speedVariance?: Variance;
     startSpeed?: number;
     startSpeedVariance?: Variance;
     endSpeed?: number;
     endSpeedVariance?: Variance;
-    scaleX?: CurveExtent;
-    scaleY?: CurveExtent;
+    scaleX?: CurveSpec;
+    scaleY?: CurveSpec;
     scaleVariance?: Variance;
     startScaleX?: number;
     startScaleXVariance?: Variance;
@@ -50,10 +48,11 @@ export interface ReachOptions {
 
 /** The largest absolute value a property can take: its curve times the largest multiplier, or its start / end pair. */
 function maxTrack(
-    curve: CurveExtent | undefined, curveVariance: Variance | undefined,
+    curve: CurveSpec | undefined, curveVariance: Variance | undefined,
     start: number, startVariance: Variance | undefined, end: number, endVariance: Variance | undefined,
 ): number {
-    if (curve) return curve.maxAbs * Math.abs(maxVaried(1, curveVariance));
+    const c = resolveCurve(curve);
+    if (c) return c.maxAbs * Math.abs(maxVaried(1, curveVariance));
     return Math.max(Math.abs(maxVaried(start, startVariance)), Math.abs(maxVaried(end, endVariance)));
 }
 

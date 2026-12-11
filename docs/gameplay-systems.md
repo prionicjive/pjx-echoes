@@ -129,7 +129,8 @@ The player's light is their health: when it goes out, the cave restarts.
 - A particle property can change over its life along a curve instead of a straight start / end line: `alpha`, `scaleX`, `scaleY`, `speed`, `rotation` (degrees turned) take a `Curve`, `tint` a `ColorCurve` (pure, `particles/Curve.ts`).
   - Build one with `curve({ t, v, ease }, ...)`: `t` 0 at birth to 1 at death; `ease` is a CSS cubic-bezier `[x1, y1, x2, y2]` (or an `Ease` preset) from that key to the next, linear when left out. `colorCurve({ t, color, ease }, ...)` is the colour version.
   - A curve wins over its start / end pair; its `*Variance` (`alphaVariance`, `scaleVariance` for both axes, `speedVariance`, `tintVariance`, `rotationVariance`) multiplies the whole curve per particle. Pairs still work and mean a straight line, so older presets look the same.
-  - Curves are built once at config load and evaluated per frame without allocating (a small lookup table per eased segment).
+  - A curve can also be written as plain data, just its keys (`alpha: [{ t: 0, v: 0, ease: 'outQuart' }, { t: 1, v: 1 }]`, colours as `'#rrggbb'`, eases as an `Ease` name or control points): `resolveCurve` / `resolveColorCurve` build it on first use and cache it, so hand-edited or editor-written configs need no code.
+  - Curves are built once and evaluated per frame without allocating (a small lookup table per eased segment).
 - Also in `ParticleOptions`: `spawnRotation` (random degrees at birth), `spawn` (born on a disc or ring around the emitter, heading `emit`, `outward`, `inward` or `tangent`), and `endDirection` may be left out (the particle keeps its heading).
 - `particleReach` (culling) counts a curve's largest value, overshoot included, and the spawn radius.
 - The previewer (`npm run dev`, then `/particles.html`, `?effect=<name>` to open one) plots each property over life and edits the curves as JSON: Apply rebuilds the effect.

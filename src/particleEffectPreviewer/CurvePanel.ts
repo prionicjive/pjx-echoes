@@ -2,7 +2,7 @@
 // and edit its curves as JSON; Apply rebuilds the effect with them. Dev tool only (public/particles.html).
 
 import { ParticleEffectOptions, ParticleOptions } from '../particles/ParticleEffect';
-import { BezierEase, ColorCurve, ColorKey, Curve, CurveKey } from '../particles/Curve';
+import { BezierEase, ColorCurve, ColorKey, Curve, CurveKey, resolveColorCurve, resolveCurve } from '../particles/Curve';
 
 /** The curve properties of `ParticleOptions` and, for those with one, the start / end pair they replace. */
 const TRACKS = [
@@ -16,8 +16,8 @@ const TRACKS = [
 type TrackKey = (typeof TRACKS)[number]['key'];
 type CurveOverrides = Partial<Record<TrackKey, Curve>> & { tint?: ColorCurve };
 
-interface KeyJson { t: number; v: number; ease?: number[] }
-interface ColorKeyJson { t: number; color: string; ease?: number[] }
+interface KeyJson { t: number; v: number; ease?: number[] | string }
+interface ColorKeyJson { t: number; color: string; ease?: number[] | string }
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 
@@ -25,14 +25,15 @@ const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 function toJson(o: ParticleOptions): Record<string, unknown> {
     const out: Record<string, unknown> = {};
     for (const tr of TRACKS) {
-        const c = o[tr.key];
-        if (c) out[tr.key] = c.keys.map(k => ({ t: k.t, v: k.v, ...(k.ease ? { ease: [...k.ease] } : {}) }));
+        const c = resolveCurve(o[tr.key]);
+        if (c) out[tr.key] = c.keys.map(k => ({ t: k.t, v: k.v, ...(k.ease ? { ease: k.ease } : {}) }));
         else if (tr.start) {
             const a = o[tr.start] ?? tr.fallback;
             out[tr.key] = [{ t: 0, v: a }, { t: 1, v: o[tr.end!] ?? a }];
         }
     }
-    if (o.tint) out.tint = o.tint.keys.map(k => ({ t: k.t, color: hex(k.color), ...(k.ease ? { ease: [...k.ease] } : {}) }));
+    const tint = resolveColorCurve(o.tint);
+    if (tint) out.tint = tint.keys.map(k => ({ t: k.t, color: typeof k.color === 'number' ? hex(k.color) : k.color, ...(k.ease ? { ease: k.ease } : {}) }));
     else {
         const a = o.startTint?.toNumber() ?? 0xffffff;
         out.tint = [{ t: 0, color: hex(a) }, { t: 1, color: hex(o.endTint?.toNumber() ?? a) }];
@@ -40,8 +41,8 @@ function toJson(o: ParticleOptions): Record<string, unknown> {
     return out;
 }
 
-function easeOf(e: number[] | undefined): BezierEase | undefined {
-    if (!e) return undefined;
+function easeOf(e: number[] | string | undefined): BezierEase | string | undefined {
+    if (!e || typeof e === 'string') return e;
     if (e.length !== 4 || e.some(n => typeof n !== 'number')) throw new Error('ease must be [x1, y1, x2, y2]');
     return [e[0], e[1], e[2], e[3]];
 }
@@ -53,10 +54,10 @@ function fromJson(text: string): CurveOverrides {
     for (const tr of TRACKS) {
         const keys = data[tr.key] as KeyJson[] | undefined;
         if (!keys) continue;
-        out[tr.key] = new Curve(keys.map((k): CurveKey => ({ t: Number(k.t), v: Number(k.v), ease: easeOf(k.ease) })));
+        out[tr.key] = new Curve(keys.map((k): CurveKey => ({ t: Number(k.t), v: Number(k.v), ease: easeOf(k.ease) as CurveKey['ease'] })));
     }
     const tint = data.tint as ColorKeyJson[] | undefined;
-    if (tint) out.tint = new ColorCurve(tint.map((k): ColorKey => ({ t: Number(k.t), color: parseInt(String(k.color).replace('#', ''), 16), ease: easeOf(k.ease) })));
+    if (tint) out.tint = new ColorCurve(tint.map((k): ColorKey => ({ t: Number(k.t), color: String(k.color), ease: easeOf(k.ease) as ColorKey['ease'] })));
     return out;
 }
 
@@ -164,7 +165,7 @@ Keys: t (0 birth, 1 death), v, ease [x1, y1, x2, y2] (CSS cubic-bezier) to the n
     private show(o: ParticleOptions): void {
         const parts: string[] = [];
         for (const tr of TRACKS) {
-            const c = o[tr.key];
+            const c = resolveCurve(o[tr.key]);
             if (c) parts.push(plot(c, tr.key));
             else if (tr.start) {
                 const a = o[tr.start] ?? tr.fallback;
@@ -172,7 +173,7 @@ Keys: t (0 birth, 1 death), v, ease [x1, y1, x2, y2] (CSS cubic-bezier) to the n
             }
         }
         const json = toJson(o).tint as ColorKeyJson[];
-        parts.push(gradient(o.tint ?? new ColorCurve(json.map(k => ({ t: k.t, color: parseInt(k.color.slice(1), 16) })))));
+        parts.push(gradient(resolveColorCurve(o.tint) ?? new ColorCurve(json.map(k => ({ t: k.t, color: parseInt(k.color.slice(1), 16) })))));
         this.plots.innerHTML = parts.join('');
     }
 }

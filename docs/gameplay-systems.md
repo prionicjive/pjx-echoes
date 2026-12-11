@@ -126,7 +126,7 @@ The player's light is their health: when it goes out, the cave restarts.
 
 ### Sentry looks (#187)
 
-- A Sentry's look is its entity look file (#191 format): `src/config/entities/sentry.json` is the one normal play uses (Shard: a turning seven-spike crystal, magenta glare, `SentryShardEmbers`). Candidates `sentry.void.json` (Void: black maw, violet rim, `SentryVoidMaw` wisps drawn in) and `sentry.nebula.json` (Nebula: the old disc in a `SentryNebula` cloud) are loaded by `SentryLooksConfig`; to adopt one, copy it over sentry.json.
+- A Sentry's look is its entity look file (#191 format): `src/config/entities/sentry.json` is the one normal play uses (Nebula, the owner's pick: the old disc as a hot core in a swirling purple-magenta `SentryNebula` cloud). Candidates `sentry.shard.json` (Shard: a turning seven-spike crystal, magenta glare, `SentryShardEmbers`) and `sentry.void.json` (Void: black maw, violet rim, `SentryVoidMaw` wisps drawn in) are loaded by `SentryLooksConfig`; to adopt one, copy it over sentry.json.
 - `?debug&sentry=<name>` builds that look (`DebugFlags.sentryLook`, names in pure `SentryLookNames`); the `?debug` Sentry button reloads with the next one.
 - The body is the silhouette: polygon pieces (the shard is a convex core plus one triangle per spike) drawn and outlined by `scripts/sentry-art.py`, which also draws the grey frames the tint colours. A non-circle Sentry spawns at a random angle with a little spin, capped at 3x (bounces can add spin). Count, pickup and reveal are unchanged.
 

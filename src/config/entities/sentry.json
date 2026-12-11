@@ -1,100 +1,36 @@
 {
   "sprite": {
-    "texture": "sentry_shard.png",
-    "width": 1.0,
-    "height": 1.0,
-    "tint": "#e08cff"
+    "texture": "sentry.png",
+    "width": 0.5,
+    "height": 0.5,
+    "tint": "#f3d6ff"
   },
   "light": {
-    "baseRadius": 3.5,
-    "radiusVariance": 1,
-    "baseAlpha": 0.55,
-    "alphaVariance": 0.35,
+    "baseRadius": 4,
+    "radiusVariance": 2,
+    "baseAlpha": 0.5,
+    "alphaVariance": 0.4,
     "numRays": 180,
-    "startColor": "#ff3bd0",
-    "endColor": "#5a00ff",
-    "flickerAlphaDuration": 0.08,
-    "flickerAlphaDurationVariance": 0.3,
-    "oscillateColorDuration": 0.6,
-    "oscillateColorDurationVariance": 0.8,
+    "startColor": "#bb32ff",
+    "endColor": "#6e00a5",
+    "flickerAlphaDuration": 0.5,
+    "flickerAlphaDurationVariance": 2.5,
+    "oscillateColorDuration": 1.5,
+    "oscillateColorDurationVariance": 2,
     "oscillateColorDelay": 0,
-    "oscillateColorDelayVariance": 1
+    "oscillateColorDelayVariance": 2
   },
-  "particleEffect": "SentryShardEmbers",
+  "particleEffect": "SentryNebula",
   "body": {
     "density": 1,
     "friction": 0,
     "restitution": 1,
     "linearDamping": 0,
-    "fixedRotation": false,
+    "fixedRotation": true,
     "shapes": [
       {
-        "shape": "polygon",
-        "points": [
-          [-0.007, -0.1908],
-          [0.1256, -0.1261],
-          [0.165, 0.0586],
-          [0.0881, 0.1551],
-          [-0.0895, 0.1626],
-          [-0.187, 0.0225],
-          [-0.1537, -0.1285]
-        ]
-      },
-      {
-        "shape": "polygon",
-        "points": [
-          [-0.007, -0.1908],
-          [0.1641, -0.3798],
-          [0.1256, -0.1261]
-        ]
-      },
-      {
-        "shape": "polygon",
-        "points": [
-          [0.1256, -0.1261],
-          [0.4116, -0.1374],
-          [0.165, 0.0586]
-        ]
-      },
-      {
-        "shape": "polygon",
-        "points": [
-          [0.165, 0.0586],
-          [0.2639, 0.2958],
-          [0.0881, 0.1551]
-        ]
-      },
-      {
-        "shape": "polygon",
-        "points": [
-          [0.0881, 0.1551],
-          [0.0455, 0.4476],
-          [-0.0895, 0.1626]
-        ]
-      },
-      {
-        "shape": "polygon",
-        "points": [
-          [-0.0895, 0.1626],
-          [-0.382, 0.2545],
-          [-0.187, 0.0225]
-        ]
-      },
-      {
-        "shape": "polygon",
-        "points": [
-          [-0.187, 0.0225],
-          [-0.3633, -0.1383],
-          [-0.1537, -0.1285]
-        ]
-      },
-      {
-        "shape": "polygon",
-        "points": [
-          [-0.1537, -0.1285],
-          [-0.2001, -0.3712],
-          [-0.007, -0.1908]
-        ]
+        "shape": "circle",
+        "radius": 0.25
       }
     ]
   }

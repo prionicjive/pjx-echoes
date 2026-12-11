@@ -51,6 +51,13 @@ export const GameFeelConfig = {
         stretch: 0.05,
         /** A wall bump throws sparks at this speed into the wall or more, m/s (the bump sound starts at 1.5). */
         sparkMinImpactSpeed: 2.5,
+        /** Contour drips (`MicroLife`, `ContourGlint`): rock corners glint as a LIDAR front reaches them. */
+        glint: {
+            spacing: 2.5,       // Meters: no two glinting corners closer than this
+            offset: 0.12,       // Meters off the rock, so the line-of-sight ray never meets its own corner
+            maxPerPulse: 10,    // Nearest first
+            lighten: 0.35,      // 0..1 toward white from the LIDAR colour at that depth
+        },
     },
 
 } as const;

@@ -106,6 +106,7 @@ export class StageLayers {
             preEntitiesContainer: this.preEntitiesContainer,
             entitiesContainer: this.entitiesContainer,
             postEntitiesContainer: this.postEntitiesContainer,
+            lidarContainer: this.lidarContainer,
         };
     }
 

@@ -35,6 +35,7 @@ import { CaveWallRenderer } from './CaveWallRenderer';
 import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import { spawnEntity, type SpawnEnv } from './EntityFactories';
+import { MicroLife } from './MicroLife';
 
 export interface LevelOptions {
     physicsWorld: planck.World;
@@ -59,6 +60,8 @@ export interface LevelOptions {
      * reward (masked play: `revealCleared` and a wider view).
      */
     onStalkersCleared?(x: number, y: number): void;
+    /** Read every frame: dust motes drift in the light only in masked play (`MicroLife`, #154). */
+    showDust(): boolean;
 }
 
 export interface LevelContainers {
@@ -69,6 +72,8 @@ export interface LevelContainers {
     preEntitiesContainer: PIXI.Container;
     entitiesContainer: PIXI.Container;
     postEntitiesContainer: PIXI.Container;
+    /** The LIDAR layer (unmasked): contour glints (#154). */
+    lidarContainer: PIXI.Container;
 }
 
 /**
@@ -107,6 +112,8 @@ export class Level implements LevelContext {
     private readonly onStalkersCleared?: (x: number, y: number) => void;
     private stalkersClearedFired = false;
     private readonly debug: DebugFlags;
+    /** Dust in the light and contour glints (#154). */
+    private readonly microLife: MicroLife;
 
     constructor(
         options: LevelOptions
@@ -178,6 +185,14 @@ export class Level implements LevelContext {
         this.player = player;
         this.initialSentryCount = this.registry.count(EntityType.Sentry);
         this.initialStalkerCount = this.registry.count(EntityType.Stalker);
+        this.microLife = new MicroLife({
+            services: this.services,
+            dustContainer: this.containers.preEntitiesContainer,
+            glintContainer: this.containers.lidarContainer,
+            loops: this.contours.loops,
+            blocked: (ox, oy, dx, dy, maxT) => this.wallGrid.raycast(ox, oy, dx, dy, maxT) !== null,
+            showDust: options.showDust,
+        });
         DebugOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
 
@@ -258,6 +273,7 @@ export class Level implements LevelContext {
         for (let i = 0; i < all.length; i++) {
             all[i].update(deltaTime, alpha);
         }
+        this.microLife.update(this.player.sprite.x, this.player.sprite.y);
     }
 
     /**
@@ -296,6 +312,7 @@ export class Level implements LevelContext {
      * every wall around it (`LidarManager.revealArea`) and removes it.
      */
     onPulseFront(front: Readonly<PulseFront>): void {
+        this.microLife.onPulseFront(front);
         const stalkers = this.registry.ofType(EntityType.Stalker);
         if (stalkers.length === 0) return;
         const killed = this.killScratch;
@@ -399,6 +416,8 @@ export class Level implements LevelContext {
     }
 
     destroy() {
+        this.microLife.destroy();
+
         // Destroy the edges body
         if (this.edgesBody && this.edgesBody.getWorld()) {
             this.physicsManager.destroyBody(this.edgesBody);

@@ -23,7 +23,7 @@ export interface CaveSessionOptions {
 }
 
 /** The live dependencies a cave is built with (World's physics world, stage containers, LIDAR, `?debug` flags). */
-export type CaveBuildDeps = Omit<LevelDeps, 'services' | 'isGameplayActive' | 'lightFadePerSecond' | 'onStalkersCleared'>;
+export type CaveBuildDeps = Omit<LevelDeps, 'services' | 'isGameplayActive' | 'lightFadePerSecond' | 'onStalkersCleared' | 'showDust'>;
 
 /**
  * The cave being played (ARCH-8, #155): its `Level` and `Player`, the depth it was built at and its depth-scaling
@@ -88,6 +88,7 @@ export class CaveSession {
             // Practice rooms are the tutorial and Wander Mode is pressure-free: no fade there (hits still count in practice)
             lightFadePerSecond: this.lightFadeRate(),
             onStalkersCleared: (x: number, y: number) => this.onStalkersCleared(x, y),
+            showDust: () => modeSettings.masked,
         };
         this._summary = null;
         this.caveDepth = null;

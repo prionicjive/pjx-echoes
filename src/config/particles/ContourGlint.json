@@ -1,0 +1,20 @@
+{
+  "note": "Contour drip (#154, JUICE-10): a glint on a rock corner the LIDAR front just reached, then a drop sliding off it. Tinted per play with the LIDAR colour at that depth.",
+  "texture": "circleSoftSmall",
+  "blendMode": "add",
+  "maxParticles": 1,
+  "burstCount": 1,
+  "emitAngle": 270,
+  "maxPoolSize": 24,
+  "particleOptions": {
+    "maxAge": 0.9,
+    "maxAgeVariance": { "min": 0.8, "max": 1.2 },
+    "width": 4,
+    "height": 4,
+    "alpha": [{ "t": 0, "v": 0, "ease": "out" }, { "t": 0.06, "v": 1 }, { "t": 1, "v": 0 }],
+    "scaleX": [{ "t": 0, "v": 1.8, "ease": "out" }, { "t": 0.15, "v": 0.8 }, { "t": 1, "v": 0.5 }],
+    "scaleY": [{ "t": 0, "v": 1.8, "ease": "out" }, { "t": 0.15, "v": 0.8 }, { "t": 1, "v": 0.7 }],
+    "startTint": "#ffffff",
+    "speed": [{ "t": 0, "v": 0, "ease": "in" }, { "t": 1, "v": 18 }]
+  }
+}

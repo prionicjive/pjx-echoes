@@ -3,8 +3,8 @@ export const PARTICLE_EFFECT_TYPES = [
     'SentryTrail', 'PlayerTrail', 'Explosion', 'TorchRadiance', 'BlueFlame', 'SwitchEffect', 'EdgeImpact',
     // One-shot bursts (ParticleEffectManager.playBurst)
     'GateDissolve', 'TorchBurst', 'StalkerBurst', 'StalkerHitBurst',
-    // Micro-life (#154): Sentry pickup implosion, wall-bump sparks
-    'SentryImplosion', 'BumpSparks',
+    // Micro-life (#154): Sentry pickup implosion, wall-bump sparks, contour glints; dust loops for the whole cave
+    'SentryImplosion', 'BumpSparks', 'ContourGlint', 'DustMotes',
     // Sentry looks (#187, EntitiesConfig `SentryLooks`)
     'SentryShardEmbers', 'SentryVoidMaw', 'SentryNebula',
     // Neon vector looks

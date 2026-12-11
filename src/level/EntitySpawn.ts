@@ -7,19 +7,20 @@
 import { EntityType } from '../entities/types';
 import type { Point } from '../utils/types';
 import type { LevelSkeleton } from './LevelSkeleton';
+import { SCATTERED_ENTITIES, type ScatteredType } from './ScatteredEntities';
 
 type NoProps = Record<string, never>;
 
-/** Per-type extra spawn data. Every `EntityType` must have an entry (enforced by `SpawnDescriptor`). */
-interface SpawnProps {
+/**
+ * Per-type extra spawn data. Every `EntityType` must have an entry (enforced by `SpawnDescriptor`); the scattered
+ * entities (`SCATTERED_ENTITIES`) get theirs from the table.
+ */
+type SpawnProps = { [K in ScatteredType]: NoProps } & {
     Player: NoProps;
-    Sentry: NoProps;
-    Torch: NoProps;
-    Stalker: NoProps;
     Exit: { groupId: number };
     Gate: { groupId: number; color: number };
     Switch: { groupId: number; color: number };
-}
+};
 
 /** One entity to spawn: its type, top-left tile position in meters, and type-specific props. */
 export type SpawnDescriptor<K extends EntityType = EntityType> =
@@ -28,7 +29,8 @@ export type SpawnDescriptor<K extends EntityType = EntityType> =
 /**
  * Flattens a skeleton into spawn descriptors in creation order, which is also sprite z-order in the
  * entity container and light registration order: per exit group the exit, its gates, then its switch
- * (if gated); then torches, Sentries, Stalkers; the player last (drawn on top).
+ * (if gated); then the scattered entities in `SCATTERED_ENTITIES` order (torches, Sentries, Stalkers); the player
+ * last (drawn on top).
  * Positions are copied, so entities never share points with the skeleton.
  */
 export function spawnListFromSkeleton(skeleton: LevelSkeleton): SpawnDescriptor[] {
@@ -45,9 +47,9 @@ export function spawnListFromSkeleton(skeleton: LevelSkeleton): SpawnDescriptor[
             list.push({ type: EntityType.Switch, position: at(group.switchPosition), props: { groupId, color } });
         }
     }
-    for (const p of skeleton.torchPositions) list.push({ type: EntityType.Torch, position: at(p), props: {} });
-    for (const p of skeleton.sentryPositions) list.push({ type: EntityType.Sentry, position: at(p), props: {} });
-    for (const p of skeleton.stalkerPositions) list.push({ type: EntityType.Stalker, position: at(p), props: {} });
+    for (const { type, skeletonKey } of SCATTERED_ENTITIES) {
+        for (const p of skeleton[skeletonKey]) list.push({ type, position: at(p), props: {} });
+    }
     list.push({ type: EntityType.Player, position: at(skeleton.playerSpawnPosition), props: {} });
 
     return list;

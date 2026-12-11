@@ -75,6 +75,8 @@ export interface ParticleEffectData {
     /** Free text for people editing the file; the game ignores it. */
     note?: string;
     texture: ParticleTextureName;
+    /** `add` brightens what is under it (glows); `normal` paints over it (the default). */
+    blendMode?: 'normal' | 'add';
     maxParticles?: number;
     emitPerSecond?: number;
     duration?: number;
@@ -92,7 +94,7 @@ export interface ParticleEffectData {
  * silently ignored line, and a curve written in place of a pair lands where the pair was.
  */
 const EFFECT_KEYS = [
-    'note', 'texture', 'emitPerSecond', 'maxParticles', 'burstCount', 'duration', 'emitAngle', 'spreadAmount',
+    'note', 'texture', 'blendMode', 'emitPerSecond', 'maxParticles', 'burstCount', 'duration', 'emitAngle', 'spreadAmount',
     'emitRotationSpeed', 'emitRotateClockwise', 'maxPoolSize', 'particleOptions',
 ];
 const OPTION_KEYS = [
@@ -131,6 +133,7 @@ export function validateParticleEffect(data: unknown): string[] {
     if (!PARTICLE_TEXTURES.includes(data.texture as ParticleTextureName)) {
         errors.push(`texture must be one of ${PARTICLE_TEXTURES.join(', ')} (got ${JSON.stringify(data.texture)})`);
     }
+    if (data.blendMode !== undefined && data.blendMode !== 'normal' && data.blendMode !== 'add') errors.push('blendMode must be "normal" or "add"');
     for (const k of ['maxParticles', 'emitPerSecond', 'duration', 'emitAngle', 'spreadAmount', 'emitRotationSpeed', 'burstCount', 'maxPoolSize']) {
         if (data[k] !== undefined && !isNum(data[k])) errors.push(`${k} must be a number`);
     }

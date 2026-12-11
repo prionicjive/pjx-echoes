@@ -280,6 +280,12 @@ class ParticleEditor {
         tex.value = this.data.texture;
         tex.addEventListener('change', () => this.edit({ ...this.data, texture: tex.value as ParticleEffectData['texture'] }));
         f.append(row('texture', tex));
+        const blend = document.createElement('select');
+        blend.add(new Option('normal', 'normal'));
+        blend.add(new Option('add (glow)', 'add'));
+        blend.value = this.data.blendMode ?? 'normal';
+        blend.addEventListener('change', () => this.edit(setField(this.data, 'blendMode', blend.value === 'add' ? 'add' : undefined)));
+        f.append(row('blend', blend));
         const top = (key: keyof ParticleEffectData, label: string, help: string, step = 1, placeholder?: string) =>
             f.append(row(label, numberInput(this.data[key] as number | undefined,
                 v => this.edit(setField(this.data, key, v)), { step, placeholder, title: help })));
@@ -615,6 +621,7 @@ function needsRebuild(a: ParticleEffectData, b: ParticleEffectData): boolean {
 /** Tooltips for each row, by its label (a box's own tooltip wins while the pointer is on the box). */
 const ROW_HELP: Record<string, string> = {
     'texture': 'The particle image (a frame of the game\'s spritesheet). Soft ones glow; ring ones are hollow.',
+    'blend': 'How particles mix with what is behind them: add brightens (glows, stacks to white); normal paints over.',
     'emit / s': 'How many particles are born per second while the effect plays.',
     'max particles': 'The most particles alive at once. Extra births are skipped, so raise it if a trail looks gappy.',
     'burst count': 'One-shot effects: this many particles are born at once when it plays, then it stops. Blank = keeps emitting.',

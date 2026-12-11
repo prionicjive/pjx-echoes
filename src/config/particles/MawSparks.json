@@ -1,0 +1,34 @@
+{
+  "note": "Maw look: neon sparks spiralling into the maw, spinning as they fall in.",
+  "texture": "neonSpark",
+  "blendMode": "add",
+  "emitPerSecond": 22,
+  "maxParticles": 40,
+  "emitAngle": 0,
+  "spreadAmount": 0,
+  "particleOptions": {
+    "maxAge": 0.9,
+    "maxAgeVariance": { "min": 0.7, "max": 1.2 },
+    "width": 7,
+    "height": 7,
+    "alpha": [
+      { "t": 0, "v": 0 },
+      { "t": 0.15, "v": 1 },
+      { "t": 0.8, "v": 0.8, "ease": "in" },
+      { "t": 1, "v": 0 }
+    ],
+    "scaleX": [{ "t": 0, "v": 1 }, { "t": 1, "v": 0.4 }],
+    "scaleY": [{ "t": 0, "v": 1 }, { "t": 1, "v": 0.4 }],
+    "tint": [
+      { "t": 0, "color": "#ffd0c0" },
+      { "t": 0.3, "color": "#ff2a18", "ease": "out" },
+      { "t": 1, "color": "#200000" }
+    ],
+    "speed": [{ "t": 0, "v": 8, "ease": "in" }, { "t": 1, "v": 34 }],
+    "endDirection": { "x": 0, "y": 0 },
+    "rotation": [{ "t": 0, "v": 0, "ease": "in" }, { "t": 1, "v": 540 }],
+    "rotationVariance": { "min": -1, "max": 1 },
+    "spawnRotation": { "min": 0, "max": 360 },
+    "spawn": { "radius": 26, "innerRadius": 18, "direction": "inward" }
+  }
+}

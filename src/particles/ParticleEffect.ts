@@ -18,6 +18,8 @@ export interface ParticleEffectOptions {
     burstCount?: number;
     /** Per-type cap on pooled instances (defaults to ParticleEffectManager.MAX_POOL_SIZE). */
     maxPoolSize?: number;
+    /** `add` makes overlapping particles brighten each other (glowing gas, embers); default `normal`. */
+    blendMode?: 'normal' | 'add';
     particleOptions: ParticleOptions;
 }
 
@@ -202,6 +204,7 @@ export class ParticleEffect {
         this.texWidth = texture.orig.width;
         this.texHeight = texture.orig.height;
         this.container.texture = texture;
+        if (options.blendMode === 'add') this.container.blendMode = 'add';
         this.burstCount = options.burstCount ?? 0;
         this.maxParticles = options.maxParticles ?? Math.max(100, this.burstCount);
         this.template = { ...options.particleOptions };

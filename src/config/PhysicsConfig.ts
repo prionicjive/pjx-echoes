@@ -20,13 +20,7 @@ export const PhysicsConfig = {
         maxSubSteps: 5,
         snapMs: 0.5,
     },
-    Player: {
-        linearDamping: 0.35,    // How quickly the player slows down
-    },
     Edge: {
         restitution: 0.15,
     },
-    Gate: {
-        restitution: 0.15,
-    }
 } as const;

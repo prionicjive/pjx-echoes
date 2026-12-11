@@ -18,7 +18,7 @@
     "endScaleX": 0.25,
     "endScaleY": 0.25,
     "startTint": "#ffffff",
-    "endTint": "#ff0040",
+    "endTint": "#d0102a",
     "startSpeed": 52,
     "startSpeedVariance": { "min": 0.6, "max": 1.2 },
     "endSpeed": 6,

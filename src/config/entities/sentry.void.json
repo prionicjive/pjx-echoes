@@ -1,0 +1,46 @@
+{
+  "sprite": {
+    "texture": "sentry_void.png",
+    "width": 0.9,
+    "height": 0.9,
+    "tint": "#b04dff"
+  },
+  "light": {
+    "baseRadius": 2.6,
+    "radiusVariance": 0.6,
+    "baseAlpha": 0.4,
+    "alphaVariance": 0.25,
+    "numRays": 180,
+    "startColor": "#8a2be2",
+    "endColor": "#2a0066",
+    "flickerAlphaDuration": 1.6,
+    "flickerAlphaDurationVariance": 1.5,
+    "oscillateColorDuration": 3,
+    "oscillateColorDurationVariance": 2,
+    "oscillateColorDelay": 0,
+    "oscillateColorDelayVariance": 2
+  },
+  "particleEffect": "SentryVoidMaw",
+  "body": {
+    "density": 1,
+    "friction": 0,
+    "restitution": 1,
+    "linearDamping": 0,
+    "fixedRotation": false,
+    "shapes": [
+      {
+        "shape": "polygon",
+        "points": [
+          [-0.369, 0.0],
+          [-0.2542, -0.2542],
+          [0.0, -0.387],
+          [0.2516, -0.2516],
+          [0.3808, 0.0],
+          [0.2628, 0.2628],
+          [0.0, 0.3546],
+          [-0.2682, 0.2682]
+        ]
+      }
+    ]
+  }
+}

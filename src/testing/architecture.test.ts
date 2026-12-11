@@ -13,7 +13,7 @@ const PURE_MODULES = [
     'CaveContourUtils', 'WallRegions', 'ContourPath', 'SpatialGrid', 'LightCulling', 'GameFlow',
     'GlowChunkPacker', 'LevelLifecycle', 'FlowLabels', 'DepthScaling', 'ActionMapping', 'AsciiRoom', 'leakStats', 'rollingStats',
     'movementForce', 'FixedStep', 'AnimationSlot', 'LightPolygon', 'LidarScan', 'LidarSurface', 'LidarCoverage', 'EdgeReveal', 'LidarWavefront', 'ColorMath', 'LevelBlueprint', 'TileKind', 'MapUtils',
-    'EntityRegistry', 'EntitySpawn', 'DebugFlags', 'ContactRouting', 'Emitter', 'MenuNav', 'MenuPad', 'KeyEdges', 'ModeSettings', 'HardcoreMask', 'DebugReadout', 'NavGrid', 'StalkerBrain', 'StalkerGlow', 'Aphorisms', 'PulseFront', 'LightHealth', 'PadEdges', 'MouseButtons', 'GateSolve', 'SoundPromptRule',
+    'EntityRegistry', 'EntitySpawn', 'DebugFlags', 'ContactRouting', 'Emitter', 'MenuNav', 'MenuPad', 'KeyEdges', 'ModeSettings', 'HardcoreMask', 'DebugReadout', 'NavGrid', 'StalkerBrain', 'StalkerGlow', 'Aphorisms', 'PulseFront', 'LightHealth', 'PadEdges', 'MouseButtons', 'GateSolve', 'SoundPromptRule', 'EntityLook', 'EntityLooks', 'StalkerConfig', 'SaveProgress', 'TrailHistory', 'PlayerHealth', 'ScatteredEntities',
 ];
 
 /** Packages that need a renderer, a physics engine, an audio device or the DOM. */
@@ -150,6 +150,35 @@ describe('Stalker AI is deterministic (no Math.random under src/ai/ or in the St
     it('the detector finds Math.random and ignores seeded generators', () => {
         const sf = fromSource('const a = Math.random(); const b = rng.random(); const c = this.random();');
         expect(memberCalls(sf, 'inline.ts', isMathRandom)).toHaveLength(1);
+    });
+});
+
+describe('level code takes managers from LevelContext.services (ARCH-5): no `X.instance` under src/entities/, in Level or CollisionDispatcher', () => {
+    /** `Foo.instance` read straight off a class (the singleton pattern), wherever it appears. */
+    function instanceReads(sf: ts.SourceFile, file: string): string[] {
+        const sites: string[] = [];
+        const visit = (node: ts.Node) => {
+            if (ts.isPropertyAccessExpression(node) && node.name.text === 'instance'
+                && ts.isIdentifier(node.expression) && /^[A-Z]/.test(node.expression.text)) {
+                sites.push(`${rel(file)}:${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1} ${node.getText(sf)}`);
+            }
+            ts.forEachChild(node, visit);
+        };
+        visit(sf);
+        return sites;
+    }
+    const LEVEL_CODE = new Set(['src/level/Level.ts', 'src/core/CollisionDispatcher.ts']);
+    const levelFiles = () => productionFiles().filter(({ file }) => rel(file).startsWith('src/entities/') || LEVEL_CODE.has(rel(file)));
+
+    it('no singleton `.instance` read in entities, Level or CollisionDispatcher', () => {
+        const files = levelFiles();
+        expect(files.length).toBeGreaterThan(LEVEL_CODE.size);
+        expect(files.flatMap(({ file, sf }) => instanceReads(sf, file))).toEqual([]);
+    });
+
+    it('the detector finds singleton reads and ignores look-alikes', () => {
+        const sf = fromSource('A.instance.x(); this.instance.y(); a.instance; const instance = 1;');
+        expect(instanceReads(sf, 'inline.ts')).toHaveLength(1);
     });
 });
 

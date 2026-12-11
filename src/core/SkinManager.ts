@@ -1,39 +1,35 @@
 import { Config } from '../config/Config';
 import type { SkinPreset } from '../config/SkinsConfig';
+import { LEGACY_SAVE_KEY } from '../storage/SaveProgress';
 import { SafeStorage } from '../storage/SafeStorage';
 
 export interface SaveData {
     activeSkinId: string;
-    levelsCompleted: number;
-    lastSeed: string | null;
 }
 
-const SAVE_KEY = 'pjx-echoes:save:v1';
+/** The skin save. Before #155 it also held the run progress, which now lives in `SaveProgress` (migrated from here). */
+const SAVE_KEY = LEGACY_SAVE_KEY;
 
 const DEFAULT_SAVE: SaveData = {
     activeSkinId: Config.Skins.defaultSkinId,
-    levelsCompleted: 0,
-    lastSeed: null,
 };
 
-/** Pure: a save naming a skin that no longer exists (every one but Cool Cyan since #178) loads as the default. */
+/**
+ * Pure: a save naming a skin that no longer exists (every one but Cool Cyan since #178) loads as the default. Old
+ * progress fields are dropped here; `SaveProgress` migrated them from this key on its first load.
+ */
 export function sanitizeSave(raw: unknown, defaults: SaveData): SaveData {
     const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
     const knownSkin = Config.Skins.presets.some(p => p.id === r.activeSkinId);
     return {
         activeSkinId: knownSkin ? (r.activeSkinId as string) : defaults.activeSkinId,
-        levelsCompleted:
-            typeof r.levelsCompleted === 'number' && Number.isFinite(r.levelsCompleted) && r.levelsCompleted >= 0
-                ? Math.floor(r.levelsCompleted)
-                : defaults.levelsCompleted,
-        lastSeed: typeof r.lastSeed === 'string' ? r.lastSeed : defaults.lastSeed,
     };
 }
 
 type SkinListener = (skin: SkinPreset) => void;
 
 /**
- * Global registry for the active cosmetic skin and persisted progress
+ * Global registry for the active cosmetic skin (run progress is `SaveProgress`, ARCH-6)
  * (matches the LightManager / ParticleEffectManager singleton pattern).
  * Entities read the active skin when they are built; World subscribes to live changes.
  */
@@ -62,15 +58,4 @@ export class SkinManager {
         return () => this.listeners.delete(listener);
     }
 
-    getLevelsCompleted(): number {
-        return this.storage.get().levelsCompleted;
-    }
-
-    recordLevelCompleted(): void {
-        this.storage.update({ levelsCompleted: this.storage.get().levelsCompleted + 1 });
-    }
-
-    setLastSeed(seed: string): void {
-        this.storage.update({ lastSeed: seed });
-    }
 }

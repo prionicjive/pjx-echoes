@@ -1,5 +1,6 @@
 import type * as planck from 'planck';
 import type { AudioManager } from '../audio/AudioManager';
+import type { SkinManager } from '../core/SkinManager';
 import type { BaseEntity } from '../entities/BaseEntity';
 import type { EntityType } from '../entities/types';
 import type { LightManager } from '../light/LightManager';
@@ -8,13 +9,16 @@ import type { GridRayHit, LightCollisionData } from '../utils/SpatialGrid';
 import type { Point } from '../utils/types';
 
 /**
- * Global managers handed to level code, so new systems take them from the context instead of reaching
- * for `X.instance`. Injected by World (today they are the singletons).
+ * Global managers handed to level code, so it takes them from the context instead of reaching for `X.instance`.
+ * Injected by World (today they are the singletons). Entities, `Level` and `CollisionDispatcher` read no
+ * `X.instance` at all (ARCH-5, `architecture.test.ts`).
  */
 export interface LevelServices {
     readonly lights: LightManager;
     readonly particles: ParticleEffectManager;
     readonly audio: AudioManager;
+    /** The active skin, read by the Player when it is built. */
+    readonly skins: SkinManager;
 }
 
 /** What entities and level systems may ask of the level they live in. */

@@ -28,6 +28,8 @@ export interface IntroOptions {
     playLabel?: string;
     /** Optional secondary pill beside Play (Practice on boot, Skip practice mid-practice). */
     secondary?: { label: string; onSelect: () => void };
+    /** Saved progress exists (`SaveProgress`): Play reads "Continue — Depth N". */
+    hasProgress?: boolean;
     /** Adds the top-left Modes button and its drawer, bound to these settings (`World.modeSettings`). */
     modeSettings?: ModeSettings;
     /** Adds the drawer's Controls section (#142), bound to `World.controlSettings`. */
@@ -101,7 +103,7 @@ export class IntroOverlay {
         const tagline = el('p', 'echoes-intro__tagline echoes-intro__item', C.tagline);
 
         const playText = options.playLabel ?? (resume ? `${C.resumeLabel} ${depth}`
-            : SkinManager.instance.getLevelsCompleted() > 0 ? `${C.continueLabel} ${depth}` : C.playLabel);
+            : options.hasProgress ? `${C.continueLabel} ${depth}` : C.playLabel);
         this.playBtn = el('button', 'echoes-intro__play', playText);
         this.playBtn.type = 'button';
         this.playBtn.addEventListener('click', () => this.play());

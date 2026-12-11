@@ -1,69 +1,56 @@
 import * as planck from 'planck';
 import type { ContourLoop } from './CaveContourUtils';
+import type { ShapeSpec } from '../config/EntityLook';
 
 export interface CreateBodyOptions {
     type?: planck.BodyType; // 'static', 'dynamic', etc.
     position?: planck.Vec2;
     angle?: number; // Rotation in radians
     linearDamping?: number;
+    fixedRotation?: boolean;
+    /** Shared by every shape (material + collision filter). */
     fixture: planck.FixtureOpt;
-    shape: {
-        type: 'box' | 'circle';
-        // For box
-        width?: number;     // Full width
-        height?: number;    // Full height
-        // For circle
-        radius?: number;    // Alternative to width/height for circles
-    };
+    /** One fixture per shape, meters relative to the body's center (an entity look's `body.shapes`, #191). */
+    shapes: readonly ShapeSpec[];
+}
+
+const DEG = Math.PI / 180;
+
+/** The Planck shape for one look shape (pure maths on Planck types; no world needed). */
+export function toPlanckShape(spec: ShapeSpec): planck.Shape {
+    switch (spec.shape) {
+        case 'circle':
+            return new planck.Circle(new planck.Vec2(spec.x ?? 0, spec.y ?? 0), spec.radius);
+        case 'box':
+            return new planck.Box(spec.width / 2, spec.height / 2, new planck.Vec2(spec.x ?? 0, spec.y ?? 0), (spec.angle ?? 0) * DEG);
+        case 'polygon':
+            return new planck.Polygon(spec.points.map(([x, y]) => new planck.Vec2(x, y)));
+    }
 }
 
 export class PhysicsUtils {
-     /**
-     * Creates a Planck body with either a box or circle fixture.
-     * Only one of `box` or `circle` should be provided in options.
-     */
-     static createBody(
+    /** Creates a Planck body with one fixture per shape in `options.shapes`. */
+    static createBody(
         world: planck.World,
         options: CreateBodyOptions
     ): planck.Body {
         if (!options.position) {
             throw new Error('Position is required for body creation');
         }
+        if (!options.shapes.length) {
+            throw new Error('A body needs at least one shape');
+        }
 
         const body = world.createBody({
             type: options.type ?? 'static',
             position: options.position,
             angle: options.angle ?? 0,
-            linearDamping: options.linearDamping ?? 0
+            linearDamping: options.linearDamping ?? 0,
+            fixedRotation: options.fixedRotation ?? false,
         });
 
-        if (options.shape.type === 'box') {
-            if (options.shape.width === undefined || options.shape.height === undefined) {
-                throw new Error('Width and height are required for box shape');
-            }
-            
-            // For boxes, we specify half-width and half-height
-            const hx = options.shape.width / 2;
-            const hy = options.shape.height / 2;
-            
-            body.createFixture(
-                new planck.Box(hx, hy),
-                options.fixture
-            );
-        } else { // circle
-            const radius = options.shape.radius ?? 
-                          (options.shape.width ? options.shape.width / 2 : 
-                          (options.shape.height ? options.shape.height / 2 : 
-                          undefined));
-            
-            if (!radius) {
-                throw new Error('Radius or width/height is required for circle shape');
-            }
-            
-            body.createFixture(
-                new planck.Circle(radius),
-                options.fixture
-            );
+        for (const spec of options.shapes) {
+            body.createFixture(toPlanckShape(spec), options.fixture);
         }
 
         return body;

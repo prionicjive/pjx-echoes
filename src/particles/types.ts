@@ -2,7 +2,13 @@
 export const PARTICLE_EFFECT_TYPES = [
     'SentryTrail', 'PlayerTrail', 'Explosion', 'TorchRadiance', 'BlueFlame', 'SwitchEffect', 'EdgeImpact',
     // One-shot bursts (ParticleEffectManager.playBurst)
-    'GateDissolve', 'TorchBurst', 'StalkerBurst',
+    'GateDissolve', 'TorchBurst', 'StalkerBurst', 'StalkerHitBurst',
+    // Sentry looks (#187, EntitiesConfig `SentryLooks`)
+    'SentryShardEmbers', 'SentryVoidMaw', 'SentryNebula',
+    // Neon vector looks
+    'WatcherPulse', 'MawSparks',
+    // Stalker looks (`StalkerLooks`)
+    'StalkerVoidMaw',
 ] as const;
 
 export type ParticleEffectType = (typeof PARTICLE_EFFECT_TYPES)[number];

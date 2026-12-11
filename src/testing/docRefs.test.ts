@@ -28,6 +28,7 @@ const ALLOWLIST: { match: string | RegExp; reason: string }[] = [
     { match: 'worldContainer.filters', reason: 'PIXI.Container.filters (external library)' },
     { match: 'import.meta.env.DEV', reason: 'Vite env flag (build tooling)' },
     { match: 'window.__echoesLeak()', reason: 'browser global that dev/LeakCheck.ts assigns through a cast, so it is not a declaration' },
+    { match: 'Level.revealCleared', reason: 'the 2026-12-09 audit (L-1) names the pre-#204 last-Stalker reveal, replaced by the shared MapRevealLayer (history)' },
     { match: 'Debug.createVisibleWalls', reason: 'docs/perf-history.md names it as REMOVED (history), so it must not exist' },
 ];
 

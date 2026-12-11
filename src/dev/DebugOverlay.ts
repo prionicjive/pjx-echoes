@@ -383,7 +383,13 @@ export class DebugOverlay {
         Object.assign(right.style, { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start', maxWidth: '340px' });
         right.append(this.counters, perf, debug, actions);
 
-        Object.assign(this.body.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '4px' });
+        // Scrolls when the panel is taller than the screen (more buttons than a short window fits): the scrolling body
+        // takes pointer input, so a wheel or a drag over it scrolls instead of the buttons falling off the top
+        Object.assign(this.body.style, {
+            display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '4px',
+            maxHeight: 'calc(100vh - 8px)', overflowY: 'auto', overscrollBehavior: 'contain', pointerEvents: 'auto',
+        });
+        this.body.style.maxHeight = 'calc(100dvh - 8px - env(safe-area-inset-bottom))'; // ignored where dvh is unsupported
         this.body.append(left, right);
         this.showPill.style.display = 'none';
         panel.append(this.body, this.showPill);

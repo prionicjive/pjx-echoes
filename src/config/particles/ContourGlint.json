@@ -7,14 +7,19 @@
   "emitAngle": 270,
   "maxPoolSize": 24,
   "particleOptions": {
-    "maxAge": 0.9,
+    "maxAge": 1.4,
     "maxAgeVariance": { "min": 0.8, "max": 1.2 },
-    "width": 4,
-    "height": 4,
-    "alpha": [{ "t": 0, "v": 0, "ease": "out" }, { "t": 0.06, "v": 1 }, { "t": 1, "v": 0 }],
-    "scaleX": [{ "t": 0, "v": 1.8, "ease": "out" }, { "t": 0.15, "v": 0.8 }, { "t": 1, "v": 0.5 }],
-    "scaleY": [{ "t": 0, "v": 1.8, "ease": "out" }, { "t": 0.15, "v": 0.8 }, { "t": 1, "v": 0.7 }],
+    "width": 7,
+    "height": 7,
+    "alpha": [
+      { "t": 0, "v": 0, "ease": "out" },
+      { "t": 0.05, "v": 1 },
+      { "t": 0.35, "v": 0.85 },
+      { "t": 1, "v": 0 }
+    ],
+    "scaleX": [{ "t": 0, "v": 2.4, "ease": "out" }, { "t": 0.2, "v": 1 }, { "t": 1, "v": 0.5 }],
+    "scaleY": [{ "t": 0, "v": 2.4, "ease": "out" }, { "t": 0.2, "v": 1 }, { "t": 1, "v": 0.8 }],
     "startTint": "#ffffff",
-    "speed": [{ "t": 0, "v": 0, "ease": "in" }, { "t": 1, "v": 18 }]
+    "speed": [{ "t": 0, "v": 0, "ease": "in" }, { "t": 1, "v": 32 }]
   }
 }

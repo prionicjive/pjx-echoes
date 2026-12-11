@@ -28,7 +28,7 @@ export const FIXED_GLYPHS = ['#', '.', 'P', 'E', 's', 'G'] as const;
 
 export type ScatteredEntity = (typeof SCATTERED_ENTITIES)[number];
 export type ScatteredType = ScatteredEntity['type'];
-export type ScatteredKey = ScatteredEntity['skeletonKey'];
+type ScatteredKey = ScatteredEntity['skeletonKey'];
 
 /** The skeleton's scattered lists: one `Point[]` per table row. */
 export type ScatteredPositions = { [K in ScatteredKey]: Point[] };

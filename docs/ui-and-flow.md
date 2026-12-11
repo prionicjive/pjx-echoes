@@ -145,9 +145,9 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
      It advances practice, returns the level to build, and the director has `World` rebuild the level via `reset()` (that frame ends early).
   5. `TransitionDirector` holds, restores the music, fades out, runs `InputManager.clearState()`, then `revealComplete()`: `revealing → playing` unlocks input.
 - Light-out restart (the player's light went out; gameplay-systems.md):
-  1. After the physics steps, `World.checkLightOut()` calls `requestDeath(cave)`: `playing → deathPending` (refused anywhere else, so an exit taken in the same frame wins). The `lightOut` SFX plays once.
+  1. After the physics steps, `CaveSession.checkLightOut()` calls `requestDeath(cave)`: `playing → deathPending` (refused anywhere else, so an exit taken in the same frame wins). The `lightOut` SFX plays once.
   2. `beginTransition()`: `deathPending → covering`; the music falls silent (`AudioManager.silenceMusic()`, so the optional `lightOut` rings alone; `restoreMusic()` brings it back as the cave fades in) and the overlay fades in with `FlowLabels.restartCard` (no title: a line from the negative aphorisms, in smaller type, over a quiet `DEPTH N` or `PRACTICE n / 3`) over `Config.Transition.death.fadeInDuration`, slower than an exit's, so the light visibly goes out first.
-  3. `coverComplete()`, then `takeSwap()` returns the current level: a practice room keeps its index; a procedural cave's seed and depth are re-armed as the one-shot overrides, so `World.buildLevel()` rebuilds it exactly. Nothing is recorded (`recordLevelCompleted` is for exits only).
+  3. `coverComplete()`, then `takeSwap()` returns the current level: a practice room keeps its index; a procedural cave's seed and depth are re-armed as the one-shot overrides, so `CaveSession.build()` rebuilds it exactly. Nothing is recorded (`recordLevelCompleted` is for exits only).
   4. The card holds `Config.Transition.death.holdDuration`, then reveals the fresh cave (light 7 m again, Sentry count, pickups, Stalkers and LIDAR map all reset).
 - Input is discarded (edge flags drained) for the whole sequence, because `isInputLocked()` is true outside `playing`.
 - Depth shown on an exit card is `levelsCompleted + 1`; the restart card shows the cave's own depth (`World.getDepth()`, so a `?debug&depth=` cave keeps its number).

@@ -77,6 +77,7 @@ export class Game {
             () => this.handlePlay(),
             {
                 secondary: { label: Config.Intro.practiceLabel, onSelect: () => this.handlePractice() },
+                hasProgress: this.world.saveProgress.getLevelsCompleted() > 0,
                 modeSettings: this.world.modeSettings,
                 controlSettings: this.world.controlSettings,
             }

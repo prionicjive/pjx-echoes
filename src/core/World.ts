@@ -34,6 +34,7 @@ import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { StageLayers } from './StageLayers.ts';
 import { PostFx } from './PostFx.ts';
 import { SafeStorage } from '../storage/SafeStorage.ts';
+import { DEFAULT_SAVE_PROGRESS, LEGACY_SAVE_KEY, SAVE_PROGRESS_KEY, SaveProgress, sanitizeProgress } from '../storage/SaveProgress.ts';
 import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
 import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
 import { SentryReward } from './SentryReward.ts';
@@ -89,6 +90,10 @@ export class World {
     /** Persisted modes (Full Sight, Sentry Echoes): the intro's Modes drawer (`ModesDrawer`) binds here; the `?debug` Masked button toggles masking too. */
     readonly modeSettings = new ModeSettings(
         new SafeStorage(MODE_SETTINGS_KEY, DEFAULT_MODE_SETTINGS, sanitizeModeSettings),
+    );
+    /** Run progress (caves completed, last seed; ARCH-6): migrated once from the old combined skin save. */
+    readonly saveProgress = new SaveProgress(
+        new SafeStorage(SAVE_PROGRESS_KEY, DEFAULT_SAVE_PROGRESS, sanitizeProgress, LEGACY_SAVE_KEY),
     );
     /** Per-device control schemes (#142): the Modes drawer's Controls rows write them, `getActions` reads them each frame. */
     readonly controlSettings = new ControlSettings(
@@ -203,7 +208,7 @@ export class World {
             // the transition itself starts after world.step()
             onExitReached: () => {
                 if (!this.flow.requestExit()) return;
-                if (this.flow.practiceIndex === null) SkinManager.instance.recordLevelCompleted();
+                if (this.flow.practiceIndex === null) this.saveProgress.recordLevelCompleted();
                 this.levelServices.audio.playSfx('exit');
             },
             onSentryCollected: () => this.sentries.onPickup(this.level, this.player),
@@ -436,7 +441,7 @@ export class World {
             this.level = LevelFactory.create(this.modeSettings.wander ? withoutStalkers(blueprint) : blueprint, deps);
 
             // Remember the seed of the level being played
-            SkinManager.instance.setLastSeed(this.level.getSeed());
+            this.saveProgress.setLastSeed(this.level.getSeed());
         }
 
         // Get the player - our "first class" entity (built with the active skin)
@@ -512,7 +517,7 @@ export class World {
 
     /** Depth of the cave being entered (levels completed so far + 1). */
     private currentDepth(): number {
-        return SkinManager.instance.getLevelsCompleted() + 1;
+        return this.saveProgress.nextDepth();
     }
 
     /**

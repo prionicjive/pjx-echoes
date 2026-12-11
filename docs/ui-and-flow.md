@@ -77,13 +77,13 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 ## Skins & persistence
 
 - `SkinsConfig` presets bundle `ballColor`, `lightStart/End`, `trailStart/End`, and `bloom`/`crt` looks.
-- `SkinManager.instance` owns the active skin and a `SafeStorage`-backed save.
-  - Fields: `activeSkinId`, `levelsCompleted`, `lastSeed`; key `pjx-echoes:save:v1`.
+- `SkinManager.instance` owns the active skin and a `SafeStorage`-backed save: `activeSkinId`, key `pjx-echoes:save:v1`.
+- Run progress is the pure `SaveProgress` (`World.saveProgress`; ARCH-6, #155): `levelsCompleted`, `lastSeed`, key `pjx-echoes:progress:v1`. A device without that key migrates once from the old combined save (`SafeStorage`'s `legacyKey`); the intro's Continue label reads it through `IntroOptions.hasProgress`.
   - Storage failures fall back to memory silently.
   - Saved skin ids that no longer exist fall back to the default.
 - `Player` reads the active skin at construction, so level resets keep the look.
 - Live changes flow `SkinManager.setSkin` → `World.applySkin` → `Player.applySkin` + `PostFx.applySkin`. Nothing calls `setSkin` today: the path stays for the customization screen (#179).
-- **One loadout (#178):** `SkinsConfig.presets` holds Cool Cyan only; the intro skin picker and the K preview key are gone (Ember, Retro Neon CRT, Ghost and High-Bloom Solar are in git history). A save naming any other skin loads as Cool Cyan with its depth and seed untouched (`sanitizeSave`, `SkinManager.test.ts`).
+- **One loadout (#178):** `SkinsConfig.presets` holds Cool Cyan only; the intro skin picker and the K preview key are gone (Ember, Retro Neon CRT, Ghost and High-Bloom Solar are in git history). A save naming any other skin loads as Cool Cyan (`sanitizeSave`, `SkinManager.test.ts`); its depth and seed carry over through the `SaveProgress` migration.
 - **Skin color rule:** skins recolor only the player.
   - Keep each skin's ball / light start / trail start at roughly CIELAB ΔE ≥ 30 (or a clear hue gap) from every entity color.
     Entity colors: Torch gold, Sentry purple, Switch/Gate blue, Exit green/aqua, Stalker crimson.

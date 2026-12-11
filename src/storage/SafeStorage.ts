@@ -13,6 +13,8 @@ export class SafeStorage<T extends object> {
         private readonly key: string,
         private readonly defaults: T,
         private readonly sanitize: (raw: unknown, defaults: T) => T,
+        /** Read once, through `sanitize`, when `key` holds nothing yet (a save that moved keys); the result is written under `key`. */
+        private readonly legacyKey?: string,
     ) {
         this.data = this.read();
     }
@@ -30,8 +32,12 @@ export class SafeStorage<T extends object> {
     private read(): T {
         try {
             const raw = window.localStorage.getItem(this.key);
-            if (raw === null) return { ...this.defaults };
-            return this.sanitize(JSON.parse(raw), this.defaults);
+            if (raw !== null) return this.sanitize(JSON.parse(raw), this.defaults);
+            const legacy = this.legacyKey ? window.localStorage.getItem(this.legacyKey) : null;
+            if (legacy === null) return { ...this.defaults };
+            this.data = this.sanitize(JSON.parse(legacy), this.defaults);
+            this.write();
+            return this.data;
         } catch {
             return { ...this.defaults };
         }

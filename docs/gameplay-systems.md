@@ -4,7 +4,7 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
 
 ## Depth scaling
 
-- Procedural caves are a pure function of depth (`levelsCompleted + 1`, via `World.currentDepth()`), so `(seed, depth)` fully determines a cave.
+- Procedural caves are a pure function of depth (`levelsCompleted + 1`, via `World.currentDepth()` from `SaveProgress`), so `(seed, depth)` fully determines a cave.
 - `DepthScalingConfig` (in `ProcGenLevelsConfig.ts`) holds:
   - `ramp` keyframes (Depth 1 and 3): cave `size`, `percentOpen`, `maxWalkers`, `numExits` (= switch/gate groups), gate radius, torch/sentry/stalker counts (the Sentry count is also the map-reveal target, #136; the rows are checked with `satisfies`, so a missing field fails tsc);
   - `fullSizeDepth` (6) and the `fullSize` counts;

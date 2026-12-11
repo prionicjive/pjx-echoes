@@ -88,6 +88,7 @@ export const StalkerConfig = {
         ease: 0.35,
     },
 
+    /** A LIDAR hit. `ring` is drawn only on the killing hit now (with the death ring); a plain hit sprays `StalkerHitBurst`. */
     lidarHit: {
         stunSeconds: 0.6,
         /** Speed it is knocked away from the pulse origin at. */

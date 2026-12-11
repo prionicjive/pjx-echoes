@@ -18,6 +18,12 @@ import { traceContourLoops, maxLoopDistancePx, traceCircle } from '../level/Cont
  * done the mask goes too. GSAP tweens a plain proxy object (never a display object directly) and
  * everything is killed on clear().
  */
+/** Border colours of one reveal: the Sentry reward uses `Config.MapReveal`'s, the last-Stalker clear its own red. */
+export interface MapRevealStyle {
+    readonly color: number;
+    readonly flashColor: number;
+}
+
 /** Smallest mask scale (a zero scale would give the mask a degenerate transform). */
 const MIN_MASK_SCALE = 1e-4;
 
@@ -36,8 +42,11 @@ export class MapRevealLayer {
         this.container.visible = false;
     }
 
-    /** Builds the border geometry and plays the pulse. `originPx` is in world pixels. */
-    reveal(loops: readonly ContourLoop[], originPx: Point): void {
+    /**
+     * Builds the border geometry and plays the pulse. `originPx` is in world pixels. Once per cave: the Sentry reward
+     * and the last-Stalker clear share this layer, so whichever comes first draws the borders and the other is a no-op.
+     */
+    reveal(loops: readonly ContourLoop[], originPx: Point, style: MapRevealStyle = Config.MapReveal): void {
         if (this.revealed) return;
         this.revealed = true;
 
@@ -46,11 +55,11 @@ export class MapRevealLayer {
 
         // Continuous closed paths (same helper as the wall rim); round joins fill any seam
         traceContourLoops(this.steady, loops, ppm);
-        this.steady.stroke({ width: C.thickness, color: C.color, alpha: 1, join: 'round', cap: 'round' });
+        this.steady.stroke({ width: C.thickness, color: style.color, alpha: 1, join: 'round', cap: 'round' });
 
         // Same geometry again, wider and brighter, for the flash
         traceContourLoops(this.flash, loops, ppm);
-        this.flash.stroke({ width: C.flashThickness, color: C.flashColor, alpha: 1, join: 'round', cap: 'round' });
+        this.flash.stroke({ width: C.flashThickness, color: style.flashColor, alpha: 1, join: 'round', cap: 'round' });
 
         this.maxRadiusPx = maxLoopDistancePx(loops, originPx, ppm) + C.flashThickness;
 

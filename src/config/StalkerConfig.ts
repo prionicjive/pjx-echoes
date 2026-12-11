@@ -114,14 +114,15 @@ export const StalkerConfig = {
     },
 
     /**
-     * Masked-play reward (#123): killing the last Stalker in a cave that had any maps the whole cave from the death
-     * point, through rock, as one LIDAR-style wave on `revealGradient` (its radius reaches the farthest corner).
-     * The camera eases out to `HardcoreConfig.clearZoom` with it.
+     * Masked-play reward (#123, #204): killing the last Stalker in a cave that had any lights the whole cave's borders
+     * from the death point in the Sentry reward's style (`MapRevealLayer`, timings from `Config.MapReveal`), in these
+     * colours. The camera eases out to `HardcoreConfig.clearZoom` with it.
      */
     clearReveal: {
-        /** Wave speed, m/s. */
-        speed: 18,
-        ring: { from: 0.3, to: 10, grow: 0.8, fade: 0.8, alpha: 0.9, thickness: 3 } satisfies PulseRingStyle,
+        /** Steady border colour: the reveal gradient's bloom red. */
+        color: 0xff2050,
+        /** The wider flash stroke during the wave. */
+        flashColor: 0xffb8c8,
     },
 
     nav: {

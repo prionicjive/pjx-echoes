@@ -1,0 +1,38 @@
+{
+  "sprite": {
+    "texture": "torch.png",
+    "width": 1,
+    "height": 1,
+    "tint": "#dfb503"
+  },
+  "light": {
+    "baseRadius": 10,
+    "radiusVariance": 2.5,
+    "baseAlpha": 0.5,
+    "alphaVariance": 0.4,
+    "numRays": 360,
+    "startColor": "#dfb503",
+    "endColor": "#ab3347",
+    "flickerAlphaDuration": 0.5,
+    "flickerAlphaDurationVariance": 2.5,
+    "oscillateColorDuration": 1.5,
+    "oscillateColorDurationVariance": 2,
+    "oscillateColorDelay": 0,
+    "oscillateColorDelayVariance": 2
+  },
+  "particleEffect": "TorchRadiance",
+  "body": {
+    "density": 1,
+    "friction": 0,
+    "restitution": 0,
+    "linearDamping": 0,
+    "fixedRotation": false,
+    "shapes": [
+      {
+        "shape": "box",
+        "width": 1,
+        "height": 1
+      }
+    ]
+  }
+}

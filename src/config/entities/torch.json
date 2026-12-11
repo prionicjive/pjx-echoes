@@ -22,6 +22,11 @@
   },
   "particleEffect": "TorchRadiance",
   "body": {
+    "density": 1,
+    "friction": 0,
+    "restitution": 0,
+    "linearDamping": 0,
+    "fixedRotation": false,
     "shapes": [
       {
         "shape": "box",

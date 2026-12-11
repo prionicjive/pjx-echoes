@@ -8,8 +8,11 @@
   "light": null,
   "particleEffect": null,
   "body": {
+    "density": 1,
     "friction": 0,
     "restitution": 0.15,
+    "linearDamping": 0,
+    "fixedRotation": false,
     "shapes": [
       {
         "shape": "box",

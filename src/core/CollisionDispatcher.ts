@@ -60,6 +60,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         },
         playerHitWall: (_player, _wall, contact) => {
             this.playBump(contact);
+            this.playBumpSparks(contact);
             if (this.options.debug.showCollisionMarkers) {
                 this.spawnEdgeImpactParticles(contact);
             }
@@ -179,6 +180,34 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
             ? Math.abs(velocity.x * normal.x + velocity.y * normal.y)
             : velocity.length();
         this.services.audio.playBump(impactSpeed);
+    }
+
+    /**
+     * Wall-bump sparks (#154, JUICE-11): four motes skidding along the wall the way the player was sliding, or bouncing
+     * off it on a head-on hit, at the contact point. Pre-solve velocity, like `playBump`; hits below
+     * `MicroLife.sparkMinImpactSpeed` into the wall throw none.
+     */
+    private playBumpSparks(contact: planck.Contact): void {
+        const body = this.player?.body;
+        if (!body || contact.getManifold().pointCount <= 0) return;
+        const wm = contact.getWorldManifold(null);
+        const point = wm?.points[0];
+        if (!wm || !point) return;
+        const v = body.getLinearVelocity();
+        const n = wm.normal;
+        const into = v.x * n.x + v.y * n.y;
+        if (Math.abs(into) < Config.GameFeel.MicroLife.sparkMinImpactSpeed) return;
+        // Along the wall: the velocity less its part into the wall; a nearly head-on hit sparks back off the wall
+        let dx = v.x - into * n.x;
+        let dy = v.y - into * n.y;
+        if (Math.hypot(dx, dy) < 0.3 * Math.abs(into)) {
+            dx = -Math.sign(into) * n.x;
+            dy = -Math.sign(into) * n.y;
+        }
+        const ppm = Config.PixelsPerMeter;
+        // Screen angle, counter-clockwise from +x (y is down)
+        const angle = Math.atan2(-dy, dx) * 180 / Math.PI;
+        this.services.particles.playBurst(this.options.postEntitiesContainer, 'BumpSparks', { x: point.x * ppm, y: point.y * ppm }, undefined, angle);
     }
 
     /** First world point of the contact manifold (meters), or null when the shapes only overlap by AABB. */

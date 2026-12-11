@@ -45,6 +45,13 @@ export class Player extends BaseEntity {
     /** Low-light warning (guttering), stepped once per frame in `update`. */
     private readonly lowLight = createLowLight();
     private readonly lowLightFrame: LowLightFrame = { radiusMul: 1, alphaMul: 1 };
+    /** The sprite's scale as built: the velocity stretch (#154) multiplies it. */
+    private readonly baseScaleX: number;
+    private readonly baseScaleY: number;
+    /** The Sentry pickup's implosion (#154): it follows the orb from where it started (`implosionX/Y`, world px). */
+    private implosion: ParticleEffect | null = null;
+    private implosionX = 0;
+    private implosionY = 0;
     /** Where the player has been (meters, one point per physics step) and how long the trail lasts (ARCH-2a). */
     readonly trail: TrailHistory;
 
@@ -103,6 +110,8 @@ export class Player extends BaseEntity {
         });
 
         this.onFireLidar = options.onFireLidar;
+        this.baseScaleX = sprite.scale.x;
+        this.baseScaleY = sprite.scale.y;
         this.dynamicLight = light;
         this.ctx = options.levelContext;
         this.lightFadePerSecond = options.lightFadePerSecond;
@@ -360,10 +369,46 @@ export class Player extends BaseEntity {
         this.dynamicLight.setGutter(low.radiusMul, low.alphaMul);
         this.sprite.x = pose.x * Config.PixelsPerMeter;
         this.sprite.y = pose.y * Config.PixelsPerMeter;
-        this.sprite.rotation = pose.angle;
+        this.applyStretch(pose.angle);
 
         EntityUtils.syncLightTo(this, pose);
         EntityUtils.syncEffectToSprite(this);
+        this.followImplosion();
+    }
+
+    /**
+     * A restrained stretch along the velocity (#154, JUICE-11): up to `MicroLife.stretch` longer and as much narrower
+     * at max speed. The orb is round, so turning the sprite to the heading only aims the stretch.
+     */
+    private applyStretch(angle: number): void {
+        const v = this.body!.getLinearVelocity();
+        const speed = Math.hypot(v.x, v.y);
+        const s = Config.GameFeel.MicroLife.stretch * Math.min(1, speed / Config.Movement.maxSpeed);
+        this.sprite.rotation = speed > 0.05 ? Math.atan2(v.y, v.x) : angle;
+        this.sprite.scale.set(this.baseScaleX * (1 + s), this.baseScaleY * (1 - s));
+    }
+
+    /** The Sentry implosion's motes close in on the orb where it is now, not where it was picked up. */
+    private followImplosion(): void {
+        const fx = this.implosion;
+        if (!fx) return;
+        if (!fx.isPlaying()) {
+            this.implosion = null;
+            return;
+        }
+        fx.container.position.set(this.sprite.x - this.implosionX, this.sprite.y - this.implosionY);
+    }
+
+    /** Sentry pickup (#154, JUICE-12): violet motes pulled into the orb. The pool may be full: then none. */
+    private playImplosion(): void {
+        const p = this.body!.getPosition();
+        const x = p.x * Config.PixelsPerMeter;
+        const y = p.y * Config.PixelsPerMeter;
+        const fx = this.services.particles.playBurst(this.containers.containerForEntity, 'SentryImplosion', { x, y });
+        if (!fx) return;
+        this.implosion = fx;
+        this.implosionX = x;
+        this.implosionY = y;
     }
 
     onPickup(type: BodyType) {
@@ -399,6 +444,7 @@ export class Player extends BaseEntity {
                 // The trail lasts longer (capped); the particle trail's lifetime follows it
                 this.trail.lengthen();
                 if (this.particleEffect) this.particleEffect.template.maxAge = this.trail.lengthSeconds;
+                this.playImplosion();
                 break;
             default:
                 break;

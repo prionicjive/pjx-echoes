@@ -3,6 +3,8 @@ import { EntitiesConfig, type EntityPreset, presetForLookFile } from './Entities
 import nebula from './entities/sentry.nebula.json';
 import shard from './entities/sentry.shard.json';
 import voidLook from './entities/sentry.void.json';
+import watcher from './entities/sentry.watcher.json';
+import maw from './entities/sentry.maw.json';
 import type { SentryLookName } from './SentryLookNames';
 
 /**
@@ -23,4 +25,8 @@ export const SentryLooks = {
     shard: presetForLookFile(EntityType.Sentry, shard, 'sentry.shard.json'),
     /** A black maw with a burning violet rim, torn wisps spiralling into it. */
     void: presetForLookFile(EntityType.Sentry, voidLook, 'sentry.void.json'),
+    /** Neon vector (owner, 2026-12-11): a red slit-pupil eye in broken rings, neon rings pulsing out of it. */
+    watcher: presetForLookFile(EntityType.Sentry, watcher, 'sentry.watcher.json'),
+    /** Neon vector: a red toothed maw, neon sparks spiralling in, a twitchy red glare. */
+    maw: presetForLookFile(EntityType.Sentry, maw, 'sentry.maw.json'),
 } satisfies Record<SentryLookName, EntityPreset>;

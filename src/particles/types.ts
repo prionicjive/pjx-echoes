@@ -3,4 +3,6 @@ export type ParticleEffectType =
     // One-shot bursts (ParticleEffectManager.playBurst)
     | 'GateDissolve' | 'TorchBurst' | 'StalkerBurst'
     // Sentry looks (#187, EntitiesConfig `SentryLooks`)
-    | 'SentryShardEmbers' | 'SentryVoidMaw' | 'SentryNebula';
+    | 'SentryShardEmbers' | 'SentryVoidMaw' | 'SentryNebula'
+    // Neon vector looks
+    | 'WatcherPulse' | 'MawSparks';

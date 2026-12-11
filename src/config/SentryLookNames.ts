@@ -2,7 +2,7 @@
  * The Sentry look names (#187), pure (no PIXI): `DebugFlags` parses `?debug&sentry=` with these. The looks themselves
  * are in `SentryLooksConfig`.
  */
-export const SENTRY_LOOK_NAMES = ['default', 'nebula', 'shard', 'void'] as const;
+export const SENTRY_LOOK_NAMES = ['default', 'nebula', 'shard', 'void', 'watcher', 'maw'] as const;
 
 export type SentryLookName = (typeof SENTRY_LOOK_NAMES)[number];
 

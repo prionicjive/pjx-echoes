@@ -1,0 +1,46 @@
+{
+  "sprite": {
+    "texture": "maw_vector.png",
+    "width": 0.9,
+    "height": 0.9,
+    "tint": "#ff2a18"
+  },
+  "light": {
+    "baseRadius": 2.4,
+    "radiusVariance": 0.6,
+    "baseAlpha": 0.45,
+    "alphaVariance": 0.3,
+    "numRays": 180,
+    "startColor": "#ff4020",
+    "endColor": "#300004",
+    "flickerAlphaDuration": 0.1,
+    "flickerAlphaDurationVariance": 0.25,
+    "oscillateColorDuration": 0.8,
+    "oscillateColorDurationVariance": 0.6,
+    "oscillateColorDelay": 0,
+    "oscillateColorDelayVariance": 1
+  },
+  "particleEffect": "MawSparks",
+  "body": {
+    "density": 1,
+    "friction": 0,
+    "restitution": 1,
+    "linearDamping": 0,
+    "fixedRotation": false,
+    "shapes": [
+      {
+        "shape": "polygon",
+        "points": [
+          [0.36, 0.0],
+          [0.2546, 0.2546],
+          [0.0, 0.36],
+          [-0.2546, 0.2546],
+          [-0.36, 0.0],
+          [-0.2546, -0.2546],
+          [-0.0, -0.36],
+          [0.2546, -0.2546]
+        ]
+      }
+    ]
+  }
+}

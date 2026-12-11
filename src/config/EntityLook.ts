@@ -6,7 +6,7 @@
 // stays in code (`EntitiesConfig`): the body type, sensors and the collision category / mask bits.
 
 /** Most vertices in one polygon fixture (Box2D's classic limit; Planck allows 12). */
-const MAX_POLYGON_POINTS = 8;
+export const MAX_POLYGON_POINTS = 8;
 
 /** A point in meters, relative to the entity's center (+y is down, like the screen). */
 export type Vec = [x: number, y: number];

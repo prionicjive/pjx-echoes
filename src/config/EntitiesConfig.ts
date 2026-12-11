@@ -44,7 +44,7 @@ function particleEffectOf(name: string | undefined, type: EntityType): ParticleE
  * One entity type's preset: the look (sprite, tint, light, particle effect, body shapes and material) from its file in
  * `src/config/entities/` (#191), plus the body rules that stay in code.
  */
-function presetFrom(type: EntityType, look: EntityLook, rules: BodyRules): EntityPreset {
+export function presetFrom(type: EntityType, look: EntityLook, rules: BodyRules): EntityPreset {
     const { isSensor, filterCategoryBits, filterMaskBits } = rules;
     return {
         sprite: {
@@ -78,7 +78,7 @@ const C = Config.Physics.Collision;
  * Body rules per entity type. The look and body shape live in the JSON files; the collision filter stays here (every
  * pair these masks let touch needs a `CONTACT_RULES` row; `collisionMasks.ts` reads these literals).
  */
-const ENTITY_BODY_RULES: Record<EntityType, BodyRules> = {
+export const ENTITY_BODY_RULES: Record<EntityType, BodyRules> = {
     Stalker: {
         type: 'dynamic',
         filterCategoryBits: C.categoryStalker,

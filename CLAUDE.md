@@ -22,7 +22,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 
 ## Layout
 
-`src/config/` (domain configs, barrel `Config`), `core/` (Game, World + collaborators, GameFlow, camera, lighting pipeline, overlays), `ai/` (pure enemy AI: `NavGrid`, `StalkerBrain`), `entities/`, `level/`, `lidar/`, `light/`, `particles/`, `physics/`, `input/`, `audio/`, `storage/`, `utils/`, `dev/` (dev-only), `particleEffectPreviewer/` (separate Vite entry).
+`src/config/` (domain configs, barrel `Config`), `core/` (Game, World + collaborators, GameFlow, camera, lighting pipeline, overlays), `ai/` (pure enemy AI: `NavGrid`, `StalkerBrain`), `entities/`, `level/`, `lidar/`, `light/`, `particles/`, `physics/`, `input/`, `audio/`, `storage/`, `utils/`, `dev/` (dev-only), `particleEffectPreviewer/` and `entityEditor/` (separate Vite entries: `/particles.html`, `/entities.html`).
 
 ## Architecture map (detail: docs/architecture.md)
 
@@ -41,7 +41,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 
 ## Extending (v0.3)
 
-**Add an entity:** (1) `EntityType` + `EntitiesConfig` preset + a `category*` bit in `PhysicsConfig` and the masks that hit it (walls: the mask in `Level.createLevelEdges`); (2) class extending `BaseEntity` (body logic in `fixedUpdate`, drawing in `update(dt, alpha)` from `renderPose`) + its `ENTITY_FACTORIES` row + `SpawnProps` entry; (3) one `CONTACT_RULES` row per mask-allowed pair (handler or `'ignore'`) + the `CollisionDispatcher` handler (`Player.onPickup` for pickups). If placed in caves: `LevelSkeleton`, `spawnListFromSkeleton`, a `LevelBlueprint` draw (+ `DepthScaling` counts), an `AsciiRoom` legend char. tsc and the guardrails fail until it's complete; `Level` needs no other edit.
+**Add an entity:** (1) `EntityType` + a look file `src/config/entities/<type>.json` (imported in `EntityLooks`) + an `ENTITY_BODY_RULES` row in `EntitiesConfig` + a `category*` bit in `PhysicsConfig` and the masks that hit it (walls: the mask in `Level.createLevelEdges`); (2) class extending `BaseEntity` (body logic in `fixedUpdate`, drawing in `update(dt, alpha)` from `renderPose`) + its `ENTITY_FACTORIES` row + `SpawnProps` entry; (3) one `CONTACT_RULES` row per mask-allowed pair (handler or `'ignore'`) + the `CollisionDispatcher` handler (`Player.onPickup` for pickups). If placed in caves: `LevelSkeleton`, `spawnListFromSkeleton`, a `LevelBlueprint` draw (+ `DepthScaling` counts), an `AsciiRoom` legend char. tsc and the guardrails fail until it's complete; `Level` needs no other edit.
 
 **Add a special surface:** a `TileKind` value and its `isSolid()` answer; check tiles only via `isSolid()`, never `=== 1`. Map gen rewrites tiles, so stamp the kind after it, as a new RNG draw at the end of `LevelBlueprint`'s order, then review the golden diffs. Contours, physics, lights and LIDAR follow `isSolid`.
 
@@ -64,4 +64,4 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 
 ## Docs
 
-Read before changing that area: [architecture](docs/architecture.md) (World, level build, lifecycle, entities, input, contours, walls), [ui-and-flow](docs/ui-and-flow.md), [audio](docs/audio.md), [gameplay-systems](docs/gameplay-systems.md), [rendering-and-input](docs/rendering-and-input.md) (bloom/CRT, camera, gamepad, LIDAR), [performance](docs/performance.md) (rules, `?debug`, current state, open questions), [build-and-deploy](docs/build-and-deploy.md). Dated readings and benchmark tables live in [perf-history](docs/perf-history.md): not required reading.
+Read before changing that area: [architecture](docs/architecture.md) (World, level build, lifecycle, entities, input, contours, walls), [ui-and-flow](docs/ui-and-flow.md), [audio](docs/audio.md), [gameplay-systems](docs/gameplay-systems.md), [rendering-and-input](docs/rendering-and-input.md) (bloom/CRT, camera, gamepad, LIDAR), [performance](docs/performance.md) (rules, `?debug`, current state, open questions), [build-and-deploy](docs/build-and-deploy.md), [entity-editor](docs/entity-editor.md) (entity look files, `/entities.html`). Dated readings and benchmark tables live in [perf-history](docs/perf-history.md): not required reading.

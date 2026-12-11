@@ -43,6 +43,8 @@ export default defineConfig({
           '**/og-image.png',          // link-preview image, not needed to play
           '**/README.txt',
           '**/particles*',            // particle previewer dev tool (separate entry)
+          '**/entities*',             // entity editor dev tool (separate entry, #191)
+          '**/entityEditor*',
           'public/**',
           'audio/music/**',           // cached by sw.ts with Range request support instead
         ],
@@ -71,7 +73,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        particles: 'public/particles.html'
+        particles: 'public/particles.html',
+        entities: 'public/entities.html', // entity editor dev tool (#191)
       },
       output: {
         manualChunks: {

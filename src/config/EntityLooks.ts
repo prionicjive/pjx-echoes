@@ -22,7 +22,7 @@ export const ENTITY_LOOK_FILES: Record<EntityType, unknown> = {
 };
 
 /** File name of each look under `src/config/entities/`. */
-const lookFileName = (type: EntityType): string => `${type.toLowerCase()}.json`;
+export const lookFileName = (type: EntityType): string => `${type.toLowerCase()}.json`;
 
 /** Round entities get a circle body when their file lists no shapes; the rest get a box. */
 const ROUND_ENTITIES: ReadonlySet<EntityType> = new Set([EntityType.Player, EntityType.Sentry, EntityType.Stalker]);

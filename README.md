@@ -72,6 +72,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [ ] Playtest every feature on phone, tablet and gamepad, then fix what turns up
 - [ ] Tune difficulty across Depths 1-6+
 - [ ] Cooler Stalker hit and death effects (polish, #184)
+- [ ] Entity polish pass: look, light, particles and feel for every entity (#200)
 
 **1.0.0:** the release, after the beta playtest.
 - [ ] Final art and sound for the Stalker and the light-out card (placeholders today)

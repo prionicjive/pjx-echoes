@@ -60,3 +60,6 @@
   .pe-json { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--pe-line); }
 }
 .pe-slider:has(input:disabled) { opacity: .4; }
+.pe-help { text-decoration: underline dotted #4a5260; text-underline-offset: 3px; cursor: help; }
+.pe-hex { width: 74px; padding: 2px 4px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.pe-tint-bar { cursor: pointer; }

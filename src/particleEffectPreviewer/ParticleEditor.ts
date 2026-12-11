@@ -198,6 +198,7 @@ class ParticleEditor {
             this.preview.apply(this.settings);
         };
         const motion = document.createElement('select');
+        motion.title = 'How the emitter moves in the preview (a trail needs a moving emitter to look like one)';
         for (const [v, label] of [['still', 'Still emitter'], ['orbit', 'Orbiting'], ['sweep', 'Sweeping'], ['pointer', 'Follows pointer']]) motion.add(new Option(label, v));
         motion.value = this.settings.motion;
         motion.addEventListener('change', () => {
@@ -240,11 +241,11 @@ class ParticleEditor {
         c.append(
             motion,
             speed,
-            slider('zoom', 0.5, 4, 0.1, this.settings.zoom, v => set({ zoom: v }), 'x'),
-            slider('time', 0.1, 2, 0.05, this.settings.timeScale, v => set({ timeScale: v }), 'x'),
+            tip(slider('zoom', 0.5, 4, 0.1, this.settings.zoom, v => set({ zoom: v }), 'x'), 'Camera zoom. 1.8x is how a cave starts in game'),
+            tip(slider('time', 0.1, 2, 0.05, this.settings.timeScale, v => set({ timeScale: v }), 'x'), 'Playback speed of the preview (slow it down to study a burst)'),
             loop,
-            check('Bloom + CRT', this.settings.gameLook, v => set({ gameLook: v })),
-            check('Emitter', this.settings.showEmitter, v => set({ showEmitter: v })),
+            tip(check('Bloom + CRT', this.settings.gameLook, v => set({ gameLook: v })), 'The game\'s glow and screen filter, as players see it'),
+            tip(check('Emitter', this.settings.showEmitter, v => set({ showEmitter: v })), 'Show a small crosshair where the emitter is'),
             bg, replay,
         );
         return c;
@@ -364,6 +365,7 @@ class ParticleEditor {
         const sec = el('div', 'pe-track');
         const head = el('div', 'pe-trackhead');
         const badge = el('span', 'pe-badge');
+        badge.title = 'How the file holds it: "start / end" is a straight line from birth to death; it becomes a "curve" once you bend it (add a key or an ease); "default" means the file leaves it out.';
         head.append(el('b', undefined, prop), badge, el('span', 'pe-hint', CURVE_HELP[prop]));
         const vars = el('div', 'pe-vars');
         const refresh = () => {
@@ -387,7 +389,8 @@ class ParticleEditor {
         const sec = el('div', 'pe-track');
         const head = el('div', 'pe-trackhead');
         const badge = el('span', 'pe-badge');
-        head.append(el('b', undefined, 'tint'), badge, el('span', 'pe-hint', 'Colour over life.'));
+        badge.title = 'How the file holds it: "start / end" is two colours (startTint, endTint); it becomes a "curve" once you add a key or an ease; "default" = white.';
+        head.append(el('b', undefined, 'tint'), badge, el('span', 'pe-hint', 'Colour over life. Pick a key under the bar, then set its colour.'));
         const vars = el('div', 'pe-vars');
         const refresh = () => {
             const track = readTint(this.opts_());
@@ -609,9 +612,44 @@ function needsRebuild(a: ParticleEffectData, b: ParticleEffectData): boolean {
     return JSON.stringify(ae) !== JSON.stringify(be) || rotates(ao) !== rotates(bo);
 }
 
+/** Tooltips for each row, by its label (a box's own tooltip wins while the pointer is on the box). */
+const ROW_HELP: Record<string, string> = {
+    'texture': 'The particle image (a frame of the game\'s spritesheet). Soft ones glow; ring ones are hollow.',
+    'emit / s': 'How many particles are born per second while the effect plays.',
+    'max particles': 'The most particles alive at once. Extra births are skipped, so raise it if a trail looks gappy.',
+    'burst count': 'One-shot effects: this many particles are born at once when it plays, then it stops. Blank = keeps emitting.',
+    'duration s': 'Stop emitting after this many seconds (alive particles still finish). Blank = never stops.',
+    'angle °': 'Which way particles head when born: 0 right, 90 up, 180 left, 270 down.',
+    'spread °': 'How wide the fan of headings is around the angle. 0 = a single line, 360 = every direction.',
+    'spin °/s': 'Turns the emit angle over time, degrees per second (a rotating sprinkler).',
+    'spin clockwise': 'Which way the emit angle spins.',
+    'pool cap': 'In game: the most copies of this effect playing at once (bursts beyond it are skipped).',
+    'life s': 'How long each particle lives, seconds. The boxes after it vary that per particle (min × and max ×).',
+    'width px': 'Particle width at scale 1, in world pixels (16 px = 1 m). Min / max vary it per particle.',
+    'height px': 'Particle height at scale 1, in world pixels. Min / max vary it per particle.',
+    'turn toward': 'Tick to make particles turn from their birth heading toward this direction (x right, y down) over their life. 0, 0 makes them slow to a stop.',
+    'spawn shape': 'Born on a disc (or a ring, with an inner radius) around the emitter instead of at its centre; the menu picks their starting heading.',
+    'spawn rotation': 'Random starting rotation of each particle, degrees, between min and max.',
+    'variance': 'Multiplies the whole curve per particle by a random amount between min and max (tick = min / max are values, not multipliers).',
+    'variance (both axes)': 'Multiplies both scale curves per particle by one random amount between min and max, keeping the shape.',
+    'start variance': 'Varies the start value per particle: multiplied by a random amount between min and max (tick = absolute values).',
+    'end variance': 'Varies the end value per particle: multiplied by a random amount between min and max (tick = absolute values).',
+};
+
+function tip<T extends HTMLElement>(e: T, title: string): T {
+    e.title = title;
+    return e;
+}
+
 function row(label: string, ...controls: HTMLElement[]): HTMLElement {
     const r = el('div', 'pe-row');
-    r.append(el('span', 'pe-lbl', label), ...controls);
+    const l = el('span', 'pe-lbl', label);
+    const help = ROW_HELP[label];
+    if (help) {
+        r.title = help;
+        l.classList.add('pe-help');
+    }
+    r.append(l, ...controls);
     return r;
 }
 
@@ -625,7 +663,7 @@ function varianceControl(value: VarianceData | undefined, onChange: (v: Variance
     const c = document.createElement('input');
     c.type = 'checkbox';
     c.checked = abs;
-    c.title = 'Absolute: min / max are values, not multipliers';
+    c.title = 'Absolute: min / max are the values themselves, not multipliers of the base value';
     c.addEventListener('change', () => { abs = c.checked; fire(); });
     wrap.append(a, b, c);
     return wrap;
@@ -635,7 +673,9 @@ function channelVarianceControl(value: ChannelVarianceData | undefined, onChange
     const wrap = el('span', 'pe-chvar');
     const current: ChannelVarianceData = { ...value };
     for (const ch of ['r', 'g', 'b'] as const) {
-        wrap.append(el('span', 'pe-lbl', ch), varianceControl(current[ch], v => {
+        const lbl = el('span', 'pe-lbl', ch);
+        lbl.title = `Varies the ${{ r: 'red', g: 'green', b: 'blue' }[ch]} channel per particle`;
+        wrap.append(lbl, varianceControl(current[ch], v => {
             current[ch] = v;
             const out = Object.fromEntries(Object.entries(current).filter(([, x]) => x !== undefined));
             onChange(Object.keys(out).length ? out : undefined);

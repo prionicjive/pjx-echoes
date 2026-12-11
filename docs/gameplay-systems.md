@@ -120,8 +120,8 @@ The player's light is their health: when it goes out, the cave restarts.
 ### One-shot bursts
 
 - `ParticleEffectOptions.burstCount` makes `play()` emit that many particles at once and stop emitting.
-- Call `ParticleEffectManager.playBurst(container, type, positionPx, tint?)`.
-  - The template is rebuilt from config each call, so a `tint` never leaks.
+- Call `ParticleEffectManager.playBurst(container, type, positionPx, tint?, emitAngle?)`.
+  - The template is rebuilt from config each call, so a `tint` never leaks; an `emitAngle` (degrees, counter-clockwise on screen) aims that play only.
   - There is an optional per-type `maxPoolSize`; it warns once when full.
 - Bursts go in `postEntitiesContainer`.
 
@@ -158,16 +158,26 @@ The player's light is their health: when it goes out, the cave restarts.
 
 - Gate dissolve: `Level.onSwitchPressed` (tint = `Gate.color` lightened; no shake).
 - Torch bursts: `CollisionDispatcher.playPickupBurst` at the body position.
-- Sentry pickups deliberately have no juice: it was invisible in playtesting.
+- Sentry pickups: no outward burst (washed out by the player's core in playtesting); the inward `SentryImplosion` instead (Micro-life, below).
 - `onPlayerStung` (a Stalker's touch) → `World` → `CameraManager.shake()`.
 
 ### Light channels
 
 - `Light.tweenables` also has `radiusMul`/`alphaMul` (default 1, multiplied in `Light.update`) for transient effects.
 - `DynamicLight.flickerSting()` uses them, so it never fights the base-radius tween (`radius`) or the endless flicker loop (`alpha`).
+- `Light.breatheRadius()` (torches, #154) uses `radiusMul` too; only the player light stutters, so they never meet.
 - `DynamicLight.pulseBaseRadius()` (Torch) is an overshoot timeline in the same `changeRadiusTween` slot as plain radius changes.
   Targets come from `options.baseRadius`, so rapid pickups can't drift.
 - `DynamicLight.fadeBaseRadiusTo()` (light as health) lowers `options.baseRadius` to the faded health and scales the drawn radius by the same ratio, with no tween; while a hit or torch tween runs, GSAP sets the drawn radius each tick, so the two never fight.
+
+### Micro-life (#154)
+
+Small signs of life, each kept only while it reads (audit 8.1: dark stays dark, no new full-screen pass). Looks are particle files, tunables `Config.GameFeel.MicroLife`.
+- **Torches (JUICE-8):** `Light.breatheRadius()` breathes each torch's radius down by up to 7% in random swells on `radiusMul` (only ever below 1: the static polygon was cast at full radius); on pickup `CollisionDispatcher.leaveEmber()` takes the light off the torch before it goes and `Light.settleToEmber()` settles it to a 2.2 m, 0.18-alpha ember for the rest of the cave. No new light or raycast, so the light budget is unchanged.
+- **Dust (JUICE-9):** `DustMotes`, one looping effect per cave in `preEntitiesContainer`, emitted around the player (`MicroLife`, owned by `Level`). Masked play only (`LevelOptions.showDust`): the light mask keeps it to lit air, and in Full Sight it would float over rock. The motes stay where they were born, so the orb moves through them.
+- **Contour drips (JUICE-10):** rock outcrop corners (pure `outcropCorners`, thinned to one per 2.5 m) glint as the LIDAR front reaches them in sight of its origin (pure `GlintSweep`, one ray per corner, at most 10 per pulse, nearest first): `ContourGlint` in the LIDAR layer, tinted with the LIDAR colour at that depth, a drop sliding off it. Built on the pulse front (`Level.onPulseFront`), not the glow path #152 replaced.
+- **Squash and sparks (JUICE-11):** the orb stretches up to 5% along its velocity (`Player.applyStretch`); a wall hit of 2.5 m/s or more into the wall throws four `BumpSparks` along the wall the way the player slid (back off the wall when head-on).
+- **Sentry implosion (JUICE-12):** five violet `SentryImplosion` motes pulled from 1.8 m into the orb over 0.22 s; the effect follows the orb (`Player.followImplosion`).
 
 ### Camera shake convention
 

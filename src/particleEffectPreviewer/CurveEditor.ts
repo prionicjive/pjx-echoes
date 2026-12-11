@@ -2,56 +2,13 @@
 // Drag a key; double-click empty space to add one; right-click (or select + Delete) removes one. The selected key's
 // t, value and ease (to the next key) are typed below the graph. Plain DOM + SVG, no PIXI.
 
-import { Curve, Ease } from '../particles/Curve';
-import type { CurveKeyData, EaseData } from '../particles/ParticleEffectData';
+import { Curve } from '../particles/Curve';
+import { easeControl } from './EaseEditor';
+import type { CurveKeyData } from '../particles/ParticleEffectData';
 import { tidy } from './EditorModel';
 
 const W = 280, H = 110, PAD = 8;
 const SVGNS = 'http://www.w3.org/2000/svg';
-
-/** An ease `<select>`: linear, the presets, or custom control points (shown as 4 number boxes). */
-export function easeControl(value: EaseData | undefined, onChange: (e: EaseData | undefined) => void): HTMLElement {
-    const wrap = el('span', 'pe-ease');
-    const select = document.createElement('select');
-    select.title = 'How the value moves from this key to the next';
-    select.add(new Option('linear', ''));
-    for (const name of Object.keys(Ease)) if (name !== 'linear') select.add(new Option(name, name));
-    select.add(new Option('custom bezier', 'custom'));
-    const custom = el('span', 'pe-ease-custom');
-    const boxes = [0, 1, 2, 3].map(i => {
-        const input = document.createElement('input');
-        input.type = 'number';
-        input.step = '0.05';
-        input.title = ['x1 (0..1)', 'y1', 'x2 (0..1)', 'y2'][i];
-        return input;
-    });
-    custom.append(...boxes);
-    const sync = (e: EaseData | undefined) => {
-        select.value = e === undefined ? '' : typeof e === 'string' ? e : 'custom';
-        const pts = e === undefined ? Ease.linear : typeof e === 'string' ? Ease[e] : e;
-        boxes.forEach((b, i) => { b.value = String(pts[i]); });
-        custom.style.display = select.value === 'custom' ? '' : 'none';
-    };
-    sync(value);
-    select.addEventListener('change', () => {
-        if (select.value === 'custom') {
-            const pts = boxes.map(b => Number(b.value)) as [number, number, number, number];
-            custom.style.display = '';
-            onChange(pts);
-        } else {
-            custom.style.display = 'none';
-            onChange(select.value === '' ? undefined : select.value as keyof typeof Ease);
-        }
-    });
-    for (const b of boxes) b.addEventListener('change', () => {
-        const pts = boxes.map(x => Number(x.value)) as [number, number, number, number];
-        pts[0] = Math.min(1, Math.max(0, pts[0]));
-        pts[2] = Math.min(1, Math.max(0, pts[2]));
-        onChange(pts);
-    });
-    wrap.append(select, custom);
-    return wrap;
-}
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
     const e = document.createElement(tag);
@@ -178,7 +135,14 @@ export class CurveEditor {
             numberInput(k.v, v => edit({ v: v ?? 0 }), { step: 0.05, live: false }),
         );
         if (i < this.keys.length - 1) {
-            this.fields.append(el('span', 'pe-lbl', 'ease'), easeControl(k.ease, e => edit({ ease: e })));
+            const blend = el('div', 'pe-blend');
+            blend.append(el('div', 'pe-sub', `Blend to key ${i + 2}`));
+            this.fields.append(blend);
+            blend.append(easeControl(k.ease, (e, done) => {
+                this.keys[i] = { ...this.keys[i], ease: e };
+                if (e === undefined) delete this.keys[i].ease;
+                this.commit(done, false);
+            }));
         }
     }
 

@@ -390,7 +390,7 @@ class ParticleEditor {
         const head = el('div', 'pe-trackhead');
         const badge = el('span', 'pe-badge');
         badge.title = 'How the file holds it: "start / end" is two colours (startTint, endTint); it becomes a "curve" once you add a key or an ease; "default" = white.';
-        head.append(el('b', undefined, 'tint'), badge, el('span', 'pe-hint', 'Colour over life. Pick a key under the bar, then set its colour.'));
+        head.append(el('b', undefined, 'tint'), badge, el('span', 'pe-hint', 'Colour over life. Click a stop under the bar to edit it; drag it to move; double-click the bar to add one.'));
         const vars = el('div', 'pe-vars');
         const refresh = () => {
             const track = readTint(this.opts_());
@@ -399,9 +399,9 @@ class ParticleEditor {
                 channelVarianceControl((this.opts_() as unknown as Record<string, ChannelVarianceData | undefined>)[field],
                     v => this.editOpts(setField(this.opts_(), field, v))))));
         };
-        const tint = new TintEditor(keys => {
-            this.editOpts(writeTint(this.opts_(), keys));
-            refresh();
+        const tint = new TintEditor((keys, done) => {
+            this.editOpts(writeTint(this.opts_(), keys), !done);
+            if (done) refresh();
         });
         tint.set(readTint(this.opts_()).keys);
         refresh();

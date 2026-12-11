@@ -10,7 +10,8 @@ import type { StalkerLookName } from './StalkerLookNames';
  * is the look normal play uses, the red-black Void (owner's pick, 2026-12-11); `stalker.default.json` keeps the
  * pre-#197 crimson disc; the others are play-test candidates. Pick one with `?debug&stalker=<name>` (the `?debug`
  * Stalker look button cycles them, reloading the page). Every look keeps the same body (a 0.35 m circle, which
- * `Config.Stalker.radius` and the LIDAR hit test read) and stays lightless; only the art, tint and particles change.
+ * `Config.Stalker.radius` and the LIDAR hit test read) and only the art, tint and particles change; the neon Watcher and Maw also carry a dim red light (owner's
+ * choice), while stalker.json and the original stay lightless.
  * To adopt another, copy its file over stalker.json.
  */
 export const StalkerLooks = {

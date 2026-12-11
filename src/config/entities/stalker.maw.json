@@ -5,7 +5,21 @@
     "height": 0.9,
     "tint": "#ff2a18"
   },
-  "light": null,
+  "light": {
+    "baseRadius": 2.4,
+    "radiusVariance": 0.6,
+    "baseAlpha": 0.45,
+    "alphaVariance": 0.3,
+    "numRays": 180,
+    "startColor": "#ff4020",
+    "endColor": "#300004",
+    "flickerAlphaDuration": 0.1,
+    "flickerAlphaDurationVariance": 0.25,
+    "oscillateColorDuration": 0.8,
+    "oscillateColorDurationVariance": 0.6,
+    "oscillateColorDelay": 0,
+    "oscillateColorDelayVariance": 1
+  },
   "particleEffect": "MawSparks",
   "body": {
     "density": 1,

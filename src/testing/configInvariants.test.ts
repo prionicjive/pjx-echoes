@@ -348,6 +348,13 @@ describe('light budget', () => {
             expect(summary.totalLights, `depth ${depth}`).toBeLessThanOrEqual(DepthScalingConfig.maxTotalLights);
         }
     });
+
+    it('Depths 1-10 still fit with a lit Stalker look (`?debug&stalker=watcher|maw`: one light per Stalker)', () => {
+        for (let depth = 1; depth <= 10; depth++) {
+            const { summary } = resolveProcGenForDepth(depth);
+            expect(summary.totalLights + summary.stalkers, `depth ${depth}`).toBeLessThanOrEqual(DepthScalingConfig.maxTotalLights);
+        }
+    });
 });
 
 // ---- light options -------------------------------------------------------------------------------

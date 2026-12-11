@@ -8,6 +8,7 @@ import { DEFAULT_STALKER_LOOK, type StalkerLookName } from '../config/StalkerLoo
 import { StalkerLooks } from '../config/StalkerLooksConfig';
 import type { LevelContext } from '../level/LevelContext';
 import { ParticleEffect } from '../particles/ParticleEffect';
+import { DynamicLight } from '../light/Light';
 import { EntityUtils } from '../utils/EntityUtils';
 import { PulseFrontTracker, pulseReachesDisc, type PulseFront, type WallBlocks } from '../lidar/PulseFront';
 import type { PhysicsManager } from '../physics/PhysicsManager';
@@ -33,7 +34,7 @@ export interface StalkerOptions {
 export type PulseOutcome = 'none' | 'hit' | 'killed';
 
 /**
- * A dark hunter (no light of its own). The pure `StalkerBrain` decides where it wants to go once per physics step;
+ * A dark hunter (no light of its own; only the neon Watcher and Maw looks carry a dim red one). The pure `StalkerBrain` decides where it wants to go once per physics step;
  * this class feeds it what it sees (a wall raycast to the player), steers the body and draws the sprite. LIDAR
  * pulses hurt it (`onPulseFront`, called by `Level` once per frame from `LidarManager`); touching the player stings
  * once (`sting`, from `CollisionDispatcher`). Nothing here reaches a manager singleton.
@@ -78,9 +79,12 @@ export class Stalker extends BaseEntity {
         const center = Stalker.centerOf(options.spawnPoint, preset);
         const sprite = Stalker.buildSprite(preset, options.spawnPoint);
         const body = Stalker.buildBody(preset, center, options.levelContext.getPhysicsWorld());
-        // Never a light (a dark hunter); a look may bring a particle effect
+        // No light in stalker.json (a dark hunter); the neon Watcher and Maw looks carry a dim red one (owner's choice)
+        const light = preset.light
+            ? new DynamicLight({ ...body.getPosition() }, options.levelContext.getLightCollision(), { ...preset.light })
+            : undefined;
         const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
-        super({ type: EntityType.Stalker, sprite, body, particleEffect, containers: options.containers });
+        super({ type: EntityType.Stalker, sprite, body, light, particleEffect, containers: options.containers });
         this.tint = preset.sprite.color;
         EntityUtils.syncEffectToSprite(this);
         this.particleEffect?.play();
@@ -182,6 +186,7 @@ export class Stalker extends BaseEntity {
         const pose = this.renderPose(alpha);
         this.sprite.x = pose.x * Config.PixelsPerMeter;
         this.sprite.y = pose.y * Config.PixelsPerMeter;
+        EntityUtils.syncLightTo(this, pose);
         EntityUtils.syncEffectToSprite(this);
         const stunned = this.brain.stunned;
         if (stunned !== this.tintedStunned) {

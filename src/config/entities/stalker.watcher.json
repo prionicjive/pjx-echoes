@@ -5,7 +5,21 @@
     "height": 0.9,
     "tint": "#ff3a2a"
   },
-  "light": null,
+  "light": {
+    "baseRadius": 3.2,
+    "radiusVariance": 0.8,
+    "baseAlpha": 0.5,
+    "alphaVariance": 0.3,
+    "numRays": 180,
+    "startColor": "#ff3a2a",
+    "endColor": "#7a0014",
+    "flickerAlphaDuration": 1.8,
+    "flickerAlphaDurationVariance": 1.2,
+    "oscillateColorDuration": 2.5,
+    "oscillateColorDurationVariance": 1.5,
+    "oscillateColorDelay": 0,
+    "oscillateColorDelayVariance": 2
+  },
   "particleEffect": "WatcherPulse",
   "body": {
     "density": 1,

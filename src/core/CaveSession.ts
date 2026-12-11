@@ -155,19 +155,20 @@ export class CaveSession {
     }
 
     /**
-     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`). Masked play rewards it (#123): the borders
+     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`). Masked play and Full Sight reward it (#123): the borders
      * within `clearReveal.radius` of the player light up in the Sentry reward's style (#204: `MapRevealLayer`, in the
-     * Stalker's red; a disc around the player, not the whole cave, owner play-test 2026-12-11), and the view eases out
-     * to `clearZoom`.
+     * Stalker's red; a disc around the player, not the whole cave, owner play-test 2026-12-11), and in masked play the view
+     * eases out to `clearZoom` (Full Sight already plays at the normal zoom).
      */
     private onStalkersCleared(_x: number, _y: number): void {
         const { flow, modeSettings, services } = this.options;
-        if (!modeSettings.masked || !flow.acceptsGameplayEvents()) return;
+        if (!flow.acceptsGameplayEvents()) return;
         if (!this._level) return;
         const ppm = Config.PixelsPerMeter;
         const { x, y } = this._level.getPlayerPosition();
         this.options.revealMap(this._level.getContourLoops(), { x: x * ppm, y: y * ppm }, Config.Stalker.clearReveal, Config.Stalker.clearReveal);
-        this.options.zoomOutTo(Config.Hardcore.clearZoom);
+        // Full Sight already plays at the normal zoom; the border reveal plays in both (owner, 2026-12-11)
+        if (modeSettings.masked) this.options.zoomOutTo(Config.Hardcore.clearZoom);
         services.audio.playSfx('mapReveal');
     }
 }

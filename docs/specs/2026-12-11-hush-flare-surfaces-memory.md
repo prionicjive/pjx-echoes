@@ -1,6 +1,6 @@
 # Spec: Hush, Echo Flare, acoustic surfaces, memory made visible (#157)
 
-Status: **draft for owner review** (2026-12-11). Nothing here is built. Taylor approves this spec, and answers the open decisions in section 7, before any code starts. Each idea then gets its own issue, ticked on the umbrella #157.
+Status: **parked until 1.1.0** (2026-12-11). Taylor: no additional player abilities or gameplay enhancements like these until the 1.1.0 release. Nothing here is built. When 1.1.0 starts, Taylor reviews this draft and answers the open decisions in section 7 before any code starts. Each idea then gets its own issue, ticked on the umbrella #157.
 
 Sources: issue #157, audit IDs PLAY-5 to PLAY-8 and ARCH-1 (`docs/audits/2026-12-09-final-unified-audit.md`, sections 3, 7 and 8.4), backlog WP-25. It builds on the #155 seams merged in PR #193: `TrailHistory` (ARCH-2a), `PlayerHealth` (ARCH-7), `SCATTERED_ENTITIES` (AGENT-2), `LevelContext.services` (ARCH-5) and `CaveSession` (ARCH-8).
 
@@ -147,12 +147,12 @@ Contour material runs and the "plain cave unchanged" pin, the chain split, moss 
 | 4 | ARCH-1 surface materials (section 4.1) | M | nothing; no behaviour change |
 | 5 | Acoustic surfaces (section 4.2, 4.3) | L | steps 1 and 4, `PlayerHealth` (done) |
 
-Steps 1 to 3 are independent and can run side by side. Each one ends with `npm run check`, docs (gameplay-systems.md, CLAUDE.md where a recipe changes) and an owner play-test. Which steps belong in v0.7.0, before the friends-and-family playtest, is **Decision C**.
+Steps 1 to 3 are independent and can run side by side. Each one ends with `npm run check`, docs (gameplay-systems.md, CLAUDE.md where a recipe changes) and an owner play-test. All of it is 1.1.0 work (owner, 2026-12-11). How to split it inside 1.1.0 is **Decision C**.
 
 ## 7. Decisions for Taylor
 
 - **A. Hush: default or opt-in?** Recommended: a Modes row, **off** by default, for the friends-and-family playtest. Promote it to default play once it feels right. Alternatives: on by default from the start, or no row at all (always on).
 - **B. Echo Flare on touch.** Recommended: **hold on the orb for 0.5 s**. Alternatives: triple-tap, or no flare on touch.
-- **C. Scope for v0.7.0.** Recommended: **Hush, Echo Flare and memory embers in v0.7.0**. ARCH-1 and the acoustic surfaces become their own issues after the playtest (1.1.0), since they are the largest piece and change every cave from Depth 2 down. Alternative: all four in v0.7.0.
+- **C. Order inside 1.1.0.** Recommended: **Hush, Echo Flare and memory embers first**, then ARCH-1 and the acoustic surfaces, since they are the largest piece and change every cave from Depth 2 down. Alternative: all four together.
 
 Settled in this spec unless Taylor says otherwise: the flare stuns and never damages; surfaces start at Depth 2; embers are in-session only; hearing is straight-line distance.

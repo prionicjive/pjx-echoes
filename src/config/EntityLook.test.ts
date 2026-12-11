@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EntityType } from '../entities/types';
 import { EntityLookError, formatLookJson, isConvex, parseEntityLook, toHexColor, toLookFile, type EntityLookFile } from './EntityLook';
@@ -13,6 +15,18 @@ describe('entity look files', () => {
     it('every entity type has a file and it parses', () => {
         expect(Object.keys(ENTITY_LOOK_FILES).sort()).toEqual(Object.values(EntityType).sort());
         for (const type of Object.values(EntityType)) expect(EntityLooks[type].sprite.width).toBeGreaterThan(0);
+    });
+
+    it('every look file in src/config/entities/ (game and named looks) parses, and each entity has a default look', () => {
+        const dir = path.resolve(__dirname, 'entities');
+        const names = fs.readdirSync(dir).filter(n => n.endsWith('.json'));
+        for (const type of Object.values(EntityType)) {
+            const prefix = type.toLowerCase();
+            expect(names, `${prefix}.default.json`).toContain(`${prefix}.default.json`);
+            for (const name of names.filter(n => n === `${prefix}.json` || n.startsWith(`${prefix}.`))) {
+                expect(() => parseLookFor(type, JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'))), name).not.toThrow();
+            }
+        }
     });
 
     it('round-trips: parse -> file -> parse is the same look', () => {

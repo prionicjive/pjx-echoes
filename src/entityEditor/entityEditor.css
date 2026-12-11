@@ -1,0 +1,48 @@
+/* Entity editor (#191): a three-column dev tool. */
+html, body { margin: 0; height: 100%; background: #050507; color: #d8dbe6; font: 13px/1.4 system-ui, sans-serif; }
+.ee { display: grid; grid-template-columns: 150px 1fr 380px; height: 100vh; }
+.ee h1 { font-size: 14px; margin: 0 0 8px; letter-spacing: 0.08em; text-transform: uppercase; color: #8a90a8; }
+.ee h2 { font-size: 15px; margin: 0 0 6px; }
+.ee-list { padding: 12px; border-right: 1px solid #1b1d28; display: flex; flex-direction: column; gap: 4px; }
+.ee-entity { position: relative; text-align: left; padding: 7px 10px; border: 1px solid transparent; border-radius: 6px;
+  background: none; color: inherit; font: inherit; cursor: pointer; }
+.ee-entity:hover { background: #11131c; }
+.ee-entity.is-on { background: #161a2a; border-color: #2c3352; color: #fff; }
+.ee-dot { position: absolute; right: 8px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #ffb020; }
+.ee-main { display: flex; flex-direction: column; min-width: 0; }
+.ee-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid #1b1d28; }
+.ee-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.ee-stage canvas { display: block; position: absolute; inset: 0; touch-action: none; }
+.ee-side { display: flex; flex-direction: column; border-left: 1px solid #1b1d28; min-height: 0; }
+.ee-form { flex: 1; overflow: auto; padding: 12px; }
+.ee-section { border: 1px solid #1f2230; border-radius: 8px; margin: 0 0 10px; padding: 8px 10px 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 10px; }
+.ee-section legend { padding: 0 4px; color: #8a90a8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.ee-section > .ee-note, .ee-section > .ee-actions, .ee-section > .ee-shape, .ee-section > .ee-check, .ee-section > .ee-link { grid-column: 1 / -1; }
+.ee-field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #9aa0b8; }
+.ee-field.ee-wide { grid-column: 1 / -1; }
+.ee-field input, .ee-field select, .ee-points, .ee-json { background: #0c0d14; color: #e8eaf2; border: 1px solid #262a3a;
+  border-radius: 5px; padding: 4px 6px; font: 12px ui-monospace, monospace; box-sizing: border-box; width: 100%; min-width: 0; }
+.ee-field input[type=color] { padding: 0; height: 26px; width: 100%; }
+.ee-check { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.ee-shape { border-top: 1px dashed #262a3a; padding-top: 6px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; }
+.ee-shape-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+.ee-points { width: 100%; box-sizing: border-box; resize: vertical; }
+.ee-note, .ee-hint { margin: 0; font-size: 11.5px; color: #7d8299; }
+.ee-link { color: #7fb6ff; font-size: 12px; }
+.ee-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ee-btn { background: #151826; color: #dfe3f0; border: 1px solid #2c3352; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+.ee-btn:hover:not(:disabled) { background: #1c2034; }
+.ee-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ee-btn.is-on { background: #2a3a1a; border-color: #4f7a2c; }
+.ee-btn.ee-primary { background: #1d3a5c; border-color: #2e5f94; }
+.ee-btn.ee-small { padding: 2px 8px; font-size: 12px; }
+.ee-jsonpane { border-top: 1px solid #1b1d28; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; height: 40%; min-height: 200px; }
+.ee-path { font-size: 11px; color: #7d8299; font-weight: normal; }
+.ee-json { flex: 1; resize: none; }
+.ee-status { font-size: 12px; min-height: 1.4em; }
+.ee-status[data-kind=ok] { color: #6fd08c; }
+.ee-status[data-kind=dirty] { color: #ffb020; }
+.ee-status[data-kind=error] { color: #ff6b6b; }
+.ee-name { background: #0c0d14; color: #e8eaf2; border: 1px solid #262a3a; border-radius: 5px; padding: 2px 6px; font: 12px ui-monospace, monospace; flex: 1; min-width: 0; }
+.ee-section > .ee-field.ee-wide { grid-column: 1 / -1; }

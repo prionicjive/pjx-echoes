@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { EntityType } from '../entities/types';
 import { parseLookFor } from './EntityLooks';
 import sentry from './entities/sentry.json';
+import nebula from './entities/sentry.nebula.json';
 import shard from './entities/sentry.shard.json';
 import voidLook from './entities/sentry.void.json';
 import { DEFAULT_SENTRY_LOOK, SENTRY_LOOK_NAMES } from './SentryLookNames';
 
 // #187: every Sentry look file parses, and its body is the silhouette the player sees (inside the sprite, filling it)
-const FILES = { nebula: sentry, shard, void: voidLook } as const;
+const FILES = { default: sentry, nebula, shard, void: voidLook } as const;
 
 describe('Sentry look files (#187)', () => {
     it('one file per look name; sentry.json is the default look', () => {

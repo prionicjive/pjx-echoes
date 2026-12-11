@@ -3,7 +3,7 @@
     "texture": "sentry.png",
     "width": 0.5,
     "height": 0.5,
-    "tint": "#f3d6ff"
+    "tint": "#bb32ff"
   },
   "light": {
     "baseRadius": 4,
@@ -20,13 +20,13 @@
     "oscillateColorDelay": 0,
     "oscillateColorDelayVariance": 2
   },
-  "particleEffect": "SentryNebula",
+  "particleEffect": "SentryTrail",
   "body": {
     "density": 1,
     "friction": 0,
     "restitution": 1,
     "linearDamping": 0,
-    "fixedRotation": true,
+    "fixedRotation": false,
     "shapes": [
       {
         "shape": "circle",

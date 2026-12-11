@@ -1,0 +1,26 @@
+{
+  "note": "Watcher look: thin neon rings radiating from the eye, like a slow sonar sweep.",
+  "texture": "neonRing",
+  "blendMode": "add",
+  "emitPerSecond": 1.4,
+  "maxParticles": 6,
+  "emitAngle": 0,
+  "spreadAmount": 0,
+  "particleOptions": {
+    "maxAge": 2.2,
+    "width": 16,
+    "height": 16,
+    "alpha": [
+      { "t": 0, "v": 0, "ease": "out" },
+      { "t": 0.08, "v": 0.9 },
+      { "t": 1, "v": 0, "ease": "in" }
+    ],
+    "scaleX": [{ "t": 0, "v": 0.35, "ease": "outQuart" }, { "t": 1, "v": 3.2 }],
+    "scaleY": [{ "t": 0, "v": 0.35, "ease": "outQuart" }, { "t": 1, "v": 3.2 }],
+    "tint": [
+      { "t": 0, "color": "#ffffff" },
+      { "t": 0.2, "color": "#ff3a2a", "ease": "out" },
+      { "t": 1, "color": "#5a0010" }
+    ]
+  }
+}

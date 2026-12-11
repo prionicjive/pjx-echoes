@@ -2,9 +2,8 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
-            <title>Particle Effect Previewer</title>
+            <title>Echoes particle editor</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <!-- Add a favicon or custom styles here if need be -->
         <style>
             html, body {
                 margin: 0;
@@ -15,15 +14,12 @@
                 overflow: hidden;
             }
             body {
-                /* Optional: Center canvas if not fullscreen */
-                display: flex;
-                align-items: center;
-                justify-content: center;
+                display: block; position: relative;
             }
         </style>
     </head>
     <body>
-        <!-- The PIXI canvas will be injected here by the previewer -->
+        <!-- The particle editor mounts here (src/particleEffectPreviewer/index.ts) -->
         <script type="module" src="/src/particleEffectPreviewer/index.ts"></script>
     </body>
 </html>

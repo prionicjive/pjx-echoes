@@ -1,0 +1,29 @@
+{
+  "note": "Void Sentry look (#187): torn wisps drawn into the maw, darkening as they fall in.",
+  "texture": "wisp",
+  "blendMode": "add",
+  "emitPerSecond": 16,
+  "maxParticles": 30,
+  "emitAngle": 0,
+  "spreadAmount": 0,
+  "particleOptions": {
+    "maxAge": 1.5,
+    "maxAgeVariance": { "min": 0.8, "max": 1.2 },
+    "width": 22,
+    "height": 22,
+    "alpha": [{ "t": 0, "v": 0, "ease": "out" }, { "t": 0.35, "v": 0.95 }, { "t": 1, "v": 0 }],
+    "scaleX": [{ "t": 0, "v": 1.2, "ease": "in" }, { "t": 1, "v": 0.25 }],
+    "scaleY": [{ "t": 0, "v": 1.2, "ease": "in" }, { "t": 1, "v": 0.25 }],
+    "scaleVariance": { "min": 0.7, "max": 1.2 },
+    "tint": [
+      { "t": 0, "color": "#dc9bff" },
+      { "t": 0.6, "color": "#5a12c8", "ease": "in" },
+      { "t": 1, "color": "#000000" }
+    ],
+    "speed": [{ "t": 0, "v": 6, "ease": "in" }, { "t": 1, "v": 24 }],
+    "rotation": [{ "t": 0, "v": 0, "ease": "in" }, { "t": 1, "v": 220 }],
+    "rotationVariance": { "min": -1, "max": 1 },
+    "spawnRotation": { "min": 0, "max": 360 },
+    "spawn": { "radius": 30, "innerRadius": 18, "direction": "inward" }
+  }
+}

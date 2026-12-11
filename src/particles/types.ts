@@ -1,10 +1,14 @@
-export type ParticleEffectType =
-    | 'SentryTrail' | 'PlayerTrail' | 'Explosion' | 'TorchRadiance' | 'BlueFlame' | 'SwitchEffect' | 'EdgeImpact'
+/** Every particle effect the game plays by name; each has a file `src/config/particles/<Name>.json` (#192). */
+export const PARTICLE_EFFECT_TYPES = [
+    'SentryTrail', 'PlayerTrail', 'Explosion', 'TorchRadiance', 'BlueFlame', 'SwitchEffect', 'EdgeImpact',
     // One-shot bursts (ParticleEffectManager.playBurst)
-    | 'GateDissolve' | 'TorchBurst' | 'StalkerBurst' | 'StalkerHitBurst'
+    'GateDissolve', 'TorchBurst', 'StalkerBurst', 'StalkerHitBurst',
     // Sentry looks (#187, EntitiesConfig `SentryLooks`)
-    | 'SentryShardEmbers' | 'SentryVoidMaw' | 'SentryNebula'
+    'SentryShardEmbers', 'SentryVoidMaw', 'SentryNebula',
     // Neon vector looks
-    | 'WatcherPulse' | 'MawSparks'
+    'WatcherPulse', 'MawSparks',
     // Stalker looks (`StalkerLooks`)
-    | 'StalkerVoidMaw';
+    'StalkerVoidMaw',
+] as const;
+
+export type ParticleEffectType = (typeof PARTICLE_EFFECT_TYPES)[number];

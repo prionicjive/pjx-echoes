@@ -1,0 +1,24 @@
+{
+  "note": "Red ring where something hits a wall edge.",
+  "texture": "circle",
+  "emitPerSecond": 1,
+  "maxParticles": 5,
+  "emitAngle": 0,
+  "spreadAmount": 0,
+  "particleOptions": {
+    "maxAge": 1,
+    "width": 8,
+    "height": 8,
+    "startAlpha": 1,
+    "endAlpha": 0,
+    "startScaleX": 0.5,
+    "startScaleY": 0.5,
+    "endScaleX": 1,
+    "endScaleY": 1,
+    "startTint": "#ff0000",
+    "endTint": "#ff0000",
+    "startSpeed": 0,
+    "endSpeed": 0,
+    "endDirection": { "x": 0, "y": 0 }
+  }
+}

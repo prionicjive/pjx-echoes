@@ -1,0 +1,26 @@
+{
+  "note": "A rotating blue flame. Not played in game today: a starting point for new effects.",
+  "texture": "circleSoft",
+  "emitPerSecond": 20,
+  "maxParticles": 100,
+  "emitAngle": 90,
+  "spreadAmount": 45,
+  "emitRotationSpeed": 75,
+  "emitRotateClockwise": true,
+  "particleOptions": {
+    "maxAge": 2.5,
+    "width": 16,
+    "height": 16,
+    "startAlpha": 1,
+    "endAlpha": 0,
+    "startScaleX": 5,
+    "startScaleY": 5,
+    "endScaleX": 2,
+    "endScaleY": 2,
+    "startTint": "#0000ff",
+    "endTint": "#bbbbff",
+    "startSpeed": 200,
+    "endSpeed": 100,
+    "endDirection": { "x": 0, "y": 0 }
+  }
+}

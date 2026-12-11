@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { editorSavePlugin } from './scripts/editorSave.mjs';
 
 const DESCRIPTION = 'Guide a glowing orb through procedurally generated mazes using only light and LIDAR.';
 
@@ -28,6 +29,7 @@ export default defineConfig({
     __BUILD_ID__: JSON.stringify(buildId()),
   },
   plugins: [
+    editorSavePlugin(), // dev only: the editors' Save writes src/config/**/*.json (#192)
     VitePWA({
       strategies: 'injectManifest', // custom src/sw.ts: Range-request-aware music caching
       srcDir: 'src',
@@ -69,7 +71,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        particles: 'public/particles.html'
+        particles: 'particles.html'
       },
       output: {
         manualChunks: {

@@ -115,7 +115,7 @@ The player's light is their health: when it goes out, the cave restarts.
 ## Game feel (gate/pickup juice)
 
 - `Config.GameFeel` (`GameFeelConfig.ts`) holds durations/intensities.
-- Burst looks (counts, colors, speeds, lifetimes) live in `ParticleEffectsConfig` (`GateDissolve`, `TorchBurst`, `StalkerBurst`, built by its `burst()` helper).
+- Burst looks (counts, colors, speeds, lifetimes) live in their particle files, `src/config/particles/GateDissolve.json`, `TorchBurst.json`, `StalkerBurst.json` (see Particle effect files below).
 
 ### One-shot bursts
 
@@ -141,8 +141,18 @@ The player's light is their health: when it goes out, the cave restarts.
   - Curves are built once and evaluated per frame without allocating (a small lookup table per eased segment).
 - Also in `ParticleOptions`: `spawnRotation` (random degrees at birth), `spawn` (born on a disc or ring around the emitter, heading `emit`, `outward`, `inward` or `tangent`), and `endDirection` may be left out (the particle keeps its heading).
 - `particleReach` (culling) counts a curve's largest value, overshoot included, and the spawn radius.
-- The previewer (`npm run dev`, then `/particles.html`, `?effect=<name>` to open one) plots each property over life and edits the curves as JSON: Apply rebuilds the effect.
+- The particle editor (`/particles.html`, below) edits curves on a graph.
 - `removeAllEffects()` *returns pooled effects to the pool* (not destroy), so exiting mid-burst can't eat pool slots.
+
+### Particle effect files and the editor (#192)
+
+- Every effect is one hand-editable JSON file, `src/config/particles/<Name>.json` (format: `ParticleEffectData`, pure `particles/ParticleEffectData.ts`). It is `ParticleEffectOptions` as plain data: `texture` is a short name (`ringSoft`, a key of `SpritesheetConfig.Textures.Particles`), colours are `"#rrggbb"`, curves are key lists (above), sizes are literal px, and an optional `note` is free text the game ignores.
+- `ParticleEffectsConfig` bundles the files (Vite's import.meta.glob) and builds the options with `toEffectOptions()`; `ParticleEffectsConfig[name]` works as before. The names the game plays are `PARTICLE_EFFECT_TYPES` (`particles/types.ts`): every one needs a file. A new effect is a new file plus its name there.
+- `validateParticleEffect()` names a hand edit's mistakes (unknown field, bad colour, ease or key); a bad file throws at load and fails `ParticleEffectsConfig.test.ts`, which also checks each file is laid out the way the editor writes it (`formatJson(orderEffect(...))`, so a Save makes a small diff).
+- **Editor:** `/particles.html` (`npm run dev`, or the deployed site), `?effect=<Name>` opens one. It previews with the game's own `ParticleEffect`, spritesheet, Bloom + CRT (`PostFx`) and masked-play zoom; the emitter can stand still, orbit, sweep or follow the pointer. Emitter and particle fields are form rows; each curve is a graph (drag keys, double-click adds, right-click removes, Shift snaps); the blend from a key to the next is a cubic bezier with two draggable handles or a preset (`EaseEditor`); tint is a gradient with colour stops you drag along it, an inline colour picker (`ColorPicker`: the browser's own popup closed on the first drag) and the same bezier blend; the file's JSON sits beside it and applies as you type once it is valid.
+  - A start / end pair stays a pair while it is a straight line, and becomes a curve (its start variance carried over) once it bends (pure `EditorModel`). The player trail's tint is replaced by the skin in game (`Player.applySkin`, which also drops a tint curve), and a gate pair's colour replaces `GateDissolve`'s.
+  - Save (dev server only: `scripts/editorSave.mjs`, `POST /__editor/save` with `{ path, content }`, `.json` under `src/config/` only) writes the file into the repo; Copy JSON and Download work anywhere, Load opens a file. Unsaved edits survive a reload (localStorage) until saved or reverted.
+  - `mountParticleEditor(host, { effects, initial, onChange, embedded })` (`particleEffectPreviewer/ParticleEditor.ts`) mounts the whole editor in any element, for the entity editor.
 
 ### Wiring
 

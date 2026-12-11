@@ -11,7 +11,7 @@ Linked from `CLAUDE.md`; read before changing lights, LIDAR, contours or the ren
 - Do not "fix" this by adding `resolution: devicePixelRatio` or `autoDensity: true`.
   It is a deliberate choice: higher density scales the fill cost of the lightmap and the bloom/CRT filter chain, and changes the tuned look.
 - Related rule: never lower `resolution` on a world filter (why: the Bloom/CRT section of `rendering-and-input.md`). `configInvariants.test.ts` enforces both rules.
-- The particle previewer (`particleEffectPreviewer/`) uses the same init.
+- The particle editor (`particleEffectPreviewer/`) uses the same init.
 
 ## Raycast pipeline internals
 

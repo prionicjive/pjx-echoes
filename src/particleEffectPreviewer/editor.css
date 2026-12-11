@@ -59,3 +59,4 @@
   .pe { grid-template-columns: 320px 1fr; grid-template-rows: auto 1fr 40vh; }
   .pe-json { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--pe-line); }
 }
+.pe-slider:has(input:disabled) { opacity: .4; }

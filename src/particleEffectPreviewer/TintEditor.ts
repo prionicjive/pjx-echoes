@@ -70,7 +70,7 @@ export class TintEditor {
         del.addEventListener('click', () => this.remove());
         this.fields.append(
             el('span', 'pe-lbl', `key ${i + 1}/${this.keys.length}  t`),
-            numberInput(k.t, v => edit({ t: Math.min(1, Math.max(0, v ?? 0)) }), { step: 0.05 }),
+            numberInput(k.t, v => edit({ t: Math.min(1, Math.max(0, v ?? 0)) }), { step: 0.05, live: false }),
             color, add, del,
         );
         if (i < this.keys.length - 1) this.fields.append(el('span', 'pe-lbl', 'ease'), easeControl(k.ease, e => edit({ ease: e })));

@@ -60,17 +60,33 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: st
     return e;
 }
 
-export function numberInput(value: number | undefined, onChange: (v: number | undefined) => void, opts: { step?: number; placeholder?: string; title?: string } = {}): HTMLInputElement {
+/**
+ * A number box. Applies as you type (`live`, the default) once the text is a number, and again on Enter / leaving
+ * the box; a cleared box applies only then. `live: false` waits for Enter / leaving (boxes that rebuild themselves).
+ */
+export function numberInput(
+    value: number | undefined,
+    onChange: (v: number | undefined) => void,
+    opts: { step?: number; placeholder?: string; title?: string; live?: boolean } = {},
+): HTMLInputElement {
     const input = document.createElement('input');
     input.type = 'number';
     input.step = String(opts.step ?? 0.1);
     input.value = value === undefined ? '' : String(value);
     if (opts.placeholder) input.placeholder = opts.placeholder;
     if (opts.title) input.title = opts.title;
-    input.addEventListener('change', () => {
-        const n = input.value.trim() === '' ? undefined : Number(input.value);
-        onChange(n === undefined || Number.isFinite(n) ? n : undefined);
-    });
+    let last = input.value;
+    const fire = (final: boolean) => {
+        const text = input.value.trim();
+        if (text === '' && (!final || input.validity.badInput)) return; // mid-typing ("-", "1e") or not done yet
+        if (text === last) return;
+        const n = text === '' ? undefined : Number(text);
+        if (n !== undefined && !Number.isFinite(n)) return;
+        last = text;
+        onChange(n);
+    };
+    if (opts.live !== false) input.addEventListener('input', () => fire(false));
+    input.addEventListener('change', () => fire(true));
     return input;
 }
 
@@ -157,9 +173,9 @@ export class CurveEditor {
         };
         this.fields.append(
             el('span', 'pe-lbl', `key ${i + 1}/${this.keys.length}  t`),
-            numberInput(k.t, v => edit({ t: Math.min(1, Math.max(0, v ?? 0)) }), { step: 0.05 }),
+            numberInput(k.t, v => edit({ t: Math.min(1, Math.max(0, v ?? 0)) }), { step: 0.05, live: false }),
             el('span', 'pe-lbl', 'v'),
-            numberInput(k.v, v => edit({ v: v ?? 0 }), { step: 0.05 }),
+            numberInput(k.v, v => edit({ v: v ?? 0 }), { step: 0.05, live: false }),
         );
         if (i < this.keys.length - 1) {
             this.fields.append(el('span', 'pe-lbl', 'ease'), easeControl(k.ease, e => edit({ ease: e })));

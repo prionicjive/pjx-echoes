@@ -90,6 +90,8 @@ class ParticleEditor {
     private readonly text = document.createElement('textarea');
     private readonly errors = el('div', 'pe-errors');
     private statsTimer = 0;
+    private motionSpeed?: HTMLInputElement;
+    private loopDelay?: HTMLInputElement;
 
     constructor(private readonly host: HTMLElement, private readonly opts: ParticleEditorOptions) {
         const files = opts.effects ?? ParticleEffectFiles;
@@ -198,7 +200,10 @@ class ParticleEditor {
         const motion = document.createElement('select');
         for (const [v, label] of [['still', 'Still emitter'], ['orbit', 'Orbiting'], ['sweep', 'Sweeping'], ['pointer', 'Follows pointer']]) motion.add(new Option(label, v));
         motion.value = this.settings.motion;
-        motion.addEventListener('change', () => set({ motion: motion.value as EmitterMotion }));
+        motion.addEventListener('change', () => {
+            set({ motion: motion.value as EmitterMotion });
+            this.refreshControls();
+        });
         const slider = (label: string, min: number, max: number, step: number, value: number, fn: (v: number) => void, unit = '') => {
             const wrap = el('label', 'pe-slider');
             const input = document.createElement('input');
@@ -210,7 +215,7 @@ class ParticleEditor {
                 fn(Number(input.value));
             });
             wrap.append(label, input, out);
-            return wrap;
+            return Object.assign(wrap, { input });
         };
         const check = (label: string, value: boolean, fn: (v: boolean) => void) => {
             const wrap = el('label', 'pe-check');
@@ -228,17 +233,32 @@ class ParticleEditor {
         const replay = el('button', undefined, 'Replay');
         replay.title = 'Restart the effect (or click the preview)';
         replay.addEventListener('click', () => this.preview.replay());
+        const speed = slider('speed', 0, 600, 10, this.settings.moveSpeed, v => set({ moveSpeed: v }), ' px/s');
+        const loop = slider('loop', 0, 3, 0.1, this.settings.loopEvery, v => set({ loopEvery: v }), ' s');
+        this.motionSpeed = speed.input;
+        this.loopDelay = loop.input;
         c.append(
             motion,
-            slider('speed', 0, 600, 10, this.settings.moveSpeed, v => set({ moveSpeed: v }), ' px/s'),
+            speed,
             slider('zoom', 0.5, 4, 0.1, this.settings.zoom, v => set({ zoom: v }), 'x'),
             slider('time', 0.1, 2, 0.05, this.settings.timeScale, v => set({ timeScale: v }), 'x'),
-            slider('loop', 0, 3, 0.1, this.settings.loopEvery, v => set({ loopEvery: v }), ' s'),
+            loop,
             check('Bloom + CRT', this.settings.gameLook, v => set({ gameLook: v })),
             check('Emitter', this.settings.showEmitter, v => set({ showEmitter: v })),
             bg, replay,
         );
         return c;
+    }
+
+    /** Speed moves only an orbiting or sweeping emitter; loop replays only an effect that ends (a burst or a duration). */
+    private refreshControls(): void {
+        if (!this.motionSpeed || !this.loopDelay) return;
+        const moving = this.settings.motion === 'orbit' || this.settings.motion === 'sweep';
+        this.motionSpeed.disabled = !moving;
+        this.motionSpeed.parentElement!.title = moving ? 'Emitter speed' : 'Emitter speed: pick Orbiting or Sweeping to use it';
+        const ends = !!this.data?.burstCount || this.data?.duration !== undefined;
+        this.loopDelay.disabled = !ends;
+        this.loopDelay.parentElement!.title = ends ? 'Replay this long after the effect ends' : 'Replay delay: only for effects that end (a burst count or a duration)';
     }
 
     // ---- Fields ----
@@ -436,6 +456,7 @@ class ParticleEditor {
     }
 
     private showPreview(rebuild: boolean): void {
+        this.refreshControls();
         const errs = validateParticleEffect(this.data);
         this.errors.textContent = errs.join('\n');
         if (errs.length) return;

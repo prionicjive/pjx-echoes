@@ -16,14 +16,6 @@
 	"spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
 	"sourceSize": {"w":64,"h":64}
 },
-"stalker_void.png":
-{
-	"frame": {"x":192,"y":384,"w":64,"h":64},
-	"rotated": false,
-	"trimmed": false,
-	"spriteSourceSize": {"x":0,"y":0,"w":64,"h":64},
-	"sourceSize": {"w":64,"h":64}
-},
 "particles/wisp.png":
 {
 	"frame": {"x":192,"y":448,"w":64,"h":64},

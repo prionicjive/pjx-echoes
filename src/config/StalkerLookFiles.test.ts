@@ -2,17 +2,19 @@ import { describe, expect, it } from 'vitest';
 import { EntityType } from '../entities/types';
 import { parseLookFor } from './EntityLooks';
 import stalker from './entities/stalker.json';
-import voidLook from './entities/stalker.void.json';
+import maw from './entities/stalker.maw.json';
+import original from './entities/stalker.default.json';
+import watcher from './entities/stalker.watcher.json';
 import { DEFAULT_STALKER_LOOK, STALKER_LOOK_NAMES } from './StalkerLookNames';
 import { StalkerConfig } from './StalkerConfig';
 import sheet from '../../public/assets/spritesheets/sprites.json';
 
 // Every Stalker look file parses, stays lightless (CLAUDE.md: a dark hunter) and keeps the default's body, so a look
 // never changes how it moves, collides or is hit by LIDAR (`Config.Stalker.radius`)
-const FILES = { default: stalker, void: voidLook } as const;
+const FILES = { void: stalker, default: original, watcher, maw } as const;
 
 describe('Stalker look files', () => {
-    it('one file per look name; stalker.json is the default look', () => {
+    it('one file per look name; stalker.json is the look normal play uses (Void)', () => {
         expect(Object.keys(FILES).sort()).toEqual([...STALKER_LOOK_NAMES].sort());
         expect(FILES[DEFAULT_STALKER_LOOK]).toBe(stalker);
     });

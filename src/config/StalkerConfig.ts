@@ -15,13 +15,19 @@ export interface PulseRingStyle {
     thickness: number;
 }
 
+function stalkerBodyRadius(): number {
+    const [shape] = EntityLooks.Stalker.body.shapes;
+    if (shape?.shape !== 'circle') throw new Error('stalker.json: the Stalker body is one circle (its LIDAR hit test is a disc)');
+    return shape.radius;
+}
+
 export const StalkerConfig = {
     /** Crimson: pure red sat too close to the retired Ember skin's light (skin ΔE test); kept clear of warm skins for #179. */
     color: EntityLooks.Stalker.sprite.color, // stalker.json
     /** Sprite tint while stunned by a LIDAR hit. */
     stunTint: 0xffffff,
-    /** Half the sprite width, meters (stalker.json). */
-    radius: EntityLooks.Stalker.sprite.width / 2,
+    /** Body radius, meters: stalker.json's circle (LIDAR hit disc; the Void sprite is drawn larger than the body). */
+    radius: stalkerBodyRadius(),
     /** LIDAR pulses it takes to die. */
     hp: 3,
     /** Steering acceleration cap, m/s². */

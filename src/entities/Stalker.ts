@@ -5,7 +5,7 @@ import { createGlow, glowPhaseFor, stepGlow, type GlowState } from '../ai/Stalke
 import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName, type StalkerView, type Steer } from '../ai/StalkerBrain';
 import { Config } from '../config/Config';
 import { DEFAULT_STALKER_LOOK, type StalkerLookName } from '../config/StalkerLookNames';
-import { StalkerLookDrawing, StalkerLooks } from '../config/StalkerLooksConfig';
+import { StalkerLooks } from '../config/StalkerLooksConfig';
 import type { LevelContext } from '../level/LevelContext';
 import { ParticleEffect } from '../particles/ParticleEffect';
 import { EntityUtils } from '../utils/EntityUtils';
@@ -51,8 +51,6 @@ export class Stalker extends BaseEntity {
     private tintedStunned = false;
     /** The look's sprite tint (restored after the stun flash). */
     private readonly tint: number;
-    /** The look's sprite turn and halo strength (`StalkerLookDrawing`). */
-    private readonly drawing: { readonly spin: number; readonly haloAlpha: number };
     /** The ominous glow (#122): an additive halo under the body, breathing with its mode. Not a light. */
     private readonly halo: PIXI.Sprite;
     private readonly glow: GlowState;
@@ -84,7 +82,6 @@ export class Stalker extends BaseEntity {
         const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
         super({ type: EntityType.Stalker, sprite, body, particleEffect, containers: options.containers });
         this.tint = preset.sprite.color;
-        this.drawing = StalkerLookDrawing[options.look ?? DEFAULT_STALKER_LOOK];
         EntityUtils.syncEffectToSprite(this);
         this.particleEffect?.play();
 
@@ -101,7 +98,7 @@ export class Stalker extends BaseEntity {
         this.halo.width = this.halo.height = g.size * Config.PixelsPerMeter;
         this.haloBaseScale = this.halo.scale.x;
         this.halo.position.set(center.x * Config.PixelsPerMeter, center.y * Config.PixelsPerMeter);
-        this.halo.alpha = this.glow.alpha * this.drawing.haloAlpha;
+        this.halo.alpha = this.glow.alpha;
         // Under the body, in the same (masked) container: it shows only where the player's light reaches
         const parent = options.containers.containerForEntity;
         parent.addChildAt(this.halo, parent.getChildIndex(this.sprite));
@@ -194,9 +191,8 @@ export class Stalker extends BaseEntity {
 
         const glow = this.glow;
         stepGlow(glow, this.brain.mode, deltaTime, Config.Stalker.glow);
-        if (this.drawing.spin !== 0) this.sprite.rotation += this.drawing.spin * glow.tempo * deltaTime;
         this.halo.position.set(pose.x * Config.PixelsPerMeter, pose.y * Config.PixelsPerMeter);
-        this.halo.alpha = glow.alpha * this.drawing.haloAlpha;
+        this.halo.alpha = glow.alpha;
         this.halo.scale.set(this.haloBaseScale * glow.scale);
     }
 

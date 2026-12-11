@@ -95,10 +95,10 @@ describe('?debug&sentry= (#187 Sentry look)', () => {
 
 describe('?debug&stalker= (Stalker look)', () => {
     it('picks a known look, falls back to the default otherwise, and is ignored without ?debug', () => {
-        expect(createDebugFlags('?debug&stalker=void').flags.stalkerLook).toBe('void');
         expect(createDebugFlags('?debug&stalker=default').flags.stalkerLook).toBe('default');
+        expect(createDebugFlags('?debug&stalker=maw').flags.stalkerLook).toBe('maw');
         expect(createDebugFlags('?debug&stalker=toString').flags.stalkerLook).toBe(DEFAULT_STALKER_LOOK);
         expect(createDebugFlags('?debug&sentry=void').flags.stalkerLook).toBe(DEFAULT_STALKER_LOOK);
-        expect(createDebugFlags('?stalker=void').flags.stalkerLook).toBe(DEFAULT_STALKER_LOOK);
+        expect(createDebugFlags('?stalker=default').flags.stalkerLook).toBe(DEFAULT_STALKER_LOOK);
     });
 });

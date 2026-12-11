@@ -1,12 +1,12 @@
 {
   "sprite": {
-    "texture": "sentry.png",
-    "width": 0.7,
-    "height": 0.7,
-    "tint": "#ff0040"
+    "texture": "sentry_void.png",
+    "width": 0.9,
+    "height": 0.9,
+    "tint": "#d0102a"
   },
   "light": null,
-  "particleEffect": null,
+  "particleEffect": "StalkerVoidMaw",
   "body": {
     "density": 1,
     "friction": 0,

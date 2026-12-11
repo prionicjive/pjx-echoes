@@ -1,0 +1,23 @@
+{
+  "sprite": {
+    "texture": "watcher_vector.png",
+    "width": 0.9,
+    "height": 0.9,
+    "tint": "#ff3a2a"
+  },
+  "light": null,
+  "particleEffect": "WatcherPulse",
+  "body": {
+    "density": 1,
+    "friction": 0,
+    "restitution": 0.2,
+    "linearDamping": 1.5,
+    "fixedRotation": false,
+    "shapes": [
+      {
+        "shape": "circle",
+        "radius": 0.35
+      }
+    ]
+  }
+}

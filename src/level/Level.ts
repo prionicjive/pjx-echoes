@@ -57,7 +57,7 @@ export interface LevelOptions {
     lightFadePerSecond: number;
     /**
      * The last Stalker of a cave that spawned any just died at (x, y) meters (once per level). World decides the
-     * reward (masked play: `revealCleared` and a wider view).
+     * reward (masked play: the Sentry-style map reveal and a wider view).
      */
     onStalkersCleared?(x: number, y: number): void;
     /** Read every frame: dust motes drift in the light only in masked play (`MicroLife`, #154). */
@@ -346,18 +346,6 @@ export class Level implements LevelContext {
             this.stalkersClearedFired = true;
             this.onStalkersCleared?.(lastX, lastY);
         }
-    }
-
-    /**
-     * Maps the whole cave from (x, y) meters, through rock, as one LIDAR-style wave on the Stalker's reveal gradient
-     * (#123): its radius reaches the farthest corner of the cave, so every wall not mapped yet lights up.
-     */
-    revealCleared(x: number, y: number): void {
-        const C = Config.Stalker;
-        const { width, height } = this.dimensions; // tiles are 1 m
-        const radius = Math.max(Math.hypot(x, y), Math.hypot(width - x, y), Math.hypot(x, height - y), Math.hypot(width - x, height - y));
-        this.lidarManager.ring(x, y, C.clearReveal.ring, C.revealGradient.start.color);
-        this.lidarManager.revealArea(this.lidarSurface, x, y, radius, C.clearReveal.speed, C.revealGradient);
     }
 
     /** Each live Stalker's mode and hits left, in spawn order (`?debug` readout, 4 Hz). */

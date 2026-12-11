@@ -46,6 +46,32 @@ function burst(o: {
 }
 
 // Centralized particle effect configuration
+/** Void Sentry wisps (#187); the Void Stalker look reuses them with a red tint. */
+const sentryVoidMaw: ParticleEffectOptions = {
+    texture: Config.Spritesheet.Textures.Particles.wisp,
+    blendMode: 'add',
+    emitPerSecond: 16,
+    maxParticles: 30,
+    emitAngle: 0,
+    spreadAmount: 0,
+    particleOptions: {
+        maxAge: 1.5,
+        maxAgeVariance: { min: 0.8, max: 1.2 },
+        spawn: { radius: 30, innerRadius: 18, direction: 'inward' },
+        speed: [{ t: 0, v: 6, ease: 'in' }, { t: 1, v: 24 }],
+        alpha: [{ t: 0, v: 0, ease: 'out' }, { t: 0.35, v: 0.95 }, { t: 1, v: 0 }],
+        scaleX: [{ t: 0, v: 1.2, ease: 'in' }, { t: 1, v: 0.25 }],
+        scaleY: [{ t: 0, v: 1.2, ease: 'in' }, { t: 1, v: 0.25 }],
+        scaleVariance: { min: 0.7, max: 1.2 },
+        width: 22,
+        height: 22,
+        spawnRotation: { min: 0, max: 360 },
+        rotation: [{ t: 0, v: 0, ease: 'in' }, { t: 1, v: 220 }],
+        rotationVariance: { min: -1, max: 1 },
+        tint: [{ t: 0, color: '#dc9bff' }, { t: 0.6, color: '#5a12c8', ease: 'in' }, { t: 1, color: '#000000' }],
+    }
+};
+
 export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOptions> = {
     PlayerTrail: {
         texture: Config.Spritesheet.Textures.Particles.ringSoft,
@@ -301,5 +327,113 @@ export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOpt
     GateDissolve: burst({ count: 7, tint: Config.Gate.color, maxAge: 0.45, speed: [38, 6], sizePx: 7, maxPoolSize: 40 }),
     TorchBurst: burst({ count: 10, tint: Config.Torch.color, endTint: 0xfff0a0, maxAge: 0.6, speed: [46, 8], sizePx: 8 }),
     // A Stalker killed by LIDAR
+    // A Stalker hit by LIDAR but still alive: a small, quick version of StalkerBurst
+    StalkerHitBurst: burst({ count: 6, tint: 0xffffff, endTint: Config.Stalker.color, maxAge: 0.35, speed: [34, 4], sizePx: 5 }),
     StalkerBurst: burst({ count: 14, tint: 0xffffff, endTint: Config.Stalker.color, maxAge: 0.6, speed: [52, 6], sizePx: 8 }),
+
+    // ---- Sentry looks (#187): picked per look in `SentryLooks`. Curves as plain keys (#188) ----
+    // Shard: sparks thrown off the spikes, flaring white then cooling through magenta to violet
+    SentryShardEmbers: {
+        texture: Config.Spritesheet.Textures.Particles.circleSoftSmall,
+        blendMode: 'add',
+        emitPerSecond: 10,
+        maxParticles: 40,
+        emitAngle: 0,
+        spreadAmount: 360,
+        particleOptions: {
+            maxAge: 1.1,
+            maxAgeVariance: { min: 0.6, max: 1.3 },
+            spawn: { radius: 9, innerRadius: 6, direction: 'outward' },
+            speed: [{ t: 0, v: 26, ease: 'outQuart' }, { t: 1, v: 0 }],
+            speedVariance: { min: 0.5, max: 1.2 },
+            endDirection: { x: 0, y: -0.4 }, // they drift up a little as they cool
+            alpha: [{ t: 0, v: 0, ease: 'out' }, { t: 0.08, v: 1 }, { t: 0.5, v: 0.8, ease: 'in' }, { t: 1, v: 0 }],
+            scaleX: [{ t: 0, v: 1 }, { t: 1, v: 0.3 }],
+            scaleY: [{ t: 0, v: 1 }, { t: 1, v: 0.3 }],
+            scaleVariance: { min: 0.6, max: 1.3 },
+            width: 5,
+            height: 5,
+            tint: [{ t: 0, color: '#ffffff' }, { t: 0.25, color: '#ff4fd8', ease: 'out' }, { t: 1, color: '#3a0080' }],
+        }
+    },
+    // Void: torn wisps drawn into the maw, darkening as they fall in
+    SentryVoidMaw: sentryVoidMaw,
+    // Nebula: a slow swirl of gas left in the Sentry's wake, swelling as it fades
+    SentryNebula: {
+        texture: Config.Spritesheet.Textures.Particles.wisp,
+        blendMode: 'add',
+        emitPerSecond: 14,
+        maxParticles: 40,
+        emitAngle: 0,
+        spreadAmount: 0,
+        particleOptions: {
+            maxAge: 2.2,
+            maxAgeVariance: { min: 0.8, max: 1.2 },
+            spawn: { radius: 7, direction: 'tangent' },
+            speed: [{ t: 0, v: 9, ease: 'out' }, { t: 1, v: 2 }],
+            alpha: [{ t: 0, v: 0, ease: 'out' }, { t: 0.2, v: 0.55 }, { t: 1, v: 0, ease: 'inOut' }],
+            scaleX: [{ t: 0, v: 0.5, ease: 'outQuart' }, { t: 1, v: 1.7 }],
+            scaleY: [{ t: 0, v: 0.5, ease: 'outQuart' }, { t: 1, v: 1.7 }],
+            scaleVariance: { min: 0.7, max: 1.3 },
+            width: 22,
+            height: 22,
+            spawnRotation: { min: 0, max: 360 },
+            rotation: [{ t: 0, v: 0 }, { t: 1, v: 90 }],
+            rotationVariance: { min: -1, max: 1 },
+            tint: [{ t: 0, color: '#f0b8ff' }, { t: 0.3, color: '#9a2cff', ease: 'out' }, { t: 0.75, color: '#2a0f8a' }, { t: 1, color: '#000010' }],
+        }
+    },
+    // ---- Neon vector looks (owner, 2026-12-11): crisp line art, additive, bloom does the glow ----
+    // Watcher: thin neon rings radiating from the eye, like a slow sonar sweep looking for you
+    WatcherPulse: {
+        texture: Config.Spritesheet.Textures.Particles.neonRing,
+        blendMode: 'add',
+        emitPerSecond: 1.4,
+        maxParticles: 6,
+        emitAngle: 0,
+        spreadAmount: 0,
+        particleOptions: {
+            maxAge: 2.2,
+            scaleX: [{ t: 0, v: 0.35, ease: 'outQuart' }, { t: 1, v: 3.2 }],
+            scaleY: [{ t: 0, v: 0.35, ease: 'outQuart' }, { t: 1, v: 3.2 }],
+            alpha: [{ t: 0, v: 0, ease: 'out' }, { t: 0.08, v: 0.9 }, { t: 1, v: 0, ease: 'in' }],
+            width: 16,
+            height: 16,
+            tint: [{ t: 0, color: '#ffffff' }, { t: 0.2, color: '#ff3a2a', ease: 'out' }, { t: 1, color: '#5a0010' }],
+        }
+    },
+    // Maw: neon sparks spiralling into the maw, spinning as they fall in
+    MawSparks: {
+        texture: Config.Spritesheet.Textures.Particles.neonSpark,
+        blendMode: 'add',
+        emitPerSecond: 22,
+        maxParticles: 40,
+        emitAngle: 0,
+        spreadAmount: 0,
+        particleOptions: {
+            maxAge: 0.9,
+            maxAgeVariance: { min: 0.7, max: 1.2 },
+            spawn: { radius: 26, innerRadius: 18, direction: 'inward' },
+            speed: [{ t: 0, v: 8, ease: 'in' }, { t: 1, v: 34 }],
+            endDirection: { x: 0, y: 0 },
+            alpha: [{ t: 0, v: 0 }, { t: 0.15, v: 1 }, { t: 0.8, v: 0.8, ease: 'in' }, { t: 1, v: 0 }],
+            scaleX: [{ t: 0, v: 1 }, { t: 1, v: 0.4 }],
+            scaleY: [{ t: 0, v: 1 }, { t: 1, v: 0.4 }],
+            width: 7,
+            height: 7,
+            spawnRotation: { min: 0, max: 360 },
+            rotation: [{ t: 0, v: 0, ease: 'in' }, { t: 1, v: 540 }],
+            rotationVariance: { min: -1, max: 1 },
+            tint: [{ t: 0, color: '#ffd0c0' }, { t: 0.3, color: '#ff2a18', ease: 'out' }, { t: 1, color: '#200000' }],
+        }
+    },
+    // ---- Stalker looks (`StalkerLooks`) ----
+    // Void Stalker: the Sentry's SentryVoidMaw, tinted red to black (the owner asked for a tint change only)
+    StalkerVoidMaw: {
+        ...sentryVoidMaw,
+        particleOptions: {
+            ...sentryVoidMaw.particleOptions,
+            tint: [{ t: 0, color: '#ff8a7a' }, { t: 0.6, color: '#b00018', ease: 'in' }, { t: 1, color: '#000000' }],
+        },
+    },
 };

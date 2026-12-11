@@ -19,12 +19,10 @@ export class Exit extends BaseEntity {
         const sprite = Exit.buildSprite(preset, options.spawnPoint);
         const body = Exit.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
-        // Construct a static light
-        const light = new StaticLight(
-            center,
-            options.levelContext.getLightCollision(),
-            { ...EntitiesConfig.Exit.light! }
-        );
+        // Light is optional in exit.json
+        const light = preset.light
+            ? new StaticLight(center, options.levelContext.getLightCollision(), { ...preset.light })
+            : undefined;
 
         super({
             services: options.levelContext.services,

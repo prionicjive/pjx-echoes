@@ -1,1 +1,0 @@
-export type LightType = 'PlayerLight' | 'SentryLight' | 'ExitLight' | 'TorchLight' | 'SwitchLight';

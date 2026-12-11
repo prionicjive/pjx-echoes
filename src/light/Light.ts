@@ -29,7 +29,7 @@ export interface LightOptions {
 
 /**
  * Base Light class (abstract: use DynamicLight or StaticLight). Options are not validated at runtime:
- * `configInvariants.test.ts` pins every `LightsConfig` entry instead.
+ * `EntityLook.parseEntityLook` checks every entity look's light, and `configInvariants.test.ts` pins them.
  */
 export abstract class Light {
     /**

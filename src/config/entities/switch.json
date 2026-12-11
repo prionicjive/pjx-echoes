@@ -1,0 +1,33 @@
+{
+  "sprite": {
+    "texture": "switch.png",
+    "width": 1,
+    "height": 1,
+    "tint": "#0000ff"
+  },
+  "light": {
+    "baseRadius": 5,
+    "radiusVariance": 1,
+    "baseAlpha": 0.5,
+    "alphaVariance": 0.4,
+    "numRays": 360,
+    "startColor": "#4556ff",
+    "endColor": "#0000ab",
+    "flickerAlphaDuration": 0.5,
+    "flickerAlphaDurationVariance": 2.5,
+    "oscillateColorDuration": 1.5,
+    "oscillateColorDurationVariance": 2,
+    "oscillateColorDelay": 0,
+    "oscillateColorDelayVariance": 2
+  },
+  "particleEffect": "SwitchEffect",
+  "body": {
+    "shapes": [
+      {
+        "shape": "box",
+        "width": 1,
+        "height": 1
+      }
+    ]
+  }
+}

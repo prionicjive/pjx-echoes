@@ -17,7 +17,7 @@ import { buildCave } from './caves';
 import { buildCaveContours } from '../utils/CaveContourUtils';
 import { Config } from '../config/Config';
 import { LidarConfig } from '../config/LidarConfig';
-import { LightsConfig } from '../config/LightsConfig';
+import { EntityLooks } from '../config/EntityLooks';
 import { findClosestIntersection } from './rayReference';
 import { buildLightPolygon, getRayDirections } from '../utils/LightPolygon';
 import { CollisionUtils } from '../utils/CollisionUtils';
@@ -47,8 +47,8 @@ describe.skipIf(!process.env.BENCH)('raycast benchmark (Depth 6)', () => {
     const contours = buildCaveContours(map, { tileSize: 1, ...Config.Contour });
     const rounded = contours.edges;
     const lights = [
-        { cfg: LightsConfig.PlayerLight, pos: skeleton.playerSpawnPosition },
-        ...skeleton.sentryPositions.map(pos => ({ cfg: LightsConfig.SentryLight, pos })),
+        { cfg: EntityLooks.Player.light!, pos: skeleton.playerSpawnPosition },
+        ...skeleton.sentryPositions.map(pos => ({ cfg: EntityLooks.Sentry.light!, pos })),
     ].filter(l => l.cfg);
 
     function run(label: string, data: LightCollisionData, mode: 'legacy' | 'fast', scale = 0) {

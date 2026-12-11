@@ -15,6 +15,11 @@ import { ContourConfig } from './ContourConfig';
 import { WallRenderConfig } from './WallRenderConfig';
 import { HardcoreConfig } from './HardcoreConfig';
 import { StalkerConfig } from './StalkerConfig';
+import { EntityLooks } from './EntityLooks';
+
+/** Size and tint from an entity's look file (`src/config/entities/`, #191): edit them there. */
+const box = (look: { sprite: { width: number; height: number; color: number } }) =>
+    ({ width: look.sprite.width, height: look.sprite.height, color: look.sprite.color });
 
 export const Config = {
     PixelsPerMeter: 16, // How many pixels represent one physics meter
@@ -39,8 +44,8 @@ export const Config = {
 
     // Entity type identifiers and visual/physics constants
     Player: {
-        color: 0x32ddff,  // Tint color for the player sprite
-        radius: 0.48,     // Physics radius of the player (in meters)
+        color: EntityLooks.Player.sprite.color,         // Sprite tint (player.json; the skin overrides it in play)
+        radius: EntityLooks.Player.sprite.width / 2,    // Half the sprite width, meters (player.json)
         lightRadiusIncrement: 2,
         lightRadiusDecrement: 2,
         maxLightRadius: 20,
@@ -68,28 +73,12 @@ export const Config = {
         particleTrailMaxAgeCap: 7.5,
     },
     Sentry: {
-        color: 0xBB32FF,  // Tint color for the sentry sprite
-        radius: 0.25,     // Physics radius of the sentry (in meters)
+        color: EntityLooks.Sentry.sprite.color,         // Sprite tint (sentry.json)
+        radius: EntityLooks.Sentry.sprite.width / 2,    // Half the sprite width, meters (sentry.json)
         maxSpeed: 5.00,
     },
-    Gate: {
-        width: 1,
-        height: 1,
-        color: 0x0000FF,
-    },
-    Switch: {
-        width: 1,
-        height: 1,
-        color: 0x0000FF,
-    },
-    Torch: {
-        width: 1,
-        height: 1,
-        color: 0xdfb503,
-    },
-    Exit: {
-        width: 1,
-        height: 1,
-        color: 0x2ddf03,
-    },
+    Gate: box(EntityLooks.Gate),
+    Switch: box(EntityLooks.Switch),
+    Torch: box(EntityLooks.Torch),
+    Exit: box(EntityLooks.Exit),
 };

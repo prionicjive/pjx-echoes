@@ -1,5 +1,6 @@
 // Stalker tuning (pure: no PIXI imports, so the pure `StalkerBrain` can read it). Meters, seconds, m/s.
-// Look/body presets live in `EntitiesConfig.Stalker`; placement counts in `DepthScalingConfig`.
+// Look and body: `src/config/entities/stalker.json` (#191, via `EntitiesConfig.Stalker`); placement counts in `DepthScalingConfig`.
+import { EntityLooks } from './EntityLooks';
 
 /** A fading ring drawn on the LIDAR layer (circle traced as chords; radius grows from `from` to `to` meters). */
 export interface PulseRingStyle {
@@ -14,15 +15,21 @@ export interface PulseRingStyle {
     thickness: number;
 }
 
+function stalkerBodyRadius(): number {
+    const [shape] = EntityLooks.Stalker.body.shapes;
+    if (shape?.shape !== 'circle') throw new Error('stalker.json: the Stalker body is one circle (its LIDAR hit test is a disc)');
+    return shape.radius;
+}
+
 export const StalkerConfig = {
     /** Crimson: pure red sat too close to the retired Ember skin's light (skin ΔE test); kept clear of warm skins for #179. */
-    color: 0xff0040,
+    color: EntityLooks.Stalker.sprite.color, // stalker.json
     /** Sprite tint while stunned by a LIDAR hit. */
     stunTint: 0xffffff,
-    radius: 0.35,
+    /** Body radius, meters: stalker.json's circle (LIDAR hit disc; the Void sprite is drawn larger than the body). */
+    radius: stalkerBodyRadius(),
     /** LIDAR pulses it takes to die. */
     hp: 3,
-    linearDamping: 1.5,
     /** Steering acceleration cap, m/s². */
     maxAccel: 12,
 
@@ -81,6 +88,7 @@ export const StalkerConfig = {
         ease: 0.35,
     },
 
+    /** A LIDAR hit. `ring` is drawn only on the killing hit now (with the death ring); a plain hit sprays `StalkerHitBurst`. */
     lidarHit: {
         stunSeconds: 0.6,
         /** Speed it is knocked away from the pulse origin at. */

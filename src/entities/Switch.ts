@@ -27,26 +27,24 @@ export class Switch extends BaseEntity {
         const sprite = Switch.buildSprite(preset, options.spawnPoint, baseColor);
         const body = Switch.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
-        // Construct a static light
-        const light = new StaticLight(
-            center,
-            options.levelContext.getLightCollision(),
-            { 
-                ...EntitiesConfig.Switch.light!,
+        // Light and effect are optional in switch.json; their colours follow the exit pair's colour
+        const light = preset.light
+            ? new StaticLight(center, options.levelContext.getLightCollision(), {
+                ...preset.light,
                 startColor: darkenedColor,
                 endColor: baseColor
-            }
-        );
-
-        // Create the particle effect and set initial position
-        const particleEffect = new ParticleEffect({
-            ...EntitiesConfig.Switch.particleEffect!,
-            particleOptions: {
-                ...EntitiesConfig.Switch.particleEffect!.particleOptions, 
-                startTint: new PIXI.Color(baseColor),
-                endTint: new PIXI.Color(lightenedColor),
-            }
-        });
+            })
+            : undefined;
+        const particleEffect = preset.particleEffect
+            ? new ParticleEffect({
+                ...preset.particleEffect,
+                particleOptions: {
+                    ...preset.particleEffect.particleOptions,
+                    startTint: new PIXI.Color(baseColor),
+                    endTint: new PIXI.Color(lightenedColor),
+                }
+            })
+            : undefined;
 
         super({
             services: options.levelContext.services,
@@ -62,7 +60,7 @@ export class Switch extends BaseEntity {
         EntityUtils.syncEffectToSprite(this);
 
         // Play the effect
-        this.particleEffect!.play();
+        this.particleEffect?.play();
     }
 
 }

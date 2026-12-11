@@ -1,4 +1,4 @@
-// Test-only: collision filter bits read from source with the TS AST. EntitiesConfig pulls in pixi.js at
+// Test-only: collision filter bits read from source with the TS AST (`ENTITY_BODY_RULES`). EntitiesConfig pulls in pixi.js at
 // runtime (via ParticleEffectsConfig) and the wall fixture lives in Level.createLevelEdges, so neither is
 // imported. Used by configInvariants (mask symmetry) and ContactRouting (every collidable pair is routed).
 import ts from 'typescript';
@@ -34,25 +34,24 @@ function entityFixtures(): Fixture[] {
     const sf = parseFile(findSourceByName('EntitiesConfig'));
     const fixtures: Fixture[] = [];
     const visit = (node: ts.Node) => {
-        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'EntitiesConfig'
+        if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === 'ENTITY_BODY_RULES'
             && node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
             for (const prop of node.initializer.properties) {
                 if (!ts.isPropertyAssignment(prop) || !ts.isObjectLiteralExpression(prop.initializer)) continue;
-                const body = initializerOf(prop.initializer, 'body');
-                const fixture = body && ts.isObjectLiteralExpression(body) ? initializerOf(body, 'fixture') : undefined;
-                if (!fixture || !ts.isObjectLiteralExpression(fixture)) continue;
+                const rules = prop.initializer;
                 const name = prop.name.getText(sf);
                 fixtures.push({
                     name,
                     bodyType: name as BodyType,
-                    category: bitsOf(initializerOf(fixture, 'filterCategoryBits'), name),
-                    mask: bitsOf(initializerOf(fixture, 'filterMaskBits'), name),
+                    category: bitsOf(initializerOf(rules, 'filterCategoryBits'), name),
+                    mask: bitsOf(initializerOf(rules, 'filterMaskBits'), name),
                 });
             }
         }
         ts.forEachChild(node, visit);
     };
     visit(sf);
+    if (!fixtures.length) throw new Error('ENTITY_BODY_RULES (EntitiesConfig) not found; update this guardrail if it moved');
     return fixtures;
 }
 

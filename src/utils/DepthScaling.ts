@@ -23,7 +23,7 @@ export interface DepthSummary {
     torches: number;
     /** Also the map-reveal target: every Sentry in the cave (#136). */
     sentries: number;
-    /** Stalkers have no light: not part of `totalLights`. */
+    /** stalker.json has no light: not part of `totalLights` (lit `?debug` looks are budgeted in configInvariants.test). */
     stalkers: number;
     /** player + (exit + switch) per group + torches + sentries */
     totalLights: number;

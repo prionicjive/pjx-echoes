@@ -81,16 +81,16 @@ export class Player extends BaseEntity {
         );
         light.cullExempt = true; // Player polygon feeds the masked play lightmap / LightFalloffFilter: never skip its raycast
 
-        // Create the particle effect (trail colors come from the active skin)
-        const baseEffect = EntitiesConfig.Player.particleEffect!;
-        const particleEffect = new ParticleEffect({
+        // Create the trail (optional in player.json; colors come from the active skin)
+        const baseEffect = EntitiesConfig.Player.particleEffect;
+        const particleEffect = baseEffect ? new ParticleEffect({
             ...baseEffect,
             particleOptions: {
                 ...baseEffect.particleOptions,
                 startTint: new Color(skin.trailStart),
                 endTint: new Color(skin.trailEnd),
             },
-        });
+        }) : undefined;
 
         super({
             services: options.levelContext.services,
@@ -109,7 +109,7 @@ export class Player extends BaseEntity {
         this.health = new PlayerHealth(light.options.baseRadius, Config.Player);
         this.trail = new TrailHistory({
             stepSeconds: 1 / Config.Physics.Step.hz,
-            initialSeconds: baseEffect.particleOptions.maxAge,
+            initialSeconds: baseEffect?.particleOptions.maxAge ?? 0, // no trail in player.json: it starts at 0 and Sentries still grow it
             incrementSeconds: Config.Player.particleTrailMaxAgeIncrement,
             capSeconds: Config.Player.particleTrailMaxAgeCap,
         });
@@ -118,7 +118,7 @@ export class Player extends BaseEntity {
         EntityUtils.syncEffectToSprite(this);
 
         // Play the effect
-        this.particleEffect!.play();
+        this.particleEffect?.play();
     }
 
     /**

@@ -1,4 +1,6 @@
 import { DebugConfig } from '../config/DebugConfig.ts';
+import { DEFAULT_SENTRY_LOOK, isSentryLookName, type SentryLookName } from '../config/SentryLookNames.ts';
+import { DEFAULT_STALKER_LOOK, isStalkerLookName, type StalkerLookName } from '../config/StalkerLookNames.ts';
 
 /**
  * The `?debug` flags as every reader sees them: read-only. In normal play (no `?debug`) this is the frozen
@@ -27,9 +29,17 @@ export interface DebugFlags {
     readonly lidarGlowStrokes: boolean;
     /** Snap button (FEEL-7): mouse steering stops snapping the velocity onto the cursor direction. */
     readonly mouseNoSnap: boolean;
+    /**
+     * Sentry look (#187 play-test): `?debug&sentry=<name>` (a `SentryLooks` name), read when a cave is built.
+     * Not a toggle: the `?debug` Sentry button reloads the page with the next name. The default look without it.
+     */
+    readonly sentryLook: SentryLookName;
+    /** Stalker look: `?debug&stalker=<name>` (a `StalkerLooks` name), like `sentryLook`; the Stalker look button reloads. */
+    readonly stalkerLook: StalkerLookName;
 }
 
-export type DebugToggleKey = Exclude<keyof DebugFlags, 'enabled'>;
+/** The on / off flags (`sentryLook` and `stalkerLook` are set from the URL only). */
+export type DebugToggleKey = Exclude<{ [K in keyof DebugFlags]: DebugFlags[K] extends boolean ? K : never }[keyof DebugFlags], 'enabled'>;
 
 /** The only writer. Handed to the `?debug` overlay alone, and only exists under `?debug`. */
 export interface DebugToggles {
@@ -52,7 +62,7 @@ export interface DebugSetup {
 /** Highest `?depth=` accepted (depth scaling is capped long before this; it only rejects junk). */
 const MAX_DEPTH_OVERRIDE = 999;
 
-const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({ enabled: false, ...DebugConfig });
+const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK });
 
 /** `?debug` present in a `location.search` string (same `.has` rule as `?leakcheck`). */
 function isDebugRequested(search: string): boolean {
@@ -74,7 +84,13 @@ function parseDepthOverride(search: string): number | null {
 export function createDebugFlags(search: string): DebugSetup {
     if (!isDebugRequested(search)) return { flags: DEBUG_FLAGS_OFF, toggles: null, depthOverride: null };
 
-    const state: { -readonly [K in keyof DebugFlags]: DebugFlags[K] } = { ...DEBUG_FLAGS_OFF, enabled: true };
+    const params = new URLSearchParams(search);
+    const sentry = params.get('sentry');
+    const stalker = params.get('stalker');
+    const state: { -readonly [K in keyof DebugFlags]: DebugFlags[K] } = {
+        ...DEBUG_FLAGS_OFF, enabled: true, sentryLook: isSentryLookName(sentry) ? sentry : DEFAULT_SENTRY_LOOK,
+        stalkerLook: isStalkerLookName(stalker) ? stalker : DEFAULT_STALKER_LOOK,
+    };
     return {
         flags: state,
         toggles: {

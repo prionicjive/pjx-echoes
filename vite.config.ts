@@ -74,7 +74,7 @@ export default defineConfig({
       input: {
         main: 'index.html',
         particles: 'public/particles.html',
-        entities: 'public/entities.html', // entity editor dev tool (#191)
+        entities: 'entities.html', // entity editor dev tool (#191)
       },
       output: {
         manualChunks: {

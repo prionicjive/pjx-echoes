@@ -378,6 +378,50 @@ export const ParticleEffectsConfig: Record<ParticleEffectType, ParticleEffectOpt
             tint: [{ t: 0, color: '#f0b8ff' }, { t: 0.3, color: '#9a2cff', ease: 'out' }, { t: 0.75, color: '#2a0f8a' }, { t: 1, color: '#000010' }],
         }
     },
+    // ---- Neon vector looks (owner, 2026-12-11): crisp line art, additive, bloom does the glow ----
+    // Watcher: thin neon rings radiating from the eye, like a slow sonar sweep looking for you
+    WatcherPulse: {
+        texture: Config.Spritesheet.Textures.Particles.neonRing,
+        blendMode: 'add',
+        emitPerSecond: 1.4,
+        maxParticles: 6,
+        emitAngle: 0,
+        spreadAmount: 0,
+        particleOptions: {
+            maxAge: 2.2,
+            scaleX: [{ t: 0, v: 0.35, ease: 'outQuart' }, { t: 1, v: 3.2 }],
+            scaleY: [{ t: 0, v: 0.35, ease: 'outQuart' }, { t: 1, v: 3.2 }],
+            alpha: [{ t: 0, v: 0, ease: 'out' }, { t: 0.08, v: 0.9 }, { t: 1, v: 0, ease: 'in' }],
+            width: 16,
+            height: 16,
+            tint: [{ t: 0, color: '#ffffff' }, { t: 0.2, color: '#ff3a2a', ease: 'out' }, { t: 1, color: '#5a0010' }],
+        }
+    },
+    // Maw: neon sparks spiralling into the maw, spinning as they fall in
+    MawSparks: {
+        texture: Config.Spritesheet.Textures.Particles.neonSpark,
+        blendMode: 'add',
+        emitPerSecond: 22,
+        maxParticles: 40,
+        emitAngle: 0,
+        spreadAmount: 0,
+        particleOptions: {
+            maxAge: 0.9,
+            maxAgeVariance: { min: 0.7, max: 1.2 },
+            spawn: { radius: 26, innerRadius: 18, direction: 'inward' },
+            speed: [{ t: 0, v: 8, ease: 'in' }, { t: 1, v: 34 }],
+            endDirection: { x: 0, y: 0 },
+            alpha: [{ t: 0, v: 0 }, { t: 0.15, v: 1 }, { t: 0.8, v: 0.8, ease: 'in' }, { t: 1, v: 0 }],
+            scaleX: [{ t: 0, v: 1 }, { t: 1, v: 0.4 }],
+            scaleY: [{ t: 0, v: 1 }, { t: 1, v: 0.4 }],
+            width: 7,
+            height: 7,
+            spawnRotation: { min: 0, max: 360 },
+            rotation: [{ t: 0, v: 0, ease: 'in' }, { t: 1, v: 540 }],
+            rotationVariance: { min: -1, max: 1 },
+            tint: [{ t: 0, color: '#ffd0c0' }, { t: 0.3, color: '#ff2a18', ease: 'out' }, { t: 1, color: '#200000' }],
+        }
+    },
     // ---- Stalker looks (`StalkerLooks`) ----
     // Void Stalker: torn crimson smoke dragged into the maw, blackening as it falls in. Normal blend, not additive, so
     // the black end darkens what is behind it; drawn under the body (preEntitiesContainer), masked like the body.

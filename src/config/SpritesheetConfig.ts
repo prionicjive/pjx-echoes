@@ -8,6 +8,9 @@ export const SpritesheetConfig = {
         sentryVoid: 'sentry_void.png',
         /** Void Stalker look: grey frame for tinting, drawn by scripts/stalker-art.py */
         stalkerVoid: 'stalker_void.png',
+        /** Neon vector looks (Watcher, Maw): scripts/neon-art.py */
+        watcherVector: 'watcher_vector.png',
+        mawVector: 'maw_vector.png',
         gate: 'gate.png',
         switch: 'switch.png',
         torch: 'torch.png',
@@ -20,7 +23,10 @@ export const SpritesheetConfig = {
             /** 32 px soft circle (#149): for particles drawn at 32 px or less, so the GPU never minifies the 256 px frame */
             circleSoftSmall: 'particles/circle_soft_small.png',
             /** 64 px torn smoke puff (#187 Sentry looks) */
-            wisp: 'particles/wisp.png'
+            wisp: 'particles/wisp.png',
+            /** Neon vector line streak and thin ring (scripts/neon-art.py) */
+            neonSpark: 'particles/neon_spark.png',
+            neonRing: 'particles/neon_ring.png'
         }
     }
 } as const;

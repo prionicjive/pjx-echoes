@@ -4,5 +4,7 @@ export type ParticleEffectType =
     | 'GateDissolve' | 'TorchBurst' | 'StalkerBurst'
     // Sentry looks (#187, EntitiesConfig `SentryLooks`)
     | 'SentryShardEmbers' | 'SentryVoidMaw' | 'SentryNebula'
+    // Neon vector looks
+    | 'WatcherPulse' | 'MawSparks'
     // Stalker looks (`StalkerLooks`)
     | 'StalkerVoidMaw';

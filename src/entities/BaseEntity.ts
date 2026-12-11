@@ -1,9 +1,8 @@
 import * as PIXI from 'pixi.js';
 import * as planck from 'planck';
 import { Light } from '../light/Light';
-import { LightManager } from '../light/LightManager';
 import { ParticleEffect } from '../particles/ParticleEffect';
-import { ParticleEffectManager } from '../particles/ParticleEffectManager';
+import type { LevelServices } from '../level/LevelContext';
 import { EntityType, BodyType } from './types';
 import { EntityUtils } from '../utils/EntityUtils';
 import { PhysicsManager } from '../physics/PhysicsManager';
@@ -26,6 +25,8 @@ export interface BaseEntityOptions {
     light?: Light;
     particleEffect?: ParticleEffect;
     containers: EntityContainers;
+    /** The level's managers (`LevelContext.services`): entities never reach for `X.instance` (guardrail in `architecture.test.ts`). */
+    services: LevelServices;
     /** Exit group (exit, its gates and switch); written into the body's userData for contact routing. */
     groupId?: number;
 }
@@ -45,6 +46,7 @@ export abstract class BaseEntity {
     public light?: Light; // Can be DynamicLight or StaticLight
     public particleEffect?: ParticleEffect;
     public containers: EntityContainers;
+    protected readonly services: LevelServices;
     /** Exit group this entity belongs to (Exit / Gate / Switch), undefined otherwise. */
     public readonly groupId?: number;
 
@@ -61,6 +63,7 @@ export abstract class BaseEntity {
         this.id = EntityUtils.generateRandomId(this.type);
         this.sprite = options.sprite;
         this.containers = options.containers;
+        this.services = options.services;
 
         // Add sprite to proper container
         options.containers.containerForEntity.addChild(this.sprite);
@@ -83,14 +86,14 @@ export abstract class BaseEntity {
         // If provided, store and set light up for management
         if (options.light) {
             this.light = options.light;
-            LightManager.instance.addLight(this.light);
+            this.services.lights.addLight(this.light);
         }
 
         // If provided, store and set up particle effect for management
         if (options.particleEffect && this.containers.containerForParticleEffects) {
             this.particleEffect = options.particleEffect;
             this.containers.containerForParticleEffects.addChild(this.particleEffect.container);
-            ParticleEffectManager.instance.addEffect(this.particleEffect);
+            this.services.particles.addEffect(this.particleEffect);
         }
     }
 
@@ -211,14 +214,14 @@ export abstract class BaseEntity {
 
         if (this.light) {
             gentle
-                ? LightManager.instance.gentlyRemoveLight(this.light)
-                : LightManager.instance.removeLight(this.light);
+                ? this.services.lights.gentlyRemoveLight(this.light)
+                : this.services.lights.removeLight(this.light);
         }
 
         if (this.particleEffect) {
             gentle
-                ? ParticleEffectManager.instance.gentlyRemoveEffect(this.particleEffect)
-                : ParticleEffectManager.instance.removeEffect(this.particleEffect);
+                ? this.services.particles.gentlyRemoveEffect(this.particleEffect)
+                : this.services.particles.removeEffect(this.particleEffect);
         }
     }
 }

@@ -5,7 +5,7 @@ import { Config } from "./Config";
 import { ParticleEffectOptions } from "../particles/ParticleEffect";
 import { ParticleEffectsConfig } from "./ParticleEffectsConfig";
 import { ParticleEffectType } from "../particles/types";
-import { EntityLooks } from "./EntityLooks";
+import { EntityLooks, parseLookFor } from "./EntityLooks";
 import type { EntityLook } from "./EntityLook";
 
 interface EntitySprite {
@@ -123,3 +123,11 @@ export const ENTITY_BODY_RULES: Record<EntityType, BodyRules> = {
 export const EntitiesConfig = Object.fromEntries(
     (Object.keys(ENTITY_BODY_RULES) as EntityType[]).map(type => [type, presetFrom(type, EntityLooks[type], ENTITY_BODY_RULES[type])]),
 ) as Record<EntityType, EntityPreset>;
+
+/**
+ * The preset for another look file of `type` (an extra candidate such as `sentry.void.json`, #187): parsed and checked
+ * like the main file, with the same body rules.
+ */
+export function presetForLookFile(type: EntityType, raw: unknown, fileName: string): EntityPreset {
+    return presetFrom(type, parseLookFor(type, raw, fileName), ENTITY_BODY_RULES[type]);
+}

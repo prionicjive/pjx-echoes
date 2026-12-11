@@ -2,7 +2,7 @@
 // copy for the practice HUD label, transition cards and the Room 1 LIDAR hint.
 //
 // Legend:  # wall   . floor   P player spawn   T torch   S sentry
-//          K stalker   s switch   G gate  E exit
+//          K stalker   s switch   G gate  E exit   (T, S, K: the glyphs in `SCATTERED_ENTITIES`)
 // Design rule: every corridor/doorway/shaft is at least 2 tiles wide (3 for main routes), so the
 // momentum-based ball never has to thread a 1-tile gap. All rows of a room must be the same width and fully enclosed by walls. Each room holds at most
 // one exit group (E + s + G tiles), paired automatically.

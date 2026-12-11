@@ -1,0 +1,27 @@
+{
+  "note": "One-shot burst when a torch is picked up.",
+  "texture": "circleSoftSmall",
+  "emitPerSecond": 1,
+  "maxParticles": 10,
+  "burstCount": 10,
+  "emitAngle": 0,
+  "spreadAmount": 360,
+  "particleOptions": {
+    "maxAge": 0.6,
+    "maxAgeVariance": { "min": 0.8, "max": 1.2 },
+    "width": 8,
+    "height": 8,
+    "startAlpha": 1,
+    "endAlpha": 0,
+    "startScaleX": 1,
+    "startScaleY": 1,
+    "endScaleX": 0.25,
+    "endScaleY": 0.25,
+    "startTint": "#dfb503",
+    "endTint": "#fff0a0",
+    "startSpeed": 46,
+    "startSpeedVariance": { "min": 0.6, "max": 1.2 },
+    "endSpeed": 8,
+    "endDirection": { "x": 0, "y": 0 }
+  }
+}

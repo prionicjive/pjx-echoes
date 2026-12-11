@@ -73,7 +73,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        particles: 'public/particles.html',
+        particles: 'particles.html',
         entities: 'entities.html', // entity editor dev tool (#191)
       },
       output: {

@@ -27,8 +27,9 @@ export const lookFileName = (type: EntityType): string => `${type.toLowerCase()}
 /** Round entities get a circle body when their file lists no shapes; the rest get a box. */
 const ROUND_ENTITIES: ReadonlySet<EntityType> = new Set([EntityType.Player, EntityType.Sentry, EntityType.Stalker]);
 
-export const parseLookFor = (type: EntityType, raw: unknown): EntityLook =>
-    parseEntityLook(raw, lookFileName(type), ROUND_ENTITIES.has(type));
+/** `fileName` names another file of the type in errors (a candidate look, #187); its main file by default. */
+export const parseLookFor = (type: EntityType, raw: unknown, fileName = lookFileName(type)): EntityLook =>
+    parseEntityLook(raw, fileName, ROUND_ENTITIES.has(type));
 
 export const EntityLooks = Object.fromEntries(
     (Object.keys(ENTITY_LOOK_FILES) as EntityType[]).map(type => [type, parseLookFor(type, ENTITY_LOOK_FILES[type])]),

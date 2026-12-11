@@ -5,7 +5,8 @@ import { DynamicLight } from '../light/Light';
 import { ParticleEffect } from '../particles/ParticleEffect';
 import { Point } from '../utils/types';
 import { BaseEntity, EntityContainers } from './BaseEntity';
-import { EntitiesConfig } from '../config/EntitiesConfig';
+import { SentryLooks } from '../config/SentryLooksConfig';
+import { DEFAULT_SENTRY_LOOK, type SentryLookName } from '../config/SentryLookNames';
 import { EntityType } from './types';
 import { EntityUtils } from '../utils/EntityUtils';
 
@@ -13,12 +14,17 @@ export interface SentryOptions {
     spawnPoint: Point,
     containers: EntityContainers, 
     initialVelocity?: planck.Vec2,
-    levelContext: LevelContext
+    levelContext: LevelContext,
+    /** Which look (#187, `SentryLooksConfig`); sentry.json's when left out. */
+    look?: SentryLookName,
 }
+
+/** Spin at spawn for a Sentry that may turn (rad/s, random sign and amount); bounces may add up to 3x this. */
+const SPAWN_SPIN = 1.2;
 
 export class Sentry extends BaseEntity {
     constructor(options: SentryOptions) {
-        const preset = EntitiesConfig.Sentry;
+        const preset = SentryLooks[options.look ?? DEFAULT_SENTRY_LOOK];
         const center = Sentry.centerOf(options.spawnPoint, preset);
         const sprite = Sentry.buildSprite(preset, options.spawnPoint);
         const body = Sentry.buildBody(preset, center, options.levelContext.getPhysicsWorld());
@@ -32,6 +38,7 @@ export class Sentry extends BaseEntity {
         const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
 
         super({
+            services: options.levelContext.services,
             type: EntityType.Sentry,
             sprite,
             body,
@@ -50,7 +57,18 @@ export class Sentry extends BaseEntity {
         if( options.initialVelocity) {
             this.body!.setLinearVelocity(options.initialVelocity);
         }
+
+        // A shape that may turn starts turning, at a random angle (a circle turning shows nothing: it keeps still)
+        const turns = !preset.body!.fixedRotation && preset.body!.shapes!.some(s => s.shape !== 'circle');
+        this.maxSpin = turns ? SPAWN_SPIN * 3 : 0;
+        if (turns) {
+            this.body!.setAngle(Math.random() * Math.PI * 2);
+            this.body!.setAngularVelocity((Math.random() < 0.5 ? -1 : 1) * SPAWN_SPIN * (0.4 + 0.6 * Math.random()));
+        }
     }
+
+    /** Bounces may add spin, but never past this (rad/s). */
+    private readonly maxSpin: number;
 
     /** Per physics step: keeps the Sentry bouncing (kicks it off any axis it has stopped moving along). */
     protected override fixedUpdate(_step: number) {
@@ -65,6 +83,8 @@ export class Sentry extends BaseEntity {
                 this.body!.getLinearVelocity().y
             ));
         }
+        const spin = this.body!.getAngularVelocity();
+        if (Math.abs(spin) > this.maxSpin) this.body!.setAngularVelocity(Math.sign(spin) * this.maxSpin);
         if (Math.abs(this.body!.getLinearVelocity().y) < epsilon) {
             const sign = Math.random() < 0.5 ? -1 : 1;
             this.body!.setLinearVelocity(new planck.Vec2(

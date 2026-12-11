@@ -47,6 +47,7 @@ export class Switch extends BaseEntity {
             : undefined;
 
         super({
+            services: options.levelContext.services,
             type: EntityType.Switch,
             sprite,
             body,

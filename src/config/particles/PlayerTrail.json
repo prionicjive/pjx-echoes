@@ -1,0 +1,40 @@
+{
+  "note": "The player's trail. In game the skin's trail colours replace the tint, and maxAge grows with progress (Config.Player.particleTrail*). Size: the player's diameter.",
+  "texture": "ringSoft",
+  "emitPerSecond": 30,
+  "maxParticles": 250,
+  "emitAngle": 0,
+  "spreadAmount": 0,
+  "particleOptions": {
+    "maxAge": 0.5,
+    "maxAgeVariance": { "min": 0.8, "max": 1.2 },
+    "width": 15.36,
+    "height": 15.36,
+    "startAlpha": 0.75,
+    "startAlphaVariance": { "min": 0.9, "max": 1.1 },
+    "endAlpha": 0,
+    "startScaleX": 0.9,
+    "startScaleXVariance": { "min": 0.8, "max": 1.2 },
+    "startScaleY": 0.9,
+    "startScaleYVariance": { "min": 0.8, "max": 1.2 },
+    "endScaleX": 0.42,
+    "endScaleXVariance": { "min": 0.8, "max": 1.2 },
+    "endScaleY": 0.42,
+    "endScaleYVariance": { "min": 0.8, "max": 1.2 },
+    "startTint": "#32ddff",
+    "startTintVariance": {
+      "r": { "min": 0.9, "max": 1.1 },
+      "g": { "min": 0.9, "max": 1.1 },
+      "b": { "min": 0.9, "max": 1.1 }
+    },
+    "endTint": "#ff13bb",
+    "endTintVariance": {
+      "r": { "min": 0.8, "max": 1.2 },
+      "g": { "min": 0.8, "max": 1.2 },
+      "b": { "min": 0.8, "max": 1.2 }
+    },
+    "startSpeed": 0,
+    "endSpeed": 0,
+    "endDirection": { "x": 0, "y": 0 }
+  }
+}

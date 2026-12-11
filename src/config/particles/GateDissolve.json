@@ -1,0 +1,28 @@
+{
+  "note": "One-shot burst when a gate opens. In game each gate pair's colour replaces the tint.",
+  "texture": "circleSoftSmall",
+  "emitPerSecond": 1,
+  "maxParticles": 7,
+  "burstCount": 7,
+  "emitAngle": 0,
+  "spreadAmount": 360,
+  "maxPoolSize": 40,
+  "particleOptions": {
+    "maxAge": 0.45,
+    "maxAgeVariance": { "min": 0.8, "max": 1.2 },
+    "width": 7,
+    "height": 7,
+    "startAlpha": 1,
+    "endAlpha": 0,
+    "startScaleX": 1,
+    "startScaleY": 1,
+    "endScaleX": 0.25,
+    "endScaleY": 0.25,
+    "startTint": "#0000ff",
+    "endTint": "#0000ff",
+    "startSpeed": 38,
+    "startSpeedVariance": { "min": 0.6, "max": 1.2 },
+    "endSpeed": 6,
+    "endDirection": { "x": 0, "y": 0 }
+  }
+}

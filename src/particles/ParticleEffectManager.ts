@@ -176,7 +176,7 @@ export class ParticleEffectManager {
         const base = ParticleEffectsConfig[type].particleOptions;
         effect.template = tint === undefined
             ? { ...base }
-            : { ...base, startTint: new PIXI.Color(tint), endTint: new PIXI.Color(tint) };
+            : { ...base, tint: undefined, startTint: new PIXI.Color(tint), endTint: new PIXI.Color(tint) }; // a flat tint beats a tint curve
 
         return this.playEffect(container, type, position);
     }

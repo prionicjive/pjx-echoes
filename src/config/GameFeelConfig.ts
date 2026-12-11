@@ -51,21 +51,21 @@ export const GameFeelConfig = {
         stretch: 0.05,
         /** A wall bump throws sparks at this speed into the wall or more, m/s (the bump sound starts at 1.5). */
         sparkMinImpactSpeed: 2.5,
-        /** Torches: the radius breathes (organic flicker), and a collected torch leaves an ember behind. */
+        /** Torches: the radius breathes (organic flicker). */
         torch: {
             breathDepth: 0.07,      // Deepest radius dip (fraction)
             breathMin: 0.25,        // Seconds per swell, at least...
             breathMax: 0.9,         // ...and at most
-            emberRadius: 2.2,       // Meters
-            emberAlpha: 0.18,
-            emberSettle: 0.8,       // Seconds from full light to ember
         },
-        /** Contour drips (`MicroLife`, `ContourGlint`): rock corners glint as a LIDAR front reaches them. */
-        glint: {
-            spacing: 2.5,       // Meters: no two glinting corners closer than this
-            offset: 0.12,       // Meters off the rock, so the line-of-sight ray never meets its own corner
-            maxPerPulse: 10,    // Nearest first
-            lighten: 0.35,      // 0..1 toward white from the LIDAR colour at that depth
+        /**
+         * Dust drift (`MicroLife`, the `?debug` Dust button's A/B): motes near the orb are carried along by it, and the
+         * LIDAR front pushes the motes it passes outward.
+         */
+        dust: {
+            wakeRadius: 4,          // Meters around the orb that drag motes along, fading to nothing at the edge
+            wakeShare: 0.35,        // Fraction of the orb's velocity a mote right beside it takes on
+            pulseBand: 1.2,         // Meters behind the LIDAR front that push motes
+            pulsePush: 3,           // Meters per second outward while inside the band
         },
     },
 

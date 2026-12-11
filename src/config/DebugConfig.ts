@@ -13,4 +13,5 @@ export const DebugConfig = Object.freeze({
     mouseHoverSteer: false, // Hover Steer (FEEL-7): the mouse steers with no button held, as the Controls drawer's Mouse follow
     lidarGlowStrokes: false, // Glow strokes (#152 A/B): retained LIDAR glows as stroked Graphics chunks instead of the mesh, from the next cave
     mouseNoSnap: false, // Snap off (FEEL-7): mouse steering keeps momentum instead of snapping onto the cursor direction
+    dustDrift: false, // Dust drift (#154 A/B): motes carried by the orb's wake and pushed by the LIDAR front (read live)
 });

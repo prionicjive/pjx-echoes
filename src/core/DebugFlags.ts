@@ -29,6 +29,8 @@ export interface DebugFlags {
     readonly lidarGlowStrokes: boolean;
     /** Snap button (FEEL-7): mouse steering stops snapping the velocity onto the cursor direction. */
     readonly mouseNoSnap: boolean;
+    /** Dust button (#154 A/B): motes drift with the orb and the LIDAR front instead of floating still. */
+    readonly dustDrift: boolean;
     /**
      * Sentry look (#187 play-test): `?debug&sentry=<name>` (a `SentryLooks` name), read when a cave is built.
      * Not a toggle: the `?debug` Sentry button reloads the page with the next name. The default look without it.

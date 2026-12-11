@@ -60,8 +60,6 @@ export interface LevelOptions {
      * reward (masked play: the Sentry-style map reveal and a wider view).
      */
     onStalkersCleared?(x: number, y: number): void;
-    /** Read every frame: dust motes drift in the light only in masked play (`MicroLife`, #154). */
-    showDust(): boolean;
 }
 
 export interface LevelContainers {
@@ -72,8 +70,6 @@ export interface LevelContainers {
     preEntitiesContainer: PIXI.Container;
     entitiesContainer: PIXI.Container;
     postEntitiesContainer: PIXI.Container;
-    /** The LIDAR layer (unmasked): contour glints (#154). */
-    lidarContainer: PIXI.Container;
 }
 
 /**
@@ -112,7 +108,7 @@ export class Level implements LevelContext {
     private readonly onStalkersCleared?: (x: number, y: number) => void;
     private stalkersClearedFired = false;
     private readonly debug: DebugFlags;
-    /** Dust in the light and contour glints (#154). */
+    /** Dust in the light (#154). */
     private readonly microLife: MicroLife;
 
     constructor(
@@ -188,10 +184,7 @@ export class Level implements LevelContext {
         this.microLife = new MicroLife({
             services: this.services,
             dustContainer: this.containers.preEntitiesContainer,
-            glintContainer: this.containers.lidarContainer,
-            loops: this.contours.loops,
-            blocked: (ox, oy, dx, dy, maxT) => this.wallGrid.raycast(ox, oy, dx, dy, maxT) !== null,
-            showDust: options.showDust,
+            dustDrifts: () => this.debug.dustDrift,
         });
         DebugOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
@@ -273,7 +266,7 @@ export class Level implements LevelContext {
         for (let i = 0; i < all.length; i++) {
             all[i].update(deltaTime, alpha);
         }
-        this.microLife.update(this.player.sprite.x, this.player.sprite.y);
+        this.microLife.update(deltaTime, this.player.sprite.x, this.player.sprite.y);
     }
 
     /**

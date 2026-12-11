@@ -90,7 +90,6 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
                 this.services.audio.playSfx('torch');
                 this.player!.onPickup(torch.type);
                 this.playPickupBurst('TorchBurst', torch.entity);
-                this.leaveEmber(torch.entity);
                 this.level!.gentlyDestroyEntity(torch.entity);
             }
         },
@@ -154,18 +153,6 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         this.services.audio.playSfx('sting');
         this.player!.onPickup(stalker.type);
         this.options.onPlayerStung();
-    }
-
-    /**
-     * Kindled afterglow (#154, JUICE-8): the torch's light is handed off before the torch goes, so it stays as a dim
-     * ember (`Light.settleToEmber`) until the level's lights are cleared. No new light: the budget is unchanged.
-     */
-    private leaveEmber(torch: BaseEntity): void {
-        const light = torch.light;
-        if (!light) return;
-        torch.light = undefined;
-        const T = Config.GameFeel.MicroLife.torch;
-        light.settleToEmber(T.emberRadius, T.emberAlpha, T.emberSettle);
     }
 
     /** One-shot burst centered on the pickup's physics body (still alive here; destruction is deferred). */

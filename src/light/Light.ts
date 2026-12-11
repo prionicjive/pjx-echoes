@@ -74,9 +74,8 @@ export abstract class Light {
 
     // Gentle-removal fade (LightManager.gentlyRemoveLight). Owned here so destroy() always kills it.
     private fadeTween?: gsap.core.Tween;
-    // Torch micro-life (#154): the radius breathing loop and the settle into an ember
+    // Torch micro-life (#154): the radius breathing loop
     private breathTween?: gsap.core.Tween;
-    private emberTween?: gsap.core.Tween;
     private _destroyed = false;
 
     constructor(pos: Point, collisionData: LightCollisionData, options: LightOptions) {
@@ -241,30 +240,6 @@ export abstract class Light {
         });
     }
 
-    /**
-     * Kindled afterglow (#154, JUICE-8): a collected torch's light settles to a small, dim ember instead of going out,
-     * a quiet "I've been here" mark at no extra raycast (a static light keeps the polygon it already cast). The alpha
-     * flicker resumes around `alpha` (±20%) once it has settled.
-     */
-    public settleToEmber(radius: number, alpha: number, duration: number): void {
-        if (this._destroyed) return;
-        this.options.baseRadius = radius;
-        this.options.baseAlpha = alpha * 0.8;
-        this.options.alphaVariance = alpha * 0.4;
-        this.alphaTween?.kill();
-        this.emberTween?.kill();
-        this.emberTween = gsap.to(this.tweenables, {
-            radius,
-            alpha,
-            duration,
-            ease: 'power2.out',
-            onComplete: () => {
-                this.emberTween = undefined;
-                this.flickerAlpha();
-            },
-        });
-    }
-
     /** Low-light guttering (pure `LowLight`): radius / alpha multipliers applied from the next `update()` on. */
     public setGutter(radiusMul: number, alphaMul: number): void {
         this.gutterRadiusMul = radiusMul;
@@ -306,8 +281,7 @@ export abstract class Light {
         this.alphaTween?.kill();
         this.fadeTween?.kill();
         this.breathTween?.kill();
-        this.emberTween?.kill();
-        this.colorTween = this.alphaTween = this.fadeTween = this.breathTween = this.emberTween = undefined;
+        this.colorTween = this.alphaTween = this.fadeTween = this.breathTween = undefined;
         // Backstop: anything else still targeting the proxy or the sprite (timelines included)
         gsap.killTweensOf([this.tweenables, this.sprite]);
 

@@ -9,7 +9,7 @@ import type { SaveProgress } from '../storage/SaveProgress.ts';
 import { resolveProcGenForDepth, type DepthSummary } from '../utils/DepthScaling.ts';
 import type { GameFlow } from './GameFlow.ts';
 import type { LevelSession } from './LevelLifecycle.ts';
-import type { MapRevealStyle } from '../lidar/MapRevealLayer.ts';
+import type { MapRevealArea, MapRevealStyle } from '../lidar/MapRevealLayer.ts';
 import type { ContourLoop } from '../utils/CaveContourUtils.ts';
 import type { Point } from '../utils/types.ts';
 
@@ -23,8 +23,8 @@ export interface CaveSessionOptions {
     services: LevelServices;
     /** Masked play's reward for the last Stalker (#123): the camera eases out to this zoom. */
     zoomOutTo(zoom: number): void;
-    /** The glowing-border map reveal the Sentry reward plays (World's `MapRevealLayer`, once per cave), from `originPx`. */
-    revealMap(loops: readonly ContourLoop[], originPx: Point, style: MapRevealStyle): void;
+    /** The last-Stalker clear's border reveal (World's second `MapRevealLayer`, once per cave), from `originPx`, within `area`. */
+    revealMap(loops: readonly ContourLoop[], originPx: Point, style: MapRevealStyle, area: MapRevealArea): void;
 }
 
 /** The live dependencies a cave is built with (World's physics world, stage containers, LIDAR, `?debug` flags). */
@@ -155,16 +155,16 @@ export class CaveSession {
     }
 
     /**
-     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`). Masked play rewards it (#123): the whole
-     * cave's borders light up from the death point in the Sentry reward's style (#204: `MapRevealLayer`, in the
-     * Stalker's red), and the view eases out to `clearZoom`.
+     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`). Masked play rewards it (#123): the borders
+     * within `clearReveal.radius` of the death point light up in the Sentry reward's style (#204: `MapRevealLayer`, in
+     * the Stalker's red; a disc, not the whole cave, owner play-test 2026-12-11), and the view eases out to `clearZoom`.
      */
     private onStalkersCleared(x: number, y: number): void {
         const { flow, modeSettings, services } = this.options;
         if (!modeSettings.masked || !flow.acceptsGameplayEvents()) return;
         if (!this._level) return;
         const ppm = Config.PixelsPerMeter;
-        this.options.revealMap(this._level.getContourLoops(), { x: x * ppm, y: y * ppm }, Config.Stalker.clearReveal);
+        this.options.revealMap(this._level.getContourLoops(), { x: x * ppm, y: y * ppm }, Config.Stalker.clearReveal, Config.Stalker.clearReveal);
         this.options.zoomOutTo(Config.Hardcore.clearZoom);
         services.audio.playSfx('mapReveal');
     }

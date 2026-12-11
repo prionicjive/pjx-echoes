@@ -22,7 +22,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 
 ## Layout
 
-`src/config/` (domain configs, barrel `Config`), `core/` (Game, World + collaborators, GameFlow, camera, lighting pipeline, overlays), `ai/` (pure enemy AI: `NavGrid`, `StalkerBrain`), `entities/`, `level/`, `lidar/`, `light/`, `particles/`, `physics/`, `input/`, `audio/`, `storage/`, `utils/`, `dev/` (dev-only), `particleEffectPreviewer/` (separate Vite entry).
+`src/config/` (domain configs, barrel `Config`), `core/` (Game, World + collaborators, GameFlow, camera, lighting pipeline, overlays), `ai/` (pure enemy AI: `NavGrid`, `StalkerBrain`), `entities/`, `level/`, `lidar/`, `light/`, `particles/`, `physics/`, `input/`, `audio/`, `storage/`, `utils/`, `dev/` (dev-only), `particleEffectPreviewer/` (the particle editor, `/particles.html`, separate Vite entry; effects are JSON in `config/particles/`, docs/gameplay-systems.md).
 
 ## Architecture map (detail: docs/architecture.md)
 

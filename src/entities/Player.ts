@@ -122,6 +122,7 @@ export class Player extends BaseEntity {
         if (this.particleEffect) {
             this.particleEffect.template.startTint = new Color(skin.trailStart);
             this.particleEffect.template.endTint = new Color(skin.trailEnd);
+            this.particleEffect.template.tint = undefined; // the skin's pair wins over a tint curve from PlayerTrail.json
         }
     }
 

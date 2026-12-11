@@ -184,7 +184,6 @@ export class Level implements LevelContext {
         this.microLife = new MicroLife({
             services: this.services,
             dustContainer: this.containers.preEntitiesContainer,
-            dustDrifts: () => this.debug.dustDrift,
         });
         DebugOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
@@ -266,7 +265,7 @@ export class Level implements LevelContext {
         for (let i = 0; i < all.length; i++) {
             all[i].update(deltaTime, alpha);
         }
-        this.microLife.update(deltaTime, this.player.sprite.x, this.player.sprite.y);
+        this.microLife.update(this.player.sprite.x, this.player.sprite.y);
     }
 
     /**
@@ -305,7 +304,6 @@ export class Level implements LevelContext {
      * every wall around it (`LidarManager.revealArea`) and removes it.
      */
     onPulseFront(front: Readonly<PulseFront>): void {
-        this.microLife.onPulseFront(front);
         const stalkers = this.registry.ofType(EntityType.Stalker);
         if (stalkers.length === 0) return;
         const killed = this.killScratch;

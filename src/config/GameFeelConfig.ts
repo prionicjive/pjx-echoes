@@ -57,16 +57,6 @@ export const GameFeelConfig = {
             breathMin: 0.25,        // Seconds per swell, at least...
             breathMax: 0.9,         // ...and at most
         },
-        /**
-         * Dust drift (`MicroLife`, the `?debug` Dust button's A/B): motes near the orb are carried along by it, and the
-         * LIDAR front pushes the motes it passes outward.
-         */
-        dust: {
-            wakeRadius: 4,          // Meters around the orb that drag motes along, fading to nothing at the edge
-            wakeShare: 0.35,        // Fraction of the orb's velocity a mote right beside it takes on
-            pulseBand: 1.2,         // Meters behind the LIDAR front that push motes
-            pulsePush: 3,           // Meters per second outward while inside the band
-        },
     },
 
 } as const;

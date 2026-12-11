@@ -351,8 +351,6 @@ export class DebugOverlay {
             this.button(() => `Snap ${this.flags.mouseNoSnap ? 'off' : 'on'}`, () => this.flipFlag('mouseNoSnap', null)),
             // #152 A/B: read at the next cave (a light-out restart or exit), so the glow already drawn stays as it is
             this.button(() => `Glow ${this.flags.lidarGlowStrokes ? 'strokes' : 'mesh'}`, () => this.flipFlag('lidarGlowStrokes', null)),
-            // #154 A/B: read live every frame
-            this.button(() => `Dust ${this.flags.dustDrift ? 'drift' : 'still'}`, () => this.flipFlag('dustDrift', null)),
             // #187 play-test: reloads with the next look (same seed / depth params), since a look is built with the cave
             this.button(() => `Sentry ${this.flags.sentryLook}`, () => {
                 const i = SENTRY_LOOK_NAMES.indexOf(this.flags.sentryLook);
@@ -469,7 +467,6 @@ export class DebugOverlay {
             stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows,
             mouseHoverSteer: this.flags.mouseHoverSteer, mouseNoSnap: this.flags.mouseNoSnap,
             glowStrokes: this.flags.lidarGlowStrokes,
-            dustDrift: this.flags.dustDrift,
             masked: this.hooks.modeSettings.masked,
         };
     }

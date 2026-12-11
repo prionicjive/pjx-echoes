@@ -103,11 +103,3 @@ describe('?debug&stalker= (Stalker look)', () => {
     });
 });
 
-describe('?debug&dust=drift (#154 dust A/B)', () => {
-    it('starts the Dust button on, only with ?debug', () => {
-        expect(createDebugFlags('?debug&dust=drift').flags.dustDrift).toBe(true);
-        expect(createDebugFlags('?debug').flags.dustDrift).toBe(false);
-        expect(createDebugFlags('?debug&dust=still').flags.dustDrift).toBe(false);
-        expect(createDebugFlags('?dust=drift').flags.dustDrift).toBe(false);
-    });
-});

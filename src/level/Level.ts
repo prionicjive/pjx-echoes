@@ -158,6 +158,8 @@ export class Level implements LevelContext {
             containers: this.containers,
             fireLidar: (origin) => this.lidarManager.fire(origin, this.lidarSurface),
             lightFadePerSecond: options.lightFadePerSecond,
+            sentryLook: this.debug.sentryLook,
+            stalkerLook: this.debug.stalkerLook,
             stalker: {
                 nav: this.nav,
                 strategy: () => (this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses'),
@@ -297,7 +299,6 @@ export class Level implements LevelContext {
     onPulseFront(front: Readonly<PulseFront>): void {
         const stalkers = this.registry.ofType(EntityType.Stalker);
         if (stalkers.length === 0) return;
-        const C = Config.Stalker;
         const killed = this.killScratch;
         killed.length = 0;
         for (let i = 0; i < stalkers.length; i++) {
@@ -309,8 +310,10 @@ export class Level implements LevelContext {
                 killed.push(stalker);
                 continue;
             }
+            // A small spray of sparks (owner: no ring on a hit; the death keeps its rings)
             const p = stalker.body!.getPosition();
-            this.lidarManager.ring(p.x, p.y, C.lidarHit.ring, C.color);
+            const ppm = Config.PixelsPerMeter;
+            this.services.particles.playBurst(this.containers.postEntitiesContainer, 'StalkerHitBurst', { x: p.x * ppm, y: p.y * ppm });
             this.services.audio.playSfx('stalkerHit');
         }
         // Collected first because removal splices the live bucket

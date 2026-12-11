@@ -4,8 +4,12 @@ import type { NavPath } from '../ai/NavGrid';
 import { createGlow, glowPhaseFor, stepGlow, type GlowState } from '../ai/StalkerGlow';
 import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName, type StalkerView, type Steer } from '../ai/StalkerBrain';
 import { Config } from '../config/Config';
-import { EntitiesConfig } from '../config/EntitiesConfig';
+import { DEFAULT_STALKER_LOOK, type StalkerLookName } from '../config/StalkerLookNames';
+import { StalkerLooks } from '../config/StalkerLooksConfig';
 import type { LevelContext } from '../level/LevelContext';
+import { ParticleEffect } from '../particles/ParticleEffect';
+import { DynamicLight } from '../light/Light';
+import { EntityUtils } from '../utils/EntityUtils';
 import { PulseFrontTracker, pulseReachesDisc, type PulseFront, type WallBlocks } from '../lidar/PulseFront';
 import type { PhysicsManager } from '../physics/PhysicsManager';
 import type { GridRayHit } from '../utils/SpatialGrid';
@@ -22,13 +26,15 @@ export interface StalkerOptions {
     strategy(): StalkerStrategyName;
     /** Seeded random source for wandering (never `Math.random`: AI stays deterministic). */
     random: () => number;
+    /** Which look (`StalkerLooksConfig`); stalker.json's when left out. */
+    look?: StalkerLookName;
 }
 
 /** What one pulse front did to a Stalker. */
 export type PulseOutcome = 'none' | 'hit' | 'killed';
 
 /**
- * A dark hunter (no light of its own). The pure `StalkerBrain` decides where it wants to go once per physics step;
+ * A dark hunter (no light of its own; only the neon Watcher and Maw looks carry a dim red one). The pure `StalkerBrain` decides where it wants to go once per physics step;
  * this class feeds it what it sees (a wall raycast to the player), steers the body and draws the sprite. LIDAR
  * pulses hurt it (`onPulseFront`, called by `Level` once per frame from `LidarManager`); touching the player stings
  * once (`sting`, from `CollisionDispatcher`). Nothing here reaches a manager singleton.
@@ -44,6 +50,8 @@ export class Stalker extends BaseEntity {
     private knockX = 0;
     private knockY = 0;
     private tintedStunned = false;
+    /** The look's sprite tint (restored after the stun flash). */
+    private readonly tint: number;
     /** The ominous glow (#122): an additive halo under the body, breathing with its mode. Not a light. */
     private readonly halo: PIXI.Sprite;
     private readonly glow: GlowState;
@@ -67,11 +75,19 @@ export class Stalker extends BaseEntity {
     };
 
     constructor(options: StalkerOptions) {
-        const preset = EntitiesConfig.Stalker;
+        const preset = StalkerLooks[options.look ?? DEFAULT_STALKER_LOOK];
         const center = Stalker.centerOf(options.spawnPoint, preset);
         const sprite = Stalker.buildSprite(preset, options.spawnPoint);
         const body = Stalker.buildBody(preset, center, options.levelContext.getPhysicsWorld());
-        super({ type: EntityType.Stalker, sprite, body, containers: options.containers });
+        // No light in stalker.json (a dark hunter); the neon Watcher and Maw looks carry a dim red one (owner's choice)
+        const light = preset.light
+            ? new DynamicLight({ ...body.getPosition() }, options.levelContext.getLightCollision(), { ...preset.light })
+            : undefined;
+        const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
+        super({ type: EntityType.Stalker, sprite, body, light, particleEffect, containers: options.containers });
+        this.tint = preset.sprite.color;
+        EntityUtils.syncEffectToSprite(this);
+        this.particleEffect?.play();
 
         this.ctx = options.levelContext;
         this.nav = options.nav;
@@ -170,9 +186,11 @@ export class Stalker extends BaseEntity {
         const pose = this.renderPose(alpha);
         this.sprite.x = pose.x * Config.PixelsPerMeter;
         this.sprite.y = pose.y * Config.PixelsPerMeter;
+        EntityUtils.syncLightTo(this, pose);
+        EntityUtils.syncEffectToSprite(this);
         const stunned = this.brain.stunned;
         if (stunned !== this.tintedStunned) {
-            this.sprite.tint = stunned ? Config.Stalker.stunTint : Config.Stalker.color;
+            this.sprite.tint = stunned ? Config.Stalker.stunTint : this.tint;
             this.tintedStunned = stunned;
         }
 

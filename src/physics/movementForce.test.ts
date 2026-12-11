@@ -6,7 +6,7 @@ import { MOVEMENT_REFERENCE_HZ, inPointerStopZone, movementForce, snapSpeed, tur
 
 const K = Config.Movement.forceFactorPerSecond;
 const MASS = Math.PI * Config.Player.radius ** 2 * (EntitiesConfig.Player.body?.fixture.density ?? NaN); // Planck circle mass
-const DAMPING = Config.Physics.Player.linearDamping;
+const DAMPING = EntitiesConfig.Player.body?.linearDamping ?? NaN;
 
 /**
  * One physics step of holding a direction, mirroring the game: Player.fixedUpdate re-aims the velocity at

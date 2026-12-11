@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { GameFeelConfig } from '../config/GameFeelConfig';
 import { HardcoreConfig } from '../config/HardcoreConfig';
-import { LightsConfig } from '../config/LightsConfig';
+import { EntityLooks } from '../config/EntityLooks';
 import { FILTER_AREA_PAD_PX, LIGHT_GRADIENT_PEAK, lightFilterArea, lightmapPeak, lightVisibility, maskAlpha, smoothstep, visibilityEraserStops, type MutableRect } from './HardcoreMask';
 
 const { maskFadeStart, maskFadeEnd } = HardcoreConfig;
-const { baseAlpha, alphaVariance } = LightsConfig.PlayerLight;
+const { baseAlpha, alphaVariance } = EntityLooks.Player.light!;
 const dip = GameFeelConfig.Sting.flicker.alphaDip;
 
 /** Every player light alpha the game can produce: spawn range (base ± variance) and the sting dip on it. */

@@ -71,7 +71,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        particles: 'public/particles.html'
+        particles: 'particles.html'
       },
       output: {
         manualChunks: {

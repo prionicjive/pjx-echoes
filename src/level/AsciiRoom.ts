@@ -1,6 +1,7 @@
 import type { LevelSkeleton } from './LevelSkeleton';
 import type { Point } from '../utils/types';
 import { TileKind, type TileMap } from '../utils/TileKind';
+import { emptyScatteredPositions, scatteredByGlyph } from './ScatteredEntities';
 
 /**
  * Parses hand-crafted ASCII rows (see PracticeConfig for the legend) into a tile map and a LevelSkeleton.
@@ -13,9 +14,7 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
         dimensions: { width, height: rows.length },
         playerSpawnPosition: { x: 0, y: 0 },
         exitGroups: [],
-        torchPositions: [],
-        sentryPositions: [],
-        stalkerPositions: [],
+        ...emptyScatteredPositions(),
     };
     let spawn: Point | null = null;
     let exit: Point | null = null;
@@ -30,12 +29,14 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
             const point = { x, y };
             const ch = row[x];
             map[y].push(ch === '#' ? TileKind.Wall : TileKind.Open);
+            const scattered = scatteredByGlyph(ch); // T torch, S Sentry, K Stalker (`SCATTERED_ENTITIES`)
+            if (scattered) {
+                skeleton[scattered.skeletonKey].push(point);
+                continue;
+            }
             switch (ch) {
                 case '#': break; // walls live in `map` only
                 case 'P': spawn = point; break;
-                case 'T': skeleton.torchPositions.push(point); break;
-                case 'S': skeleton.sentryPositions.push(point); break;
-                case 'K': skeleton.stalkerPositions.push(point); break;
                 case 'E': exit = point; break;
                 case 's': switchPos = point; break;
                 case 'G': gates.push(point); break;

@@ -115,7 +115,7 @@ The player's light is their health: when it goes out, the cave restarts.
 ## Game feel (gate/pickup juice)
 
 - `Config.GameFeel` (`GameFeelConfig.ts`) holds durations/intensities.
-- Burst looks (counts, colors, speeds, lifetimes) live in their particle files, `src/config/particles/GateDissolve.json`, `TorchBurst.json`, `StalkerBurst.json` (see Particle effect files below).
+- Burst looks (counts, colors, speeds, lifetimes) live in their particle files, `src/config/particles/GateDissolve.json`, `GateFlash.json`, `ExitRing.json`, `ExitBurst.json`, `TorchBurst.json`, `StalkerBurst.json` (see Particle effect files below).
 
 ### One-shot bursts
 
@@ -156,7 +156,8 @@ The player's light is their health: when it goes out, the cave restarts.
 
 ### Wiring
 
-- Gate dissolve: `Level.onSwitchPressed` (tint = `Gate.color` lightened; no shake).
+- Gate dissolve: `Level.onSwitchPressed` (tint = `Gate.color` lightened; no shake). Each tile plays `GateFlash` (a flare that shrinks away) and `GateDissolve` (sparks), and one LIDAR ring in the pair's colour sweeps from the group's centre past its farthest gate, so the opening reads in masked play too (`Config.GameFeel.GateDissolve`, #200).
+- Exit arrival: when `GameFlow.requestExit()` accepts the contact, `CollisionDispatcher` plays `ExitRing` and `ExitBurst` at the exit (`Config.GameFeel.ExitArrival`, #200), in their files' green-to-aqua, before the card covers the cave.
 - Torch bursts: `CollisionDispatcher.playPickupBurst` at the body position.
 - Sentry pickups: no outward burst (washed out by the player's core in playtesting); the inward `SentryImplosion` instead (Micro-life, below).
 - `onPlayerStung` (a Stalker's touch) → `World` → `CameraManager.shake()`.

@@ -1,6 +1,6 @@
 {
   "sprite": {
-    "texture": "torch.png",
+    "texture": "torch_lantern.png",
     "width": 1,
     "height": 1,
     "tint": "#dfb503"
@@ -8,8 +8,8 @@
   "light": {
     "baseRadius": 10,
     "radiusVariance": 2.5,
-    "baseAlpha": 0.5,
-    "alphaVariance": 0.4,
+    "baseAlpha": 0.6,
+    "alphaVariance": 0.3,
     "numRays": 360,
     "startColor": "#dfb503",
     "endColor": "#ab3347",

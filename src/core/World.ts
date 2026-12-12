@@ -211,9 +211,10 @@ export class World {
             // Exit contact: counted once (repeat contacts and contacts mid-transition are refused by the flow);
             // the transition itself starts after world.step()
             onExitReached: () => {
-                if (!this.flow.requestExit()) return;
+                if (!this.flow.requestExit()) return false;
                 if (this.flow.practiceIndex === null) this.saveProgress.recordLevelCompleted();
                 this.levelServices.audio.playSfx('exit');
+                return true;
             },
             onSentryCollected: () => this.sentries.onPickup(this.cave.level, this.cave.player),
             // A sting (a Stalker's touch): a micro-shake, but never while a transition is covering the cave

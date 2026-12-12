@@ -1,6 +1,6 @@
 {
   "sprite": {
-    "texture": "gate.png",
+    "texture": "gate_lattice.png",
     "width": 1,
     "height": 1,
     "tint": "#0000ff"

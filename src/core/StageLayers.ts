@@ -25,7 +25,6 @@ export class StageLayers {
     readonly entitiesContainer = new PIXI.Container();
     readonly postEntitiesContainer = new PIXI.Container();
     readonly mapRevealContainer = new PIXI.Container(); // Glowy cave borders after the Sentry reward
-    readonly clearRevealContainer = new PIXI.Container(); // The same borders around the last Stalker's death point (#204)
     readonly lidarContainer = new PIXI.Container();
     /**
      * The player's particle trail, right under the entity layers but outside `entityContainerGroup`, so masked play
@@ -165,7 +164,6 @@ export class StageLayers {
      */
     private syncMapRevealVisibility(): void {
         this.mapRevealContainer.renderable = this.debug.showMapReveal;
-        this.clearRevealContainer.renderable = this.debug.showMapReveal;
     }
 
     /** Display objects across the entity layers (the player trail included). */
@@ -281,7 +279,6 @@ export class StageLayers {
         this.levelGeometryContainer.visible = this.debug.showContourWireframe;
         this.worldContainer.addChild(this.levelGeometryContainer);
         this.worldContainer.addChild(this.mapRevealContainer); // Under LIDAR so pulses draw on top
-        this.worldContainer.addChild(this.clearRevealContainer);
         this.syncMapRevealVisibility();
         this.worldContainer.addChild(this.lidarContainer);
         this.worldContainer.addChild(this.playerTrailContainer); // Unmasked in masked play (outside the entity group)

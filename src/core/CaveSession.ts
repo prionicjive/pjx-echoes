@@ -9,9 +9,6 @@ import type { SaveProgress } from '../storage/SaveProgress.ts';
 import { resolveProcGenForDepth, type DepthSummary } from '../utils/DepthScaling.ts';
 import type { GameFlow } from './GameFlow.ts';
 import type { LevelSession } from './LevelLifecycle.ts';
-import type { MapRevealArea, MapRevealStyle } from '../lidar/MapRevealLayer.ts';
-import type { ContourLoop } from '../utils/CaveContourUtils.ts';
-import type { Point } from '../utils/types.ts';
 
 type PracticeRoom = (typeof Config.Practice.rooms)[number];
 
@@ -23,8 +20,6 @@ export interface CaveSessionOptions {
     services: LevelServices;
     /** Masked play's reward for the last Stalker (#123): the camera eases out to this zoom. */
     zoomOutTo(zoom: number): void;
-    /** The last-Stalker clear's border reveal (World's second `MapRevealLayer`, once per cave), from `originPx`, within `area`. */
-    revealMap(loops: readonly ContourLoop[], originPx: Point, style: MapRevealStyle, area: MapRevealArea): void;
 }
 
 /** The live dependencies a cave is built with (World's physics world, stage containers, LIDAR, `?debug` flags). */
@@ -92,7 +87,7 @@ export class CaveSession {
             isGameplayActive: () => flow.acceptsGameplayEvents(),
             // Practice rooms are the tutorial and Wander Mode is pressure-free: no fade there (hits still count in practice)
             lightFadePerSecond: this.lightFadeRate(),
-            onStalkersCleared: (x: number, y: number) => this.onStalkersCleared(x, y),
+            onStalkersCleared: () => this.onStalkersCleared(),
         };
         this._summary = null;
         this.caveDepth = null;
@@ -155,20 +150,21 @@ export class CaveSession {
     }
 
     /**
-     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`). Masked play and Full Sight reward it (#123): the borders
-     * within `clearReveal.radius` of the player light up in the Sentry reward's style (#204: `MapRevealLayer`, in the
-     * Stalker's red; a disc around the player, not the whole cave, owner play-test 2026-12-11), and in masked play the view
-     * eases out to `clearZoom` (Full Sight already plays at the normal zoom).
+     * The last Stalker of the cave died (`LevelOptions.onStalkersCleared`), in any mode: the player ascends (#207, the
+     * Ascendant look on `Player.ascend()`, cosmetic only, for the rest of this cave; it replaced #204's border reveal)
+     * with the `mapReveal` chime, and in masked play the view eases out to `clearZoom` (Full Sight already plays at the
+     * normal zoom).
      */
-    private onStalkersCleared(_x: number, _y: number): void {
+    private onStalkersCleared(): void {
         const { flow, modeSettings, services } = this.options;
-        if (!flow.acceptsGameplayEvents()) return;
-        if (!this._level) return;
-        const ppm = Config.PixelsPerMeter;
-        const { x, y } = this._level.getPlayerPosition();
-        this.options.revealMap(this._level.getContourLoops(), { x: x * ppm, y: y * ppm }, Config.Stalker.clearReveal, Config.Stalker.clearReveal);
-        // Full Sight already plays at the normal zoom; the border reveal plays in both (owner, 2026-12-11)
+        if (!flow.acceptsGameplayEvents() || !this._player) return;
+        this.ascend();
         if (modeSettings.masked) this.options.zoomOutTo(Config.Hardcore.clearZoom);
         services.audio.playSfx('mapReveal');
+    }
+
+    /** The Ascendant look on the current player (also the `?debug` Ascend button, to preview it without a hunt). */
+    ascend(): void {
+        this._player?.ascend();
     }
 }

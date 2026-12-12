@@ -1,0 +1,23 @@
+{
+  "note": "The ascension (#207): one white-gold ring that swells out from the orb to about 5 m and fades, the shockwave under AscendantBurst.",
+  "texture": "neonRing",
+  "blendMode": "add",
+  "maxParticles": 1,
+  "burstCount": 1,
+  "emitAngle": 0,
+  "spreadAmount": 0,
+  "maxPoolSize": 2,
+  "particleOptions": {
+    "maxAge": 0.9,
+    "width": 16,
+    "height": 16,
+    "alpha": [{ "t": 0, "v": 1 }, { "t": 0.4, "v": 0.6, "ease": "in" }, { "t": 1, "v": 0 }],
+    "scaleX": [{ "t": 0, "v": 1, "ease": "outQuart" }, { "t": 1, "v": 10 }],
+    "scaleY": [{ "t": 0, "v": 1, "ease": "outQuart" }, { "t": 1, "v": 10 }],
+    "tint": [
+      { "t": 0, "color": "#ffffff" },
+      { "t": 0.4, "color": "#ffd27a" },
+      { "t": 1, "color": "#8a5cff" }
+    ]
+  }
+}

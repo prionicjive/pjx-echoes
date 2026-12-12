@@ -225,6 +225,16 @@ export abstract class Light {
     }
 
     /**
+     * Restyles a live light (the Ascendant look, #207): new colours, alpha and flicker / colour timings, restarting
+     * both loops so they take effect now. The radius and rays are left alone (the player light's radius is its health).
+     */
+    public restyle(style: Omit<LightOptions, 'baseRadius' | 'radiusVariance' | 'numRays'>): void {
+        Object.assign(this.options, style);
+        this.flickerAlpha();
+        this.oscillateColor(style.startColor, style.endColor);
+    }
+
+    /**
      * Organic flicker (#154, JUICE-8): the radius breathes down by up to `depth` (fraction) and back, each swell its
      * own random depth and length between `minDuration` and `maxDuration` seconds, so no two torches move together.
      * Uses the `radiusMul` channel, which only the player light's sting stutter uses otherwise. Only ever below 1: a

@@ -73,6 +73,8 @@ export interface DebugOverlayHooks {
     onToggle: (toggle: OverlayToggle) => void;
     /** Masked button: the persisted setting (Full Sight's inverse), the same `set` path as the Modes drawer (kept in sync both ways). */
     modeSettings: ModeSettings;
+    /** Ascend button: puts the Ascendant look (#207) on the current player, as if the cave's last Stalker had died. */
+    ascend: () => void;
 }
 
 /** Diagnostic: hide one layer at a time to see where the GPU time goes. */
@@ -346,6 +348,8 @@ export class DebugOverlay {
             this.toggleButton('Map Reveal', () => this.flags.showMapReveal, () => this.flipFlag('showMapReveal', 'mapReveal')),
             this.button(() => `Stalker ${this.flags.stalkerAlwaysKnows ? 'always' : 'senses'}`, () => this.flipFlag('stalkerAlwaysKnows', null)),
             this.toggleButton('Masked', () => this.hooks.modeSettings.masked, () => { this.hooks.modeSettings.toggleMasked(); }),
+            // #207 play-test: the Ascendant look without hunting the cave's Stalkers (once per cave, like the real one)
+            this.button(() => 'Ascend', () => this.hooks.ascend()),
             // FEEL-7 mouse tuning (read live by World every frame, so no re-apply)
             this.toggleButton('Hover Steer', () => this.flags.mouseHoverSteer, () => this.flipFlag('mouseHoverSteer', null)),
             this.button(() => `Snap ${this.flags.mouseNoSnap ? 'off' : 'on'}`, () => this.flipFlag('mouseNoSnap', null)),

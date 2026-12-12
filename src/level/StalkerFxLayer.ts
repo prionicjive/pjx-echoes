@@ -3,7 +3,7 @@ import { Config } from '../config/Config';
 import { lerpColor } from '../utils/ColorMath';
 import { afterimageAt, collapseAt, flashAt, scorchAt, type FxFrame } from './StalkerFx';
 
-type FxKind = 'afterimage' | 'collapse' | 'flash' | 'scorch';
+type FxKind = 'afterimage' | 'collapse' | 'flash' | 'hitFlash' | 'scorch';
 
 interface FxItem {
     kind: FxKind;
@@ -75,6 +75,12 @@ export class StalkerFxLayer {
         this.push('flash', this.softSprite(x, y, f.size * Config.PixelsPerMeter, f.color, this.fx), null, f.color, null);
     }
 
+    /** A hit's core flash, at world px (smaller and quicker than the death's). */
+    hitFlash(x: number, y: number): void {
+        const f = Config.Stalker.hitFx.flash;
+        this.push('hitFlash', this.softSprite(x, y, f.size * Config.PixelsPerMeter, f.color, this.fx), null, f.color, null);
+    }
+
     /** The glow a death leaves on the floor, at world px. */
     scorch(x: number, y: number): void {
         const s = Config.Stalker.deathFx.scorch;
@@ -94,6 +100,7 @@ export class StalkerFxLayer {
                 case 'afterimage': live = afterimageAt(item.age, C.hitFx.afterimage, f); break;
                 case 'collapse': live = collapseAt(item.age, C.deathFx, f); break;
                 case 'flash': live = flashAt(item.age, C.deathFx.flash, f); break;
+                case 'hitFlash': live = flashAt(item.age, C.hitFx.flash, f); break;
                 case 'scorch': live = scorchAt(item.age, C.deathFx.scorch, f); break;
             }
             if (!live) {

@@ -6,7 +6,7 @@ import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName
 import { Config } from '../config/Config';
 import { DEFAULT_STALKER_LOOK, type StalkerLookName } from '../config/StalkerLookNames';
 import { StalkerLooks } from '../config/StalkerLooksConfig';
-import { hitPunch, stutterGlow, stutterOn, woundGlow } from '../level/StalkerFx';
+import { hitPunch, stutterGlow, stutterOn, woundGlow, woundScale } from '../level/StalkerFx';
 import type { StalkerSilhouette } from '../level/StalkerFxLayer';
 import type { LevelContext } from '../level/LevelContext';
 import { ParticleEffect } from '../particles/ParticleEffect';
@@ -134,11 +134,12 @@ export class Stalker extends BaseEntity {
     /** The sprite as drawn now, for the hit afterimage and the death collapse (#184, `StalkerFxLayer`). */
     silhouette(): StalkerSilhouette {
         const s = this.sprite;
+        const k = woundScale(Config.Stalker.hp - this.hp, Config.Stalker.hitFx.shrinkPerWound);
         return {
             texture: s.texture,
             x: s.x, y: s.y,
-            width: s.texture.width * this.spriteBaseScaleX,
-            height: s.texture.height * this.spriteBaseScaleY,
+            width: s.texture.width * this.spriteBaseScaleX * k,
+            height: s.texture.height * this.spriteBaseScaleY * k,
             rotation: s.rotation,
             tint: this.tint,
         };
@@ -242,16 +243,17 @@ export class Stalker extends BaseEntity {
             this.sprite.tint = tint;
             this.drawnTint = tint;
         }
-        const punch = hitPunch(this.hitAge, fx.punch);
+        const wounds = Config.Stalker.hp - this.hp;
+        const punch = hitPunch(this.hitAge, fx.punch) * woundScale(wounds, fx.shrinkPerWound);
         this.sprite.scale.set(this.spriteBaseScaleX * punch, this.spriteBaseScaleY * punch);
 
         const glow = this.glow;
         stepGlow(glow, this.brain.mode, deltaTime, Config.Stalker.glow);
         this.halo.position.set(pose.x * Config.PixelsPerMeter, pose.y * Config.PixelsPerMeter);
         // The halo stutters with the stun, then stays dimmer and sputters for every HP lost
-        const hurt = stunned ? stutterGlow(this.hitAge, fx.stutter) : woundGlow(this.clock, Config.Stalker.hp - this.hp, fx.wound);
+        const hurt = stunned ? stutterGlow(this.hitAge, fx.stutter) : woundGlow(this.clock, wounds, fx.wound);
         this.halo.alpha = glow.alpha * hurt;
-        this.halo.scale.set(this.haloBaseScale * glow.scale);
+        this.halo.scale.set(this.haloBaseScale * glow.scale * hitPunch(this.hitAge, fx.haloPunch));
     }
 
     /** The halo goes with the body (teardown: destroyed, not only detached). */

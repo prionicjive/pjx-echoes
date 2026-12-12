@@ -26,6 +26,11 @@ export function hitPunch(age: number, p: Readonly<PunchTuning>): number {
     return 1 + (p.scale - 1) * left * left;
 }
 
+/** The body's drawn scale after `wounds` HP lost: smaller per wound, never below a third. */
+export function woundScale(wounds: number, shrinkPerWound: number): number {
+    return Math.max(1 / 3, 1 - shrinkPerWound * Math.max(0, wounds));
+}
+
 /** Whether the stun's stutter is on an "on" cut `age` seconds into it: the first cut is always on (the flash). */
 export function stutterOn(age: number, s: Readonly<StutterTuning>): boolean {
     if (!(age >= 0) || s.hz <= 0) return true;

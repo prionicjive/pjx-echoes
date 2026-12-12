@@ -384,6 +384,7 @@ export class Level implements LevelContext {
         const fx = this.containers.fxContainer;
         this.services.particles.playBurst(fx, 'StalkerHitSparks', at, undefined, awayAngleDegrees(ox, oy, p.x, p.y));
         this.services.particles.playBurst(fx, 'StalkerHitBurst', at);
+        this.stalkerFx.hitFlash(at.x, at.y);
         this.stalkerFx.afterimage(stalker.silhouette());
         this.services.audio.playSfx('stalkerHit');
     }

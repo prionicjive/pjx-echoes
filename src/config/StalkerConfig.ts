@@ -113,13 +113,19 @@ export const StalkerConfig = {
      */
     hitFx: {
         /** Sprite scale kick at the hit, easing back to 1 over `seconds`. */
-        punch: { scale: 1.35, seconds: 0.22 },
+        punch: { scale: 1.55, seconds: 0.28 },
+        /** The halo flares out at the hit and settles back (round 2: hits felt light). */
+        haloPunch: { scale: 1.9, seconds: 0.35 },
+        /** Each HP lost leaves the body this much smaller for good (drawn only: the hit disc never changes). */
+        shrinkPerWound: 0.13,
+        /** An unmasked core flash at the hit, smaller and quicker than the death's. */
+        flash: { seconds: 0.24, size: 3.4, alpha: 0.95, color: 0xff7090 },
         /** Body tint and halo flicker through the stun: `hz` cuts a second, the halo dips by `depth` on an off cut. */
         stutter: { hz: 18, depth: 0.8 },
         /** Wounded halo: each HP lost dims it by `dim`, and on `dropHz` cuts a second it may drop out by `dropDepth`. */
         wound: { dim: 0.22, dropHz: 9, dropChancePerWound: 0.12, dropDepth: 0.7 },
         /** The afterimage: the body's silhouette at the hit point, in the halo's colour, growing as it fades. */
-        afterimage: { seconds: 0.45, alpha: 0.85, growTo: 1.6, color: 0xff2050 },
+        afterimage: { seconds: 0.55, alpha: 1, growTo: 2, color: 0xff2050 },
     },
 
     /**

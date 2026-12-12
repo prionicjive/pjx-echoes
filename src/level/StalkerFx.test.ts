@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { StalkerConfig } from '../config/StalkerConfig';
 import {
-    afterimageAt, awayAngleDegrees, collapseAt, cutHash, flashAt, hitPunch, scorchAt, stutterGlow, stutterOn, woundGlow, type FxFrame,
+    afterimageAt, awayAngleDegrees, collapseAt, cutHash, flashAt, hitPunch, woundScale, scorchAt, stutterGlow, stutterOn, woundGlow, type FxFrame,
 } from './StalkerFx';
 
 const hit = StalkerConfig.hitFx;
@@ -16,6 +16,13 @@ describe('StalkerFx hit curves (#184)', () => {
         expect(hitPunch(hit.punch.seconds, hit.punch)).toBe(1);
         expect(hitPunch(Infinity, hit.punch)).toBe(1);
         expect(hitPunch(NaN, hit.punch)).toBe(1);
+    });
+
+    it('each wound leaves the body smaller, never below a third', () => {
+        expect(woundScale(0, hit.shrinkPerWound)).toBe(1);
+        expect(woundScale(1, hit.shrinkPerWound)).toBeLessThan(1);
+        expect(woundScale(2, hit.shrinkPerWound)).toBeLessThan(woundScale(1, hit.shrinkPerWound));
+        expect(woundScale(99, hit.shrinkPerWound)).toBeCloseTo(1 / 3);
     });
 
     it('the stun stutter opens on a white cut and then mixes on and off cuts', () => {

@@ -77,10 +77,15 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 **v0.8.0 (the Tauri release):** the switch from the browser build to a Tauri app, and nothing else, so any regression is clearly from the switch (#217, spec first).
 - [ ] Echoes as a Tauri app, playing the same as the web build
 
-**1.0.0:** the release, after the beta playtest and the Tauri switch. Every functional bug is fixed first, before the final polish passes.
+**v0.9.0 (the deep polish release):** every functional bug first, then the engine, shader and asset work behind the final look, sound and type.
 - [ ] Fix every functional bug from the beta playtest and the Tauri switch (#225)
-- [ ] Final art and sound for the Stalker and the light-out card (placeholders today)
-- [ ] Final polish passes: audio tones and volume balance (#226), fonts and typefaces (#227), visual effects (#228)
+- [ ] Royalty-free music and the audio engine changes (#232)
+- [ ] Final art and sound for the Stalker and the light-out card (placeholders today; #96, #97)
+- [ ] The chosen UI font on every screen (#189, #233)
+- [ ] Post-processing and glow work for the final look (#234)
+
+**1.0.0:** the release, after the beta playtest, the Tauri switch and the deep polish. Tuning only, in the app.
+- [ ] Final tuning: audio tones and volume balance (#226), font sizes and spacing (#227), visual effects (#228), colour balance (#230)
 - [ ] Licensing audit of text, art, audio, music and dependencies
 - [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)
 

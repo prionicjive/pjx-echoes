@@ -5,6 +5,8 @@ import type { DebugSetup, DebugToggleKey, DebugToggles, DebugFlags } from '../co
 import { SENTRY_LOOK_NAMES } from '../config/SentryLookNames.ts';
 import { STALKER_LOOK_NAMES } from '../config/StalkerLookNames.ts';
 import { LIDAR_PALETTE_NAMES } from '../config/LidarPalettes.ts';
+import { UI_FONT_IDS, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
+import { applyUiFontPreview } from './UiFontPreview.ts';
 import type { ModeSettings } from '../storage/ModeSettings.ts';
 import { copyHeaderLines, debugStateLines, togglesLine, type DebugStateSample } from './DebugReadout.ts';
 import { RollingStats } from './rollingStats';
@@ -126,6 +128,9 @@ export class DebugOverlay {
     hiddenLayer: PerfLayer = 'all';
     /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. Starts at the shipped config, so the button label is right from the first draw. */
     bloomHalf: boolean = FiltersConfig.bloom.halfRes;
+    /** #189 UI font preview: starts from `?font=` / `?fontScope=`, then the Font / Font on buttons change it live. */
+    private uiFont: UiFontId;
+    private uiFontScope: UiFontScope;
 
     private readonly stats: RollingStats[];
     private lastFrameStart = 0;
@@ -173,6 +178,9 @@ export class DebugOverlay {
         private readonly hooks: DebugOverlayHooks,
     ) {
         this.stats = Array.from({ length: STAGE_COUNT }, () => new RollingStats(WINDOW_FRAMES));
+        this.uiFont = flags.uiFont;
+        this.uiFontScope = flags.uiFontScope;
+        applyUiFontPreview(this.uiFont, this.uiFontScope);
 
         // Runs after PIXI's own render (LOW priority): closes the frame's CPU accounting and the draw count
         app.ticker.add(() => this.afterRender(), undefined, UPDATE_PRIORITY.UTILITY);
@@ -378,6 +386,17 @@ export class DebugOverlay {
                 location.search = params.toString();
             }),
         ]);
+        // #189: the candidate UI fonts on the real intro / pause / HUD / cards, live; the URL keeps the choice for a reload
+        const type = this.group('Type', [
+            this.button(() => `Font ${this.uiFont}`, () => {
+                this.uiFont = UI_FONT_IDS[(UI_FONT_IDS.indexOf(this.uiFont) + 1) % UI_FONT_IDS.length];
+                this.applyUiFont();
+            }),
+            this.button(() => `Font on ${this.uiFontScope === 'all' ? 'all UI' : 'titles'}`, () => {
+                this.uiFontScope = this.uiFontScope === 'all' ? 'title' : 'all';
+                this.applyUiFont();
+            }),
+        ]);
         const actions = this.group('Panel', [
             this.toggleButton('Freeze', () => this.frozen, () => { this.frozen = !this.frozen; }),
             this.button(() => this.copyLabel, () => this.copyReadout()),
@@ -391,7 +410,7 @@ export class DebugOverlay {
         left.append(this.state, this.text);
         const right = document.createElement('div');
         Object.assign(right.style, { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start', maxWidth: '340px' });
-        right.append(this.counters, perf, debug, actions);
+        right.append(this.counters, perf, debug, type, actions);
 
         // Scrolls when the panel is taller than the screen (more buttons than a short window fits): the scrolling body
         // takes pointer input, so a wheel or a drag over it scrolls instead of the buttons falling off the top
@@ -408,6 +427,14 @@ export class DebugOverlay {
     }
 
     /** A labelled, wrapping row of buttons. */
+    private applyUiFont(): void {
+        applyUiFontPreview(this.uiFont, this.uiFontScope);
+        const params = new URLSearchParams(location.search);
+        params.set('font', this.uiFont);
+        params.set('fontScope', this.uiFontScope);
+        history.replaceState(history.state, '', `${location.pathname}?${params.toString()}${location.hash}`);
+    }
+
     private group(title: string, buttons: HTMLButtonElement[]): HTMLDivElement {
         const row = document.createElement('div');
         Object.assign(row.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' });

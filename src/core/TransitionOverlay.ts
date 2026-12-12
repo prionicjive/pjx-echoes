@@ -72,6 +72,7 @@ export class TransitionOverlay {
             letterSpacing: '0.2em',
             textShadow: '0 0 18px rgba(50, 221, 255, 0.6)',
         });
+        this.depthEl.dataset.echoesFont = 'title'; // The `?debug` title-font preview's hook (dev/UiFontPreview)
 
         // A quote reads as a line of text, not a heading: a third of the title's size, no glow, soft white
         this.quoteEl = document.createElement('div');

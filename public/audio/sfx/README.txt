@@ -1,5 +1,9 @@
 Sound effects (short clips, decoded into memory, low-latency, overlapping).
 
+Since #211 most sounds are synthesized at load in the game's key (AudioConfig.voices, AudioConfig.key;
+try them at /audio.html). A file here then only backs up its synth voice; set the voice to 'file' to
+play the file instead.
+
 Drop files here with EXACTLY these names. Use .mp3 (plays in every browser).
 .ogg is tried only as a second choice, so an .ogg-only file works in Chrome/Firefox but
 NOT in Safari/iOS. Missing files are fine: the game logs one warning and stays silent.

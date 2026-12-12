@@ -5,11 +5,13 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
 ## API and assets
 
 - Game code calls `AudioManager.instance.playSfx('lidar'|'bump'|'torch'|'sting'|'sentry'|'switch'|'exit')` (or `services.audio` from level code: the optional `stalkerHit` / `stalkerDeath`; a Stalker's touch plays `sting`; World plays the optional `lightOut` when the light goes out), `playBump(speed)`, `duckMusic()` (exit cards) / `silenceMusic()` (the light went out) / `restoreMusic()` and `toggleMute()`.
+- **Synth voices (#211).** A sound whose `AudioConfig.voices` entry is a family (`sonar`, `crystal`, `analog`; the owner picked Sonar for all, 2026-12-12) is rendered at boot by `renderSynthSfx()` (`SfxSynth`: the event's `GESTURES` entry, voiced by the family, in `AudioConfig.key`) and plays as a Web Audio buffer through Howler's master gain, so mute and master volume apply and `rate` still pitches the Sentry climb. Changing the key or a family is a config edit, with no files to bake. Its file (where one ships) is a fallback: it plays until the render is ready or if rendering fails, and a missing file for a synth voice is expected (no warning). The `?debug` audio line shows `Synth: N/M`.
 - Files are static assets in `public/audio/{sfx,music}/` (never bundled).
   Paths, volumes, throttles and ducking live in `AudioConfig` (`Config.Audio`).
 - Keep `.mp3` FIRST in every `src` array: Howler picks the first codec the browser supports and does not fall back on a 404.
 - SFX are Web Audio Howls (preloaded in `Game.init`).
   Music is one `html5: true` looping Howl, created lazily on the first gesture.
+- The music (`main.mp3`, "Echoes (main theme)", B minor, 50 bpm, piano over a drone) is original: every sound in it is synthesized by `scripts/music/compose.py` (seeded, no samples), so the project owns it (licensing, #119). Re-render steps and the loop crossfade: `public/audio/music/README.txt`. Its key matches the SFX key; change both together.
 - **Missing/undecodable files warn once per asset and become silent no-ops. Never throw or loop on audio failure.**
 
 ## Music gating, mute, unlock
@@ -43,3 +45,14 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
   - Exit SFX: `World` (exit contact). Ducking / restore around the transition: `TransitionDirector`.
 - Wall bumps use `|v · contact normal|` at begin-contact (pre-solve velocity), plus `bumpMinImpactSpeed` and a per-sound `minIntervalMs`.
 - The `?debug` overlay's state block shows audio/music state, the SFX context state and any missing SFX (`AudioManager.getDebugLine()`).
+
+## Sound audition (`/audio.html`, #211)
+
+A dev tool (separate Vite entry `src/audioAudition/`, outside the game bundle and its offline cache) for choosing the game's sounds by ear.
+
+- One row per SFX key. Each row has the shipped file (**Current**), the file moved into the chosen key (**Current, in key**, pitched files only) and three synthesized families: **Sonar** (sine pings, a big dark cave, echoes), **Crystal** (glassy FM bells) and **Analog** (pulse + triangle through a closing filter, a little crunch, a tight room). Keys with no file today (`mapReveal`, `stalkerHit`, `stalkerDeath`, `lightOut`) get the families only; the map reveal's Current is the synthesized chime the game plays now.
+- **The key is a setting.** `AudioConfig.key` is the game's key (owner, 2026-12-12: B minor). Every new sound is written in scale tones, not note names (pure `MusicKey`: root, third, fifth, colour, sixth / seventh, and the relative major's root, all inside the key's pentatonic), so changing the key moves the whole set; the page's key picker tries any of the 24 keys without editing the config, and **Game key** goes back to it. A harm sound may add one note marked `clash`, shifted off its tone on purpose; tests hold both rules in all 24 keys. The Sentry is rooted on the relative major's root, so its major pentatonic pickup climb (`sentryPickupRate()`) stays in key in every mode. Retuned files move to the nearest key tone (LIDAR to the fifth, Sentry to the relative major root, switch and exit to the root).
+- **The music does not follow.** The track is a recording in one key: since #215 an original piece in B minor (the old track, in F minor, left the pitched SFX a semitone off it). If the key changes, the track must be replaced or re-pitched too, and the page's `MUSIC_BEDS` entry updated with its key; the key line warns when the bed and the key differ.
+- **One idea per event, one timbre per family.** `GESTURES` (pure data, `src/audio/SfxGestures.ts`) gives each event its tones and noise layers; a family only decides how a note is voiced and how big the cave is. Picking one family for every key gives a matched set by construction.
+- Candidates render with an `OfflineAudioContext` (seeded noise and reverb, so a render is the same on every machine), peak-matched, and play at the game's volume for that key. **Good run** / **Bad run** play a sequence of game events with the current picks (the Sentry pickups at the rates `sentryPickupRate()` gives). Picks, notes and the page's key persist in localStorage (`pjx-echoes:audition:v1`, `pjx-echoes:audition-key:v1`) and **Copy picks** puts them on the clipboard as text, with the key. ⬇ downloads a candidate as 16-bit WAV.
+- The owner's picks go into `AudioConfig.voices` (see Synth voices above): the page and the game render through the same `SfxSynth`, so what was auditioned is what plays.

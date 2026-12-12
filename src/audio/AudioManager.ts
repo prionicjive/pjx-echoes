@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { Config } from '../config/Config';
 import type { SfxName } from '../config/AudioConfig';
 import { SafeStorage } from '../storage/SafeStorage';
+import { renderSynthSfx } from './SfxSynth';
 
 interface AudioSave {
     muted: boolean;
@@ -35,7 +36,9 @@ const GESTURE_EVENTS = ['touchend', 'click', 'keydown'] as const;
  * Central audio facade (singleton, same convention as SkinManager). Game code calls semantic
  * methods (`playSfx('lidar')`) and never touches Howler.
  *
- * - SFX: Web Audio Howls, preloaded at boot, overlapping playback, per-sound throttle.
+ * - SFX: a sound with a synth voice (`Config.Audio.voices`, #211) renders at boot in `Config.Audio.key` and plays as a
+ *   Web Audio buffer through Howler's master gain (mute and volume apply); its file, where one ships, is a Web Audio
+ *   Howl that plays only until the render is ready or if it fails. Overlapping playback, per-sound throttle.
  * - Music: one HTML5 (streamed) looping Howl, created on the first user gesture so a 1-10 MB
  *   file never competes with initial load, and so Howler's unlocked HTML5 audio pool exists.
  * - Missing or undecodable files warn once, then that sound is a silent no-op.
@@ -49,6 +52,10 @@ export class AudioManager {
     );
 
     private readonly sfx = new Map<SfxName, Howl>();
+    /** Rendered synth voices (#211), ready to play. */
+    private readonly synth = new Map<SfxName, AudioBuffer>();
+    /** Synth voices that failed to render (no OfflineAudioContext, or an error): their file plays instead. */
+    private readonly synthFailed = new Set<SfxName>();
     private readonly lastPlayedAt = new Map<SfxName, number>();
     /** Asset keys that failed to load; each warns once and is skipped from then on. */
     private readonly failed = new Set<string>();
@@ -95,9 +102,12 @@ export class AudioManager {
         if (this.armed) return;
         this.armed = true;
 
+        // Every Howl is still built (a synth voice's file is its fallback), and the first one registers Howler's
+        // own unlock handler, which the music's HTML5 pool depends on (see below).
         for (const name of Object.keys(Config.Audio.sfx) as SfxName[]) {
             this.getSfx(name);
         }
+        void this.renderSynthVoices();
 
         // Registered AFTER the SFX Howls exist so that, on the same event, Howler's own unlock
         // handler (registered when the first Howl was built) runs first and fills its pool of
@@ -112,17 +122,66 @@ export class AudioManager {
 
     // ---- SFX -----------------------------------------------------------------------------
 
+    /**
+     * Renders every synth-voiced sound, one at a time (an offline render runs off the main thread; one at a time
+     * keeps boot smooth). Uses the context's own rate so playback needs no resampling.
+     */
+    private async renderSynthVoices(): Promise<void> {
+        const key = Config.Audio.key;
+        const rate = (Howler.ctx as AudioContext | undefined)?.sampleRate ?? 48000;
+        for (const name of Object.keys(Config.Audio.voices) as SfxName[]) {
+            const voice = Config.Audio.voices[name];
+            if (voice === 'file') continue;
+            try {
+                if (typeof OfflineAudioContext === 'undefined') throw new Error('no OfflineAudioContext');
+                this.synth.set(name, await renderSynthSfx(name, voice, key, rate));
+            } catch (err) {
+                this.synthFailed.add(name);
+                console.warn(`[audio] synth "${name}" (${voice}) did not render; its file plays instead.`, err);
+            }
+        }
+    }
+
+    /** Plays a rendered synth voice through Howler's master gain. False if it could not. */
+    private playSynth(name: SfxName, rate: number): boolean {
+        const buffer = this.synth.get(name);
+        const ctx = Howler.ctx as AudioContext | undefined;
+        const out = Howler.masterGain as GainNode | undefined;
+        if (!buffer || !ctx || !out) return false;
+        try {
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            src.playbackRate.value = rate;
+            const gain = ctx.createGain();
+            gain.gain.value = Config.Audio.sfx[name].volume;
+            src.connect(gain).connect(out);
+            src.onended = () => gain.disconnect();
+            src.start();
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
     /** `rate` changes the pitch (and length) of this one play: 1 = as recorded (the rising Sentry pickups, #136). */
     playSfx(name: SfxName, rate = 1): void {
         if (!this.gestureSeen) return;
-        const failed = this.failed.has(`sfx:${name}`);
-        // The map-reveal chime is the one SFX with a synthesized fallback (no asset needed)
-        if (failed && name !== 'mapReveal') return;
-
         const def = Config.Audio.sfx[name];
         const now = performance.now();
         const last = this.lastPlayedAt.get(name);
         if (last !== undefined && now - last < def.minIntervalMs) return;
+
+        if (this.synth.has(name)) {
+            this.resumeContext();
+            if (this.playSynth(name, rate)) {
+                this.lastPlayedAt.set(name, now);
+                return;
+            }
+        }
+
+        const failed = this.failed.has(`sfx:${name}`);
+        // The map-reveal chime is the one SFX with a synthesized fallback (no asset needed)
+        if (failed && name !== 'mapReveal') return;
 
         const howl = failed ? null : this.getSfx(name);
         if (name === 'mapReveal' && (!howl || howl.state() !== 'loaded')) {
@@ -473,6 +532,9 @@ export class AudioManager {
     private markFailed(key: string, src: string, err: unknown): void {
         if (this.failed.has(key)) return;
         this.failed.add(key);
+        // A missing file is expected for a synth voice (#211): it only backs the render up
+        const name = key.startsWith('sfx:') ? (key.slice(4) as SfxName) : null;
+        if (name && Config.Audio.voices[name] !== 'file') return;
         const reason = typeof err === 'string' ? err : err instanceof Error ? err.message : '';
         console.warn(`[audio] "${key}" unavailable (${src}); skipping.${reason ? ` ${reason}` : ''}`);
     }
@@ -492,8 +554,12 @@ export class AudioManager {
         let sfxCtx = ctx ? String(ctx.state) : 'none';
         if (this.gestureResumes > 0) sfxCtx += ` (tap resumes ${this.gestureResumes})`;
 
-        const missing = [...this.failed].filter(k => k !== MUSIC_KEY).map(k => k.replace('sfx:', ''));
-        return `Audio: ${this.isMuted() ? 'MUTED' : 'ON'} (M) | Music: ${music} | SFX ctx: ${sfxCtx}` +
+        // A synth voice is missing only if its render failed and its file is missing too
+        const missing = [...this.failed].filter(k => k !== MUSIC_KEY).map(k => k.replace('sfx:', '') as SfxName)
+            .filter(n => Config.Audio.voices[n] === 'file' || this.synthFailed.has(n));
+        const synthWanted = Object.values(Config.Audio.voices).filter(v => v !== 'file').length;
+        const synth = synthWanted ? ` | Synth: ${this.synth.size}/${synthWanted}${this.synthFailed.size ? ` (failed: ${[...this.synthFailed].join(', ')})` : ''}` : '';
+        return `Audio: ${this.isMuted() ? 'MUTED' : 'ON'} (M) | Music: ${music} | SFX ctx: ${sfxCtx}${synth}` +
             (missing.length ? ` | Missing SFX: ${missing.join(', ')}` : '');
     }
 }

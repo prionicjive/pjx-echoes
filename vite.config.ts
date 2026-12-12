@@ -45,6 +45,11 @@ export default defineConfig({
           '**/particles*',            // particle previewer dev tool (separate entry)
           '**/entities*',             // entity editor dev tool (separate entry, #191)
           '**/entityEditor*',
+          '**/audio.html',            // sound audition dev tool (#211)
+          '**/assets/audio-*',        // its JS and CSS chunks
+          '**/type.html',             // type specimen dev tool (#189)
+          '**/assets/type-*',         // its JS and CSS chunks
+          '**/assets/fonts/candidates/**', // the UI font candidates it and `?debug&font=` preview
           'public/**',
           'audio/music/**',           // cached by sw.ts with Range request support instead
         ],
@@ -75,6 +80,8 @@ export default defineConfig({
         main: 'index.html',
         particles: 'particles.html',
         entities: 'entities.html', // entity editor dev tool (#191)
+        audio: 'audio.html', // sound audition dev tool (#211)
+        type: 'type.html', // type specimen dev tool (#189)
       },
       output: {
         manualChunks: {

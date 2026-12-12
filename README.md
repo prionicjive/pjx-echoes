@@ -74,7 +74,10 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [ ] Cooler Stalker hit and death effects (polish, #184)
 - [ ] Entity polish pass: look, light, particles and feel for every entity (#200)
 
-**1.0.0:** the release, after the beta playtest.
+**v0.8.0 (the Tauri release):** the switch from the browser build to a Tauri app, and nothing else, so any regression is clearly from the switch (#217, spec first).
+- [ ] Echoes as a Tauri app, playing the same as the web build
+
+**1.0.0:** the release, after the beta playtest and the Tauri switch.
 - [ ] Final art and sound for the Stalker and the light-out card (placeholders today)
 - [ ] Licensing audit of text, art, audio, music and dependencies
 - [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)

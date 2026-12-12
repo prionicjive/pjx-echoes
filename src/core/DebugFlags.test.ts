@@ -24,7 +24,7 @@ describe('debug off (normal play)', () => {
     it('is the frozen DebugConfig defaults and nothing else', () => {
         const { flags } = createDebugFlags('');
         expect(Object.isFrozen(flags)).toBe(true);
-        expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK });
+        expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all' });
         expect(flags.showMapReveal).toBe(true);
         for (const key of KEYS.filter(k => k !== 'showMapReveal')) expect(flags[key], key).toBe(false);
     });
@@ -42,7 +42,7 @@ describe('debug off (normal play)', () => {
 
 describe('debug on', () => {
     it('starts from the defaults with enabled set', () => {
-        expect(createDebugFlags('?debug').flags).toEqual({ enabled: true, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK });
+        expect(createDebugFlags('?debug').flags).toEqual({ enabled: true, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all' });
     });
 
     it.each(KEYS)('toggling %s flips only that flag, visible through the read-only view', key => {
@@ -103,3 +103,17 @@ describe('?debug&stalker= (Stalker look)', () => {
     });
 });
 
+
+describe('?debug&font= (#189 UI font preview)', () => {
+    it('reads a candidate id and scope', () => {
+        const { flags } = createDebugFlags('?debug&font=marcellus&fontScope=title');
+        expect(flags.uiFont).toBe('marcellus');
+        expect(flags.uiFontScope).toBe('title');
+    });
+
+    it.each(['?debug&font=comic&fontScope=everything', '?debug', '?font=cinzel&fontScope=title'])('%s falls back to the game font, every line', search => {
+        const { flags } = createDebugFlags(search);
+        expect(flags.uiFont).toBe('current');
+        expect(flags.uiFontScope).toBe('all');
+    });
+});

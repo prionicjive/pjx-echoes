@@ -1,6 +1,7 @@
 import { DebugConfig } from '../config/DebugConfig.ts';
 import { DEFAULT_SENTRY_LOOK, isSentryLookName, type SentryLookName } from '../config/SentryLookNames.ts';
 import { DEFAULT_STALKER_LOOK, isStalkerLookName, type StalkerLookName } from '../config/StalkerLookNames.ts';
+import { CURRENT_UI_FONT, isUiFontId, isUiFontScope, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
 
 /**
  * The `?debug` flags as every reader sees them: read-only. In normal play (no `?debug`) this is the frozen
@@ -36,9 +37,16 @@ export interface DebugFlags {
     readonly sentryLook: SentryLookName;
     /** Stalker look: `?debug&stalker=<name>` (a `StalkerLooks` name), like `sentryLook`; the Stalker look button reloads. */
     readonly stalkerLook: StalkerLookName;
+    /**
+     * UI font preview (#189): `?debug&font=<id>` (a `UiFontCandidates` id), the font the `?debug` Font button starts
+     * from; `current` (the game's own font) without it. The button changes it live (`dev/UiFontPreview`).
+     */
+    readonly uiFont: UiFontId;
+    /** `?debug&fontScope=title|all`: the preview font on every line of UI (the default) or on the titles only. */
+    readonly uiFontScope: UiFontScope;
 }
 
-/** The on / off flags (`sentryLook` and `stalkerLook` are set from the URL only). */
+/** The on / off flags (`sentryLook`, `stalkerLook`, `uiFont` and `uiFontScope` are set from the URL only). */
 export type DebugToggleKey = Exclude<{ [K in keyof DebugFlags]: DebugFlags[K] extends boolean ? K : never }[keyof DebugFlags], 'enabled'>;
 
 /** The only writer. Handed to the `?debug` overlay alone, and only exists under `?debug`. */
@@ -62,7 +70,10 @@ export interface DebugSetup {
 /** Highest `?depth=` accepted (depth scaling is capped long before this; it only rejects junk). */
 const MAX_DEPTH_OVERRIDE = 999;
 
-const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK });
+const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({
+    enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK,
+    uiFont: CURRENT_UI_FONT, uiFontScope: 'all',
+});
 
 /** `?debug` present in a `location.search` string (same `.has` rule as `?leakcheck`). */
 function isDebugRequested(search: string): boolean {
@@ -87,9 +98,13 @@ export function createDebugFlags(search: string): DebugSetup {
     const params = new URLSearchParams(search);
     const sentry = params.get('sentry');
     const stalker = params.get('stalker');
+    const font = params.get('font');
+    const fontScope = params.get('fontScope');
     const state: { -readonly [K in keyof DebugFlags]: DebugFlags[K] } = {
         ...DEBUG_FLAGS_OFF, enabled: true, sentryLook: isSentryLookName(sentry) ? sentry : DEFAULT_SENTRY_LOOK,
         stalkerLook: isStalkerLookName(stalker) ? stalker : DEFAULT_STALKER_LOOK,
+        uiFont: isUiFontId(font) ? font : CURRENT_UI_FONT,
+        uiFontScope: isUiFontScope(fontScope) ? fontScope : DEBUG_FLAGS_OFF.uiFontScope,
     };
     return {
         flags: state,

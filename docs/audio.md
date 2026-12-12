@@ -43,3 +43,13 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
   - Exit SFX: `World` (exit contact). Ducking / restore around the transition: `TransitionDirector`.
 - Wall bumps use `|v · contact normal|` at begin-contact (pre-solve velocity), plus `bumpMinImpactSpeed` and a per-sound `minIntervalMs`.
 - The `?debug` overlay's state block shows audio/music state, the SFX context state and any missing SFX (`AudioManager.getDebugLine()`).
+
+## Sound audition (`/audio.html`, #211)
+
+A dev tool (separate Vite entry `src/audioAudition/`, outside the game bundle and its offline cache) for choosing the game's sounds by ear.
+
+- One row per SFX key. Each row has the shipped file (**Current**), the file moved into the music's key (**Current, in key**, pitched files only) and three synthesized families: **Sonar** (sine pings, a big dark cave, echoes), **Crystal** (glassy FM bells) and **Analog** (pulse + triangle through a closing filter, a little crunch, a tight room). Keys with no file today (`mapReveal`, `stalkerHit`, `stalkerDeath`, `lightOut`) get the families only; the map reveal's Current is the synthesized chime the game plays now.
+- **The key.** The music reads as F minor / D♭ major (strongest pitch classes F, A♭, B♭, C, D♭, E♭, G♭; about 72 bpm). Before #211 the pitched SFX sat on the notes it leaves out: LIDAR on G, Sentry on A (so the #136 climb was in A major), switch and exit on E, the reveal chime in E major. New sounds use the D♭ major pentatonic (pure `Theme`); a harm sound may add one note marked `clash` on purpose (a test holds both rules). The Sentry root is D♭6, so its pentatonic climb stays in key.
+- **One idea per event, one timbre per family.** `GESTURES` (pure data) gives each event its notes and noise layers; a family only decides how a note is voiced and how big the cave is. Picking one family for every key gives a matched set by construction.
+- Candidates render with an `OfflineAudioContext` (seeded noise and reverb, so a render is the same on every machine), peak-matched, and play at the game's volume for that key. **Music bed** plays the track underneath; **Good run** / **Bad run** play a sequence of game events with the current picks (the Sentry pickups at the rates `sentryPickupRate()` gives). Picks and notes persist in localStorage (`pjx-echoes:audition:v1`) and **Copy picks** puts them on the clipboard as text. ⬇ downloads a candidate as 16-bit WAV, the source to bake an `.mp3` from.
+- After the owner picks, the picks are baked into `public/audio/sfx/*.mp3` (`.mp3` first), the volumes in `AudioConfig` relevelled, and the shipped bump (which peaks above full scale) replaced or fixed.

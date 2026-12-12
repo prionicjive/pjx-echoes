@@ -2,7 +2,7 @@
  * Service worker (built by vite-plugin-pwa, `injectManifest` strategy).
  *
  * - App shell, JS/CSS, fonts, sprites, SFX and icons are precached (list injected at build time).
- * - Streamed music (`/audio/music/main.mp3`, ~5.8 MB, played by Howler with `html5: true`) lives in its own
+ * - Streamed music (`/audio/music/main.mp3`, ~2.6 MB, played by Howler with `html5: true`) lives in its own
  *   cache and is served through `RangeRequestsPlugin`. The <audio> element asks for byte ranges, and a plain
  *   precache hit would answer 200 instead of 206, which breaks seeking/looping offline. The full file is
  *   fetched once at install so music works offline without having to be played online first.
@@ -19,7 +19,7 @@ import { RangeRequestsPlugin } from 'workbox-range-requests';
 
 interface WorkerScope {
     __WB_MANIFEST: Array<string | { url: string; revision: string | null }>;
-    addEventListener(type: 'install', listener: (event: WorkerExtendableEvent) => void): void;
+    addEventListener(type: 'install' | 'activate', listener: (event: WorkerExtendableEvent) => void): void;
 }
 interface WorkerExtendableEvent extends Event {
     waitUntil(promise: Promise<unknown>): void;
@@ -27,7 +27,7 @@ interface WorkerExtendableEvent extends Event {
 declare const self: WorkerScope;
 
 /** Bump the suffix if `public/audio/music/main.mp3` is replaced (the cache is otherwise kept across deploys). */
-const MUSIC_CACHE = 'echoes-music-v1';
+const MUSIC_CACHE = 'echoes-music-v2';
 const MUSIC_URL = '/audio/music/main.mp3';
 
 // ---- App shell + gameplay assets -------------------------------------------------------------------
@@ -52,6 +52,16 @@ registerRoute(
         ],
     }),
 );
+
+// Drop the caches of earlier music files (a new track gets a new MUSIC_CACHE name).
+self.addEventListener('activate', event => {
+    event.waitUntil((async () => {
+        const names = await caches.keys();
+        await Promise.all(names
+            .filter(name => name.startsWith('echoes-music-') && name !== MUSIC_CACHE)
+            .map(name => caches.delete(name)));
+    })());
+});
 
 // Warm the music cache at install. Failure (e.g. flaky network) never blocks installation:
 // the CacheFirst route above still caches the file the first time it is fetched in full.

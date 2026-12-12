@@ -12,6 +12,7 @@ import {
     CONTACT_GATES, buildContactTable, contactGateOpen, forEachTouching, routeContact,
     type ContactHandlerName, type ContactPhase,
 } from './ContactRouting.ts';
+import type { ParticleEffectType } from '../particles/types.ts';
 import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 
 export interface CollisionDispatcherOptions {
@@ -21,8 +22,8 @@ export interface CollisionDispatcherOptions {
     preEntitiesContainer: PIXI.Container;
     /** Pickup bursts. */
     postEntitiesContainer: PIXI.Container;
-    /** Player touched an exit; World decides (via GameFlow) whether it counts. */
-    onExitReached(): void;
+    /** Player touched an exit; World decides (via GameFlow) whether it counts, and returns true when it did. */
+    onExitReached(): boolean;
     /** A Sentry was picked up for the first time. */
     onSentryCollected(): void;
     /** The player was stung (a Stalker's touch): the camera shake. */
@@ -54,9 +55,11 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
 
     /** One handler per rule target; a missing one fails tsc. */
     private readonly handlers: { readonly [K in ContactHandlerName]: ContactHandler } = {
-        exitReached: () => {
+        exitReached: (_player, exit) => {
             // World decides (via GameFlow) whether this contact counts; repeats are ignored there
-            this.options.onExitReached();
+            if (!this.options.onExitReached() || !exit.entity) return;
+            // The arrival (#200): a ring swells out of the exit and sparks fly up from it, in the exit's own colours
+            for (const burst of Config.GameFeel.ExitArrival.bursts) this.playPickupBurst(burst, exit.entity);
         },
         playerHitWall: (_player, _wall, contact) => {
             this.playBump(contact);
@@ -156,7 +159,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
     }
 
     /** One-shot burst centered on the pickup's physics body (still alive here; destruction is deferred). */
-    private playPickupBurst(type: 'TorchBurst', entity: BaseEntity): void {
+    private playPickupBurst(type: ParticleEffectType, entity: BaseEntity): void {
         const pos = entity.body?.getPosition();
         if (!pos) return;
         this.services.particles.playBurst(

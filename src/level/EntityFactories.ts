@@ -97,7 +97,11 @@ const ENTITY_FACTORIES: { [K in EntityType]: EntityFactory<K> } = {
     }),
     Exit: (spawn, { ctx, containers }) => new Exit({
         spawnPoint: spawn.position,
-        containers: { containerForEntity: containers.entitiesContainer },
+        containers: {
+            containerForEntity: containers.entitiesContainer,
+            // The exit's idle motes (#200), under the entity like the torch's rings
+            containerForParticleEffects: containers.preEntitiesContainer,
+        },
         levelContext: ctx,
         groupId: spawn.props.groupId,
     }),

@@ -283,6 +283,8 @@ export class Level implements LevelContext {
         if (scratch.length === 0) return false;
         this.nav.unblockGroup(groupId);
 
+        this.sweepGateRing(scratch);
+
         // Collected first because removal splices the live buckets
         for (const entity of scratch) {
             if (entity instanceof Gate) {
@@ -373,13 +375,30 @@ export class Level implements LevelContext {
     private spawnGateDissolve(gate: Gate) {
         const center = gate.body?.getPosition();
         if (!center) return;
+        const feel = Config.GameFeel.GateDissolve;
+        const tint = ColorUtils.lighten(gate.color, feel.tintLighten);
+        const at = { x: center.x * Config.PixelsPerMeter, y: center.y * Config.PixelsPerMeter };
+        for (const burst of feel.bursts) this.services.particles.playBurst(this.containers.postEntitiesContainer, burst, at, tint);
+    }
 
-        this.services.particles.playBurst(
-            this.containers.postEntitiesContainer,
-            'GateDissolve',
-            { x: center.x * Config.PixelsPerMeter, y: center.y * Config.PixelsPerMeter },
-            ColorUtils.lighten(gate.color, Config.GameFeel.GateDissolve.tintLighten)
-        );
+    /** One ring in the pair's colour from the opening group's gate centre out past its farthest gate (#200). */
+    private sweepGateRing(group: readonly BaseEntity[]) {
+        let sx = 0, sy = 0, n = 0, color = 0;
+        for (const entity of group) {
+            const p = entity instanceof Gate ? entity.body?.getPosition() : undefined;
+            if (!p) continue;
+            sx += p.x; sy += p.y; n++;
+            color = (entity as Gate).color;
+        }
+        if (n === 0) return;
+        const cx = sx / n, cy = sy / n;
+        let reach = 0;
+        for (const entity of group) {
+            const p = entity instanceof Gate ? entity.body?.getPosition() : undefined;
+            if (p) reach = Math.max(reach, Math.hypot(p.x - cx, p.y - cy));
+        }
+        const feel = Config.GameFeel.GateDissolve;
+        this.lidarManager.ring(cx, cy, { ...feel.ring, to: reach + feel.ringOvershoot }, ColorUtils.lighten(color, feel.tintLighten));
     }
 
     gentlyDestroyEntity(entity: BaseEntity) {

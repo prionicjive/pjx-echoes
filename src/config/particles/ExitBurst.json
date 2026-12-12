@@ -1,0 +1,29 @@
+{
+  "note": "Reaching the exit (#200): bright sparks thrown out of the doorway that slow and rise as they cool from pale green to aqua.",
+  "texture": "circleSoftSmall",
+  "blendMode": "add",
+  "maxParticles": 28,
+  "burstCount": 28,
+  "emitAngle": 0,
+  "spreadAmount": 360,
+  "maxPoolSize": 2,
+  "particleOptions": {
+    "maxAge": 1.2,
+    "maxAgeVariance": { "min": 0.6, "max": 1.2 },
+    "width": 7,
+    "height": 7,
+    "alpha": [{ "t": 0, "v": 1 }, { "t": 0.5, "v": 0.8, "ease": "in" }, { "t": 1, "v": 0 }],
+    "scaleX": [{ "t": 0, "v": 1 }, { "t": 1, "v": 0.3 }],
+    "scaleY": [{ "t": 0, "v": 1 }, { "t": 1, "v": 0.3 }],
+    "scaleVariance": { "min": 0.6, "max": 1.4 },
+    "tint": [
+      { "t": 0, "color": "#e6ffe0" },
+      { "t": 0.3, "color": "#2ddf03", "ease": "out" },
+      { "t": 1, "color": "#27ffc3" }
+    ],
+    "speed": [{ "t": 0, "v": 220, "ease": "outQuart" }, { "t": 1, "v": 6 }],
+    "speedVariance": { "min": 0.5, "max": 1.2 },
+    "endDirection": { "x": 0, "y": -1 },
+    "spawn": { "radius": 8, "direction": "outward" }
+  }
+}

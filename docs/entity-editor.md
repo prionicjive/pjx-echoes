@@ -42,6 +42,11 @@ the entity classes already use. `Config.Player.radius`, `Config.Sentry.color`, `
 `<type>.default.json` keeps each entity's look from before any editing (2026-12-11), and other names are alternatives
 (the Sentry candidates from #187, for example). The game reads only `<type>.json`; the editor lists them all.
 
+Entity polish (#200, 2026-12-12): the exit, gate, switch and torch play new grey frames that keep their tints
+(`exit_portal.png`, `gate_lattice.png`, `switch_core.png`, `torch_lantern.png`, drawn by `scripts/entity-art.py` into
+the spritesheet's last row), brighter, steadier lights, glowing (additive) idle particles, and the exit gains idle
+motes (`ExitMotes`). Their `.default.json` files still hold the looks from before.
+
 ## The editor: `/entities.html`
 
 `npm run dev`, then http://localhost:5173/entities.html (`?entity=sentry` opens one directly). Pick an entity on the

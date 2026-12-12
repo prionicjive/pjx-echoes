@@ -15,6 +15,11 @@ export const SpritesheetConfig = {
         switch: 'switch.png',
         torch: 'torch.png',
         exit: 'exit.png',
+        /** Entity polish (#200): grey frames for tinting, scripts/entity-art.py */
+        exitPortal: 'exit_portal.png',
+        gateLattice: 'gate_lattice.png',
+        switchCore: 'switch_core.png',
+        torchLantern: 'torch_lantern.png',
         Particles: {
             ring: 'particles/ring.png',
             ringSoft: 'particles/ring_soft.png',

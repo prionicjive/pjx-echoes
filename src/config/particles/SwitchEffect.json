@@ -1,7 +1,8 @@
 {
-  "note": "Sparks around an unpressed switch. Size: a switch.",
+  "note": "Sparks around an unpressed switch (#200: glowing, brighter at birth, a little livelier). Size: a switch.",
   "texture": "circleSoftSmall",
-  "emitPerSecond": 20,
+  "blendMode": "add",
+  "emitPerSecond": 24,
   "maxParticles": 50,
   "emitAngle": 0,
   "spreadAmount": 360,
@@ -21,7 +22,7 @@
     "endScaleXVariance": { "min": 0.9, "max": 1.1 },
     "endScaleY": 0.25,
     "endScaleYVariance": { "min": 0.9, "max": 1.1 },
-    "startTint": "#0000ff",
+    "startTint": "#6a78ff",
     "startTintVariance": {
       "r": { "min": 0.95, "max": 1.05 },
       "g": { "min": 0.9, "max": 1.1 },
@@ -33,7 +34,7 @@
       "g": { "min": 0.8, "max": 1.2 },
       "b": { "min": 0.7, "max": 1.3 }
     },
-    "startSpeed": 33,
+    "startSpeed": 38,
     "startSpeedVariance": { "min": 0.8, "max": 1.2 },
     "endSpeed": 13,
     "endSpeedVariance": { "min": 0.8, "max": 1.2 },

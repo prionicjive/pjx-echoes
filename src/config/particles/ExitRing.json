@@ -1,0 +1,23 @@
+{
+  "note": "Reaching the exit (#200): one ring swells out of the doorway to about 4 m, green to aqua, under ExitBurst.",
+  "texture": "neonRing",
+  "blendMode": "add",
+  "maxParticles": 1,
+  "burstCount": 1,
+  "emitAngle": 0,
+  "spreadAmount": 0,
+  "maxPoolSize": 2,
+  "particleOptions": {
+    "maxAge": 0.8,
+    "width": 16,
+    "height": 16,
+    "alpha": [{ "t": 0, "v": 1 }, { "t": 0.4, "v": 0.7, "ease": "in" }, { "t": 1, "v": 0 }],
+    "scaleX": [{ "t": 0, "v": 1, "ease": "outQuart" }, { "t": 1, "v": 8 }],
+    "scaleY": [{ "t": 0, "v": 1, "ease": "outQuart" }, { "t": 1, "v": 8 }],
+    "tint": [
+      { "t": 0, "color": "#e6ffe0" },
+      { "t": 0.35, "color": "#2ddf03" },
+      { "t": 1, "color": "#27ffc3" }
+    ]
+  }
+}

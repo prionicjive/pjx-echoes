@@ -7,7 +7,10 @@
  */
 
 import * as planck from 'planck';
-import { Color } from 'pixi.js';
+import { Color, Texture } from 'pixi.js';
+import { AscendantConfig } from '../config/AscendantConfig';
+import type { LidarPulseStyle } from '../config/LidarConfig';
+import { ParticleEffectsConfig } from '../config/ParticleEffectsConfig';
 import { Config } from '../config/Config';
 import type { SkinPreset } from '../config/SkinsConfig';
 import { PlayerActions } from '../input/ActionMapping';
@@ -16,6 +19,7 @@ import { DynamicLight } from '../light/Light';
 import { PlayerHealth } from '../light/PlayerHealth';
 import { createLowLight, stepLowLight, type LowLightFrame } from '../light/LowLight';
 import { ParticleEffect } from '../particles/ParticleEffect';
+import type { PhysicsManager } from '../physics/PhysicsManager';
 import { TrailHistory } from '../physics/TrailHistory';
 import { inPointerStopZone, movementForce, snapSpeed, turnToward } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
@@ -30,13 +34,13 @@ export interface PlayerOptions {
     containers: EntityContainers,
     levelContext: LevelContext,
     /** Called with the player's body position (meters) when LIDAR should fire. */
-    onFireLidar: (origin: Point) => void,
+    onFireLidar: (origin: Point, style?: LidarPulseStyle) => void,
     /** How fast the light (the player's health) fades while playing, meters per second (0 = never). */
     lightFadePerSecond: number,
 }
 
 export class Player extends BaseEntity {
-    private readonly onFireLidar: (origin: Point) => void;
+    private readonly onFireLidar: (origin: Point, style?: LidarPulseStyle) => void;
     private readonly dynamicLight: DynamicLight;
     private readonly ctx: LevelContext;
     private lightFadePerSecond: number;
@@ -46,10 +50,14 @@ export class Player extends BaseEntity {
     private readonly lowLight = createLowLight();
     private readonly lowLightFrame: LowLightFrame = { radiusMul: 1, alphaMul: 1 };
     /** The sprite's scale as built: the velocity stretch (#154) multiplies it. */
-    private readonly baseScaleX: number;
-    private readonly baseScaleY: number;
+    private baseScaleX: number;
+    private baseScaleY: number;
     /** The Sentry pickup's implosion (#154): it follows the orb from where it started (`implosionX/Y`, world px). */
     private implosion: ParticleEffect | null = null;
+    /** The Ascendant look is on (#207): set once by `ascend()`, for the rest of this cave. */
+    private ascended = false;
+    /** The Ascendant look's orbiting motes, beside the trail (null until `ascend()`). */
+    private motes: ParticleEffect | null = null;
     private implosionX = 0;
     private implosionY = 0;
     /** Where the player has been (meters, one point per physics step) and how long the trail lasts (ARCH-2a). */
@@ -136,6 +144,7 @@ export class Player extends BaseEntity {
      * Trail particles already in flight finish with their old colors; new ones use the new palette.
      */
     applySkin(skin: SkinPreset) {
+        if (this.ascended) return; // the Ascendant look wins for the rest of the cave (the next cave takes the skin)
         this.sprite.tint = skin.ballColor;
         this.light?.setColors(skin.lightStart, skin.lightEnd);
         if (this.particleEffect) {
@@ -143,6 +152,83 @@ export class Player extends BaseEntity {
             this.particleEffect.template.endTint = new Color(skin.trailEnd);
             this.particleEffect.template.tint = undefined; // the skin's pair wins over a tint curve from PlayerTrail.json
         }
+    }
+
+    /** True once the Ascendant look is on (#207). */
+    isAscended(): boolean {
+        return this.ascended;
+    }
+
+    /**
+     * The Ascendant look (#207): the cave's last Stalker died, so the orb takes `player.ascendant.json`'s texture, size
+     * and tint (the body stays the player's), its light restyles to that look's colours and timings and grows by
+     * `AscendantConfig.lightScale` (a scale on the drawn radius; the health radius under it is unchanged), its LIDAR
+     * pulses take `AscendantConfig.sonar` (looks only: same scan, reveal and hits),
+     * and the trail hands over to the look's trail (the old one's particles finish) with orbiting motes beside it.
+     * A flare and a ring mark the moment. Cosmetic only, once per Player (a new cave or a restart builds a plain one).
+     */
+    ascend(): void {
+        if (this.ascended || this.destroyed) return;
+        this.ascended = true;
+        const look = AscendantConfig.look;
+        const C = AscendantConfig;
+
+        // The look's own size (its halo ring sits outside the body); the stretch scales from it
+        const plain = EntitiesConfig.Player.sprite;
+        this.baseScaleX *= look.sprite.widthInMeters / plain.widthInMeters;
+        this.baseScaleY *= look.sprite.heightInMeters / plain.heightInMeters;
+        this.sprite.texture = Texture.from(look.sprite.texture);
+        this.sprite.tint = look.sprite.color;
+        if (look.light) {
+            const { baseRadius: _r, radiusVariance: _v, numRays: _n, ...style } = look.light;
+            this.dynamicLight.restyle(style);
+        }
+        // A much bigger light (owner, 2026-12-12): a scale on the drawn radius, so health (`PlayerHealth`) is untouched
+        this.dynamicLight.scaleRadiusTo(C.lightScale, C.lightScaleDuration);
+
+        const layer = this.containers.containerForParticleEffects;
+        if (layer) {
+            if (look.particleEffect) {
+                const old = this.particleEffect;
+                const trail = new ParticleEffect({
+                    ...look.particleEffect,
+                    // Sentries keep lengthening it, like the plain trail
+                    particleOptions: { ...look.particleEffect.particleOptions, maxAge: this.trail.lengthSeconds },
+                });
+                layer.addChild(trail.container);
+                this.services.particles.addEffect(trail);
+                this.particleEffect = trail;
+                EntityUtils.syncEffectToSprite(this);
+                trail.play();
+                if (old) this.services.particles.gentlyRemoveEffect(old); // its particles in flight finish
+            }
+            const motes = new ParticleEffect(ParticleEffectsConfig[C.motes]);
+            layer.addChild(motes.container);
+            this.services.particles.addEffect(motes);
+            motes.setPosition(this.sprite.x, this.sprite.y);
+            motes.play();
+            this.motes = motes;
+            for (const burst of C.bursts) {
+                this.services.particles.playBurst(layer, burst, { x: this.sprite.x, y: this.sprite.y });
+            }
+        }
+    }
+
+    override destroy(physicsManager: PhysicsManager) {
+        this.dropMotes(false);
+        super.destroy(physicsManager);
+    }
+
+    override gentlyDestroy(physicsManager: PhysicsManager) {
+        this.dropMotes(true);
+        super.gentlyDestroy(physicsManager);
+    }
+
+    private dropMotes(gentle: boolean): void {
+        if (!this.motes) return;
+        if (gentle) this.services.particles.gentlyRemoveEffect(this.motes);
+        else this.services.particles.removeEffect(this.motes);
+        this.motes = null;
     }
 
     handleInput(
@@ -176,7 +262,7 @@ export class Player extends BaseEntity {
     private handleLidar(actions: PlayerActions) {
         if (!actions.fireLidar) return;
         const pos = this.body!.getPosition();
-        this.onFireLidar({ x: pos.x, y: pos.y });
+        this.onFireLidar({ x: pos.x, y: pos.y }, this.ascended ? AscendantConfig.sonar : undefined);
     }
 
     /** Analog stick / WASD: force in the given direction, scaled by stick magnitude. */
@@ -373,6 +459,7 @@ export class Player extends BaseEntity {
 
         EntityUtils.syncLightTo(this, pose);
         EntityUtils.syncEffectToSprite(this);
+        this.motes?.setPosition(this.sprite.x, this.sprite.y);
         this.followImplosion();
     }
 

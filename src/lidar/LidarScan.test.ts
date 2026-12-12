@@ -262,6 +262,14 @@ describe('scanLidar stretches on hand-built walls', () => {
         expect(pts[0].color).toBe(sampleLidarGradient(0.5));
         expect([pts[0].nx, pts[0].ny]).toEqual([-1, -0]);
     });
+
+    it('colours a styled pulse on its own gradient (the Ascendant sonar, #207)', () => {
+        const s = polygonSurface(block(5, -10, 6, 10));
+        const gradient = [{ t: 0, color: 0x000000 }, { t: 1, color: 0x0000ff }];
+        const pts = traceGlow(s, 0, 10, 10.5, 0, 0, 10, gradient);
+        expect(pts[0].color).toBe(sampleLidarGradient(0.5, gradient));
+        expect(pts[0].color).toBe(0x000080);
+    });
 });
 
 describe('scanLidar stretches on real caves (3 caves, every spawn and Sentry)', () => {

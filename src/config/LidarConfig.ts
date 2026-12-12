@@ -1,3 +1,18 @@
+/** Colour stops of a pulse, by depth ratio 0 (origin) to 1 (max radius). */
+export type LidarGradient = readonly { readonly t: number; readonly color: number }[];
+
+/**
+ * How one pulse looks: its colours, and its arc's width and trailing echo arcs (#207, the Ascendant sonar). Looks
+ * only: every pulse scans, reveals and hits Stalkers the same way.
+ */
+export interface LidarPulseStyle {
+    readonly gradient: LidarGradient;
+    /** px stroke width of the expanding arc. */
+    readonly arcThickness: number;
+    /** Fainter arcs trailing the front: `lag` meters behind it, at `alpha` times its opacity, `thickness` px. */
+    readonly echoArcs: readonly { readonly lag: number; readonly alpha: number; readonly thickness: number }[];
+}
+
 // Centralized LIDAR pulse configuration
 export const LidarConfig = {
     // Expansion
@@ -13,7 +28,7 @@ export const LidarConfig = {
         { t: 0.3, color: 0xAAFF00 },  // yellow-green
         { t: 0.6, color: 0x00FF88 },  // green
         { t: 1.0, color: 0x0044FF },  // cool blue at max radius
-    ],
+    ] as LidarGradient,
 
     // Wavefront arc
     arcThickness: 2,           // px stroke width for the expanding arc
@@ -49,4 +64,11 @@ export const LidarConfig = {
         mergeWindow: 0.3,      // ...while that ping is younger than this (seconds)
         edgeSearch: 0.5,       // meters around the contact point searched for the wall edge
     },
+};
+
+/** The everyday pulse: `colorGradient`, one `arcThickness` arc, no echoes. */
+export const DEFAULT_PULSE_STYLE: LidarPulseStyle = {
+    gradient: LidarConfig.colorGradient,
+    arcThickness: LidarConfig.arcThickness,
+    echoArcs: [],
 };

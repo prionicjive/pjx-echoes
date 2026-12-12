@@ -113,22 +113,6 @@ export const StalkerConfig = {
         ring: { from: 0.3, to: 6, grow: 0.5, fade: 0.4, alpha: 0.9, thickness: 2 } satisfies PulseRingStyle,
     },
 
-    /**
-     * Masked-play reward (#123, #204): killing the last Stalker in a cave that had any lights the cave's borders within `radius` of the player
-     * from the death point in the Sentry reward's style (`MapRevealLayer`, timings from `Config.MapReveal`), in these
-     * colours. The camera eases out to `HardcoreConfig.clearZoom` with it.
-     */
-    clearReveal: {
-        /** Steady border colour: the reveal gradient's bloom red. */
-        color: 0xff2050,
-        /** The wider flash stroke during the wave. */
-        flashColor: 0xffb8c8,
-        /** Meters around the player that light up (owner play-test 2026-12-11: a sizeable area, not the whole cave). */
-        radius: 20,
-        /** The wave's steady speed, m/s: the same as the death reveal's (`deathReveal.speed`). */
-        speed: 12,
-    },
-
     nav: {
         /** Path tiles looked ahead for a clear straight line. */
         lookAheadTiles: 4,

@@ -1,0 +1,37 @@
+{
+  "sprite": {
+    "texture": "player_ascendant.png",
+    "width": 1.5,
+    "height": 1.5,
+    "tint": "#c8fbff"
+  },
+  "light": {
+    "baseRadius": 7,
+    "radiusVariance": 1,
+    "baseAlpha": 0.6,
+    "alphaVariance": 0.3,
+    "numRays": 360,
+    "startColor": "#3fe0ff",
+    "endColor": "#8fa8ff",
+    "flickerAlphaDuration": 0.25,
+    "flickerAlphaDurationVariance": 1.2,
+    "oscillateColorDuration": 1.1,
+    "oscillateColorDurationVariance": 0.8,
+    "oscillateColorDelay": 0,
+    "oscillateColorDelayVariance": 0
+  },
+  "particleEffect": "AscendantTrail",
+  "body": {
+    "density": 1,
+    "friction": 0,
+    "restitution": 0,
+    "linearDamping": 0.35,
+    "fixedRotation": false,
+    "shapes": [
+      {
+        "shape": "circle",
+        "radius": 0.48
+      }
+    ]
+  }
+}

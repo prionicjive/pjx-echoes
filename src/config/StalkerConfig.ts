@@ -33,11 +33,18 @@ export const StalkerConfig = {
     /** Steering acceleration cap, m/s². */
     maxAccel: 12,
 
+    /** Base speeds, m/s (the player tops out at `Config.Movement.maxSpeed` 7). */
     speed: {
         hunt: 3.5,
         wander: 1.2,
         retreat: 3.0,
     },
+    /**
+     * Multiplies the hunt and wander speeds, never the retreat after a sting (#206, owner play-test 2026-12-11:
+     * "could move slightly faster"): hunt 3.5 → 4.0 m/s, still well under the player's 7. The `?debug` Stalker
+     * speed button plays 1 (the old speed) for an A/B.
+     */
+    pursuitSpeedScale: 1.15,
 
     senses: {
         /** Sees the player in a clear line within this range. */

@@ -1,5 +1,5 @@
-// Sound audition (#211): what each game event sounds like, as data, in scale tones (MusicKey.ts), so it plays in any key. A gesture is a few notes and noise layers; a
-// family (Synth.ts) decides how a note is voiced (sine ping, glass bell, analog pulse) and how big the cave is. So
+// Synthesized SFX (#211): what each game event sounds like, as data, in scale tones (MusicKey.ts), so it plays in
+// any key. A gesture is a few notes and noise layers; a family (SfxSynth.ts) decides how a note is voiced (sine ping, glass bell, analog pulse) and how big the cave is. So
 // every family plays the same melodic idea for an event, and every event in a family shares one timbre and one
 // reverb: that sameness is what makes the set sound like one game. Pure.
 import type { SfxName } from '../config/AudioConfig';

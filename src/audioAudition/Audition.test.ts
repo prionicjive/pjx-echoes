@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sentryPickupRate } from '../audio/PickupPitch';
 import { inKey, TONICS, toneMidi, type MusicKey } from '../audio/MusicKey';
 import { AudioConfig, type SfxName } from '../config/AudioConfig';
-import { GESTURES } from './Gestures';
+import { GESTURES } from '../audio/SfxGestures';
 import { formatPicks, parsePicks } from './Picks';
 import { variantsFor } from './Variants';
 import { encodeWav } from './Wav';
@@ -47,6 +47,17 @@ describe('Gestures', () => {
                 expect(inKey(key, root + semis), `${key.tonic} ${key.mode} pickup ${n}`).toBe(true);
             }
         }
+    });
+});
+
+describe('AudioConfig.voices', () => {
+    it('gives every sound a voice: its file or a synth family', () => {
+        expect(Object.keys(AudioConfig.voices).sort()).toEqual([...NAMES].sort());
+        for (const v of Object.values(AudioConfig.voices)) expect(['file', 'sonar', 'crystal', 'analog']).toContain(v);
+    });
+
+    it("owner's picks (2026-12-12): Sonar for every sound", () => {
+        expect(new Set(Object.values(AudioConfig.voices))).toEqual(new Set(['sonar']));
     });
 });
 

@@ -3,7 +3,7 @@
 // A dev tool: separate Vite entry, never in the game bundle or its offline cache.
 import { AudioConfig, type SfxName } from '../config/AudioConfig';
 import { sentryPickupRate } from '../audio/PickupPitch';
-import { GESTURES } from './Gestures';
+import { GESTURES } from '../audio/SfxGestures';
 import { keyLabel, parseKey, scaleLabel, TONICS, type Mode, type MusicKey, type Tonic } from '../audio/MusicKey';
 import { formatPicks, parsePicks, type Picks } from './Picks';
 import { renderVariant } from './Synth';

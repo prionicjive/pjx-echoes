@@ -1,8 +1,8 @@
 // Sound audition (#211): which candidates each sound gets, in a given key. Pure.
-import type { SfxName } from '../config/AudioConfig';
+import type { SfxName, SynthFamily } from '../config/AudioConfig';
 import { nearestTone, noteName, rateBetween, type MusicKey, type Tone } from '../audio/MusicKey';
 
-export type FamilyId = 'sonar' | 'crystal' | 'analog';
+type FamilyId = SynthFamily;
 export type VariantId = 'current' | 'retuned' | FamilyId;
 
 export interface FamilyInfo {

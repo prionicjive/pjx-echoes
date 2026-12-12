@@ -52,6 +52,14 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 - Light colors change only via `Light.setColors()` (tweenables, per the GSAP rule).
 - Sprite textures are pure white so `sprite.tint` is the true color: keep new skinnable textures white.
 
+## UI font candidates (`/type.html`, #189)
+
+Choosing a Quadrata-style face (Roman square capitals, the flared Friz Quadrata feel) for the intro, pause menu and UI. Today every overlay uses `TransitionConfig.fontFamily` (Jersey 10).
+
+- **Candidates:** `UI_FONT_CANDIDATES` (`src/config/UiFontCandidates.ts`, pure): ten Google Fonts faces, all SIL OFL 1.1, as Latin-subset woff2 with their licence text in `public/assets/fonts/candidates/` (outside the offline cache). Preview only: the pick ships as the unmodified TTF from github.com/google/fonts (a subset is a Modified Version, which may not keep a Reserved Font Name) and goes into the #119 licensing audit.
+- **Type specimen** (`/type.html`, separate Vite entry `src/typeSpecimen/`, outside the game bundle): every candidate on scaled mock-ups of the intro, pause menu, depth and light-out cards, Modes drawer and HUD (container units, following intro.css), titles only or all UI, with licence, designer and a star to mark picks (Copy picks).
+- **In the real game:** `?debug&font=<id>&fontScope=all|title` (parsed by `DebugFlags` into `uiFont` / `uiFontScope`); `dev/UiFontPreview` injects one stylesheet overriding the overlays' family (`applyUiFontPreview`), and the `?debug` Type group's Font / Font on buttons change it live (the debug panel sits under the intro, so pick on the HUD or with the URL). Normal play never loads the candidates.
+
 ## HUD
 
 - `HudOverlay` (DOM + `hud.css`, z-index 900) sits above the canvas, below `TransitionOverlay` (1000) and the intro (1100).

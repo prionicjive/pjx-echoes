@@ -1,0 +1,89 @@
+/* Type specimen (#189). Mock screens use container units (1cqmin = 1vmin of a 16:9 game window), following intro.css,
+   hud.css and TransitionOverlay; at a 720px-tall window 1rem is about 2.2cqmin. */
+html, body { margin: 0; background: #050507; color: #d8dbe6; font: 13px/1.4 system-ui, sans-serif; }
+.ts { max-width: 1500px; margin: 0 auto; padding: 16px 20px 60px; }
+.ts-head h1 { font-size: 15px; margin: 0 0 6px; letter-spacing: 0.08em; text-transform: uppercase; color: #8a90a8; }
+.ts-lede { margin: 0 0 10px; color: #9aa0b8; max-width: 980px; }
+.ts-bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; padding: 8px 0 14px; border-bottom: 1px solid #1b1d28;
+  position: sticky; top: 0; background: #050507; z-index: 2; }
+.ts-group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.ts-label { color: #6a7090; font-size: 12px; margin-right: 2px; }
+.ts-btn { background: #11131c; color: #e8eaf2; border: 1px solid #262a3a; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+.ts-btn:hover { border-color: #3a4160; }
+.ts-btn.is-on { border-color: #5fd4ff; color: #5fd4ff; }
+.ts-primary { margin-left: auto; border-color: #2c3352; background: #161a2a; }
+.ts-select, .ts-input { background: #11131c; color: #e8eaf2; border: 1px solid #262a3a; border-radius: 6px; padding: 4px 6px; font: inherit; }
+.ts-input { width: 9rem; }
+
+.ts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 14px; padding-top: 14px; }
+.ts-card { border: 1px solid #1f2230; border-radius: 10px; overflow: hidden; background: #08090e; }
+.ts-card.is-starred { border-color: #5fd4ff; box-shadow: 0 0 0 1px #5fd4ff inset; }
+.ts-card--wide { margin-top: 14px; }
+.ts-card--wide .ts-frames { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 8px; padding: 8px; }
+.ts-info { padding: 8px 12px 12px; }
+.ts-info-top { display: flex; align-items: center; gap: 6px; }
+.ts-name { margin: 0; font: 600 15px system-ui, sans-serif; color: #fff; }
+.ts-star { background: none; border: 0; color: #5fd4ff; font-size: 18px; cursor: pointer; padding: 0 2px; line-height: 1; }
+.ts-note { margin: 4px 0; color: #9aa0b8; }
+.ts-alpha { margin: 6px 0; font-size: 19px; color: #fff; line-height: 1.3; overflow-wrap: anywhere; }
+.ts-meta { margin: 4px 0 0; color: #6a7090; font-size: 12px; }
+.ts-meta a { color: #8fb8d8; }
+.ts-meta .ts-game { color: #5fd4ff; font-weight: 600; }
+
+/* ---- the mock game window ---- */
+.ts-frame { position: relative; aspect-ratio: 16 / 9; container-type: size; overflow: hidden; background: #000; color: #fff;
+  font-family: var(--ui-font); text-align: center; user-select: none; }
+.ts-card--wide .ts-frame { border-radius: 6px; }
+/* A dim cave behind the scrim: rock, a lit pocket around the orb and a LIDAR trace */
+.ts-cave { position: absolute; inset: 0;
+  background:
+    radial-gradient(circle at 46% 58%, rgba(50, 221, 255, 0.35) 0 1.2cqmin, rgba(50, 221, 255, 0.12) 3cqmin, transparent 22cqmin),
+    radial-gradient(ellipse 60% 45% at 45% 55%, #10141c 0 55%, transparent 56%),
+    radial-gradient(ellipse 30% 25% at 78% 30%, #0d1118 0 60%, transparent 61%),
+    radial-gradient(ellipse 25% 30% at 18% 25%, #0c1016 0 60%, transparent 61%),
+    #020203; }
+.ts-cave::after { content: ''; position: absolute; inset: 8% 10%; border-radius: 40% 55% 45% 60%;
+  border: 0.35cqmin dashed rgba(50, 221, 255, 0.28); }
+.ts-orb { position: absolute; left: 46%; top: 58%; width: 2.4cqmin; height: 2.4cqmin; margin: -1.2cqmin; border-radius: 50%;
+  background: #e8fbff; box-shadow: 0 0 2cqmin #32ddff; }
+
+.ts-scrim { position: absolute; inset: 0; display: flex; background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 8, 0.62) 0%, rgba(0, 0, 0, 0.88) 100%); }
+.ts-scrim--light { background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 8, 0.22) 0%, rgba(0, 0, 0, 0.5) 100%); justify-content: flex-end; }
+.ts-panel { margin: auto; display: flex; flex-direction: column; align-items: center; gap: 3.2cqmin; width: 100%; }
+.ts-title { margin: 0; font-family: var(--title-font); font-size: 17cqmin; font-weight: normal; line-height: 1;
+  letter-spacing: 0.2em; padding-left: 0.2em; white-space: nowrap;
+  text-shadow: 0 0 2.2cqmin #32ddff, 0 0 6cqmin color-mix(in srgb, #32ddff 45%, transparent); }
+.ts-tagline { margin: -0.6cqmin 0 0; font-size: 3cqmin; letter-spacing: 0.08em; opacity: 0.7; }
+.ts-actions { display: flex; gap: 1.6cqmin 2.2cqmin; align-items: center; justify-content: center; margin-top: 3cqmin; flex-wrap: wrap; }
+.ts-play { min-width: 33cqmin; padding: 1.3cqmin 4.4cqmin 1.3cqmin calc(4.4cqmin + 0.15em); font-size: 4cqmin; letter-spacing: 0.15em;
+  text-transform: uppercase; border: 0.45cqmin solid #32ddff; border-radius: 999px; background: rgba(8, 10, 18, 0.55);
+  box-shadow: 0 0 2.6cqmin color-mix(in srgb, #32ddff 45%, transparent); text-shadow: 0 0 1cqmin #32ddff; }
+.ts-secondary { min-width: 24cqmin; padding: 1.1cqmin 3.3cqmin; font-size: 3cqmin; letter-spacing: 0.12em; text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.85); border: 0.45cqmin solid rgba(255, 255, 255, 0.28); border-radius: 999px; background: rgba(8, 10, 18, 0.45); }
+.ts-icon { position: absolute; top: 2.2cqmin; width: 6.6cqmin; height: 6.6cqmin; display: flex; align-items: center; justify-content: center;
+  border: 0.45cqmin solid rgba(255, 255, 255, 0.25); border-radius: 50%; background: rgba(8, 10, 18, 0.6); font: 3cqmin system-ui, sans-serif; opacity: 0.7; }
+.ts-icon--modes { left: 2.2cqmin; }
+.ts-icon--mute { right: 2.2cqmin; }
+.ts-hud { position: absolute; top: 1.7cqmin; right: 1.7cqmin; display: flex; gap: 1.1cqmin; }
+.ts-icon--hud { position: static; }
+.ts-hint { position: absolute; left: 0; right: 0; bottom: 3.3cqmin; margin: 0; font-size: 2.6cqmin; letter-spacing: 0.12em;
+  text-shadow: 0 0 1cqmin rgba(50, 221, 255, 0.5), 0 0 0.3cqmin #000; }
+
+.ts-cover { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2.2cqmin; padding: 0 3.3cqmin; }
+.ts-depth { font-size: 10cqmin; letter-spacing: 0.2em; text-shadow: 0 0 1.8cqmin rgba(50, 221, 255, 0.6); }
+.ts-quote { font-size: 4.6cqmin; letter-spacing: 0.04em; line-height: 1.3; max-width: 66cqmin; opacity: 0.9; text-wrap: balance; }
+.ts-sub { font-size: 3cqmin; letter-spacing: 0.08em; opacity: 0.7; max-width: 71cqmin; }
+.ts-sub--quiet { font-size: 2.4cqmin; opacity: 0.45; }
+
+.ts-sheet { width: 42%; height: 100%; box-sizing: border-box; padding: 4.4cqmin 3.3cqmin; text-align: left; overflow: hidden;
+  background: rgba(6, 8, 14, 0.92); border-left: 0.3cqmin solid rgba(255, 255, 255, 0.12); }
+.ts-sheet-title { margin: 0 0 2.6cqmin; font-family: var(--title-font); font-size: 3.1cqmin; font-weight: normal; letter-spacing: 0.2em; text-transform: uppercase; }
+.ts-sheet-sub { margin: 3cqmin 0 1.4cqmin; font-size: 2.1cqmin; font-weight: normal; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.7; }
+.ts-row { display: flex; align-items: center; justify-content: space-between; gap: 2cqmin; padding: 1.4cqmin 0; border-top: 0.2cqmin solid rgba(255, 255, 255, 0.08); }
+.ts-row-label { font-size: 2.8cqmin; letter-spacing: 0.06em; }
+.ts-row-desc { font-size: 2cqmin; letter-spacing: 0.03em; opacity: 0.65; }
+.ts-switch { flex: none; width: 6.6cqmin; height: 3.6cqmin; border-radius: 999px; border: 0.3cqmin solid rgba(255, 255, 255, 0.35); position: relative; }
+.ts-switch::after { content: ''; position: absolute; top: 0.4cqmin; left: 0.4cqmin; width: 2.2cqmin; height: 2.2cqmin; border-radius: 50%; background: rgba(255, 255, 255, 0.6); }
+.ts-switch.is-on { border-color: #32ddff; background: color-mix(in srgb, #32ddff 30%, transparent); }
+.ts-switch.is-on::after { left: auto; right: 0.4cqmin; background: #fff; }

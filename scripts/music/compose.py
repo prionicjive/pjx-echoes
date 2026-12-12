@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Echoes main theme: an original piece rendered entirely from code (no samples, no third-party
-audio), so the project owns it outright. Felt piano in B minor over a static / hum bed:
+audio), so the project owns it outright. Slow felt piano in B minor over a drone and a static / hum bed:
   - piano: additive strings with inharmonic partials, two detuned strings per note, felt
     low-pass, hammer thump, tape wow
   - bed: a mains-like hum pitched on B, comb-resonated noise that "sings" on B and F#, a
@@ -20,7 +20,7 @@ import numpy as np
 from scipy import signal
 
 SR = 44100
-BPM = 66.0
+BPM = 50.0
 BEAT = 60.0 / BPM
 BAR = 4 * BEAT
 
@@ -91,9 +91,9 @@ PROG_B = ['Gmaj7', 'A6', 'Bm7', 'D/A', 'G#11', 'Em9', 'Bm', 'F#sus']
 # Form: (section label, progression, melody or None, arpeggio, density 0..1, bed level 0..1)
 FORM = (
     [('intro', ['Bm9', 'Bm9', 'Gmaj7', 'Gmaj7'], None, ARP_A, 0.25, 1.0)]
-    + [('A', PROG_A, MEL_A, ARP_A, 0.8, 0.55)]
-    + [('B', PROG_B, MEL_B, ARP_B, 1.0, 0.5)]
-    + [('A2', PROG_A, MEL_A[:4] + [None] * 4, ARP_A, 0.6, 0.85)]
+    + [('A', PROG_A, MEL_A, ARP_A, 0.55, 0.7)]
+    + [('B', PROG_B, MEL_B, ARP_B, 0.7, 0.65)]
+    + [('A2', PROG_A, MEL_A[:4] + [None] * 4, ARP_A, 0.45, 0.9)]
     + [('outro', ['Em/D', 'Gmaj7', 'Bm9', 'Bm9'], None, ARP_A, 0.2, 1.0)]
 )
 
@@ -217,6 +217,42 @@ def tape_wow(x: np.ndarray, rng: np.random.Generator, depth_ms: float = 1.4) -> 
 # ---------------------------------------------------------------------------------------------
 # Bed: hum, singing static, whir, grains, crackle, hiss
 # ---------------------------------------------------------------------------------------------
+
+def drone(n: int, rng: np.random.Generator) -> np.ndarray:
+    """A soft sustained drone: a constant B + F# floor, plus the root, fifth and ninth of each
+    chord, swelling in and crossfading slowly from bar to bar (tape-organ / bowed feel)."""
+    t = np.arange(n) / SR
+    out = np.zeros((n, 2))
+
+    def voice(freq: float, env: np.ndarray, bright: float) -> np.ndarray:
+        x = np.zeros(n)
+        for k, a in ((1, 1.0), (2, 0.45 * bright), (3, 0.22 * bright), (4, 0.1 * bright)):
+            for det in (-0.0025, 0.0025):
+                ph = rng.uniform(0, 2 * np.pi)
+                vib = 1 + 0.0012 * np.sin(2 * np.pi * rng.uniform(0.07, 0.15) * t + ph)
+                x += a * np.sin(2 * np.pi * freq * k * (1 + det) * np.cumsum(vib) / SR + ph)
+        return x * env
+
+    # Floor: B2 and F#3 all the way through, breathing slowly.
+    floor = 0.6 + 0.4 * slow_lfo(n, 31.0, rng)
+    out += pan(voice(hz(m('B2')), floor, 0.6), -0.3)
+    out += pan(voice(hz(m('F#3')), 0.6 * (0.5 + 0.5 * slow_lfo(n, 43.0, rng)), 0.5), 0.3)
+    # Chord tones: each bar's root (up an octave), fifth and ninth, with a slow swell.
+    bar_i = 0
+    for _l, prog, *_ in FORM:
+        for chord in prog:
+            notes = [m(x) for x in CHORDS[chord]]
+            root = notes[0] + 12 if notes[0] < m('E2') else notes[0]
+            tones = [root, root + 7, root + 14]
+            t0 = bar_i * BAR
+            env = np.clip((t - t0 + 0.8) / (BAR * 0.5), 0, 1) * np.clip((t0 + BAR + 1.6 - t) / 1.6, 0, 1)
+            env = np.sin(env * np.pi / 2) ** 2
+            for i, tone in enumerate(tones):
+                out += pan(voice(hz(tone), env * (0.5 if i else 0.7), 0.4), (-0.5, 0.5, 0.0)[i])
+            bar_i += 1
+    b, a = signal.butter(2, 1400 / (SR / 2))
+    return signal.lfilter(b, a, out, axis=0) / 4.0
+
 
 def slow_lfo(n: int, period_s: float, rng: np.random.Generator) -> np.ndarray:
     t = np.arange(n) / SR
@@ -397,18 +433,20 @@ def main() -> None:
            + 0.05 * whir(n, rng) * slow_lfo(n, 37.0, rng)[:, None])
     bed *= lvl
     halo = grains(piano, rng)
+    pad = drone(n, rng)
     dust = crackle(n, rng)
 
     hall = reverb_ir(7.0, 5.5, rng, dark=2500)
     room = reverb_ir(2.0, 1.2, rng, dark=5000)
     piano_n = piano / (np.abs(piano).max() + 1e-9)
     halo_n = halo / (np.abs(halo).max() + 1e-9)
-    dry = 0.62 * piano_n + 0.10 * (bed + hum_l)
+    dry = 0.62 * piano_n + 0.10 * (bed + hum_l) + 0.11 * pad
     hb, ha = signal.butter(2, 150 / (SR / 2), btype='high')
     send = lambda x: signal.lfilter(hb, ha, x, axis=0)  # noqa: E731
     wet = (convolve(send(0.5 * piano_n + 0.6 * halo_n * (0.4 + lvl)), hall) * 0.85
            + convolve(0.4 * piano_n, room) * 0.35
-           + convolve(send(bed), hall) * 0.25)
+           + convolve(send(bed), hall) * 0.25
+           + convolve(send(pad), hall) * 0.22)
     mix = dry + wet + 0.07 * dust
 
     # Gentle tilt: tame the extreme lows, a touch of air.

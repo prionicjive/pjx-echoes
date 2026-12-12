@@ -3,12 +3,12 @@ decoded into memory, and they are not fetched until the first tap / click / key 
 
   main.mp3     Looping background track
 
-main.mp3 is original: "Echoes (main theme)", B minor, 66 bpm, 32 bars (~1:56), a felt piano
-over a hum / static bed. Every sound in it is synthesized by scripts/music/compose.py (no
+main.mp3 is original: "Echoes (main theme)", B minor, 50 bpm, 32 bars (~2:34), a slow felt piano
+over a drone and a hum / static bed. Every sound in it is synthesized by scripts/music/compose.py (no
 samples, no third-party audio), so the project owns it outright. To re-render it:
 
   python3 scripts/music/compose.py /tmp/theme.wav --seed 7      # needs numpy + scipy
-  ffmpeg -i /tmp/theme.wav -af volume=-2dB -codec:a libmp3lame -q:a 2 public/audio/music/main.mp3
+  ffmpeg -i /tmp/theme.wav -af volume=-1.6dB -codec:a libmp3lame -q:a 2 public/audio/music/main.mp3
 
 The tail is crossfaded into the head, so the file loops without a seam. Its key matches the
 SFX key (AudioConfig). Replacing the file: bump MUSIC_CACHE in src/sw.ts.

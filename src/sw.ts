@@ -2,7 +2,7 @@
  * Service worker (built by vite-plugin-pwa, `injectManifest` strategy).
  *
  * - App shell, JS/CSS, fonts, sprites, SFX and icons are precached (list injected at build time).
- * - Streamed music (`/audio/music/main.mp3`, ~2.6 MB, played by Howler with `html5: true`) lives in its own
+ * - Streamed music (`/audio/music/main.mp3`, ~3.5 MB, played by Howler with `html5: true`) lives in its own
  *   cache and is served through `RangeRequestsPlugin`. The <audio> element asks for byte ranges, and a plain
  *   precache hit would answer 200 instead of 206, which breaks seeking/looping offline. The full file is
  *   fetched once at install so music works offline without having to be played online first.

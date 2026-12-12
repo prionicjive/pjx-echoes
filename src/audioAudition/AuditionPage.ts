@@ -12,9 +12,9 @@ import { encodeWav } from './Wav';
 
 const STORAGE_KEY = 'pjx-echoes:audition:v1';
 const KEY_STORAGE = 'pjx-echoes:audition-key:v1';
-/** Music beds to play under the sounds: the game's track, an original B minor piece (#215), with its key. */
+/** Music beds to play under the sounds: the game's track (the original F minor track, back after #215), with its key. */
 const MUSIC_BEDS: readonly { label: string; src: string; key: MusicKey }[] = [
-    { label: 'Game track (B minor)', src: '/audio/music/main.mp3', key: { tonic: 'B', mode: 'minor' } },
+    { label: 'Game track (F minor)', src: '/audio/music/main.mp3', key: { tonic: 'F', mode: 'minor' } },
 ];
 const sameKey = (a: MusicKey, b: MusicKey) => a.tonic === b.tonic && a.mode === b.mode;
 const NAMES = Object.keys(GESTURES) as SfxName[];

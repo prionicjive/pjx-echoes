@@ -83,6 +83,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [ ] Final art and sound for the Stalker and the light-out card (placeholders today; #96, #97)
 - [ ] The chosen UI font on every screen (#189, #233)
 - [ ] Post-processing and glow work for the final look (#234)
+- [ ] Moved from v0.7.0: one exit sanctuary with switch-opened gates (#148), clearing a cave's Stalkers switches on Full Sight and Wander for that cave (#208), a customizable sonar look (#118), post-processing prototypes (#144, #147, #153)
 
 **1.0.0:** the release, after the beta playtest, the Tauri switch and the deep polish. Tuning only, in the app.
 - [ ] Final tuning: audio tones and volume balance (#226), font sizes and spacing (#227), visual effects (#228), colour balance (#230)

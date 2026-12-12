@@ -26,9 +26,65 @@ export function hitPunch(age: number, p: Readonly<PunchTuning>): number {
     return 1 + (p.scale - 1) * left * left;
 }
 
-/** The body's drawn scale after `wounds` HP lost: smaller per wound, never below a third. */
-export function woundScale(wounds: number, shrinkPerWound: number): number {
-    return Math.max(1 / 3, 1 - shrinkPerWound * Math.max(0, wounds));
+export interface GlitchTuning {
+    /** How long a hit's glitch lasts, seconds (strong at first, settling out). */
+    seconds: number;
+    /** Glitch cuts a second: each cut jumps to a new distortion. */
+    hz: number;
+    /** Largest jump of the body, meters (vertical jumps are half). */
+    offset: number;
+    /** Largest horizontal stretch (0.5 = 50% wider, and thinner to match). */
+    stretch: number;
+    /** Largest red / cyan split either side of the body, meters. */
+    split: number;
+    /** Share of cuts that snap back clean (the stutter between jumps). */
+    cleanShare: number;
+    /** Wounded tics after the stun: cuts a second, chance per cut per wound, and their strength (0..1). */
+    tic: { hz: number; chancePerWound: number; strength: number };
+}
+
+/** A glitch's distortion this frame, written in place: offset (meters), scale multipliers, split (meters). */
+export interface GlitchFrame { dx: number; dy: number; sx: number; sy: number; split: number }
+
+function writeGlitch(cut: number, salt: number, strength: number, g: Readonly<GlitchTuning>, out: GlitchFrame): void {
+    const base = cut * 5 + salt;
+    if (strength <= 0 || cutHash(base) < g.cleanShare) {
+        out.dx = out.dy = out.split = 0;
+        out.sx = out.sy = 1;
+        return;
+    }
+    const sign = (h: number) => h * 2 - 1;
+    out.dx = sign(cutHash(base + 1)) * g.offset * strength;
+    out.dy = sign(cutHash(base + 2)) * g.offset * 0.5 * strength;
+    const stretch = sign(cutHash(base + 3)) * g.stretch * strength;
+    out.sx = 1 + stretch;
+    out.sy = 1 - stretch * 0.5;
+    out.split = g.split * strength * (0.5 + 0.5 * cutHash(base + 4));
+}
+
+/**
+ * The glitch shake `age` seconds after a hit (`salt` keeps two Stalkers out of step): the body jumps, stretches and
+ * splits red / cyan on each cut, strongest at the hit and settling out over `seconds`; some cuts snap back clean.
+ * Not the camera shake (that stays the sting's): only the Stalker is distorted. False once it is over.
+ */
+export function hitGlitch(age: number, salt: number, g: Readonly<GlitchTuning>, out: GlitchFrame): boolean {
+    if (!(age >= 0) || age >= g.seconds || g.hz <= 0) {
+        writeGlitch(0, salt, 0, g, out);
+        return false;
+    }
+    const u = age / g.seconds;
+    const cut = Math.floor(age * g.hz);
+    // The first cut always glitches: the hit lands on a distortion, never a clean frame
+    writeGlitch(cut, salt, 1 - u * u, cut === 0 ? { ...g, cleanShare: 0 } : g, out);
+    return true;
+}
+
+/** A wounded Stalker's occasional tic at `time` seconds (more often per wound); clean when unhurt. */
+export function woundGlitch(time: number, wounds: number, salt: number, g: Readonly<GlitchTuning>, out: GlitchFrame): boolean {
+    const cut = Math.floor(time * g.tic.hz);
+    const on = wounds > 0 && cutHash(cut * 3 + salt + 7) < g.tic.chancePerWound * wounds;
+    writeGlitch(cut, salt, on ? g.tic.strength : 0, on ? { ...g, cleanShare: 0 } : g, out);
+    return on;
 }
 
 /** Whether the stun's stutter is on an "on" cut `age` seconds into it: the first cut is always on (the flash). */

@@ -6,7 +6,7 @@ import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName
 import { Config } from '../config/Config';
 import { DEFAULT_STALKER_LOOK, type StalkerLookName } from '../config/StalkerLookNames';
 import { StalkerLooks } from '../config/StalkerLooksConfig';
-import { hitPunch, stutterGlow, stutterOn, woundGlow, woundScale } from '../level/StalkerFx';
+import { hitGlitch, hitPunch, stutterGlow, stutterOn, woundGlitch, woundGlow, type GlitchFrame } from '../level/StalkerFx';
 import type { StalkerSilhouette } from '../level/StalkerFxLayer';
 import type { LevelContext } from '../level/LevelContext';
 import { ParticleEffect } from '../particles/ParticleEffect';
@@ -67,6 +67,14 @@ export class Stalker extends BaseEntity {
     private readonly glow: GlowState;
     /** The halo's scale at its configured size (the breath swells it from here). */
     private readonly haloBaseScale: number;
+    /** The glitch's red / cyan split copies of the body (#184), hidden while it is clean. */
+    private readonly splitRed: PIXI.Sprite;
+    private readonly splitCyan: PIXI.Sprite;
+    /** Keeps this Stalker's glitch out of step with the others (from its spawn point). */
+    private readonly glitchSalt: number;
+    /** Split ring scale per unit of sprite scale. */
+    private splitScale = 1;
+    private readonly glitchFrame: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0 };
 
     // Per-step scratch (allocation-free)
     private readonly view: StalkerView = { x: 0, y: 0, vx: 0, vy: 0, playerX: 0, playerY: 0, playerVisible: false };
@@ -119,6 +127,36 @@ export class Stalker extends BaseEntity {
         // Under the body, in the same (masked) container: it shows only where the player's light reaches
         const parent = options.containers.containerForEntity;
         parent.addChildAt(this.halo, parent.getChildIndex(this.sprite));
+
+        // The glitch's colour split: additive copies under the body, shown only on a glitch cut
+        this.glitchSalt = Math.floor(glowPhaseFor(options.spawnPoint.y, options.spawnPoint.x) * 1000);
+        this.splitRed = this.splitCopy(0xff1040);
+        this.splitCyan = this.splitCopy(0x20e0ff);
+    }
+
+    /** One colour-split copy `dx` px beside the body (hidden when the glitch is clean). Allocation-free. */
+    private placeSplit(copy: PIXI.Sprite, dx: number, sx: number, sy: number): void {
+        copy.visible = dx !== 0;
+        if (dx === 0) return;
+        copy.position.set(this.sprite.x + dx, this.sprite.y);
+        copy.scale.set(sx * this.splitScale, sy * this.splitScale);
+    }
+
+    /**
+     * A colour-split ghost: a bright additive ring at the body's size (a tinted copy of the dark Void texture adds
+     * almost nothing, so the split reads as the body's edge torn red / cyan).
+     */
+    private splitCopy(tint: number): PIXI.Sprite {
+        const copy = new PIXI.Sprite({ texture: PIXI.Texture.from(Config.Spritesheet.Textures.Particles.ringSoft), anchor: 0.5 });
+        copy.width = this.sprite.width;
+        copy.height = this.sprite.height;
+        this.splitScale = copy.scale.x / this.spriteBaseScaleX;
+        copy.tint = tint;
+        copy.blendMode = 'add';
+        copy.visible = false;
+        const parent = this.sprite.parent!;
+        parent.addChildAt(copy, parent.getChildIndex(this.sprite));
+        return copy;
     }
 
     /** What it is doing (`?debug` readout). */
@@ -134,12 +172,11 @@ export class Stalker extends BaseEntity {
     /** The sprite as drawn now, for the hit afterimage and the death collapse (#184, `StalkerFxLayer`). */
     silhouette(): StalkerSilhouette {
         const s = this.sprite;
-        const k = woundScale(Config.Stalker.hp - this.hp, Config.Stalker.hitFx.shrinkPerWound);
         return {
             texture: s.texture,
             x: s.x, y: s.y,
-            width: s.texture.width * this.spriteBaseScaleX * k,
-            height: s.texture.height * this.spriteBaseScaleY * k,
+            width: s.texture.width * this.spriteBaseScaleX,
+            height: s.texture.height * this.spriteBaseScaleY,
             rotation: s.rotation,
             tint: this.tint,
         };
@@ -244,12 +281,22 @@ export class Stalker extends BaseEntity {
             this.drawnTint = tint;
         }
         const wounds = Config.Stalker.hp - this.hp;
-        const punch = hitPunch(this.hitAge, fx.punch) * woundScale(wounds, fx.shrinkPerWound);
-        this.sprite.scale.set(this.spriteBaseScaleX * punch, this.spriteBaseScaleY * punch);
+        // Round 3: a glitch shake right after a hit (jumps, stretches, red / cyan split), then tics while wounded
+        const gf = this.glitchFrame;
+        if (!hitGlitch(this.hitAge, this.glitchSalt, fx.glitch, gf)) woundGlitch(this.clock, wounds, this.glitchSalt, fx.glitch, gf);
+        const ppm = Config.PixelsPerMeter;
+        this.sprite.x += gf.dx * ppm;
+        this.sprite.y += gf.dy * ppm;
+        const punch = hitPunch(this.hitAge, fx.punch);
+        const sx = this.spriteBaseScaleX * punch * gf.sx, sy = this.spriteBaseScaleY * punch * gf.sy;
+        this.sprite.scale.set(sx, sy);
+        const split = gf.split * ppm;
+        this.placeSplit(this.splitRed, -split, sx, sy);
+        this.placeSplit(this.splitCyan, split, sx, sy);
 
         const glow = this.glow;
         stepGlow(glow, this.brain.mode, deltaTime, Config.Stalker.glow);
-        this.halo.position.set(pose.x * Config.PixelsPerMeter, pose.y * Config.PixelsPerMeter);
+        this.halo.position.set(this.sprite.x, this.sprite.y);
         // The halo stutters with the stun, then stays dimmer and sputters for every HP lost
         const hurt = stunned ? stutterGlow(this.hitAge, fx.stutter) : woundGlow(this.clock, wounds, fx.wound);
         this.halo.alpha = glow.alpha * hurt;
@@ -268,6 +315,11 @@ export class Stalker extends BaseEntity {
     }
 
     private destroyHalo(): void {
+        for (const copy of [this.splitRed, this.splitCyan]) {
+            if (copy.destroyed) continue;
+            copy.removeFromParent();
+            copy.destroy();
+        }
         if (this.halo.destroyed) return;
         this.halo.removeFromParent();
         this.halo.destroy();

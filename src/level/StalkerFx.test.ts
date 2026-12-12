@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { StalkerConfig } from '../config/StalkerConfig';
 import {
-    afterimageAt, awayAngleDegrees, collapseAt, cutHash, flashAt, hitPunch, woundScale, scorchAt, stutterGlow, stutterOn, woundGlow, type FxFrame,
+    afterimageAt, awayAngleDegrees, collapseAt, cutHash, flashAt, hitGlitch, hitPunch, woundGlitch, type GlitchFrame, scorchAt, stutterGlow, stutterOn, woundGlow, type FxFrame,
 } from './StalkerFx';
 
 const hit = StalkerConfig.hitFx;
@@ -18,11 +18,37 @@ describe('StalkerFx hit curves (#184)', () => {
         expect(hitPunch(NaN, hit.punch)).toBe(1);
     });
 
-    it('each wound leaves the body smaller, never below a third', () => {
-        expect(woundScale(0, hit.shrinkPerWound)).toBe(1);
-        expect(woundScale(1, hit.shrinkPerWound)).toBeLessThan(1);
-        expect(woundScale(2, hit.shrinkPerWound)).toBeLessThan(woundScale(1, hit.shrinkPerWound));
-        expect(woundScale(99, hit.shrinkPerWound)).toBeCloseTo(1 / 3);
+    it('the glitch lands on a distortion, settles out, and ends clean', () => {
+        const g = hit.glitch;
+        const f: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0 };
+        expect(hitGlitch(0, 11, g, f)).toBe(true);
+        expect(f.split).toBeGreaterThan(0);
+        expect(Math.abs(f.dx)).toBeLessThanOrEqual(g.offset);
+        let clean = 0, strongEarly = 0, strongLate = 0;
+        for (let i = 1; i < 200; i++) {
+            const age = (i / 200) * g.seconds;
+            hitGlitch(age, 11, g, f);
+            if (f.split === 0) clean++;
+            if (age < g.seconds / 3) strongEarly = Math.max(strongEarly, f.split);
+            if (age > (2 * g.seconds) / 3) strongLate = Math.max(strongLate, f.split);
+        }
+        expect(clean).toBeGreaterThan(0);
+        expect(strongLate).toBeLessThan(strongEarly);
+        expect(hitGlitch(g.seconds, 11, g, f)).toBe(false);
+        expect(f).toEqual({ dx: 0, dy: 0, sx: 1, sy: 1, split: 0 });
+    });
+
+    it('a wounded Stalker tics now and then (more per wound); an unhurt one never does', () => {
+        const g = hit.glitch;
+        const f: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0 };
+        const tics = (wounds: number) => {
+            let n = 0;
+            for (let i = 0; i < 3000; i++) if (woundGlitch(i / g.tic.hz, wounds, 5, g, f)) n++;
+            return n;
+        };
+        expect(tics(0)).toBe(0);
+        expect(tics(1)).toBeGreaterThan(0);
+        expect(tics(2)).toBeGreaterThan(tics(1));
     });
 
     it('the stun stutter opens on a white cut and then mixes on and off cuts', () => {

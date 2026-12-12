@@ -113,11 +113,17 @@ export const StalkerConfig = {
      */
     hitFx: {
         /** Sprite scale kick at the hit, easing back to 1 over `seconds`. */
-        punch: { scale: 1.55, seconds: 0.28 },
+        punch: { scale: 1.35, seconds: 0.22 },
         /** The halo flares out at the hit and settles back (round 2: hits felt light). */
         haloPunch: { scale: 1.9, seconds: 0.35 },
-        /** Each HP lost leaves the body this much smaller for good (drawn only: the hit disc never changes). */
-        shrinkPerWound: 0.13,
+        /**
+         * Round 3 (owner: "a glitch shake, distorted by the attack"): the body jumps, stretches and splits red / cyan
+         * on fast cuts after a hit, then a wounded Stalker keeps ticking now and then (`hitGlitch`, `woundGlitch`).
+         */
+        glitch: {
+            seconds: 0.7, hz: 26, offset: 0.5, stretch: 0.5, split: 0.4, cleanShare: 0.25,
+            tic: { hz: 7, chancePerWound: 0.07, strength: 0.45 },
+        },
         /** An unmasked core flash at the hit, smaller and quicker than the death's. */
         flash: { seconds: 0.24, size: 3.4, alpha: 0.95, color: 0xff7090 },
         /** Body tint and halo flicker through the stun: `hz` cuts a second, the halo dips by `depth` on an off cut. */

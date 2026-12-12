@@ -5,7 +5,14 @@
 // browser supports (it does not fall back on a 404), so keep .mp3 first: it plays everywhere,
 // so dropping in only .mp3 files always works.
 
+import type { Mode, Tonic } from '../audio/MusicKey';
+
 export type SfxName = 'lidar' | 'bump' | 'torch' | 'sting' | 'sentry' | 'switch' | 'exit' | 'mapReveal' | 'stalkerHit' | 'stalkerDeath' | 'lightOut';
+
+/** A synthesized voice family (src/audio/SfxSynth.ts, auditioned at `/audio.html`, #211). */
+export type SynthFamily = 'sonar' | 'crystal' | 'analog';
+/** Where a sound comes from: its file in public/audio/sfx/, or rendered at load in a synth family. */
+export type SfxVoice = 'file' | SynthFamily;
 
 export interface SfxDef {
     src: readonly string[];
@@ -23,6 +30,22 @@ const sfx = (name: string, volume: number, minIntervalMs: number): SfxDef => ({
 
 export const AudioConfig = {
     storageKey: 'pjx-echoes:audio:v1',
+
+    /**
+     * The game's musical key (owner, 2026-12-12: B minor). The sound audition (`/audio.html`, #211) writes every
+     * candidate in scale tones and renders it in this key; change it here (or try others with the page's key picker)
+     * and every synthesized sound follows. The music track is a recording (B minor since #215): it does not follow.
+     */
+    key: { tonic: 'B', mode: 'minor' } as const satisfies { tonic: Tonic; mode: Mode },
+
+    /**
+     * Each sound's voice (owner's picks in the audition, 2026-12-12: Sonar for all). A synth voice renders at load in
+     * `key` (AudioManager); its file, where one ships, plays only until the render is ready or if rendering fails.
+     */
+    voices: {
+        lidar: 'sonar', bump: 'sonar', torch: 'sonar', sting: 'sonar', sentry: 'sonar', switch: 'sonar',
+        exit: 'sonar', mapReveal: 'sonar', stalkerHit: 'sonar', stalkerDeath: 'sonar', lightOut: 'sonar',
+    } satisfies Record<SfxName, SfxVoice> as Record<SfxName, SfxVoice>,
     defaultMasterVolume: 1,
 
     sfx: {

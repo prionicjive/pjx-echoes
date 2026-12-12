@@ -45,6 +45,8 @@ export default defineConfig({
           '**/particles*',            // particle previewer dev tool (separate entry)
           '**/entities*',             // entity editor dev tool (separate entry, #191)
           '**/entityEditor*',
+          '**/audio.html',            // sound audition dev tool (#211)
+          '**/assets/audio-*',        // its JS and CSS chunks
           'public/**',
           'audio/music/**',           // cached by sw.ts with Range request support instead
         ],
@@ -75,6 +77,7 @@ export default defineConfig({
         main: 'index.html',
         particles: 'particles.html',
         entities: 'entities.html', // entity editor dev tool (#191)
+        audio: 'audio.html', // sound audition dev tool (#211)
       },
       output: {
         manualChunks: {

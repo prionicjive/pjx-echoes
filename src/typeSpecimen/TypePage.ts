@@ -2,7 +2,8 @@ import { IntroConfig } from '../config/IntroConfig';
 import { TransitionConfig } from '../config/TransitionConfig';
 import { HudConfig } from '../config/HudConfig';
 import {
-    CURRENT_UI_FONT, UI_FONT_CANDIDATES, UI_FONT_DIR, UI_FONT_LICENSE, type UiFontCandidate, type UiFontId, type UiFontScope,
+    CURRENT_UI_FONT, UI_FONT_CANDIDATES, UI_FONT_DIR, UI_FONT_LICENSE, UI_FONT_STYLE_LABELS, type UiFontCandidate, type UiFontId,
+    type UiFontScope, type UiFontStyle,
 } from '../config/UiFontCandidates';
 import { uiFontFaces } from '../dev/UiFontPreview';
 
@@ -28,7 +29,7 @@ const SCREENS: readonly { id: ScreenId; label: string }[] = [
 const CURRENT: UiFontCandidate = {
     id: CURRENT_UI_FONT, name: 'Jersey 10 (current)', designer: 'Sarah Cadigan-Fried',
     source: 'https://fonts.google.com/specimen/Jersey+10',
-    note: 'The pixel face the game uses today, for comparison.', capsOnly: false,
+    note: 'The pixel face the game uses today, for comparison (shown with every style).', capsOnly: false, style: 'quadrata',
 };
 
 const STAR_KEY = 'echoes.typeSpecimen.stars';
@@ -56,6 +57,7 @@ async function firstLine(url: string, fallback: string): Promise<string> {
 export class TypePage {
     private screen: ScreenId = 'intro';
     private scope: UiFontScope = 'all';
+    private styleFilter: UiFontStyle | 'any' = 'any';
     private layout: 'grid' | 'sheet' = 'grid';
     private sheetFont: UiFontId = 'marcellus';
     private titleText: string = IntroConfig.title;
@@ -76,7 +78,8 @@ export class TypePage {
         head.append(
             el('h1', undefined, 'Echoes · type specimen'),
             el('p', 'ts-lede',
-                'Free Quadrata-style faces for the intro, pause menu and UI. Every one is ' + UI_FONT_LICENSE +
+                'Free faces for the intro, pause menu and UI, in two styles: Quadrata (Roman square capitals) and 80s ' +
+                'film-corporation tech. Every one is ' + UI_FONT_LICENSE +
                 ' (Google Fonts): free to ship in a sold game, no royalties, licence text travels with the font. ' +
                 'Star the ones you like, then Copy picks. "Open in game" shows the real screens with that font.'),
         );
@@ -112,11 +115,13 @@ export class TypePage {
             ]),
         );
         if (this.layout === 'grid') {
+            const styles: (UiFontStyle | 'any')[] = ['any', 'quadrata', 'corporate'];
+            this.bar.append(group('Style', styles.map(st => pill(st === 'any' ? 'Both' : UI_FONT_STYLE_LABELS[st], this.styleFilter === st, () => { this.styleFilter = st; }))));
             this.bar.append(group('Screen', SCREENS.map(s => pill(s.label, this.screen === s.id, () => { this.screen = s.id; }))));
         } else {
             const select = el('select', 'ts-select');
             for (const c of [CURRENT, ...UI_FONT_CANDIDATES]) {
-                const o = el('option', undefined, c.name);
+                const o = el('option', undefined, c.id === CURRENT_UI_FONT ? c.name : `${c.name} (${UI_FONT_STYLE_LABELS[c.style]})`);
                 o.value = c.id;
                 o.selected = c.id === this.sheetFont;
                 select.append(o);
@@ -147,7 +152,8 @@ export class TypePage {
         this.body.replaceChildren();
         if (this.layout === 'grid') {
             const grid = el('div', 'ts-grid');
-            for (const c of [CURRENT, ...UI_FONT_CANDIDATES]) grid.append(this.card(c, [this.screen]));
+            const shown = UI_FONT_CANDIDATES.filter(c => this.styleFilter === 'any' || c.style === this.styleFilter);
+            for (const c of [CURRENT, ...shown]) grid.append(this.card(c, [this.screen]));
             this.body.append(grid);
         } else {
             const c = [CURRENT, ...UI_FONT_CANDIDATES].find(x => x.id === this.sheetFont) ?? CURRENT;
@@ -173,6 +179,7 @@ export class TypePage {
         });
         const name = el('h2', 'ts-name', c.name);
         top.append(star, name);
+        if (c.id !== CURRENT_UI_FONT) top.append(el('span', `ts-tag ts-tag--${c.style}`, UI_FONT_STYLE_LABELS[c.style]));
 
         const alphabet = el('p', 'ts-alpha', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 — · ?!');
         alphabet.style.fontFamily = family(c);

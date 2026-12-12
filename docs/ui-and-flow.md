@@ -54,9 +54,9 @@ Queries used below: `flow.isInputLocked()` (everything except `playing`), `flow.
 
 ## UI font candidates (`/type.html`, #189)
 
-Choosing a Quadrata-style face (Roman square capitals, the flared Friz Quadrata feel) for the intro, pause menu and UI. Today every overlay uses `TransitionConfig.fontFamily` (Jersey 10).
+Choosing a UI face for the intro, pause menu and UI, in two styles: Quadrata (Roman square capitals, the flared Friz Quadrata feel) and technical 80s film-corporation faces (Eurostile-like extended sans). Today every overlay uses `TransitionConfig.fontFamily` (Jersey 10).
 
-- **Candidates:** `UI_FONT_CANDIDATES` (`src/config/UiFontCandidates.ts`, pure): ten Google Fonts faces, all SIL OFL 1.1, as Latin-subset woff2 with their licence text in `public/assets/fonts/candidates/` (outside the offline cache). Preview only: the pick ships as the unmodified TTF from github.com/google/fonts (a subset is a Modified Version, which may not keep a Reserved Font Name) and goes into the #119 licensing audit.
+- **Candidates:** `UI_FONT_CANDIDATES` (`src/config/UiFontCandidates.ts`, pure): twenty Google Fonts faces (ten per style), all SIL OFL 1.1, as Latin-subset woff2 with their licence text in `public/assets/fonts/candidates/` (outside the offline cache). Preview only: the pick ships as the unmodified TTF from github.com/google/fonts (a subset is a Modified Version, which may not keep a Reserved Font Name) and goes into the #119 licensing audit.
 - **Type specimen** (`/type.html`, separate Vite entry `src/typeSpecimen/`, outside the game bundle): every candidate on scaled mock-ups of the intro, pause menu, depth and light-out cards, Modes drawer and HUD (container units, following intro.css), titles only or all UI, with licence, designer and a star to mark picks (Copy picks).
 - **In the real game:** `?debug&font=<id>&fontScope=all|title` (parsed by `DebugFlags` into `uiFont` / `uiFontScope`); `dev/UiFontPreview` injects one stylesheet overriding the overlays' family (`applyUiFontPreview`), and the `?debug` Type group's Font / Font on buttons change it live (the debug panel sits under the intro, so pick on the HUD or with the URL). Normal play never loads the candidates.
 

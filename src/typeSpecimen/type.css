@@ -87,3 +87,6 @@ html, body { margin: 0; background: #050507; color: #d8dbe6; font: 13px/1.4 syst
 .ts-switch::after { content: ''; position: absolute; top: 0.4cqmin; left: 0.4cqmin; width: 2.2cqmin; height: 2.2cqmin; border-radius: 50%; background: rgba(255, 255, 255, 0.6); }
 .ts-switch.is-on { border-color: #32ddff; background: color-mix(in srgb, #32ddff 30%, transparent); }
 .ts-switch.is-on::after { left: auto; right: 0.4cqmin; background: #fff; }
+.ts-tag { margin-left: auto; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; border: 1px solid #262a3a; color: #9aa0b8; }
+.ts-tag--corporate { color: #ffb86a; border-color: #4a3620; }
+.ts-tag--quadrata { color: #c8b8ff; border-color: #33294a; }

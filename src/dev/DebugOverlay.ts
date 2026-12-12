@@ -4,7 +4,7 @@ import { FiltersConfig } from '../config/FiltersConfig.ts';
 import type { DebugSetup, DebugToggleKey, DebugToggles, DebugFlags } from '../core/DebugFlags.ts';
 import { SENTRY_LOOK_NAMES } from '../config/SentryLookNames.ts';
 import { STALKER_LOOK_NAMES } from '../config/StalkerLookNames.ts';
-import { UI_FONT_IDS, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
+import { UI_FONT_CANDIDATES, UI_FONT_IDS, UI_FONT_STYLE_LABELS, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
 import { applyUiFontPreview } from './UiFontPreview.ts';
 import type { ModeSettings } from '../storage/ModeSettings.ts';
 import { copyHeaderLines, debugStateLines, togglesLine, type DebugStateSample } from './DebugReadout.ts';
@@ -180,6 +180,8 @@ export class DebugOverlay {
         this.uiFont = flags.uiFont;
         this.uiFontScope = flags.uiFontScope;
         applyUiFontPreview(this.uiFont, this.uiFontScope);
+        // Opened from the type specimen (`?font=`): a font picker above the intro too (the panel sits under it)
+        if (new URLSearchParams(location.search).has('font')) this.buildFontBar();
 
         // Runs after PIXI's own render (LOW priority): closes the frame's CPU accounting and the draw count
         app.ticker.add(() => this.afterRender(), undefined, UPDATE_PRIORITY.UTILITY);
@@ -419,6 +421,55 @@ export class DebugOverlay {
     }
 
     /** A labelled, wrapping row of buttons. */
+    /** #189: a font + scope picker pinned top-center above every overlay (the intro included), only with `?font=`. */
+    private buildFontBar(): void {
+        const bar = document.createElement('div');
+        Object.assign(bar.style, {
+            position: 'fixed', top: '6px', left: '50%', transform: 'translateX(-50%)', zIndex: '1300',
+            display: 'flex', gap: '6px', alignItems: 'center', padding: '4px 6px', borderRadius: '8px',
+            background: 'rgba(0,0,0,0.78)', border: '1px solid #4a8a4a', font: '12px/1.2 system-ui, sans-serif', color: TEXT_COLOR,
+        });
+        const field = { background: 'rgba(20,40,20,0.95)', color: TEXT_COLOR, border: '1px solid #4a8a4a', borderRadius: '6px', minHeight: '32px', font: 'inherit' };
+        const select = document.createElement('select');
+        Object.assign(select.style, field);
+        const option = (id: UiFontId, label: string) => {
+            const o = document.createElement('option');
+            o.value = id;
+            o.textContent = label;
+            o.selected = id === this.uiFont;
+            return o;
+        };
+        select.append(option('current', 'Jersey 10 (current)'));
+        for (const style of ['quadrata', 'corporate'] as const) {
+            const group = document.createElement('optgroup');
+            group.label = UI_FONT_STYLE_LABELS[style];
+            for (const c of UI_FONT_CANDIDATES.filter(x => x.style === style)) group.append(option(c.id, c.name));
+            select.append(group);
+        }
+        select.addEventListener('change', () => {
+            this.uiFont = select.value as UiFontId;
+            this.applyUiFont();
+            this.rerenderButtons();
+            select.blur(); // arrows and Space go back to the game / menu
+        });
+        const scope = document.createElement('button');
+        scope.type = 'button';
+        scope.tabIndex = -1;
+        Object.assign(scope.style, field, { padding: '0 10px', cursor: 'pointer' });
+        const renderScope = () => { scope.textContent = this.uiFontScope === 'all' ? 'On all UI' : 'On titles only'; };
+        scope.addEventListener('click', () => {
+            this.uiFontScope = this.uiFontScope === 'all' ? 'title' : 'all';
+            this.applyUiFont();
+            this.rerenderButtons();
+            renderScope();
+        });
+        renderScope();
+        const label = document.createElement('span');
+        label.textContent = 'Font';
+        bar.append(label, select, scope);
+        document.body.appendChild(bar);
+    }
+
     private applyUiFont(): void {
         applyUiFontPreview(this.uiFont, this.uiFontScope);
         const params = new URLSearchParams(location.search);

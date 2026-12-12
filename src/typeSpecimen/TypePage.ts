@@ -33,6 +33,7 @@ const CURRENT: UiFontCandidate = {
 };
 
 const STAR_KEY = 'echoes.typeSpecimen.stars';
+const CHOICE_KEY = 'echoes.typeSpecimen.choice';
 const SAMPLE_DEPTH = 7;
 
 const family = (c: UiFontCandidate) => (c.id === CURRENT_UI_FONT ? TransitionConfig.fontFamily : `"${c.id}", serif`);
@@ -64,6 +65,8 @@ export class TypePage {
     private exitLine: string = TransitionConfig.exit.fallbackAphorisms[0];
     private deathLine: string = TransitionConfig.death.fallbackAphorisms[0];
     private stars = new Set<string>(this.loadStars());
+    /** The one font picked for the game (Use this font), or null. Stars are the shortlist. */
+    private choice: string | null = this.loadChoice();
     private readonly bar = el('div', 'ts-bar');
     private readonly body = el('div', 'ts-body');
 
@@ -81,7 +84,8 @@ export class TypePage {
                 'Free faces for the intro, pause menu and UI, in two styles: Quadrata (Roman square capitals) and 80s ' +
                 'film-corporation tech. Every one is ' + UI_FONT_LICENSE +
                 ' (Google Fonts): free to ship in a sold game, no royalties, licence text travels with the font. ' +
-                'Star the ones you like, then Copy picks. "Open in game" shows the real screens with that font.'),
+                'Star a shortlist, press "Use this font" on your favourite, then Copy picks and paste it in the thread. ' +
+                '"Open in game" shows the real screens, with a font picker at the top.'),
         );
         this.root.append(head, this.bar, this.body);
         this.renderBar();
@@ -140,7 +144,10 @@ export class TypePage {
             ]),
             group('Title', [title]),
         );
-        const copy = el('button', 'ts-btn ts-primary', `Copy picks (${this.stars.size})`);
+        const chosen = [CURRENT, ...UI_FONT_CANDIDATES].find(c => c.id === this.choice);
+        const pick = el('span', 'ts-pick', chosen ? `Your pick: ${chosen.name}` : 'No font picked yet');
+        this.bar.append(pick);
+        const copy = el('button', 'ts-btn ts-primary', `Copy picks (${this.stars.size}${chosen ? ' + pick' : ''})`);
         copy.type = 'button';
         copy.addEventListener('click', () => void this.copyPicks(copy));
         this.bar.append(copy);
@@ -162,7 +169,7 @@ export class TypePage {
     }
 
     private card(c: UiFontCandidate, screens: readonly ScreenId[], wide = false): HTMLElement {
-        const card = el('article', `ts-card${wide ? ' ts-card--wide' : ''}${this.stars.has(c.id) ? ' is-starred' : ''}`);
+        const card = el('article', `ts-card${wide ? ' ts-card--wide' : ''}${this.stars.has(c.id) ? ' is-starred' : ''}${this.choice === c.id ? ' is-chosen' : ''}`);
         const frames = el('div', 'ts-frames');
         for (const s of screens) frames.append(this.frame(c, s));
 
@@ -180,6 +187,16 @@ export class TypePage {
         const name = el('h2', 'ts-name', c.name);
         top.append(star, name);
         if (c.id !== CURRENT_UI_FONT) top.append(el('span', `ts-tag ts-tag--${c.style}`, UI_FONT_STYLE_LABELS[c.style]));
+        const use = el('button', `ts-btn ts-use${this.choice === c.id ? ' is-on' : ''}`, this.choice === c.id ? '✓ Your pick' : 'Use this font');
+        use.type = 'button';
+        use.addEventListener('click', () => {
+            this.choice = this.choice === c.id ? null : c.id;
+            this.stars.add(c.id);
+            this.saveStars();
+            this.renderBar();
+            this.render();
+        });
+        top.append(use);
 
         const alphabet = el('p', 'ts-alpha', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 — · ?!');
         alphabet.style.fontFamily = family(c);
@@ -271,19 +288,28 @@ export class TypePage {
         }
     }
 
+    private loadChoice(): string | null {
+        try { return localStorage.getItem(CHOICE_KEY); } catch { return null; }
+    }
+
     private saveStars(): void {
-        try { localStorage.setItem(STAR_KEY, JSON.stringify([...this.stars])); } catch { /* private mode: stars last the visit */ }
+        try {
+            localStorage.setItem(STAR_KEY, JSON.stringify([...this.stars]));
+            if (this.choice) localStorage.setItem(CHOICE_KEY, this.choice); else localStorage.removeItem(CHOICE_KEY);
+        } catch { /* private mode: picks last the visit */ }
     }
 
     private async copyPicks(button: HTMLButtonElement): Promise<void> {
         const names = [CURRENT, ...UI_FONT_CANDIDATES].filter(c => this.stars.has(c.id)).map(c => c.name);
-        const text = `Echoes type picks (#189), font on ${this.scope === 'all' ? 'all UI' : 'titles only'}: ${names.length ? names.join(', ') : 'none starred'}`;
+        const chosen = [CURRENT, ...UI_FONT_CANDIDATES].find(c => c.id === this.choice);
+        const text = `Echoes type picks (#189): use ${chosen ? chosen.name : '(none picked)'} on ${this.scope === 'all' ? 'all UI' : 'titles only'}. ` +
+            `Shortlist: ${names.length ? names.join(', ') : 'none starred'}`;
         try {
             await navigator.clipboard.writeText(text);
             button.textContent = 'Copied';
         } catch {
             window.prompt('Copy this:', text);
         }
-        setTimeout(() => { button.textContent = `Copy picks (${this.stars.size})`; }, 1500);
+        setTimeout(() => this.renderBar(), 1500);
     }
 }

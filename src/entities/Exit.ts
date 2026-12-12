@@ -1,5 +1,7 @@
 import { LevelContext } from '../level/LevelContext';
 import { StaticLight } from '../light/Light';
+import { ParticleEffect } from '../particles/ParticleEffect';
+import { EntityUtils } from '../utils/EntityUtils';
 import { Point } from '../utils/types';
 import { BaseEntity, EntityContainers } from './BaseEntity';
 import { EntitiesConfig } from '../config/EntitiesConfig';
@@ -19,10 +21,11 @@ export class Exit extends BaseEntity {
         const sprite = Exit.buildSprite(preset, options.spawnPoint);
         const body = Exit.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
-        // Light is optional in exit.json
+        // Light and effect are optional in exit.json
         const light = preset.light
             ? new StaticLight(center, options.levelContext.getLightCollision(), { ...preset.light })
             : undefined;
+        const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
 
         super({
             services: options.levelContext.services,
@@ -30,9 +33,14 @@ export class Exit extends BaseEntity {
             sprite,
             body,
             light,
+            particleEffect,
             containers: options.containers,
             groupId: options.groupId
         });
+
+        // Set the initial position of the particle effect, then play it
+        EntityUtils.syncEffectToSprite(this);
+        this.particleEffect?.play();
     }
 
 }

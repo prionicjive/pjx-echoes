@@ -1,12 +1,13 @@
 {
-  "note": "The glow trail behind a Sentry. Size: a Sentry's diameter.",
+  "note": "The glow trail behind a Sentry (#200, owner: a simple trail in its own colour, juiced a little: denser and glowing, violet fading to the deep violet of its light). Size: a Sentry's diameter.",
   "texture": "circleSoftSmall",
-  "emitPerSecond": 10,
+  "blendMode": "add",
+  "emitPerSecond": 30,
   "maxParticles": 100,
   "emitAngle": 0,
   "spreadAmount": 0,
   "particleOptions": {
-    "maxAge": 2,
+    "maxAge": 1.2,
     "maxAgeVariance": { "min": 0.9, "max": 1.1 },
     "width": 8,
     "height": 8,
@@ -17,17 +18,17 @@
     "startScaleXVariance": { "min": 0.9, "max": 1.1 },
     "startScaleY": 1,
     "startScaleYVariance": { "min": 0.9, "max": 1.1 },
-    "endScaleX": 0.42,
+    "endScaleX": 0.3,
     "endScaleXVariance": { "min": 0.9, "max": 1.1 },
-    "endScaleY": 0.42,
+    "endScaleY": 0.3,
     "endScaleYVariance": { "min": 0.9, "max": 1.1 },
-    "startTint": "#991dff",
+    "startTint": "#bb32ff",
     "startTintVariance": {
       "r": { "min": 0.95, "max": 1.05 },
       "g": { "min": 0.9, "max": 1.1 },
       "b": { "min": 0.8, "max": 1.2 }
     },
-    "endTint": "#0000ff",
+    "endTint": "#6e00a5",
     "endTintVariance": {
       "r": { "min": 0.9, "max": 1.1 },
       "g": { "min": 0.8, "max": 1.2 },

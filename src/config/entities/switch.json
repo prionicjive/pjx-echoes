@@ -1,15 +1,15 @@
 {
   "sprite": {
-    "texture": "switch.png",
+    "texture": "switch_core.png",
     "width": 1,
     "height": 1,
     "tint": "#0000ff"
   },
   "light": {
-    "baseRadius": 5,
-    "radiusVariance": 1,
-    "baseAlpha": 0.5,
-    "alphaVariance": 0.4,
+    "baseRadius": 6,
+    "radiusVariance": 1.5,
+    "baseAlpha": 0.6,
+    "alphaVariance": 0.3,
     "numRays": 360,
     "startColor": "#4556ff",
     "endColor": "#0000ab",

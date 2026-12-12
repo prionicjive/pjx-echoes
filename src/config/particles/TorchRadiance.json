@@ -1,6 +1,7 @@
 {
-  "note": "Rings breathing out of a torch. Size: a torch.",
+  "note": "Rings breathing out of a torch (#200: glowing, pale gold at birth, cooling to the torch light's rose). Size: a torch.",
   "texture": "ringSoft",
+  "blendMode": "add",
   "emitPerSecond": 1,
   "maxParticles": 10,
   "emitAngle": 0,
@@ -17,17 +18,17 @@
     "startScaleXVariance": { "min": 0.9, "max": 1.1 },
     "startScaleY": 0.25,
     "startScaleYVariance": { "min": 0.9, "max": 1.1 },
-    "endScaleX": 3,
+    "endScaleX": 3.5,
     "endScaleXVariance": { "min": 0.9, "max": 1.1 },
-    "endScaleY": 3,
+    "endScaleY": 3.5,
     "endScaleYVariance": { "min": 0.9, "max": 1.1 },
-    "startTint": "#dfb503",
+    "startTint": "#ffe27a",
     "startTintVariance": {
       "r": { "min": 0.95, "max": 1.05 },
       "g": { "min": 0.9, "max": 1.1 },
       "b": { "min": 0.8, "max": 1.2 }
     },
-    "endTint": "#dfb503",
+    "endTint": "#ab3347",
     "endTintVariance": {
       "r": { "min": 0.9, "max": 1.1 },
       "g": { "min": 0.8, "max": 1.2 },

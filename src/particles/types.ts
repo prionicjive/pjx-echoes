@@ -13,6 +13,8 @@ export const PARTICLE_EFFECT_TYPES = [
     'StalkerVoidMaw',
     // Ascendant look (#207, `AscendantConfig`): its trail and motes, and the ascension's two bursts
     'AscendantTrail', 'AscendantMotes', 'AscendantBurst', 'AscendantRing',
+    // Entity polish (#200): gate opening flare, the exit's idle motes and its arrival bursts
+    'GateFlash', 'ExitMotes', 'ExitRing', 'ExitBurst',
 ] as const;
 
 export type ParticleEffectType = (typeof PARTICLE_EFFECT_TYPES)[number];

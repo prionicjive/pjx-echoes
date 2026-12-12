@@ -1,4 +1,5 @@
 import type { LowLightTuning } from '../light/LowLight';
+import type { ParticleEffectType } from '../particles/types';
 
 /**
  * Tunables for the restrained "game feel" juice on gates and pickups.
@@ -7,10 +8,24 @@ import type { LowLightTuning } from '../light/LowLight';
  * Standalone (no Config import) so the Config barrel can include it without a cycle.
  */
 export const GameFeelConfig = {
-    /** Gate tiles dissolve into particles tinted by their pair color (no camera shake). */
+    /**
+     * Gate tiles dissolve into particles tinted by their pair color (no camera shake). Each tile flares
+     * (`GateFlash`) and throws sparks (`GateDissolve`), and one ring in the pair's colour sweeps out over the
+     * whole group on the LIDAR layer, so it reads in masked play too (#200).
+     */
     GateDissolve: {
         /** 0..1 lighten applied to the gate color so the burst reads against dark caves. */
         tintLighten: 0.35,
+        /** Bursts per gate tile, each tinted with the lightened pair colour. */
+        bursts: ['GateFlash', 'GateDissolve'] as readonly ParticleEffectType[],
+        /** The sweep: starts at the group's centre and ends this far (m) past its farthest tile. */
+        ring: { from: 0.5, grow: 0.6, fade: 0.5, alpha: 0.9, thickness: 2 },
+        ringOvershoot: 2,
+    },
+
+    /** Reaching an exit (#200): bursts at the exit, in the colours of their files (exit green to aqua). */
+    ExitArrival: {
+        bursts: ['ExitRing', 'ExitBurst'] as readonly ParticleEffectType[],
     },
 
     /** Torch pickup: light radius overshoots the new target, then eases back. */

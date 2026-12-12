@@ -178,8 +178,8 @@ describe('determinism', () => {
 describe('pursuit speed scale (#206)', () => {
     it('is slightly faster than the base speeds and still well under the player', () => {
         expect(cfg.pursuitSpeedScale).toBeGreaterThan(1);
-        expect(cfg.pursuitSpeedScale).toBeLessThanOrEqual(1.25);
-        expect(hunt).toBeLessThan(MovementConfig.maxSpeed * 0.65); // the player can always outrun it
+        expect(hunt).toBeCloseTo(5); // owner pick, 2026-12-12
+        expect(hunt).toBeLessThan(MovementConfig.maxSpeed * 0.75); // the player can always outrun it
     });
 
     it('an explicit scale of 1 plays the base speeds (the ?debug A/B), and retreat ignores it', () => {

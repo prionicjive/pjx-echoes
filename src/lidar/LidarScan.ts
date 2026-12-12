@@ -2,7 +2,7 @@
 // `SpatialGrid.raycast`, then walks the contour loop between neighbouring hits to find the stretches of wall the
 // pulse reveals (as arc-length intervals per loop, see LidarSurface / LidarCoverage). `LidarPulse` only times the
 // wavefront and draws the arc; `LidarManager` claims coverage and renders the glows.
-import { LidarConfig } from '../config/LidarConfig';
+import { LidarConfig, type LidarGradient } from '../config/LidarConfig';
 import { CollisionUtils } from '../utils/CollisionUtils';
 import { lerpColor } from '../utils/ColorMath';
 import { getRayDirections } from '../utils/LightPolygon';
@@ -334,11 +334,11 @@ function findStretches(
  */
 export function traceGlow(
     s: LidarSurface, k: number, from: number, to: number, ox: number, oy: number,
-    maxRadius: number = LidarConfig.maxRadius
+    maxRadius: number = LidarConfig.maxRadius, gradient: LidarGradient = LidarConfig.colorGradient,
 ): GlowPoint[] {
     return traceLoopInterval(s, k, from, to).map(p => ({
         x: p.x, y: p.y, nx: p.nx, ny: p.ny,
-        color: sampleLidarGradient(Math.hypot(p.x - ox, p.y - oy) / maxRadius),
+        color: sampleLidarGradient(Math.hypot(p.x - ox, p.y - oy) / maxRadius, gradient),
     }));
 }
 
@@ -372,9 +372,8 @@ export function stretchRanges(s: LidarSurface, st: ScanStretch, out: number[]): 
     return 2;
 }
 
-/** LIDAR color at depth ratio `t` (0 = origin, 1 = max radius) from `LidarConfig.colorGradient`. */
-export function sampleLidarGradient(t: number): number {
-    const stops = LidarConfig.colorGradient;
+/** LIDAR color at depth ratio `t` (0 = origin, 1 = max radius) from `stops` (`LidarConfig.colorGradient` by default). */
+export function sampleLidarGradient(t: number, stops: LidarGradient = LidarConfig.colorGradient): number {
     if (t <= stops[0].t) return stops[0].color;
     if (t >= stops[stops.length - 1].t) return stops[stops.length - 1].color;
 

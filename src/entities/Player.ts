@@ -9,6 +9,7 @@
 import * as planck from 'planck';
 import { Color, Texture } from 'pixi.js';
 import { AscendantConfig } from '../config/AscendantConfig';
+import type { LidarPulseStyle } from '../config/LidarConfig';
 import { ParticleEffectsConfig } from '../config/ParticleEffectsConfig';
 import { Config } from '../config/Config';
 import type { SkinPreset } from '../config/SkinsConfig';
@@ -33,13 +34,13 @@ export interface PlayerOptions {
     containers: EntityContainers,
     levelContext: LevelContext,
     /** Called with the player's body position (meters) when LIDAR should fire. */
-    onFireLidar: (origin: Point) => void,
+    onFireLidar: (origin: Point, style?: LidarPulseStyle) => void,
     /** How fast the light (the player's health) fades while playing, meters per second (0 = never). */
     lightFadePerSecond: number,
 }
 
 export class Player extends BaseEntity {
-    private readonly onFireLidar: (origin: Point) => void;
+    private readonly onFireLidar: (origin: Point, style?: LidarPulseStyle) => void;
     private readonly dynamicLight: DynamicLight;
     private readonly ctx: LevelContext;
     private lightFadePerSecond: number;
@@ -160,7 +161,9 @@ export class Player extends BaseEntity {
 
     /**
      * The Ascendant look (#207): the cave's last Stalker died, so the orb takes `player.ascendant.json`'s texture, size
-     * and tint (the body stays the player's), its light restyles to that look's colours and timings (never its radius: that is the player's health),
+     * and tint (the body stays the player's), its light restyles to that look's colours and timings and grows by
+     * `AscendantConfig.lightScale` (a scale on the drawn radius; the health radius under it is unchanged), its LIDAR
+     * pulses take `AscendantConfig.sonar` (looks only: same scan, reveal and hits),
      * and the trail hands over to the look's trail (the old one's particles finish) with orbiting motes beside it.
      * A flare and a ring mark the moment. Cosmetic only, once per Player (a new cave or a restart builds a plain one).
      */
@@ -180,6 +183,8 @@ export class Player extends BaseEntity {
             const { baseRadius: _r, radiusVariance: _v, numRays: _n, ...style } = look.light;
             this.dynamicLight.restyle(style);
         }
+        // A much bigger light (owner, 2026-12-12): a scale on the drawn radius, so health (`PlayerHealth`) is untouched
+        this.dynamicLight.scaleRadiusTo(C.lightScale, C.lightScaleDuration);
 
         const layer = this.containers.containerForParticleEffects;
         if (layer) {
@@ -257,7 +262,7 @@ export class Player extends BaseEntity {
     private handleLidar(actions: PlayerActions) {
         if (!actions.fireLidar) return;
         const pos = this.body!.getPosition();
-        this.onFireLidar({ x: pos.x, y: pos.y });
+        this.onFireLidar({ x: pos.x, y: pos.y }, this.ascended ? AscendantConfig.sonar : undefined);
     }
 
     /** Analog stick / WASD: force in the given direction, scaled by stick magnitude. */

@@ -63,7 +63,7 @@ export abstract class Light {
     protected alphaTween?: gsap.core.Tween;
     // radiusMul / alphaMul are transient multiplier channels (default 1) for one-off effects like the sting
     // flicker, so they never fight the base radius or the endless alpha flicker loop.
-    protected tweenables: { radius: number; tint: number; alpha: number; radiusMul: number; alphaMul: number };
+    protected tweenables: { radius: number; tint: number; alpha: number; radiusMul: number; alphaMul: number; radiusScale: number };
 
     // Low-light guttering (`setGutter`): per-frame multipliers, not tweened, so they never fight the channels above
     private gutterRadiusMul = 1;
@@ -118,7 +118,7 @@ export abstract class Light {
         this.sprite.mask = this.mask;
     
         // Plain object used as tween target — avoids GSAP PixiPlugin detecting Light as a DisplayObject
-        this.tweenables = { radius: this.radius, alpha: this.alpha, tint: this.tint, radiusMul: 1, alphaMul: 1 };
+        this.tweenables = { radius: this.radius, alpha: this.alpha, tint: this.tint, radiusMul: 1, alphaMul: 1, radiusScale: 1 };
         // Every light flickers and oscillates. Only base fields are touched here: subclass fields are not
         // initialised until super() returns (useDefineForClassFields).
         this.flickerAlpha();
@@ -148,7 +148,7 @@ export abstract class Light {
 
         // Copy tweened values back to properties (tweenables is a plain object — avoids PixiPlugin interference)
         // Never negative: a negative radius flips the visibility polygon (walls ignored) and mirrors the sprite
-        this.radius = Math.max(0, this.tweenables.radius * this.tweenables.radiusMul * this.gutterRadiusMul);
+        this.radius = Math.max(0, this.tweenables.radius * this.tweenables.radiusMul * this.tweenables.radiusScale * this.gutterRadiusMul);
         this.alpha = this.tweenables.alpha * this.tweenables.alphaMul * this.gutterAlphaMul;
         this.tint = this.tweenables.tint;
 
@@ -232,6 +232,14 @@ export abstract class Light {
         Object.assign(this.options, style);
         this.flickerAlpha();
         this.oscillateColor(style.startColor, style.endColor);
+    }
+
+    /**
+     * Eases a lasting scale on the drawn radius to `scale` (the Ascendant light, #207), on its own channel: the base
+     * radius (the player's health), the sting stutter and the guttering all keep working under it.
+     */
+    public scaleRadiusTo(scale: number, duration: number): void {
+        gsap.to(this.tweenables, { radiusScale: scale, duration, ease: 'power2.out', overwrite: 'auto' });
     }
 
     /**

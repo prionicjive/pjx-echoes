@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
-import { LidarConfig } from '../config/LidarConfig';
+import { DEFAULT_PULSE_STYLE, LidarConfig, type LidarPulseStyle } from '../config/LidarConfig';
 import type { PulseRingStyle } from '../config/StalkerConfig';
 import { Point } from '../utils/types';
 import { edgesInCircle, revealStretches } from './EdgeReveal';
@@ -83,9 +83,10 @@ export class LidarManager {
 
     /**
      * Attempt to fire a new LIDAR pulse from the given origin.
-     * No-ops if a pulse is already active or cooldown hasn't elapsed.
+     * No-ops if a pulse is already active or cooldown hasn't elapsed. `style` is only its look (the Ascendant sonar,
+     * #207): the scan, reveal, coverage and Stalker hits are the same for every pulse.
      */
-    fire(origin: Point, surface: LidarSurface): void {
+    fire(origin: Point, surface: LidarSurface, style: LidarPulseStyle = DEFAULT_PULSE_STYLE): void {
         if (this.activePulse && !this.activePulse.isDead()) return;
         if (this.cooldownTimer > 0) return;
 
@@ -96,7 +97,7 @@ export class LidarManager {
         }
 
         this.useSurface(surface);
-        this.activePulse = new LidarPulse(origin, surface);
+        this.activePulse = new LidarPulse(origin, surface, style);
         this.front.id = ++this.pulseSerial;
         this.cooldownTimer = LidarConfig.cooldown;
         this.onFired?.();
@@ -154,7 +155,7 @@ export class LidarManager {
 
             const fresh = this.stretchScratch;
             pulse.drainNewStretches(fresh);
-            if (fresh.length > 0) this.addGlows(pulse.originX, pulse.originY, fresh, null);
+            if (fresh.length > 0) this.addGlows(pulse.originX, pulse.originY, fresh, null, pulse.style);
             fresh.length = 0;
 
             if (wasExpanding && this.onPulseFront) {
@@ -178,7 +179,7 @@ export class LidarManager {
                 const reveal = this.reveals[i];
                 reveal.wave.update(dt);
                 reveal.wave.drain(fresh);
-                if (fresh.length > 0) this.addGlows(reveal.cx, reveal.cy, fresh, reveal);
+                if (fresh.length > 0) this.addGlows(reveal.cx, reveal.cy, fresh, reveal, DEFAULT_PULSE_STYLE);
                 fresh.length = 0;
             }
             let kept = 0;
@@ -205,7 +206,7 @@ export class LidarManager {
      * Timed: every stretch (split where it wraps past its loop's start) becomes a fading glow.
      * Coloured by distance from (ox, oy) on the LIDAR gradient, or (area reveals) on the reveal's own gradient.
      */
-    private addGlows(ox: number, oy: number, stretches: readonly ScanStretch[], reveal: AreaReveal | null): void {
+    private addGlows(ox: number, oy: number, stretches: readonly ScanStretch[], reveal: AreaReveal | null, style: LidarPulseStyle): void {
         const surface = this.surface!;
         const ranges = this.rangeScratch;
         const retained = this.isRetained();
@@ -215,7 +216,7 @@ export class LidarManager {
             for (let r = 0; r < count; r++) {
                 const from = ranges[r * 2], to = ranges[r * 2 + 1];
                 const glow = new EdgeGlowSegment(reveal === null
-                    ? traceGlow(surface, st.loop, from, to, ox, oy)
+                    ? traceGlow(surface, st.loop, from, to, ox, oy, LidarConfig.maxRadius, style.gradient)
                     : traceGradientGlow(surface, st.loop, from, to, ox, oy, reveal.radius, reveal.gradient));
                 if (retained) this.retainGlow(glow); else this.activeGlows.push(glow);
             }

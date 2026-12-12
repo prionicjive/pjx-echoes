@@ -34,7 +34,7 @@ export const AudioConfig = {
     /**
      * The game's musical key (owner, 2026-12-12: B minor). The sound audition (`/audio.html`, #211) writes every
      * candidate in scale tones and renders it in this key; change it here (or try others with the page's key picker)
-     * and every synthesized sound follows. The music track itself is a recording in F minor: it does not follow.
+     * and every synthesized sound follows. The music track is a recording (B minor since #215): it does not follow.
      */
     key: { tonic: 'B', mode: 'minor' } as const satisfies { tonic: Tonic; mode: Mode },
 

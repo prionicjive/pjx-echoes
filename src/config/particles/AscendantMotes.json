@@ -1,5 +1,5 @@
 {
-  "note": "Ascendant motes (#207): sparks born on a ring around the ascended orb, thrown around it (tangent) and curling upward as they cool from white-gold to violet. Plays beside AscendantTrail, in the player's trail layer.",
+  "note": "Ascendant motes (#207): sparks born on a ring around the ascended orb, thrown around it (tangent) and curling upward, white flaring pale gold (the warm accent to the cyan) and cooling to azure. Plays beside AscendantTrail, in the player's trail layer.",
   "texture": "circleSoftSmall",
   "blendMode": "add",
   "emitPerSecond": 22,
@@ -22,8 +22,8 @@
     "scaleVariance": { "min": 0.6, "max": 1.3 },
     "tint": [
       { "t": 0, "color": "#ffffff" },
-      { "t": 0.3, "color": "#ffd27a", "ease": "out" },
-      { "t": 1, "color": "#6a3cff" }
+      { "t": 0.3, "color": "#ffe39a", "ease": "out" },
+      { "t": 1, "color": "#2a7bff" }
     ],
     "speed": [{ "t": 0, "v": 34, "ease": "out" }, { "t": 1, "v": 10 }],
     "speedVariance": { "min": 0.6, "max": 1.2 },

@@ -1,5 +1,5 @@
 {
-  "note": "The ascension (#207): when a cave's last Stalker dies, a flare of white-gold sparks thrown out from the orb, slowing and rising as they cool to violet.",
+  "note": "The ascension (#207): when a cave's last Stalker dies, a flare of white sparks with a pale gold accent thrown out from the orb, slowing and rising as they cool to azure.",
   "texture": "circleSoftSmall",
   "blendMode": "add",
   "maxParticles": 36,
@@ -18,8 +18,8 @@
     "scaleVariance": { "min": 0.6, "max": 1.4 },
     "tint": [
       { "t": 0, "color": "#ffffff" },
-      { "t": 0.25, "color": "#ffd27a", "ease": "out" },
-      { "t": 1, "color": "#6a3cff" }
+      { "t": 0.25, "color": "#ffe39a", "ease": "out" },
+      { "t": 1, "color": "#2a7bff" }
     ],
     "speed": [{ "t": 0, "v": 220, "ease": "outQuart" }, { "t": 1, "v": 6 }],
     "speedVariance": { "min": 0.5, "max": 1.2 },

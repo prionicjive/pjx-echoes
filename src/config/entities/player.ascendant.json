@@ -3,7 +3,7 @@
     "texture": "player_ascendant.png",
     "width": 1.5,
     "height": 1.5,
-    "tint": "#ffe2a4"
+    "tint": "#c8fbff"
   },
   "light": {
     "baseRadius": 7,
@@ -11,8 +11,8 @@
     "baseAlpha": 0.6,
     "alphaVariance": 0.3,
     "numRays": 360,
-    "startColor": "#ffd27a",
-    "endColor": "#cdb8ff",
+    "startColor": "#3fe0ff",
+    "endColor": "#8fa8ff",
     "flickerAlphaDuration": 0.25,
     "flickerAlphaDurationVariance": 1.2,
     "oscillateColorDuration": 1.1,

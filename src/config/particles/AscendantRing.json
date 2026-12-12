@@ -1,5 +1,5 @@
 {
-  "note": "The ascension (#207): one white-gold ring that swells out from the orb to about 5 m and fades, the shockwave under AscendantBurst.",
+  "note": "The ascension (#207): one white-cyan ring that swells out from the orb to about 5 m and fades to indigo, the shockwave under AscendantBurst.",
   "texture": "neonRing",
   "blendMode": "add",
   "maxParticles": 1,
@@ -16,8 +16,8 @@
     "scaleY": [{ "t": 0, "v": 1, "ease": "outQuart" }, { "t": 1, "v": 10 }],
     "tint": [
       { "t": 0, "color": "#ffffff" },
-      { "t": 0.4, "color": "#ffd27a" },
-      { "t": 1, "color": "#8a5cff" }
+      { "t": 0.4, "color": "#32ddff" },
+      { "t": 1, "color": "#4b2cff" }
     ]
   }
 }

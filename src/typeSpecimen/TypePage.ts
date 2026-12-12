@@ -1,11 +1,12 @@
 import { IntroConfig } from '../config/IntroConfig';
 import { TransitionConfig } from '../config/TransitionConfig';
-import { HudConfig } from '../config/HudConfig';
+import { el, firstLine, mockFrame, SCREENS, FALLBACK_DEATH_LINE, FALLBACK_EXIT_LINE, type ScreenId } from './MockScreens';
 import {
     CURRENT_UI_FONT, UI_FONT_CANDIDATES, UI_FONT_DIR, UI_FONT_LICENSE, UI_FONT_STYLE_LABELS, type UiFontCandidate, type UiFontId,
     type UiFontScope, type UiFontStyle,
 } from '../config/UiFontCandidates';
 import { uiFontFaces } from '../dev/UiFontPreview';
+import { BrowsePage } from './BrowsePage';
 
 /**
  * Type specimen (#189): every candidate UI font (`UiFontCandidates`) on scaled mock-ups of the intro, pause menu,
@@ -13,17 +14,6 @@ import { uiFontFaces } from '../dev/UiFontPreview';
  * follow intro.css / TransitionOverlay in container units; "Open in game" shows the real screens (`?debug&font=`).
  * Stars are kept in localStorage; Copy picks puts them on the clipboard to paste back.
  */
-
-type ScreenId = 'intro' | 'pause' | 'depth' | 'lightOut' | 'modes' | 'hud';
-
-const SCREENS: readonly { id: ScreenId; label: string }[] = [
-    { id: 'intro', label: 'Intro' },
-    { id: 'pause', label: 'Pause' },
-    { id: 'depth', label: 'Depth card' },
-    { id: 'lightOut', label: 'Light-out card' },
-    { id: 'modes', label: 'Modes drawer' },
-    { id: 'hud', label: 'In play' },
-];
 
 /** The current font, as a card: Jersey 10 (OFL, Google Fonts), already in the game. */
 const CURRENT: UiFontCandidate = {
@@ -34,26 +24,8 @@ const CURRENT: UiFontCandidate = {
 
 const STAR_KEY = 'echoes.typeSpecimen.stars';
 const CHOICE_KEY = 'echoes.typeSpecimen.choice';
-const SAMPLE_DEPTH = 7;
 
 const family = (c: UiFontCandidate) => (c.id === CURRENT_UI_FONT ? TransitionConfig.fontFamily : `"${c.id}", serif`);
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
-    return node;
-}
-
-/** First non-comment line of an aphorisms file, or the fallback. */
-async function firstLine(url: string, fallback: string): Promise<string> {
-    try {
-        const text = await (await fetch(`/${url}`)).text();
-        return text.split('\n').map(l => l.trim()).find(l => l && !l.startsWith('#')) ?? fallback;
-    } catch {
-        return fallback;
-    }
-}
 
 export class TypePage {
     private screen: ScreenId = 'intro';
@@ -62,8 +34,8 @@ export class TypePage {
     private layout: 'grid' | 'sheet' = 'grid';
     private sheetFont: UiFontId = 'marcellus';
     private titleText: string = IntroConfig.title;
-    private exitLine: string = TransitionConfig.exit.fallbackAphorisms[0];
-    private deathLine: string = TransitionConfig.death.fallbackAphorisms[0];
+    private exitLine: string = FALLBACK_EXIT_LINE;
+    private deathLine: string = FALLBACK_DEATH_LINE;
     private stars = new Set<string>(this.loadStars());
     /** The one font picked for the game (Use this font), or null. Stars are the shortlist. */
     private choice: string | null = this.loadChoice();
@@ -85,9 +57,33 @@ export class TypePage {
                 'film-corporation tech. Every one is ' + UI_FONT_LICENSE +
                 ' (Google Fonts): free to ship in a sold game, no royalties, licence text travels with the font. ' +
                 'Star a shortlist, press "Use this font" on your favourite, then Copy picks and paste it in the thread. ' +
-                '"Open in game" shows the real screens, with a font picker at the top.'),
+                '"Open in game" shows the real screens, with a font picker at the top. ' +
+                '"Browse all fonts" searches every Google Font and lets you try a Title and a Text font together.'),
         );
-        this.root.append(head, this.bar, this.body);
+        // Two views: the 20-font shortlist (this page's own cards) and the browser for every Google / open font
+        const shortlist = el('div', 'ts-view');
+        shortlist.append(this.bar, this.body);
+        const browse = el('div', 'ts-view');
+        const browsePage = new BrowsePage(browse);
+        let browseMounted = false;
+        const tabs = el('nav', 'ts-tabs');
+        const tab = (label: string, view: HTMLElement) => {
+            const b = el('button', 'ts-tab', label);
+            b.type = 'button';
+            b.addEventListener('click', () => {
+                for (const t of tabs.children) t.classList.toggle('is-on', t === b);
+                shortlist.hidden = view !== shortlist;
+                browse.hidden = view !== browse;
+                if (view === browse && !browseMounted) { browseMounted = true; browsePage.mount(); }
+            });
+            return b;
+        };
+        const shortTab = tab('Shortlist · 20 picks', shortlist);
+        const browseTab = tab('Browse all fonts', browse);
+        tabs.append(shortTab, browseTab);
+        shortTab.classList.add('is-on');
+        browse.hidden = true;
+        this.root.append(head, tabs, shortlist, browse);
         this.renderBar();
         this.render();
         void Promise.all([
@@ -171,7 +167,13 @@ export class TypePage {
     private card(c: UiFontCandidate, screens: readonly ScreenId[], wide = false): HTMLElement {
         const card = el('article', `ts-card${wide ? ' ts-card--wide' : ''}${this.stars.has(c.id) ? ' is-starred' : ''}${this.choice === c.id ? ' is-chosen' : ''}`);
         const frames = el('div', 'ts-frames');
-        for (const s of screens) frames.append(this.frame(c, s));
+        const ui = family(c);
+        for (const s of screens) {
+            frames.append(mockFrame(s, {
+                titleFont: ui, uiFont: this.scope === 'all' ? ui : TransitionConfig.fontFamily,
+                titleText: this.titleText, exitLine: this.exitLine, deathLine: this.deathLine,
+            }));
+        }
 
         const info = el('div', 'ts-info');
         const top = el('div', 'ts-info-top');
@@ -218,63 +220,6 @@ export class TypePage {
         info.append(top, el('p', 'ts-note', c.note + (c.capsOnly ? ' Caps only: lowercase shows as small capitals.' : '')), alphabet, meta);
         card.append(frames, info);
         return card;
-    }
-
-    /** One mock screen in a 16:9 frame, sized in container units so it scales like the real one. */
-    private frame(c: UiFontCandidate, screen: ScreenId): HTMLElement {
-        const frame = el('div', `ts-frame ts-frame--${screen}`);
-        const ui = family(c);
-        frame.style.setProperty('--ui-font', this.scope === 'all' ? ui : TransitionConfig.fontFamily);
-        frame.style.setProperty('--title-font', ui);
-        frame.append(el('div', 'ts-cave'));
-
-        const title = () => el('h3', 'ts-title', this.titleText);
-        const corner = (cls: string, glyph: string) => el('span', `ts-icon ${cls}`, glyph);
-
-        if (screen === 'intro' || screen === 'pause') {
-            const scrim = el('div', 'ts-scrim');
-            const panel = el('div', 'ts-panel');
-            const actions = el('div', 'ts-actions');
-            const play = el('span', 'ts-play', screen === 'intro' ? IntroConfig.playLabel : `${IntroConfig.resumeLabel} ${SAMPLE_DEPTH}`);
-            actions.append(play);
-            if (screen === 'intro') actions.append(el('span', 'ts-secondary', IntroConfig.practiceLabel));
-            panel.append(title(), el('p', 'ts-tagline', IntroConfig.tagline), actions);
-            scrim.append(panel, corner('ts-icon--modes', '≡'), corner('ts-icon--mute', '♪'));
-            frame.append(scrim);
-        } else if (screen === 'depth' || screen === 'lightOut') {
-            const cover = el('div', 'ts-cover');
-            if (screen === 'depth') {
-                const t = el('div', 'ts-depth', `${TransitionConfig.depthLabel} ${SAMPLE_DEPTH}`);
-                t.style.fontFamily = 'var(--title-font)';
-                cover.append(t, el('div', 'ts-sub', this.exitLine));
-            } else {
-                cover.append(el('div', 'ts-quote', this.deathLine), el('div', 'ts-sub ts-sub--quiet', `${TransitionConfig.depthLabel} ${SAMPLE_DEPTH}`));
-            }
-            frame.append(cover);
-        } else if (screen === 'modes') {
-            const scrim = el('div', 'ts-scrim ts-scrim--light');
-            const sheet = el('div', 'ts-sheet');
-            const h = el('h3', 'ts-sheet-title', IntroConfig.modes.title);
-            sheet.append(h);
-            const row = (label: string, desc: string, on: boolean) => {
-                const r = el('div', 'ts-row');
-                const text = el('div');
-                text.append(el('div', 'ts-row-label', label), el('div', 'ts-row-desc', desc));
-                r.append(text, el('span', `ts-switch${on ? ' is-on' : ''}`));
-                return r;
-            };
-            IntroConfig.modes.rows.forEach((m, i) => sheet.append(row(m.label, m.description, i === 2)));
-            sheet.append(el('h4', 'ts-sheet-sub', IntroConfig.modes.controlsTitle));
-            for (const m of IntroConfig.modes.controlRows) sheet.append(row(m.label, m.description, false));
-            scrim.append(sheet);
-            frame.append(scrim);
-        } else {
-            const hud = el('div', 'ts-hud');
-            hud.append(corner('ts-icon--hud', '♪'), corner('ts-icon--hud', '❚❚'));
-            hud.title = HudConfig.titleLabel;
-            frame.append(el('div', 'ts-orb'), hud, el('p', 'ts-hint', 'Press Space to fire LIDAR'));
-        }
-        return frame;
     }
 
     // ---- picks --------------------------------------------------------------------------------------------

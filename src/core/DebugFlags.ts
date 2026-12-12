@@ -2,6 +2,7 @@ import { DebugConfig } from '../config/DebugConfig.ts';
 import { DEFAULT_SENTRY_LOOK, isSentryLookName, type SentryLookName } from '../config/SentryLookNames.ts';
 import { DEFAULT_LIDAR_PALETTE, isLidarPaletteName, type LidarPaletteName } from '../config/LidarPalettes.ts';
 import { DEFAULT_STALKER_LOOK, isStalkerLookName, type StalkerLookName } from '../config/StalkerLookNames.ts';
+import { parseFamilyParam } from '../config/GoogleFontParam.ts';
 import { CURRENT_UI_FONT, isUiFontId, isUiFontScope, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
 
 /**
@@ -45,11 +46,17 @@ export interface DebugFlags {
     readonly uiFont: UiFontId;
     /** `?debug&fontScope=title|all`: the preview font on every line of UI (the default) or on the titles only. */
     readonly uiFontScope: UiFontScope;
+    /**
+     * Any Google font by name for the UI text (#189 font browser): `?debug&gfont=Share+Tech`, loaded from Google's CSS
+     * API (`dev/UiFontPreview`); null without it. `googleTitleFont` (`gtitle=`) does the same for the big titles.
+     */
+    readonly googleFont: string | null;
+    readonly googleTitleFont: string | null;
     /** LIDAR palette (colour consultation): `?debug&lidar=<name>` (a `LidarPalettes` name), like `sentryLook`; the LIDAR button reloads. */
     readonly lidarPalette: LidarPaletteName;
 }
 
-/** The on / off flags (`sentryLook`, `stalkerLook`, `uiFont`, `uiFontScope` and `lidarPalette` are set from the URL only). */
+/** The on / off flags (`sentryLook`, `stalkerLook`, `uiFont`, `uiFontScope`, `googleFont`, `googleTitleFont` and `lidarPalette` are set from the URL only). */
 export type DebugToggleKey = Exclude<{ [K in keyof DebugFlags]: DebugFlags[K] extends boolean ? K : never }[keyof DebugFlags], 'enabled'>;
 
 /** The only writer. Handed to the `?debug` overlay alone, and only exists under `?debug`. */
@@ -75,7 +82,7 @@ const MAX_DEPTH_OVERRIDE = 999;
 
 const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({
     enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK,
-    uiFont: CURRENT_UI_FONT, uiFontScope: 'all', lidarPalette: DEFAULT_LIDAR_PALETTE,
+    uiFont: CURRENT_UI_FONT, uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE,
 });
 
 /** `?debug` present in a `location.search` string (same `.has` rule as `?leakcheck`). */
@@ -109,6 +116,8 @@ export function createDebugFlags(search: string): DebugSetup {
         stalkerLook: isStalkerLookName(stalker) ? stalker : DEFAULT_STALKER_LOOK,
         uiFont: isUiFontId(font) ? font : CURRENT_UI_FONT,
         uiFontScope: isUiFontScope(fontScope) ? fontScope : DEBUG_FLAGS_OFF.uiFontScope,
+        googleFont: parseFamilyParam(params.get('gfont')),
+        googleTitleFont: parseFamilyParam(params.get('gtitle')),
         lidarPalette: isLidarPaletteName(lidar) ? lidar : DEFAULT_LIDAR_PALETTE,
     };
     return {

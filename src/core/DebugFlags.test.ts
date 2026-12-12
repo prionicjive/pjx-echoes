@@ -25,7 +25,7 @@ describe('debug off (normal play)', () => {
     it('is the frozen DebugConfig defaults and nothing else', () => {
         const { flags } = createDebugFlags('');
         expect(Object.isFrozen(flags)).toBe(true);
-        expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', lidarPalette: DEFAULT_LIDAR_PALETTE });
+        expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE });
         expect(flags.showMapReveal).toBe(true);
         for (const key of KEYS.filter(k => k !== 'showMapReveal')) expect(flags[key], key).toBe(false);
     });
@@ -43,7 +43,7 @@ describe('debug off (normal play)', () => {
 
 describe('debug on', () => {
     it('starts from the defaults with enabled set', () => {
-        expect(createDebugFlags('?debug').flags).toEqual({ enabled: true, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', lidarPalette: DEFAULT_LIDAR_PALETTE });
+        expect(createDebugFlags('?debug').flags).toEqual({ enabled: true, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE });
     });
 
     it.each(KEYS)('toggling %s flips only that flag, visible through the read-only view', key => {
@@ -123,5 +123,19 @@ describe('?debug&font= (#189 UI font preview)', () => {
         const { flags } = createDebugFlags(search);
         expect(flags.uiFont).toBe('current');
         expect(flags.uiFontScope).toBe('all');
+    });
+});
+
+describe('?debug&gfont= / gtitle= (any Google font by name)', () => {
+    it('reads clean family names', () => {
+        const { flags } = createDebugFlags('?debug&gfont=Share+Tech&gtitle=Cormorant%20SC');
+        expect(flags.googleFont).toBe('Share Tech');
+        expect(flags.googleTitleFont).toBe('Cormorant SC');
+    });
+
+    it.each(['?debug&gfont=a;b', '?debug&gfont=%3Cscript%3E', '?debug&gfont=', '?debug&gtitle=x%22%7D', '?gfont=Share+Tech'])('%s is ignored', search => {
+        const { flags } = createDebugFlags(search);
+        expect(flags.googleFont).toBeNull();
+        expect(flags.googleTitleFont).toBeNull();
     });
 });

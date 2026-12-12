@@ -1,3 +1,4 @@
+import { googleFontsCssUrl } from '../config/GoogleFontParam';
 import { UI_FONT_CANDIDATES, UI_FONT_DIR, uiFontCandidate, type UiFontId, type UiFontScope } from '../config/UiFontCandidates';
 
 /**
@@ -47,4 +48,35 @@ export function applyUiFontPreview(id: UiFontId, scope: UiFontScope): void {
         document.head.append(style);
     }
     style.textContent = css;
+}
+
+const GOOGLE_STYLE_ID = 'echoes-ui-font-google';
+const GOOGLE_LINK_ID = 'echoes-ui-font-google-css';
+
+/** The stylesheet for any two font families: `text` on every UI root, `title` on the titles (later rule, so it wins). Pure. */
+export function googleFontRolesCss(title: string | null, text: string | null): string {
+    const rules: string[] = [];
+    if (text) rules.push(`${ALL_SELECTORS.join(', ')} { font-family: "${text}", serif !important; }`);
+    if (title) rules.push(`${TITLE_SELECTORS.join(', ')} { font-family: "${title}", serif !important; }`);
+    return rules.join('\n');
+}
+
+/**
+ * `?debug&gfont=` / `gtitle=` (the font browser's "Open in game"): loads any Google font by name from Google's CSS API
+ * and puts it on the live overlays: `text` on every UI root, `title` on the titles only. Either null leaves that role
+ * as it is; both null removes the preview. The names are already clean (`parseFamilyParam`).
+ */
+export function applyGoogleFontPreview(title: string | null, text: string | null): void {
+    document.getElementById(GOOGLE_LINK_ID)?.remove();
+    document.getElementById(GOOGLE_STYLE_ID)?.remove();
+    const families = [...new Set([title, text].filter((f): f is string => f !== null))];
+    if (families.length === 0) return;
+    const link = document.createElement('link');
+    link.id = GOOGLE_LINK_ID;
+    link.rel = 'stylesheet';
+    link.href = googleFontsCssUrl(families);
+    const style = document.createElement('style');
+    style.id = GOOGLE_STYLE_ID;
+    style.textContent = googleFontRolesCss(title, text);
+    document.head.append(link, style);
 }

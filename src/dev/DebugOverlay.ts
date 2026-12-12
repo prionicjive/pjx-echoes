@@ -4,6 +4,7 @@ import { FiltersConfig } from '../config/FiltersConfig.ts';
 import type { DebugSetup, DebugToggleKey, DebugToggles, DebugFlags } from '../core/DebugFlags.ts';
 import { SENTRY_LOOK_NAMES } from '../config/SentryLookNames.ts';
 import { STALKER_LOOK_NAMES } from '../config/StalkerLookNames.ts';
+import { LIDAR_PALETTE_NAMES } from '../config/LidarPalettes.ts';
 import { UI_FONT_CANDIDATES, UI_FONT_IDS, UI_FONT_STYLE_LABELS, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
 import { applyUiFontPreview } from './UiFontPreview.ts';
 import type { ModeSettings } from '../storage/ModeSettings.ts';
@@ -377,6 +378,13 @@ export class DebugOverlay {
                 const i = STALKER_LOOK_NAMES.indexOf(this.flags.stalkerLook);
                 const params = new URLSearchParams(location.search);
                 params.set('stalker', STALKER_LOOK_NAMES[(i + 1) % STALKER_LOOK_NAMES.length]);
+                location.search = params.toString();
+            }),
+            // Colour consultation: reloads with the next LIDAR palette, like the Sentry button
+            this.button(() => `LIDAR ${this.flags.lidarPalette}`, () => {
+                const i = LIDAR_PALETTE_NAMES.indexOf(this.flags.lidarPalette);
+                const params = new URLSearchParams(location.search);
+                params.set('lidar', LIDAR_PALETTE_NAMES[(i + 1) % LIDAR_PALETTE_NAMES.length]);
                 location.search = params.toString();
             }),
         ]);

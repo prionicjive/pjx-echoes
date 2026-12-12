@@ -81,7 +81,7 @@ function hslToHex(h: number, s: number, l: number): number {
 
 /**
  * A random color with its HSL lightness clamped to [minBrightness, maxBrightness]. Uses `Math.random`, NOT a
- * seeded generator: level generation only reaches it once the 16 `distinctColors()` run out.
+ * seeded generator: level generation only reaches it once the `distinctColors()` run out.
  */
 export function randomColor(minBrightness: number = 0, maxBrightness: number = 1): number {
     const r = Math.floor(Math.random() * 256);
@@ -93,27 +93,17 @@ export function randomColor(minBrightness: number = 0, maxBrightness: number = 1
 }
 
 /**
- * 16 hand-picked, visually distinct exit/gate colors (all different; length 16 is part of the RNG contract:
- * placement draws `rng.nextInt(palette.length)`). Returns a fresh array (callers splice it).
+ * Exit group (switch + gates) colors, picked from the hue gaps no entity owns (colour consultation, 2026-12-12): each is
+ * OKLab ΔE >= 0.15 from the player, Sentry, Stalker, torch and exit colors and from the indigo LIDAR. A cave has at most
+ * 3 exit groups (`DepthScalingConfig` numExits), so 3 colors cover every cave without a repeat (`randomColor()` is the
+ * fallback past that). Placement draws `rng.nextInt(palette.length)`: one draw whatever the length, so changing the
+ * list changes which color a group gets, never later draws. All different. Returns a fresh array (callers splice it).
  */
 export function distinctColors(): number[] {
     return [
-        0xFF5252, // Red
-        0x7C4DFF, // Deep Purple
-        0x448AFF, // Blue
-        0x00B8D4, // Cyan
-        0x00BFA5, // Teal
-        0x64DD17, // Light Green
-        0xFFD600, // Yellow
-        0xFF6D00, // Orange
-        0xE91E63, // Pink
-        0x9C27B0, // Purple
-        0x3D5AFE, // Indigo
-        0xFF96D2, // Orchid (was a duplicate of Cyan 0x00B8D4; picked for CIELAB ΔE >= 44 from every palette, entity and skin color)
-        0x1DE9B6, // Teal 200
-        0x76FF03, // Lime
-        0xFFC400, // Amber
-        0xFF3D00  // Deep Orange
+        0xFF96D2, // Orchid (346°: between Sentry violet and Stalker red, pale)
+        0xFF7A3D, // Tangerine (43°: between Stalker red and torch gold, lighter than both)
+        0xE6ECFF, // Pearl (near-white: no hue to collide with)
     ];
 }
 

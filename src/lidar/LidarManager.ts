@@ -76,8 +76,15 @@ export class LidarManager {
      */
     onPulseFront: ((front: PulseFront) => void) | null = null;
 
-    /** @param useStrokes `?debug` A/B: retained glows as stroked chunks (the pre-#152 path), read at each new level. */
-    constructor(private readonly useStrokes: () => boolean = () => false) {
+    /**
+     * @param useStrokes `?debug` A/B: retained glows as stroked chunks (the pre-#152 path), read at each new level.
+     * @param defaultStyle the everyday pulse look (`?debug&lidar=` swaps its palette): used when `fire` names none,
+     *   and by area reveals' glows.
+     */
+    constructor(
+        private readonly useStrokes: () => boolean = () => false,
+        private readonly defaultStyle: LidarPulseStyle = DEFAULT_PULSE_STYLE,
+    ) {
         this.edgeGlowGraphics.blendMode = 'add';
     }
 
@@ -86,7 +93,7 @@ export class LidarManager {
      * No-ops if a pulse is already active or cooldown hasn't elapsed. `style` is only its look (the Ascendant sonar,
      * #207): the scan, reveal, coverage and Stalker hits are the same for every pulse.
      */
-    fire(origin: Point, surface: LidarSurface, style: LidarPulseStyle = DEFAULT_PULSE_STYLE): void {
+    fire(origin: Point, surface: LidarSurface, style: LidarPulseStyle = this.defaultStyle): void {
         if (this.activePulse && !this.activePulse.isDead()) return;
         if (this.cooldownTimer > 0) return;
 
@@ -179,7 +186,7 @@ export class LidarManager {
                 const reveal = this.reveals[i];
                 reveal.wave.update(dt);
                 reveal.wave.drain(fresh);
-                if (fresh.length > 0) this.addGlows(reveal.cx, reveal.cy, fresh, reveal, DEFAULT_PULSE_STYLE);
+                if (fresh.length > 0) this.addGlows(reveal.cx, reveal.cy, fresh, reveal, this.defaultStyle);
                 fresh.length = 0;
             }
             let kept = 0;

@@ -1,3 +1,5 @@
+import { DEFAULT_LIDAR_PALETTE, LIDAR_PALETTES, type LidarPaletteName } from './LidarPalettes';
+
 /** Colour stops of a pulse, by depth ratio 0 (origin) to 1 (max radius). */
 export type LidarGradient = readonly { readonly t: number; readonly color: number }[];
 
@@ -22,13 +24,9 @@ export const LidarConfig = {
     // Raycasting
     numRays: 360,              // number of rays cast at fire time
 
-    // Color gradient (sampled by distance ratio 0→1 from center to edge)
-    colorGradient: [
-        { t: 0.0, color: 0xFFAA00 },  // warm orange near player
-        { t: 0.3, color: 0xAAFF00 },  // yellow-green
-        { t: 0.6, color: 0x00FF88 },  // green
-        { t: 1.0, color: 0x0044FF },  // cool blue at max radius
-    ] as LidarGradient,
+    // Color gradient (sampled by distance ratio 0→1 from center to edge): the default of the named palettes in
+    // LidarPalettes (the others play under `?debug&lidar=<name>`).
+    colorGradient: LIDAR_PALETTES[DEFAULT_LIDAR_PALETTE] as LidarGradient,
 
     // Wavefront arc
     arcThickness: 2,           // px stroke width for the expanding arc
@@ -72,3 +70,8 @@ export const DEFAULT_PULSE_STYLE: LidarPulseStyle = {
     arcThickness: LidarConfig.arcThickness,
     echoArcs: [],
 };
+
+/** The everyday pulse in another named palette (`?debug&lidar=<name>`): same arc, no echoes. */
+export function pulseStyleFor(palette: LidarPaletteName): LidarPulseStyle {
+    return palette === DEFAULT_LIDAR_PALETTE ? DEFAULT_PULSE_STYLE : { ...DEFAULT_PULSE_STYLE, gradient: LIDAR_PALETTES[palette] };
+}

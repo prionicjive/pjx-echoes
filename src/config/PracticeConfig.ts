@@ -80,7 +80,7 @@ export const PracticeConfig = {
     /** Subtitle on the card that hands off from Room 3 into normal procedural play. */
     handoffSubtitle: 'Now, go deeper.',
 
-    /** Gate + switch colour (index into ColorMath `distinctColors()`: blue). */
+    /** Gate + switch colour (index into ColorMath `distinctColors()`: Pearl, a near-white that no entity owns). */
     gateColorIndex: 2,
 
     /** Room 1 LIDAR cue. Touch (coarse pointer) vs keyboard/gamepad copy; fades out on the first pulse. */

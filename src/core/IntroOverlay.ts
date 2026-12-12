@@ -34,13 +34,15 @@ export interface IntroOptions {
     modeSettings?: ModeSettings;
     /** Adds the drawer's Controls section (#142), bound to `World.controlSettings`. */
     controlSettings?: ControlSettings;
+    /** Adds the Copy cave link button (#145): the URL of the cave behind the pause screen (`CaveLink`). */
+    caveLink?: string;
 }
 
 /**
  * Title screen shown on boot and as the pause menu (no skin picker since #178: Cool Cyan is the one loadout). Plain DOM/CSS (see intro.css) animated with GSAP;
  * it sits above TransitionOverlay and the canvas, over a dim scrim so the live cave shows behind it.
  *
- * Responsibilities: Modes, toggle mute, press Play.
+ * Responsibilities: Modes, toggle mute, press Play, copy the cave's link (pause screen, `caveLink`).
  * It does NOT touch the world, input or music itself: Play invokes the `onPlay` callback
  * synchronously inside the user gesture (required for iOS/Safari audio), and the owner then
  * calls dismiss() and unlocks gameplay.
@@ -66,6 +68,9 @@ export class IntroOverlay {
     private readonly soundPromptEl: HTMLParagraphElement;
     private readonly secondaryBtn: HTMLButtonElement | null = null;
     private readonly modesBtn: HTMLButtonElement | null = null;
+    /** Copy cave link (#145) and its fallback field, shown where the Clipboard API is missing or refuses. */
+    private readonly linkBtn: HTMLButtonElement | null = null;
+    private readonly linkField: HTMLInputElement | null = null;
     private readonly drawer: ModesDrawer | null = null;
     private readonly titleEl: HTMLElement;
 
@@ -121,6 +126,19 @@ export class IntroOverlay {
         this.soundPromptEl.hidden = true;
         this.soundPromptEl.setAttribute('aria-live', 'polite');
         actions.append(this.soundPromptEl);
+        if (options.caveLink) {
+            const url = options.caveLink;
+            this.linkBtn = el('button', 'echoes-intro__link', C.caveLink.label);
+            this.linkBtn.type = 'button';
+            this.linkField = el('input', 'echoes-intro__link-field');
+            this.linkField.type = 'text';
+            this.linkField.readOnly = true;
+            this.linkField.value = url;
+            this.linkField.hidden = true;
+            this.linkField.setAttribute('aria-label', C.caveLink.fieldLabel);
+            this.linkBtn.addEventListener('click', () => void this.copyCaveLink(url));
+            actions.append(this.linkBtn, this.linkField);
+        }
 
         this.muteBtn = el('button', 'echoes-intro__mute echoes-intro__item');
         this.muteBtn.type = 'button';
@@ -154,6 +172,7 @@ export class IntroOverlay {
         this.mainNavItems = [
             this.playBtn,
             ...(this.secondaryBtn ? [this.secondaryBtn] : []),
+            ...(this.linkBtn ? [this.linkBtn] : []),
             ...(this.modesBtn ? [this.modesBtn] : []),
             this.muteBtn,
         ];
@@ -224,6 +243,34 @@ export class IntroOverlay {
     /** Title / Play accent: the one loadout's light (Cool Cyan since #178; the customization screen #179 may vary it). */
     private applyAccent() {
         this.root.style.setProperty('--accent', hex(SkinManager.instance.getActiveSkin().lightStart));
+    }
+
+    // ---- Cave link (#145) ------------------------------------------------------------------
+
+    /**
+     * Copies the link with the Clipboard API. Where it is missing (plain http, old browsers) or refuses (no user
+     * activation, as with a gamepad press in some browsers, or a denied permission), the link shows in a read-only
+     * field, selected, to copy by hand; the button then says so.
+     */
+    private async copyCaveLink(url: string) {
+        const C = Config.Intro.caveLink;
+        if (!this.linkBtn || !this.linkField || this.started) return;
+        let copied = false;
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+            }
+        } catch {
+            copied = false;
+        }
+        if (this.started) return;
+        this.linkBtn.textContent = copied ? C.copiedLabel : C.manualLabel;
+        this.linkField.hidden = copied;
+        if (!copied) {
+            this.linkField.focus({ preventScroll: true });
+            this.linkField.select();
+        }
     }
 
     // ---- Mute ------------------------------------------------------------------------------
@@ -374,7 +421,7 @@ export class IntroOverlay {
         if (!this.navVisible && focused) {
             const keepsFocus = this.drawer?.isOpen
                 ? this.navItems.includes(focused)
-                : focused === this.muteBtn || focused === this.secondaryBtn || focused === this.modesBtn;
+                : focused === this.muteBtn || focused === this.secondaryBtn || focused === this.modesBtn || focused === this.linkBtn;
             if (keepsFocus) return focused;
         }
         return this.navItems[this.cursor];

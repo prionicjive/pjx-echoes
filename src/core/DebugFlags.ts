@@ -3,6 +3,7 @@ import { DEFAULT_SENTRY_LOOK, isSentryLookName, type SentryLookName } from '../c
 import { DEFAULT_LIDAR_PALETTE, isLidarPaletteName, type LidarPaletteName } from '../config/LidarPalettes.ts';
 import { DEFAULT_STALKER_LOOK, isStalkerLookName, type StalkerLookName } from '../config/StalkerLookNames.ts';
 import { parseFamilyParam } from '../config/GoogleFontParam.ts';
+import { parseDepthParam } from './CaveLink.ts';
 import { CURRENT_UI_FONT, isUiFontId, isUiFontScope, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
 
 /**
@@ -71,14 +72,12 @@ export interface DebugSetup {
     toggles: DebugToggles | null;
     /**
      * `?debug&depth=N`: build the first procedural cave at depth N instead of the saved progress (with `?seed=`,
-     * a cave reproduces on any device). Null without `?debug` or for anything but an integer 1..999.
+     * a cave reproduces on any device; a shared cave link, `CaveLink`, carries the depth without `?debug`).
+     * Null without `?debug` or for anything but an integer 1..999.
      * Never saved: `GameFlow` hands it to the first procedural cave only.
      */
     depthOverride: number | null;
 }
-
-/** Highest `?depth=` accepted (depth scaling is capped long before this; it only rejects junk). */
-const MAX_DEPTH_OVERRIDE = 999;
 
 const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({
     enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK,
@@ -88,14 +87,6 @@ const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({
 /** `?debug` present in a `location.search` string (same `.has` rule as `?leakcheck`). */
 function isDebugRequested(search: string): boolean {
     return new URLSearchParams(search).has('debug');
-}
-
-/** `?depth=N` as a whole number in 1..MAX_DEPTH_OVERRIDE, else null (`0`, `-1`, `2.5`, `1e3`, `abc`, empty). */
-function parseDepthOverride(search: string): number | null {
-    const raw = new URLSearchParams(search).get('depth');
-    if (raw === null || !/^\d+$/.test(raw)) return null;
-    const depth = Number(raw);
-    return depth >= 1 && depth <= MAX_DEPTH_OVERRIDE ? depth : null;
 }
 
 /**
@@ -128,6 +119,6 @@ export function createDebugFlags(search: string): DebugSetup {
                 return state[key];
             },
         },
-        depthOverride: parseDepthOverride(search),
+        depthOverride: parseDepthParam(search),
     };
 }

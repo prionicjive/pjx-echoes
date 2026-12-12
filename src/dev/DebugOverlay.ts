@@ -6,7 +6,8 @@ import { SENTRY_LOOK_NAMES } from '../config/SentryLookNames.ts';
 import { STALKER_LOOK_NAMES } from '../config/StalkerLookNames.ts';
 import { LIDAR_PALETTE_NAMES } from '../config/LidarPalettes.ts';
 import { UI_FONT_CANDIDATES, UI_FONT_IDS, UI_FONT_STYLE_LABELS, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
-import { applyUiFontPreview } from './UiFontPreview.ts';
+import { parseFamilyParam } from '../config/GoogleFontParam.ts';
+import { applyGoogleFontPreview, applyUiFontPreview } from './UiFontPreview.ts';
 import type { ModeSettings } from '../storage/ModeSettings.ts';
 import { copyHeaderLines, debugStateLines, togglesLine, type DebugStateSample } from './DebugReadout.ts';
 import { RollingStats } from './rollingStats';
@@ -131,6 +132,9 @@ export class DebugOverlay {
     /** #189 UI font preview: starts from `?font=` / `?fontScope=`, then the Font / Font on buttons change it live. */
     private uiFont: UiFontId;
     private uiFontScope: UiFontScope;
+    /** Any Google font by name (the font browser's "Open in game", or typed into the font bar): text and titles. */
+    private googleText: string | null;
+    private googleTitle: string | null;
 
     private readonly stats: RollingStats[];
     private lastFrameStart = 0;
@@ -181,8 +185,12 @@ export class DebugOverlay {
         this.uiFont = flags.uiFont;
         this.uiFontScope = flags.uiFontScope;
         applyUiFontPreview(this.uiFont, this.uiFontScope);
-        // Opened from the type specimen (`?font=`): a font picker above the intro too (the panel sits under it)
-        if (new URLSearchParams(location.search).has('font')) this.buildFontBar();
+        this.googleText = flags.googleFont;
+        this.googleTitle = flags.googleTitleFont;
+        applyGoogleFontPreview(this.googleTitle, this.googleText);
+        // Opened from the type specimen (`?font=` / `gfont=` / `gtitle=`): a font picker above the intro too (the panel sits under it)
+        const query = new URLSearchParams(location.search);
+        if (query.has('font') || query.has('gfont') || query.has('gtitle')) this.buildFontBar();
 
         // Runs after PIXI's own render (LOW priority): closes the frame's CPU accounting and the draw count
         app.ticker.add(() => this.afterRender(), undefined, UPDATE_PRIORITY.UTILITY);
@@ -428,7 +436,6 @@ export class DebugOverlay {
         // No refresh here: World is still mid-construction, so its sample callback isn't safe yet. The interval fills it.
     }
 
-    /** A labelled, wrapping row of buttons. */
     /** #189: a font + scope picker pinned top-center above every overlay (the intro included), only with `?font=`. */
     private buildFontBar(): void {
         const bar = document.createElement('div');
@@ -454,8 +461,33 @@ export class DebugOverlay {
             for (const c of UI_FONT_CANDIDATES.filter(x => x.style === style)) group.append(option(c.id, c.name));
             select.append(group);
         }
+        // Any Google font by name, text and titles apart (the font browser's job in the game itself)
+        const google = (placeholder: string, value: string | null, set: (name: string | null) => void) => {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = placeholder;
+            input.value = value ?? '';
+            input.autocomplete = 'off';
+            input.spellcheck = false;
+            Object.assign(input.style, field, { width: '9.5rem', padding: '0 8px' });
+            input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') input.blur(); }); // typing never reaches the game's keys
+            input.addEventListener('change', () => {
+                const name = parseFamilyParam(input.value);
+                const bad = input.value.trim() !== '' && name === null;
+                input.style.borderColor = bad ? '#ff6a6a' : '#4a8a4a';
+                if (bad) return;
+                set(name);
+                this.applyGoogle();
+            });
+            return input;
+        };
+        const titleInput = google('Title: Google font', this.googleTitle, name => { this.googleTitle = name; });
+        const textInput = google('Text: Google font', this.googleText, name => { this.googleText = name; });
         select.addEventListener('change', () => {
             this.uiFont = select.value as UiFontId;
+            this.googleTitle = this.googleText = null; // a shortlist font replaces any typed one
+            titleInput.value = textInput.value = '';
+            this.applyGoogle();
             this.applyUiFont();
             this.rerenderButtons();
             select.blur(); // arrows and Space go back to the game / menu
@@ -474,8 +506,20 @@ export class DebugOverlay {
         renderScope();
         const label = document.createElement('span');
         label.textContent = 'Font';
-        bar.append(label, select, scope);
+        bar.append(label, select, scope, titleInput, textInput);
+        bar.style.flexWrap = 'wrap';
+        bar.style.justifyContent = 'center';
+        bar.style.maxWidth = '96vw';
         document.body.appendChild(bar);
+    }
+
+    private applyGoogle(): void {
+        applyGoogleFontPreview(this.googleTitle, this.googleText);
+        const params = new URLSearchParams(location.search);
+        for (const [key, name] of [['gtitle', this.googleTitle], ['gfont', this.googleText]] as const) {
+            if (name) params.set(key, name); else params.delete(key);
+        }
+        history.replaceState(history.state, '', `${location.pathname}?${params.toString()}${location.hash}`);
     }
 
     private applyUiFont(): void {
@@ -486,6 +530,7 @@ export class DebugOverlay {
         history.replaceState(history.state, '', `${location.pathname}?${params.toString()}${location.hash}`);
     }
 
+    /** A labelled, wrapping row of buttons. */
     private group(title: string, buttons: HTMLButtonElement[]): HTMLDivElement {
         const row = document.createElement('div');
         Object.assign(row.style, { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' });

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { UI_FONT_CANDIDATES, UI_FONT_DIR, UI_FONT_IDS, isUiFontId } from '../config/UiFontCandidates';
-import { uiFontPreviewCss } from './UiFontPreview';
+import { googleFontRolesCss, uiFontPreviewCss } from './UiFontPreview';
 
 const publicPath = (served: string) => new URL(`../../public${served}`, import.meta.url);
 
@@ -37,5 +37,25 @@ describe('uiFontPreviewCss', () => {
     it('all UI: every overlay root', () => {
         const rule = uiFontPreviewCss('cinzel', 'all').split('\n').at(-1)!;
         for (const sel of ['.echoes-intro,', '.echoes-hud', '.echoes-modes', '[data-echoes="transition-cover"]']) expect(rule).toContain(sel);
+    });
+});
+
+describe('googleFontRolesCss', () => {
+    it('is empty with no fonts', () => {
+        expect(googleFontRolesCss(null, null)).toBe('');
+    });
+
+    it('puts the text font on every root and the title font on the titles, last so it wins', () => {
+        const css = googleFontRolesCss('Orbitron', 'Share Tech');
+        const [text, title] = css.split('\n');
+        expect(text).toContain('.echoes-intro,');
+        expect(text).toContain('font-family: "Share Tech", serif !important');
+        expect(title).toContain('.echoes-intro__title');
+        expect(title).not.toContain('.echoes-hud');
+        expect(title).toContain('font-family: "Orbitron", serif !important');
+    });
+
+    it('a title alone leaves the text roots alone', () => {
+        expect(googleFontRolesCss('Orbitron', null).split('\n')).toHaveLength(1);
     });
 });

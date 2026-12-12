@@ -32,11 +32,11 @@ export const AudioConfig = {
     storageKey: 'pjx-echoes:audio:v1',
 
     /**
-     * The game's musical key (owner, 2026-12-12: B minor). The sound audition (`/audio.html`, #211) writes every
+     * The game's musical key (owner, 2026-12-12: F minor, to match the restored music track; B minor before). The sound audition (`/audio.html`, #211) writes every
      * candidate in scale tones and renders it in this key; change it here (or try others with the page's key picker)
-     * and every synthesized sound follows. The music track is a recording (F minor: the original track, restored after #215): it does not follow.
+     * and every synthesized sound follows. The music track is a recording (F minor: the original track, restored after #215): it does not follow, so the two are kept equal by hand.
      */
-    key: { tonic: 'B', mode: 'minor' } as const satisfies { tonic: Tonic; mode: Mode },
+    key: { tonic: 'F', mode: 'minor' } as const satisfies { tonic: Tonic; mode: Mode },
 
     /**
      * Each sound's voice (owner's picks in the audition, 2026-12-12: Sonar for all). A synth voice renders at load in

@@ -6,9 +6,9 @@ const B_MINOR: MusicKey = { tonic: 'B', mode: 'minor' };
 const DB_MAJOR: MusicKey = { tonic: 'Db', mode: 'major' };
 
 describe('MusicKey', () => {
-    it('the game key is B minor (owner, 2026-12-12)', () => {
-        expect(keyLabel(AudioConfig.key)).toBe('B minor');
-        expect(scaleLabel(AudioConfig.key)).toBe('B D E F♯ A');
+    it('the game key is F minor (owner, 2026-12-12: matches the music track)', () => {
+        expect(keyLabel(AudioConfig.key)).toBe('F minor');
+        expect(scaleLabel(AudioConfig.key)).toBe('F A♭ B♭ C E♭');
         expect(scaleLabel(DB_MAJOR)).toBe('D♭ E♭ F A♭ B♭');
         expect(scaleLabel({ tonic: 'D', mode: 'minor' })).toBe('D F G A C');
     });

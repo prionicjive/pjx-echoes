@@ -79,6 +79,8 @@ export interface DebugOverlayHooks {
     modeSettings: ModeSettings;
     /** Ascend button: puts the Ascendant look (#207) on the current player, as if the cave's last Stalker had died. */
     ascend: () => void;
+    /** Cave link button (#145): a link that opens the live cave on any device (`CaveLink`); null in practice rooms. */
+    caveLink: () => string | null;
 }
 
 /** Diagnostic: hide one layer at a time to see where the GPU time goes. */
@@ -161,6 +163,8 @@ export class DebugOverlay {
     private readonly renderers: (() => void)[] = [];
     private copyLabel = 'Copy';
     private copyTimer = 0;
+    private linkLabel = 'Cave link';
+    private linkTimer = 0;
     private readonly panel: HTMLDivElement;
     /** Game state (seed, cave, player, camera, skin, audio, light segments); wraps on narrow screens. */
     private readonly state: HTMLPreElement;
@@ -412,6 +416,7 @@ export class DebugOverlay {
         const actions = this.group('Panel', [
             this.toggleButton('Freeze', () => this.frozen, () => { this.frozen = !this.frozen; }),
             this.button(() => this.copyLabel, () => this.copyReadout()),
+            this.button(() => this.linkLabel, () => this.copyCaveLink()),
             this.button(() => 'Reset', () => { this.resetWindows(); this.refresh(true); }),
             this.toggleButton('Stats', () => this.statsShown, () => this.setStatsShown(!this.statsShown)),
             this.button(() => 'Hide', () => this.setCollapsed(true)),
@@ -632,8 +637,33 @@ export class DebugOverlay {
      */
     private copyReadout(): void {
         if (this.collapsed || this.frozen || !this.statsShown) this.refresh(true); // never copy a stale or never-filled readout
-        const text = this.readoutText();
-        const done = (ok: boolean) => this.flashCopyLabel(ok ? 'Copied' : 'Copy failed');
+        this.copyText(this.readoutText(), ok => this.flashCopyLabel(ok ? 'Copied' : 'Copy failed'));
+    }
+
+    /**
+     * Cave link button (#145): copies `?seed=&depth=` for the live cave, so a playtester can send the exact cave they
+     * hit a problem in. Practice rooms have no link ("No cave link").
+     */
+    private copyCaveLink(): void {
+        const link = this.hooks.caveLink();
+        const flash = (label: string) => {
+            this.linkLabel = label;
+            this.rerenderButtons();
+            window.clearTimeout(this.linkTimer);
+            this.linkTimer = window.setTimeout(() => {
+                this.linkLabel = 'Cave link';
+                this.rerenderButtons();
+            }, 1500);
+        };
+        if (!link) {
+            flash('No cave link');
+            return;
+        }
+        this.copyText(link, ok => flash(ok ? 'Link copied' : 'Copy failed'));
+    }
+
+    /** Clipboard API where it works, else the selected-textarea fallback (must run inside the click). */
+    private copyText(text: string, done: (ok: boolean) => void): void {
         if (window.isSecureContext && navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(text).then(() => done(true), () => done(this.copyViaSelection(text)));
         } else {

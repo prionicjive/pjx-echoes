@@ -47,6 +47,8 @@ interface StalkerEnv {
     nav: NavPath;
     /** The pursuit strategy to run now (read every step). */
     strategy(): StalkerStrategyName;
+    /** The pursuit speed scale to run now (read every step; the `?debug` Stalker speed A/B). */
+    speedScale(): number;
     /** A seeded random source for the Stalker spawned on `tile`. */
     randomFor(tile: Readonly<Point>): () => number;
 }
@@ -92,6 +94,7 @@ const ENTITY_FACTORIES: { [K in EntityType]: EntityFactory<K> } = {
         levelContext: ctx,
         nav: stalker.nav,
         strategy: stalker.strategy,
+        speedScale: stalker.speedScale,
         random: stalker.randomFor(spawn.position),
         look: stalkerLook,
     }),

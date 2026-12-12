@@ -26,6 +26,8 @@ export interface DebugFlags {
     readonly showMapReveal: boolean;
     /** Stalker button: every Stalker runs the 'always knows' strategy instead of 'senses'. */
     readonly stalkerAlwaysKnows: boolean;
+    /** Stalker speed button (#206 A/B): every Stalker hunts and wanders at the old speed (scale 1), live. */
+    readonly stalkerOldSpeed: boolean;
     /** Hover Steer button (FEEL-7): the mouse steers without a button held. */
     readonly mouseHoverSteer: boolean;
     /** Glow button (#152 A/B): retained LIDAR glows stroked into Graphics chunks (the old path), from the next cave. */

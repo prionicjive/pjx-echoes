@@ -366,6 +366,8 @@ export class DebugOverlay {
             this.toggleButton('Wireframe', () => this.flags.showContourWireframe, () => this.flipFlag('showContourWireframe', 'geometry')),
             this.toggleButton('Map Reveal', () => this.flags.showMapReveal, () => this.flipFlag('showMapReveal', 'mapReveal')),
             this.button(() => `Stalker ${this.flags.stalkerAlwaysKnows ? 'always' : 'senses'}`, () => this.flipFlag('stalkerAlwaysKnows', null)),
+            // #206 play-test: the old Stalker speed against the new one, live
+            this.button(() => `Stalker speed ${this.flags.stalkerOldSpeed ? 'old' : 'new'}`, () => this.flipFlag('stalkerOldSpeed', null)),
             this.toggleButton('Masked', () => this.hooks.modeSettings.masked, () => { this.hooks.modeSettings.toggleMasked(); }),
             // #207 play-test: the Ascendant look without hunting the cave's Stalkers (once per cave, like the real one)
             this.button(() => 'Ascend', () => this.hooks.ascend()),
@@ -599,7 +601,7 @@ export class DebugOverlay {
             hiddenLayer: this.hiddenLayer,
             wallRim: this.flags.showWallRim, collisions: this.flags.showCollisionMarkers,
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
-            stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows,
+            stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows, stalkerOldSpeed: this.flags.stalkerOldSpeed,
             mouseHoverSteer: this.flags.mouseHoverSteer, mouseNoSnap: this.flags.mouseNoSnap,
             glowStrokes: this.flags.lidarGlowStrokes,
             masked: this.hooks.modeSettings.masked,

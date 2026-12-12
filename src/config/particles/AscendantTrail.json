@@ -1,0 +1,30 @@
+{
+  "note": "Ascendant trail (#207): the player's trail after a cave's last Stalker dies. Additive soft rings, white through cyan and azure to indigo; maxAge grows with Sentries like PlayerTrail's. Size: the player's diameter; each ring fades in, so the newest don't sit on the orb and hide its halo.",
+  "texture": "ringSoft",
+  "blendMode": "add",
+  "emitPerSecond": 34,
+  "maxParticles": 280,
+  "emitAngle": 0,
+  "spreadAmount": 0,
+  "particleOptions": {
+    "maxAge": 0.5,
+    "maxAgeVariance": { "min": 0.8, "max": 1.2 },
+    "width": 15.36,
+    "height": 15.36,
+    "alpha": [
+      { "t": 0, "v": 0, "ease": "out" },
+      { "t": 0.12, "v": 0.8 },
+      { "t": 0.45, "v": 0.55, "ease": "in" },
+      { "t": 1, "v": 0 }
+    ],
+    "scaleX": [{ "t": 0, "v": 1.05, "ease": "out" }, { "t": 0.25, "v": 0.8 }, { "t": 1, "v": 0.3 }],
+    "scaleY": [{ "t": 0, "v": 1.05, "ease": "out" }, { "t": 0.25, "v": 0.8 }, { "t": 1, "v": 0.3 }],
+    "scaleVariance": { "min": 0.85, "max": 1.15 },
+    "tint": [
+      { "t": 0, "color": "#e8feff" },
+      { "t": 0.3, "color": "#32ddff", "ease": "out" },
+      { "t": 0.65, "color": "#2a7bff" },
+      { "t": 1, "color": "#4b2cff" }
+    ]
+  }
+}

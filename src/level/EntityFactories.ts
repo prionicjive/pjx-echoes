@@ -5,6 +5,7 @@
  *
  * @module EntityFactories
  */
+import type { LidarPulseStyle } from '../config/LidarConfig';
 import type { NavPath } from '../ai/NavGrid';
 import type { StalkerStrategyName } from '../ai/StalkerBrain';
 import { Config } from '../config/Config';
@@ -29,8 +30,8 @@ import type { LevelContext } from './LevelContext';
 export interface SpawnEnv {
     ctx: LevelContext;
     containers: LevelContainers;
-    /** Player LIDAR trigger (body position in meters). */
-    fireLidar(origin: Point): void;
+    /** Player LIDAR trigger (body position in meters); `style` only changes its look (the Ascendant sonar, #207). */
+    fireLidar(origin: Point, style?: LidarPulseStyle): void;
     /** How fast the player's light (their health) fades while playing, meters per second. */
     lightFadePerSecond: number;
     stalker: StalkerEnv;

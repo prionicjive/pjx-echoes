@@ -11,6 +11,8 @@ export const PARTICLE_EFFECT_TYPES = [
     'WatcherPulse', 'MawSparks',
     // Stalker looks (`StalkerLooks`)
     'StalkerVoidMaw',
+    // Ascendant look (#207, `AscendantConfig`): its trail and motes, and the ascension's two bursts
+    'AscendantTrail', 'AscendantMotes', 'AscendantBurst', 'AscendantRing',
 ] as const;
 
 export type ParticleEffectType = (typeof PARTICLE_EFFECT_TYPES)[number];

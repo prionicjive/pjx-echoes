@@ -158,7 +158,7 @@ export class Level implements LevelContext {
         const env: SpawnEnv = {
             ctx: this,
             containers: this.containers,
-            fireLidar: (origin) => this.lidarManager.fire(origin, this.lidarSurface),
+            fireLidar: (origin, style) => this.lidarManager.fire(origin, this.lidarSurface, style),
             lightFadePerSecond: options.lightFadePerSecond,
             sentryLook: this.debug.sentryLook,
             stalkerLook: this.debug.stalkerLook,

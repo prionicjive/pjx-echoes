@@ -2,6 +2,8 @@ export const SpritesheetConfig = {
     path: '/assets/spritesheets/sprites.json',
     Textures: {
         player: 'player.png',
+        /** The ascended orb (#207): scripts/ascendant-art.py */
+        playerAscendant: 'player_ascendant.png',
         sentry: 'sentry.png',
         /** Sentry looks (#187): grey frames for tinting, drawn by scripts/sentry-art.py */
         sentryShard: 'sentry_shard.png',

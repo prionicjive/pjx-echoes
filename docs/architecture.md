@@ -15,7 +15,7 @@ Linked from `CLAUDE.md`, which keeps the short map and the extension checklists;
 - `StageLayers`: every container and the render order, the lightmap `RenderTexture` + sprite, masks, window resize (renderer resized per event; lightmap rebuilt at once when the viewport grows, debounced on shrink), and the `?debug` Lights / Layer / Map Reveal toggles.
 - `PostFx`: the single `BloomCrtFilter`, the skin filter look, the `?debug` Bloom / CRT / half-full toggles (rendering-and-input.md).
 - `TransitionDirector`: the exit and light-out restart sequences on `GameFlow` + `TransitionOverlay`, the cards, music ducking (ui-and-flow.md).
-- `SentryReward`: pickup count → HUD progress, map reveal through World's `MapRevealLayer` (the last-Stalker clear has a second one; gameplay-systems.md).
+- `SentryReward`: pickup count → HUD progress, map reveal through World's `MapRevealLayer`.
 - `WorldDebugProbe`: the `?debug` overlay's counters and game state (performance.md).
 
 Events with more than one possible subscriber use the pure `Emitter<T>` (`on()` returns an unsubscribe; safe to unsubscribe during emit). `World.onLidarFired` / `onInputLockChanged` / `onSentryProgress` are backed by it.

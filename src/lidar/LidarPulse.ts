@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js';
 import { Config } from '../config/Config';
-import { LidarConfig } from '../config/LidarConfig';
+import { DEFAULT_PULSE_STYLE, LidarConfig, type LidarPulseStyle } from '../config/LidarConfig';
 import { getRayDirections } from '../utils/LightPolygon';
 import { Point } from '../utils/types';
 import { findOpenArcRuns, sampleLidarGradient, scanLidar, type ScanStretch } from './LidarScan';
@@ -26,7 +26,7 @@ export class LidarPulse {
 
     private readonly arcGraphics: PIXI.Graphics;
 
-    constructor(origin: Point, surface: LidarSurface) {
+    constructor(origin: Point, surface: LidarSurface, readonly style: LidarPulseStyle = DEFAULT_PULSE_STYLE) {
         this.originX = origin.x;
         this.originY = origin.y;
         this.arcGraphics = new PIXI.Graphics();
@@ -81,7 +81,8 @@ export class LidarPulse {
         const ppm = Config.PixelsPerMeter;
         const radiusPx = this.wave.radius * ppm;
 
-        const color = sampleLidarGradient(this.wave.radius / LidarConfig.maxRadius);
+        const style = this.style;
+        const color = sampleLidarGradient(this.wave.radius / LidarConfig.maxRadius, style.gradient);
 
         // Distance-based fade: lerp arcAlpha → 0 once radius passes arcFadeStartRatio
         const ratio = this.wave.radius / LidarConfig.maxRadius;
@@ -92,21 +93,33 @@ export class LidarPulse {
         const alpha = LidarConfig.arcAlpha * distAlpha * this.wave.fadeAlpha;
 
         if (alpha > 0 && radiusPx > 0) {
-            // One polyline per run of rays the wavefront has not hit a wall on yet
-            const n = this.hitT.length;
-            const dirs = this.dirs;
-            const runs = findOpenArcRuns(this.hitT, this.wave.radius, this.arcRuns);
-            for (let r = 0; r < runs; r++) {
-                const start = this.arcRuns[r * 2];
-                const length = this.arcRuns[r * 2 + 1];
-                gfx.moveTo(dirs[start * 2] * radiusPx, dirs[start * 2 + 1] * radiusPx);
-                for (let k = 1; k < length; k++) {
-                    let i = start + k;
-                    if (i >= n) i -= n;
-                    gfx.lineTo(dirs[i * 2] * radiusPx, dirs[i * 2 + 1] * radiusPx);
-                }
-                gfx.stroke({ width: LidarConfig.arcThickness, color, alpha });
+            this.strokeArc(this.wave.radius, style.arcThickness, color, alpha);
+            // Trailing echoes (a styled pulse): the open rays at their own, smaller radius, so they stop at walls too
+            for (const echo of style.echoArcs) {
+                const r = this.wave.radius - echo.lag;
+                if (r <= 0) continue;
+                this.strokeArc(r, echo.thickness, sampleLidarGradient(r / LidarConfig.maxRadius, style.gradient), alpha * echo.alpha);
             }
+        }
+    }
+
+    /** One polyline per run of rays still open at `radius` meters (the wavefront has not hit a wall on them yet). */
+    private strokeArc(radius: number, width: number, color: number, alpha: number): void {
+        const gfx = this.arcGraphics;
+        const radiusPx = radius * Config.PixelsPerMeter;
+        const n = this.hitT.length;
+        const dirs = this.dirs;
+        const runs = findOpenArcRuns(this.hitT, radius, this.arcRuns);
+        for (let r = 0; r < runs; r++) {
+            const start = this.arcRuns[r * 2];
+            const length = this.arcRuns[r * 2 + 1];
+            gfx.moveTo(dirs[start * 2] * radiusPx, dirs[start * 2 + 1] * radiusPx);
+            for (let k = 1; k < length; k++) {
+                let i = start + k;
+                if (i >= n) i -= n;
+                gfx.lineTo(dirs[i * 2] * radiusPx, dirs[i * 2 + 1] * radiusPx);
+            }
+            gfx.stroke({ width, color, alpha });
         }
     }
 

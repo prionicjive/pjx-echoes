@@ -37,7 +37,7 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
     It ignores them behind the intro, in the old cave during an exit, with no target, or past the target.
 - No HUD pips (#136): progress is heard and seen in the world. `SentryReward.onPickup` plays the `sentry` SFX one major-pentatonic step higher per counted pickup (pure `sentryPickupRate`, `Config.Audio.sentryPitch`), ending on the top degree right before the map-reveal chime; the lengthening trail is the visual.
 - The trail is data first (ARCH-2a, #155): `Player.trail` is a pure `TrailHistory`, one body position (meters) per physics step plus the trail's length in seconds. A Sentry pickup calls `lengthen()` (`Config.Player.particleTrailMaxAgeIncrement`, capped at `particleTrailMaxAgeCap`) and the particle trail's `maxAge` follows `lengthSeconds`; the emitter still follows the interpolated sprite. Gameplay that needs where the player has been (Echo Flare, #157) reads `pointsWithin`, never the particles.
-- On `'completed'`, `MapRevealLayer.reveal` (World owns the one layer; the last-Stalker clear shares it) strokes the cave once with `traceContourLoops(level.getContourLoops(), …)`.
+- On `'completed'`, `MapRevealLayer.reveal` (World owns it; the last-Stalker clear has its own, on `StageLayers.clearRevealContainer`) strokes the cave once with `traceContourLoops(level.getContourLoops(), …)`.
   - The input is the rounded contour tessellation: about 5x the old blocky segment count, ~5.8k segments at Depth 6.
   - It is a one-off build, not benchmarked on a tablet: check there if a hitch shows.
   - It draws into two static additive `Graphics` (steady + wider flash) inside `mapRevealContainer`.
@@ -94,7 +94,7 @@ A dark hunter: no light of its own (except the neon Watcher and Maw looks, below
 - **Touch:** the sting (`Player.onPickup` Stalker case: light −2 m and flicker, `sting` SFX) plus the camera shake (`onPlayerStung`), only in `playing`. It then retreats for 1.5 s, so one touch is one sting. A Stalker still pressed against the player when the retreat ends (pinned in a dead end, so Planck's begin-contact never fires again) stings again: after every physics step `CollisionDispatcher.recheckTouches()` walks the player's touching contacts (pure `forEachTouching`) and offers each Stalker another sting, which `StalkerBrain.touched()` refuses while it backs off. The third sting puts the light out (light as health).
 - **LIDAR hits:** `LidarManager.onPulseFront` reports the live front of the current pulse once per frame (also on the frame it reaches its max radius) to `Level.onPulseFront`. Each Stalker's `PulseFrontTracker` decides once per pulse, the first frame the front's disc reaches it (so it can't slip through by moving toward the origin): rock shields it only when it hides the Stalker's whole near side from the origin (pure `pulseReachesDisc`: three `raycastWalls` rays to the disc's near surface, at its centre line and ±70% of its radius across, so a Stalker half-exposed round a corner is hit), otherwise it loses one of 3 HP, is stunned for 0.6 s (sprite flashes white), knocked away from the origin and starts hunting the shooter's spot. Each hit sprays a small `StalkerHitBurst` (6 sparks, white to the body colour, 0.35 s) in `postEntitiesContainer`, so masked play shows it only inside the player light, like the sprite (owner, 2026-12-11: no ring on a hit; the death keeps its rings).
 - **Death reveal:** the third hit bursts it (`StalkerBurst`), plays `stalkerDeath`, draws a ring growing to 6 m and calls `LidarManager.revealArea()`: every wall within 6 m of the death point, through rock, is mapped as LIDAR coverage by its own wavefront at 12 m/s (`edgesInCircle` + `revealStretches` in `EdgeReveal`). It is stroked on `Config.Stalker.revealGradient` (#123): the glow's bloom red at full opacity at the centre, easing to a dim blood red at 30% at the radius (`sampleRevealGradient`, per wall point by its distance from the centre). Coverage keeps the first colour, so only wall no pulse had revealed yet glows red; walls the killing pulse already lit keep their LIDAR colour.
-- **Masked clear reward** (#123, #204): in masked play (the default), killing the last Stalker of a cave that had any (`LevelOptions.onStalkersCleared`, fired once) plays the Sentry reward's glowing-border map reveal from the death point (`CaveSession` → World's one `MapRevealLayer`, see **Sentry map reveal**) in the Stalker's red (`Config.Stalker.clearReveal`: steady and flash colours; the wave, flash and settle timings are `Config.MapReveal`'s), plays `mapReveal`, and the camera eases out to `Config.Hardcore.clearZoom` 1.3 (`CameraManager.zoomOutTo`: never pulls a wider view in). The layer reveals once per cave, so if every Sentry was already collected the borders stay purple, and a later Sentry completion after the clear keeps them red. Full Sight keeps only the 6 m kill reveals.
+- **Clear reward** (#123, #204): in masked play (the default) and Full Sight (owner, 2026-12-11), killing the last Stalker of a cave that had any (`LevelOptions.onStalkersCleared`, fired once) plays the Sentry reward's glowing-border reveal from the player's position (`CaveSession` → World's second `MapRevealLayer`, see **Sentry map reveal**) in the Stalker's red, limited to a disc around the player (owner play-test 2026-12-11: a sizeable area, not the whole cave): `Config.Stalker.clearReveal` holds the colours, `radius` (20 m; 32 m lit too much, owner 2026-12-11) and `speed` (12 m/s, the death reveal's), passed as a `MapRevealArea`, so the wave runs at a steady speed and keeps its mask; flash and settle timings are `Config.MapReveal`'s. It plays `mapReveal`, and in masked play the camera eases out to `Config.Hardcore.clearZoom` 1.3 (`CameraManager.zoomOutTo`: never pulls a wider view in). The Sentry reward keeps its own layer, so it still maps the whole cave in purple, before or after the clear.
 - **Glow** (#122): an additive crimson halo (`Config.Stalker.glow`, the soft circle texture, 3.6 m) under the body in the same container, so masked play masks it with the body. It is not a `Light` (no wall lighting, no light budget: the Stalker stays a dark hunter). The pure `StalkerGlow` breathes it (a quick rise and a slow fall, phase from the spawn point, no Math.random): faint in the calm band while it idles or backs off, brighter and quicker in the hunt band while it hunts or searches (eased over 0.35 s), full while stunned. Its tint is a shade lighter than the body's crimson (whose lightness, exactly 0.5, never crosses the bloom threshold), so near a hunting breath's peak its heart crosses the threshold and the bloom bleeds red. `Stalker` destroys the halo with itself.
 - **SFX:** `stalkerHit` and `stalkerDeath` are optional files (silent until they exist; the `?debug` audio line lists them as missing); the touch plays `sting`.
 - **`?debug`:** the cave line shows `K<n>`; a state line lists the strategy and each Stalker's mode and hits left.
@@ -120,8 +120,8 @@ The player's light is their health: when it goes out, the cave restarts.
 ### One-shot bursts
 
 - `ParticleEffectOptions.burstCount` makes `play()` emit that many particles at once and stop emitting.
-- Call `ParticleEffectManager.playBurst(container, type, positionPx, tint?)`.
-  - The template is rebuilt from config each call, so a `tint` never leaks.
+- Call `ParticleEffectManager.playBurst(container, type, positionPx, tint?, emitAngle?)`.
+  - The template is rebuilt from config each call, so a `tint` never leaks; an `emitAngle` (degrees, counter-clockwise on screen) aims that play only.
   - There is an optional per-type `maxPoolSize`; it warns once when full.
 - Bursts go in `postEntitiesContainer`.
 
@@ -158,16 +158,25 @@ The player's light is their health: when it goes out, the cave restarts.
 
 - Gate dissolve: `Level.onSwitchPressed` (tint = `Gate.color` lightened; no shake).
 - Torch bursts: `CollisionDispatcher.playPickupBurst` at the body position.
-- Sentry pickups deliberately have no juice: it was invisible in playtesting.
+- Sentry pickups: no outward burst (washed out by the player's core in playtesting); the inward `SentryImplosion` instead (Micro-life, below).
 - `onPlayerStung` (a Stalker's touch) → `World` → `CameraManager.shake()`.
 
 ### Light channels
 
 - `Light.tweenables` also has `radiusMul`/`alphaMul` (default 1, multiplied in `Light.update`) for transient effects.
 - `DynamicLight.flickerSting()` uses them, so it never fights the base-radius tween (`radius`) or the endless flicker loop (`alpha`).
+- `Light.breatheRadius()` (torches, #154) uses `radiusMul` too; only the player light stutters, so they never meet.
 - `DynamicLight.pulseBaseRadius()` (Torch) is an overshoot timeline in the same `changeRadiusTween` slot as plain radius changes.
   Targets come from `options.baseRadius`, so rapid pickups can't drift.
 - `DynamicLight.fadeBaseRadiusTo()` (light as health) lowers `options.baseRadius` to the faded health and scales the drawn radius by the same ratio, with no tween; while a hit or torch tween runs, GSAP sets the drawn radius each tick, so the two never fight.
+
+### Micro-life (#154)
+
+Small signs of life, each kept only while it reads (audit 8.1: dark stays dark, no new full-screen pass). Looks are particle files, tunables `Config.GameFeel.MicroLife`. Owner play-test 2026-12-11 kept torch breathing, dust, sparks, stretch and the implosion; dropped the torch ember (nothing is left after a pickup) and the contour drips (LIDAR glints at rock corners).
+- **Torches (JUICE-8):** `Light.breatheRadius()` breathes each torch's radius down by up to 7% in random swells on `radiusMul` (only ever below 1: the static polygon was cast at full radius).
+- **Dust (JUICE-9):** `DustMotes`, one looping effect per cave in `preEntitiesContainer`, emitted around the player (`MicroLife`, owned by `Level`), in every mode (in masked play the light mask keeps it to lit air). The motes stay still where they were born and the orb moves through them (owner, 2026-12-11: a drift with the orb's wake and the LIDAR front was tried and dropped).
+- **Squash and sparks (JUICE-11):** the orb stretches up to 5% along its velocity (`Player.applyStretch`); a wall hit of 2.5 m/s or more into the wall throws four `BumpSparks` along the wall the way the player slid (back off the wall when head-on).
+- **Sentry implosion (JUICE-12):** five violet `SentryImplosion` motes pulled from 1.8 m into the orb over 0.22 s; the effect follows the orb (`Player.followImplosion`).
 
 ### Camera shake convention
 

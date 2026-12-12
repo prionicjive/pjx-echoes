@@ -1,0 +1,22 @@
+{
+  "note": "Wall bump (#154, JUICE-11): four sparks skidding along the wall, aimed per hit (playBurst's emitAngle).",
+  "texture": "circleSoftSmall",
+  "blendMode": "add",
+  "maxParticles": 4,
+  "burstCount": 4,
+  "spreadAmount": 40,
+  "maxPoolSize": 8,
+  "particleOptions": {
+    "maxAge": 0.26,
+    "maxAgeVariance": { "min": 0.7, "max": 1.2 },
+    "width": 3,
+    "height": 3,
+    "alpha": [{ "t": 0, "v": 1, "ease": "in" }, { "t": 1, "v": 0 }],
+    "scaleX": [{ "t": 0, "v": 1 }, { "t": 1, "v": 0.4 }],
+    "scaleY": [{ "t": 0, "v": 1 }, { "t": 1, "v": 0.4 }],
+    "startTint": "#ffffff",
+    "endTint": "#32ddff",
+    "speed": [{ "t": 0, "v": 95, "ease": "out" }, { "t": 1, "v": 8 }],
+    "speedVariance": { "min": 0.6, "max": 1.2 }
+  }
+}

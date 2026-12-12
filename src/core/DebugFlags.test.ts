@@ -102,3 +102,4 @@ describe('?debug&stalker= (Stalker look)', () => {
         expect(createDebugFlags('?stalker=default').flags.stalkerLook).toBe(DEFAULT_STALKER_LOOK);
     });
 });
+

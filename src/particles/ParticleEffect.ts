@@ -251,6 +251,11 @@ export class ParticleEffect {
         this.position.y = y;
     }
 
+    /** Aims the emitter (degrees, counter-clockwise on screen from +x): a burst aimed per play (`playBurst`). */
+    setEmitAngle(degrees: number): void {
+        this.emitAngle = degrees;
+    }
+
     /** Emitter position, world px (culling). */
     get x(): number { return this.position.x; }
     get y(): number { return this.position.y; }

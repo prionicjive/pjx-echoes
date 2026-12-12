@@ -45,4 +45,18 @@ export const GameFeelConfig = {
         gutter: { maxDip: 0.6, radiusShare: 0.3, busyness: 0.8 },
     } satisfies LowLightTuning,
 
+    /** Tactile micro-life (#154). Particle looks live in their files (`SentryImplosion`, `BumpSparks`, ...). */
+    MicroLife: {
+        /** The player orb stretches along its velocity by up to this fraction (and narrows by it), at max speed. */
+        stretch: 0.05,
+        /** A wall bump throws sparks at this speed into the wall or more, m/s (the bump sound starts at 1.5). */
+        sparkMinImpactSpeed: 2.5,
+        /** Torches: the radius breathes (organic flicker). */
+        torch: {
+            breathDepth: 0.07,      // Deepest radius dip (fraction)
+            breathMin: 0.25,        // Seconds per swell, at least...
+            breathMax: 0.9,         // ...and at most
+        },
+    },
+
 } as const;

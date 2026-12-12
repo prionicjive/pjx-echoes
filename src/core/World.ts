@@ -105,6 +105,8 @@ export class World {
     private readonly sentries: SentryReward;
     /** The glowing-border map reveal: the Sentry reward and the last-Stalker clear (#204) share it, once per cave. */
     private readonly mapReveal: MapRevealLayer;
+    /** The last-Stalker clear's border reveal around its death point (#204), apart from the Sentry reward's. */
+    private readonly clearReveal: MapRevealLayer;
 
     // Session / flow state (intro hold, play, exit transitions, menu, practice progression, Sentry count,
     // one-shot `?seed=` / `?debug&depth=` overrides): pure and unit-tested. The physics step only runs while the
@@ -168,7 +170,7 @@ export class World {
             saveProgress: this.saveProgress,
             services: this.levelServices,
             zoomOutTo: zoom => this.cameraManager.zoomOutTo(zoom),
-            revealMap: (loops, originPx, style) => this.mapReveal.reveal(loops, originPx, style),
+            revealMap: (loops, originPx, style, area) => this.clearReveal.reveal(loops, originPx, style, area),
         });
 
         // Created before the filters and the first level so their toggles and build marks are seen.
@@ -201,6 +203,7 @@ export class World {
         // Every PIXI container, the lightmap texture/sprite and the window resize listener
         this.stage = new StageLayers(app, this.debugOverlay, this.debug);
         this.mapReveal = new MapRevealLayer(this.stage.mapRevealContainer);
+        this.clearReveal = new MapRevealLayer(this.stage.clearRevealContainer);
         this.sentries = new SentryReward(this.flow, this.mapReveal, this.levelServices.audio);
 
         // Collision dispatcher: needs the entity containers, so it is built after StageLayers
@@ -336,6 +339,7 @@ export class World {
                 detach: () => {
                     LightManager.instance.removeAllLights(); // also kills mid-fade tweens
                     this.mapReveal.clear(); // kills the map reveal's timeline
+                    this.clearReveal.clear();
                     this.lidarManager.reset(); // keeps the shared glow Graphics
                     this.edgeReveals.reset(); // Sentry Echoes pings (keeps its Graphics)
                     ParticleEffectManager.instance.removeAllEffects(); // recycles pooled bursts

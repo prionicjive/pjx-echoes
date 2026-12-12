@@ -167,11 +167,15 @@ export class ParticleEffectManager {
     /**
      * Plays a one-shot burst (an effect type configured with `burstCount`) at a position in the
      * container's local pixel space. `tint` overrides the preset colors for this play only; the template is
-     * rebuilt from config on every call so a previous tint can never leak into the next burst.
+     * rebuilt from config on every call so a previous tint can never leak into the next burst. `emitAngle` (degrees,
+     * counter-clockwise on screen from +x) aims this play only; left out, the file's angle is used.
      */
-    playBurst(container: PIXI.Container, type: ParticleEffectType, position: {x: number, y: number}, tint?: number): ParticleEffect | null {
+    playBurst(
+        container: PIXI.Container, type: ParticleEffectType, position: {x: number, y: number}, tint?: number, emitAngle?: number,
+    ): ParticleEffect | null {
         const effect = this.getFromPool(type);
         if (!effect) return null;
+        effect.setEmitAngle(emitAngle ?? ParticleEffectsConfig[type].emitAngle);
 
         const base = ParticleEffectsConfig[type].particleOptions;
         effect.template = tint === undefined

@@ -24,6 +24,15 @@ export interface MapRevealStyle {
     readonly flashColor: number;
 }
 
+/**
+ * A reveal limited to a disc (the last-Stalker clear, owner play-test 2026-12-11): the borders within `radius` meters
+ * of the origin light up as the wave passes them, at a steady `speed` m/s, and the rest of the cave stays dark.
+ */
+export interface MapRevealArea {
+    readonly radius: number;
+    readonly speed: number;
+}
+
 /** Smallest mask scale (a zero scale would give the mask a degenerate transform). */
 const MIN_MASK_SCALE = 1e-4;
 
@@ -43,10 +52,10 @@ export class MapRevealLayer {
     }
 
     /**
-     * Builds the border geometry and plays the pulse. `originPx` is in world pixels. Once per cave: the Sentry reward
-     * and the last-Stalker clear share this layer, so whichever comes first draws the borders and the other is a no-op.
+     * Builds the border geometry and plays the pulse. `originPx` is in world pixels. Once per cave per layer: the Sentry
+     * reward and the last-Stalker clear each have their own (World), so both can play in one cave.
      */
-    reveal(loops: readonly ContourLoop[], originPx: Point, style: MapRevealStyle = Config.MapReveal): void {
+    reveal(loops: readonly ContourLoop[], originPx: Point, style: MapRevealStyle = Config.MapReveal, area?: MapRevealArea): void {
         if (this.revealed) return;
         this.revealed = true;
 
@@ -62,6 +71,10 @@ export class MapRevealLayer {
         this.flash.stroke({ width: C.flashThickness, color: style.flashColor, alpha: 1, join: 'round', cap: 'round' });
 
         this.maxRadiusPx = maxLoopDistancePx(loops, originPx, ppm) + C.flashThickness;
+        // An area smaller than the cave keeps its mask: only the disc stays revealed, its wave at a steady speed
+        const limited = area !== undefined && area.radius * ppm < this.maxRadiusPx;
+        if (limited) this.maxRadiusPx = area.radius * ppm;
+        const wave = limited ? area.radius / area.speed : C.waveDuration;
 
         // Mask centered on the origin at its full radius, scaled by the wave tween (0 to 1)
         traceCircle(this.maskGfx, 0, 0, this.maxRadiusPx);
@@ -79,21 +92,23 @@ export class MapRevealLayer {
         this.apply();
 
         this.timeline = gsap.timeline()
-            .to(this.state, { wave: 1, duration: C.waveDuration, ease: 'power2.out', onUpdate: () => this.apply() }, 0)
-            .to(this.state, { flash: C.flashAlpha, duration: C.waveDuration * 0.35, ease: 'power1.out', onUpdate: () => this.apply() }, 0)
-            .to(this.state, { steady: C.steadyAlpha, duration: C.waveDuration * 0.5 + C.settleDuration, ease: 'power1.out', onUpdate: () => this.apply() }, 0)
-            .to(this.state, { flash: 0, duration: C.flashFadeDuration, ease: 'power1.in', onUpdate: () => this.apply() }, C.waveDuration * 0.35)
+            .to(this.state, { wave: 1, duration: wave, ease: limited ? 'none' : 'power2.out', onUpdate: () => this.apply() }, 0)
+            .to(this.state, { flash: C.flashAlpha, duration: wave * 0.35, ease: 'power1.out', onUpdate: () => this.apply() }, 0)
+            .to(this.state, { steady: C.steadyAlpha, duration: wave * 0.5 + C.settleDuration, ease: 'power1.out', onUpdate: () => this.apply() }, 0)
+            .to(this.state, { flash: 0, duration: C.flashFadeDuration, ease: 'power1.in', onUpdate: () => this.apply() }, wave * 0.35)
             .call(() => {
                 // Flash faded to 0: drop its geometry rather than draw it at alpha 0 for the rest of the cave
                 this.flash.removeFromParent();
                 this.flash.clear();
-            }, [], C.waveDuration * 0.35 + C.flashFadeDuration)
+            }, [], wave * 0.35 + C.flashFadeDuration)
             .call(() => {
-                // Wave done: drop the stencil mask so the steady borders render unmasked from now on
+                // Wave done: drop the stencil mask so the steady borders render unmasked from now on (a limited reveal
+                // keeps it: it is what holds the reveal to its disc)
+                if (limited) return;
                 this.container.mask = null;
                 this.maskGfx.removeFromParent();
                 this.maskGfx.clear();
-            }, [], C.waveDuration);
+            }, [], wave);
     }
 
     private apply(): void {

@@ -90,3 +90,10 @@ html, body { margin: 0; background: #050507; color: #d8dbe6; font: 13px/1.4 syst
 .ts-tag { margin-left: auto; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; border: 1px solid #262a3a; color: #9aa0b8; }
 .ts-tag--corporate { color: #ffb86a; border-color: #4a3620; }
 .ts-tag--quadrata { color: #c8b8ff; border-color: #33294a; }
+.ts-use { margin-left: 6px; padding: 3px 10px; font-size: 12px; }
+.ts-tag + .ts-use { margin-left: 6px; }
+.ts-info-top .ts-name + .ts-use { margin-left: auto; }
+.ts-card.is-chosen { border-color: #ffd36a; box-shadow: 0 0 0 2px #ffd36a inset; }
+.ts-use.is-on { border-color: #ffd36a; color: #ffd36a; }
+.ts-pick { margin-left: auto; color: #ffd36a; font-size: 12px; }
+.ts-pick + .ts-primary { margin-left: 0; }

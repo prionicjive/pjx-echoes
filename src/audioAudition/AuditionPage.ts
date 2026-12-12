@@ -4,12 +4,22 @@
 import { AudioConfig, type SfxName } from '../config/AudioConfig';
 import { sentryPickupRate } from '../audio/PickupPitch';
 import { GESTURES } from './Gestures';
+import { keyLabel, parseKey, scaleLabel, TONICS, type Mode, type MusicKey, type Tonic } from '../audio/MusicKey';
 import { formatPicks, parsePicks, type Picks } from './Picks';
 import { renderVariant } from './Synth';
 import { FAMILIES, variantsFor, type VariantId, type VariantInfo } from './Variants';
 import { encodeWav } from './Wav';
 
 const STORAGE_KEY = 'pjx-echoes:audition:v1';
+const KEY_STORAGE = 'pjx-echoes:audition-key:v1';
+/**
+ * Music beds to play under the sounds: the game's track (a recording in F minor: it does not follow the key picker).
+ * A replacement track is planned; add it here with its key.
+ */
+const MUSIC_BEDS: readonly { label: string; src: string; key: MusicKey }[] = [
+    { label: 'Game track (F minor)', src: '/audio/music/main.mp3', key: { tonic: 'F', mode: 'minor' } },
+];
+const sameKey = (a: MusicKey, b: MusicKey) => a.tonic === b.tonic && a.mode === b.mode;
 const NAMES = Object.keys(GESTURES) as SfxName[];
 
 /** A run of game events for the mix check: seconds, sound, playback rate. */
@@ -40,23 +50,61 @@ export class AuditionPage {
     private ctx: AudioContext | null = null;
     private sfxBus: GainNode | null = null;
     private readonly buffers = new Map<string, Promise<AudioBuffer | null>>();
-    private readonly music = new Audio('/audio/music/main.mp3');
+    private readonly music = new Audio(MUSIC_BEDS[0].src);
+    private bed = 0;
     private picks: Picks;
     private readonly cards = new Map<SfxName, Map<VariantId, HTMLElement>>();
     private readonly status: HTMLElement;
     private playing: AudioBufferSourceNode[] = [];
+    private key: MusicKey;
+    private readonly rows: HTMLElement;
+    private readonly keyNote: HTMLElement;
+    private renderToken = 0;
 
     constructor(private readonly root: HTMLElement) {
         this.picks = parsePicks(localStorage.getItem(STORAGE_KEY), NAMES);
         this.music.loop = true;
         this.music.volume = AudioConfig.music.main.volume;
         this.status = el('span', 'au-status');
+        this.rows = el('div', 'au-rows');
+        this.keyNote = el('p', 'au-keynote');
+        let saved: unknown = null;
+        try {
+            saved = JSON.parse(localStorage.getItem(KEY_STORAGE) ?? 'null');
+        } catch {
+            // ignore a bad save
+        }
+        this.key = parseKey(saved) ?? AudioConfig.key;
     }
 
     mount(): void {
-        this.root.append(this.header(), ...NAMES.map(n => this.row(n)));
+        this.root.append(this.header(), this.rows);
+        this.buildRows();
+    }
+
+    /** (Re)builds every row for the current key and renders its candidates. */
+    private buildRows(): void {
+        this.cards.clear();
+        this.rows.replaceChildren(...NAMES.map(n => this.row(n)));
         this.refreshPicks();
+        this.refreshKeyNote();
         void this.renderAll();
+    }
+
+    private setKey(key: MusicKey): void {
+        if (sameKey(key, this.key)) return;
+        this.stopAll();
+        this.key = key;
+        localStorage.setItem(KEY_STORAGE, JSON.stringify(key));
+        this.buildRows();
+    }
+
+    private refreshKeyNote(): void {
+        const game = sameKey(this.key, AudioConfig.key) ? ' (the game key, AudioConfig.key)' : ` (the game key is ${keyLabel(AudioConfig.key)})`;
+        let text = `Key: ${keyLabel(this.key)}${game}. Rewards use ${scaleLabel(this.key)}; harm sounds add one clashing note on purpose.`;
+        const bedKey = MUSIC_BEDS[this.bed].key;
+        if (!sameKey(this.key, bedKey)) text += ` The music bed you chose is in ${keyLabel(bedKey)}, so the new sounds clash with it.`;
+        this.keyNote.textContent = text;
     }
 
     // ---- audio ----------------------------------------------------------------------------
@@ -72,10 +120,10 @@ export class AuditionPage {
     }
 
     private buffer(name: SfxName, v: VariantInfo): Promise<AudioBuffer | null> {
-        const key = `${name}:${v.id}`;
+        const key = `${this.key.tonic}-${this.key.mode}:${name}:${v.id}`;
         let p = this.buffers.get(key);
         if (!p) {
-            p = renderVariant(name, v).catch(err => {
+            p = renderVariant(name, v, this.key).catch(err => {
                 console.warn(`[audition] ${key} failed`, err);
                 return null;
             });
@@ -113,7 +161,7 @@ export class AuditionPage {
 
     /** The picked candidate, or the first one that has a sound (Current if a file ships, else Sonar). */
     private chosen(name: SfxName): VariantInfo {
-        const vs = variantsFor(name);
+        const vs = variantsFor(name, this.key);
         return vs.find(v => v.id === this.picks.pick[name]) ?? vs[0];
     }
 
@@ -124,11 +172,13 @@ export class AuditionPage {
     }
 
     private async renderAll(): Promise<void> {
+        const token = ++this.renderToken;
         let done = 0;
-        const total = NAMES.reduce((n, name) => n + variantsFor(name).length, 0);
+        const total = NAMES.reduce((n, name) => n + variantsFor(name, this.key).length, 0);
         for (const name of NAMES) {
-            for (const v of variantsFor(name)) {
+            for (const v of variantsFor(name, this.key)) {
                 const buf = await this.buffer(name, v);
+                if (token !== this.renderToken) return; // the key changed: a newer pass draws
                 const card = this.cards.get(name)?.get(v.id);
                 if (card) drawWave(card.querySelector('canvas')!, buf);
                 this.status.textContent = `Rendering ${++done} / ${total}`;
@@ -165,12 +215,34 @@ export class AuditionPage {
                 'p',
                 'au-lede',
                 'Click a card to hear it; click its dot to pick it. Every candidate plays at one level, scaled by the game volume for that sound. ' +
-                    'The music is in F minor / D♭ major, so the new sounds use D♭ E♭ F A♭ B♭; harm sounds add one clashing note on purpose. ' +
-                    'Pick one family for everything for a matched set, or mix.',
+                    'Every new sound is written in scale tones, so the key picker moves the whole set. Pick one family for everything for a matched set, or mix.',
             ),
         );
 
+        head.append(this.keyNote);
+
         const bar = el('div', 'au-bar');
+        const tonic = el('select', 'au-select');
+        tonic.title = 'Key';
+        for (const t of TONICS) tonic.append(new Option(t.replace('b', '♭').replace('#', '♯'), t));
+        const mode = el('select', 'au-select');
+        for (const m of ['minor', 'major']) mode.append(new Option(m, m));
+        const syncKey = () => {
+            tonic.value = this.key.tonic;
+            mode.value = this.key.mode;
+        };
+        syncKey();
+        const onKey = () => this.setKey({ tonic: tonic.value as Tonic, mode: mode.value as Mode });
+        tonic.onchange = onKey;
+        mode.onchange = onKey;
+        const gameKey = el('button', 'au-btn', 'Game key');
+        gameKey.title = `Back to AudioConfig.key (${keyLabel(AudioConfig.key)})`;
+        gameKey.onclick = () => {
+            this.setKey(AudioConfig.key);
+            syncKey();
+        };
+        bar.append(el('span', 'au-sep au-first', 'Key:'), tonic, mode, gameKey);
+
         const musicBtn = el('button', 'au-btn', 'Music bed: off');
         musicBtn.onclick = () => {
             this.audio();
@@ -179,7 +251,24 @@ export class AuditionPage {
             musicBtn.textContent = `Music bed: ${this.music.paused ? 'off' : 'on'}`;
             musicBtn.classList.toggle('is-on', !this.music.paused);
         };
+        const bedSel = el('select', 'au-select');
+        bedSel.title = 'Which music plays under the sounds';
+        MUSIC_BEDS.forEach((b, i) => bedSel.append(new Option(b.label, String(i))));
+        // Default to the bed in the page's key, if there is one
+        this.bed = Math.max(0, MUSIC_BEDS.findIndex(b => sameKey(b.key, this.key)));
+        bedSel.value = String(this.bed);
+        this.music.src = MUSIC_BEDS[this.bed].src;
+        bedSel.onchange = () => {
+            const wasPlaying = !this.music.paused;
+            const at = this.music.currentTime;
+            this.bed = Number(bedSel.value);
+            this.music.src = MUSIC_BEDS[this.bed].src;
+            this.music.currentTime = at;
+            if (wasPlaying) void this.music.play();
+            this.refreshKeyNote();
+        };
         bar.append(musicBtn);
+        if (MUSIC_BEDS.length > 1) bar.append(bedSel);
 
         bar.append(el('span', 'au-sep', 'Pick for all:'));
         for (const id of ['current', ...FAMILIES.map(f => f.id)] as VariantId[]) {
@@ -187,7 +276,7 @@ export class AuditionPage {
             b.onclick = () => {
                 for (const name of NAMES) {
                     // Current falls back to Sonar where nothing ships yet
-                    const has = variantsFor(name).some(v => v.id === id);
+                    const has = variantsFor(name, this.key).some(v => v.id === id);
                     this.picks.pick[name] = has ? id : 'sonar';
                 }
                 this.save();
@@ -208,7 +297,7 @@ export class AuditionPage {
 
         const copy = el('button', 'au-btn au-primary', 'Copy picks');
         copy.onclick = async () => {
-            const text = formatPicks(this.picks, NAMES, labelOf);
+            const text = formatPicks(this.picks, NAMES, labelOf, keyLabel(this.key));
             try {
                 await navigator.clipboard.writeText(text);
                 copy.textContent = 'Copied';
@@ -247,7 +336,7 @@ export class AuditionPage {
 
         const cards = el('div', 'au-cards');
         const byId = new Map<VariantId, HTMLElement>();
-        for (const v of variantsFor(name)) {
+        for (const v of variantsFor(name, this.key)) {
             const card = el('div', `au-card au-v-${v.id}`);
             card.tabIndex = 0;
             const top = el('div', 'au-card-top');
@@ -262,7 +351,7 @@ export class AuditionPage {
             dl.onclick = async e => {
                 e.stopPropagation();
                 const buf = await this.buffer(name, v);
-                if (buf) download(buf, `${name}.${v.id}.wav`);
+                if (buf) download(buf, `${name}.${v.id}.${this.key.tonic}-${this.key.mode}.wav`);
             };
             top.append(pick, el('strong', undefined, v.label), dl);
             card.append(top, el('canvas'), el('div', 'au-detail', v.detail));

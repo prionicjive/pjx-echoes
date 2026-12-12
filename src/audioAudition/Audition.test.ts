@@ -1,51 +1,33 @@
 import { describe, expect, it } from 'vitest';
+import { sentryPickupRate } from '../audio/PickupPitch';
+import { inKey, TONICS, toneMidi, type MusicKey } from '../audio/MusicKey';
 import { AudioConfig, type SfxName } from '../config/AudioConfig';
 import { GESTURES } from './Gestures';
 import { formatPicks, parsePicks } from './Picks';
-import { hzOf, inKey, midiOf, retuneRate, seededRandom } from './Theme';
 import { variantsFor } from './Variants';
 import { encodeWav } from './Wav';
 
 const NAMES = Object.keys(AudioConfig.sfx) as SfxName[];
-
-describe('Theme (the D♭ major pentatonic the music sits on)', () => {
-    it('names notes', () => {
-        expect(midiOf('A4')).toBe(69);
-        expect(midiOf('Db5')).toBe(73);
-        expect(midiOf('C#5')).toBe(73);
-        expect(hzOf('A4')).toBeCloseTo(440);
-        expect(() => midiOf('H2')).toThrow();
-    });
-
-    it('keeps D♭ E♭ F A♭ B♭ only', () => {
-        expect(['Db4', 'Eb4', 'F4', 'Ab4', 'Bb4'].every(n => inKey(midiOf(n)))).toBe(true);
-        expect(['C4', 'D4', 'E4', 'Gb4', 'G4', 'A4', 'B4'].some(n => inKey(midiOf(n)))).toBe(false);
-    });
-
-    it('retunes a measured pitch to a key note', () => {
-        expect(retuneRate(93, 'Ab6')).toBeCloseTo(Math.pow(2, -1 / 12));
-        expect(retuneRate(80, 'Ab5')).toBe(1);
-    });
-
-    it('seeded noise repeats', () => {
-        const a = seededRandom(5);
-        const b = seededRandom(5);
-        const xs = Array.from({ length: 5 }, () => a());
-        expect(xs).toEqual(Array.from({ length: 5 }, () => b()));
-        expect(xs.every(x => x >= 0 && x < 1)).toBe(true);
-    });
-});
+const ALL_KEYS: MusicKey[] = TONICS.flatMap(tonic => (['major', 'minor'] as const).map(mode => ({ tonic, mode })));
+const B_MINOR: MusicKey = { tonic: 'B', mode: 'minor' };
 
 describe('Gestures', () => {
     it('cover every SFX key', () => {
         expect(Object.keys(GESTURES).sort()).toEqual([...NAMES].sort());
     });
 
-    it('stay in key, except notes marked as a clash in a harm sound', () => {
-        for (const [name, g] of Object.entries(GESTURES)) {
-            for (const n of g.notes) {
-                if (n.clash) expect(g.mood, `${name} ${n.note}`).toBe('harm');
-                else expect(inKey(midiOf(n.note)), `${name} ${n.note}`).toBe(true);
+    it('stay in key in all 24 keys, except shifted notes marked as a clash in a harm sound', () => {
+        for (const key of ALL_KEYS) {
+            for (const [name, g] of Object.entries(GESTURES)) {
+                for (const n of g.notes) {
+                    if (n.clash) {
+                        expect(g.mood, `${name} ${n.note}`).toBe('harm');
+                        expect(n.shift, `${name} ${n.note}`).toBeTruthy();
+                    } else {
+                        expect(n.shift, `${name} ${n.note}`).toBeUndefined();
+                        expect(inKey(key, toneMidi(key, n.note)), `${key.tonic} ${key.mode} ${name} ${n.note}`).toBe(true);
+                    }
+                }
             }
         }
     });
@@ -57,23 +39,37 @@ describe('Gestures', () => {
         }
     });
 
-    it('the Sentry root keeps the pickup climb in key', () => {
-        const root = midiOf(GESTURES.sentry.notes[0].note);
-        // Major pentatonic degrees above the root: 0 2 4 7 9
-        expect([0, 2, 4, 7, 9].every(s => inKey(root + s))).toBe(true);
+    it('the Sentry pickup climb stays in key in all 24 keys', () => {
+        for (const key of ALL_KEYS) {
+            const root = toneMidi(key, GESTURES.sentry.notes[0].note);
+            for (let n = 1; n <= 9; n++) {
+                const semis = 12 * Math.log2(sentryPickupRate(n, 9, AudioConfig.sentryPitch));
+                expect(inKey(key, root + semis), `${key.tonic} ${key.mode} pickup ${n}`).toBe(true);
+            }
+        }
     });
 });
 
 describe('Variants', () => {
     it('every sound gets the three families; pitched shipped files get a retuned copy', () => {
         for (const name of NAMES) {
-            const ids = variantsFor(name).map(v => v.id);
+            const ids = variantsFor(name, B_MINOR).map(v => v.id);
             expect(ids.slice(-3)).toEqual(['sonar', 'crystal', 'analog']);
         }
-        expect(variantsFor('sentry').map(v => v.id)).toEqual(['current', 'retuned', 'sonar', 'crystal', 'analog']);
-        expect(variantsFor('bump').map(v => v.id)).toEqual(['current', 'sonar', 'crystal', 'analog']);
-        expect(variantsFor('lightOut').map(v => v.id)).toEqual(['sonar', 'crystal', 'analog']);
-        expect(variantsFor('sentry')[1].detail).toBe('the same file moved -1.00 semitones to Ab6');
+        expect(variantsFor('sentry', B_MINOR).map(v => v.id)).toEqual(['current', 'retuned', 'sonar', 'crystal', 'analog']);
+        expect(variantsFor('bump', B_MINOR).map(v => v.id)).toEqual(['current', 'sonar', 'crystal', 'analog']);
+        expect(variantsFor('lightOut', B_MINOR).map(v => v.id)).toEqual(['sonar', 'crystal', 'analog']);
+        expect(variantsFor('sentry', B_MINOR)[1].detail).toBe('the same file moved +5.00 semitones to D7');
+        expect(variantsFor('lidar', B_MINOR)[1].detail).toBe('the same file moved -0.52 semitones to F♯5');
+    });
+
+    it('retuned files land on a key note', () => {
+        for (const key of ALL_KEYS) {
+            for (const [name, pitch] of [['lidar', 78.52], ['sentry', 93], ['switch', 76], ['exit', 52]] as const) {
+                const rate = variantsFor(name, key)[1].rate!;
+                expect(inKey(key, pitch + 12 * Math.log2(rate)), `${key.tonic} ${key.mode} ${name}`).toBe(true);
+            }
+        }
     });
 });
 
@@ -85,9 +81,9 @@ describe('Picks', () => {
         expect(parsePicks(raw, NAMES)).toEqual({ pick: { lidar: 'sonar' }, note: { lidar: 'love it' } });
     });
 
-    it('format one line per sound', () => {
-        const text = formatPicks({ pick: { lidar: 'crystal' }, note: { lidar: ' brighter ' } }, ['lidar', 'bump'], id => id.toUpperCase());
-        expect(text).toBe('Echoes sound picks (#211)\nlidar: CRYSTAL (brighter)\nbump: (no pick)');
+    it('format one line per sound, with the key', () => {
+        const text = formatPicks({ pick: { lidar: 'crystal' }, note: { lidar: ' brighter ' } }, ['lidar', 'bump'], id => id.toUpperCase(), 'B minor');
+        expect(text).toBe('Echoes sound picks (#211), key B minor\nlidar: CRYSTAL (brighter)\nbump: (no pick)');
     });
 });
 

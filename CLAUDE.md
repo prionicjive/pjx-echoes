@@ -22,7 +22,7 @@ Vitest, `src/**/*.test.ts` colocated, pure logic only (no PIXI renderer, Planck 
 
 ## Layout
 
-`src/config/` (domain configs, barrel `Config`), `core/` (Game, World + collaborators, GameFlow, camera, lighting pipeline, overlays), `ai/` (pure enemy AI: `NavGrid`, `StalkerBrain`), `entities/`, `level/`, `lidar/`, `light/`, `particles/`, `physics/`, `input/`, `audio/`, `storage/`, `utils/`, `dev/` (dev-only), `particleEffectPreviewer/` (the particle editor, `/particles.html`, separate Vite entry; effects are JSON in `config/particles/`, docs/gameplay-systems.md) `entityEditor/` (the entity editor, `/entities.html`, separate Vite entry; looks are JSON in `config/entities/`, docs/entity-editor.md) and `audioAudition/` (the sound audition, `/audio.html`, separate Vite entry; candidates in the music's key, docs/audio.md).
+`src/config/` (domain configs, barrel `Config`), `core/` (Game, World + collaborators, GameFlow, camera, lighting pipeline, overlays), `ai/` (pure enemy AI: `NavGrid`, `StalkerBrain`), `entities/`, `level/`, `lidar/`, `light/`, `particles/`, `physics/`, `input/`, `audio/`, `storage/`, `utils/`, `dev/` (dev-only), `particleEffectPreviewer/` (the particle editor, `/particles.html`, separate Vite entry; effects are JSON in `config/particles/`, docs/gameplay-systems.md) `entityEditor/` (the entity editor, `/entities.html`, separate Vite entry; looks are JSON in `config/entities/`, docs/entity-editor.md) and `audioAudition/` (the sound audition, `/audio.html`, separate Vite entry; sounds in scale tones, the key is `AudioConfig.key`, docs/audio.md).
 
 ## Architecture map (detail: docs/architecture.md)
 

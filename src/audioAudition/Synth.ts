@@ -4,7 +4,7 @@
 import type { SfxName } from '../config/AudioConfig';
 import { MapRevealConfig } from '../config/MapRevealConfig';
 import { GESTURES, type Gesture, type GestureNoise, type GestureNote } from './Gestures';
-import { hzOf, seededRandom } from './Theme';
+import { midiToHz, seededRandom, toneMidi, type MusicKey } from '../audio/MusicKey';
 import type { FamilyId, VariantInfo } from './Variants';
 
 const SAMPLE_RATE = 48000;
@@ -154,7 +154,7 @@ function playNoise(ctx: BaseAudioContext, out: AudioNode, n: GestureNoise, seed:
     src.stop(n.at + n.dur + 0.1);
 }
 
-function buildGesture(ctx: OfflineAudioContext, gesture: Gesture, family: FamilyId): void {
+function buildGesture(ctx: OfflineAudioContext, gesture: Gesture, family: FamilyId, key: MusicKey): void {
     const def = FAMILY[family];
     const bus = ctx.createGain();
     bus.connect(ctx.destination);
@@ -185,7 +185,7 @@ function buildGesture(ctx: OfflineAudioContext, gesture: Gesture, family: Family
         def.voice({
             ctx,
             out: bus,
-            hz: hzOf(n.note),
+            hz: midiToHz(toneMidi(key, n.note, n.shift)),
             t: n.at,
             dur: n.dur,
             gain: n.gain,
@@ -241,8 +241,8 @@ function finish(buf: AudioBuffer): AudioBuffer {
     return buf;
 }
 
-/** Renders one candidate; null when it has no sound (no shipped file to play). */
-export async function renderVariant(name: SfxName, variant: VariantInfo): Promise<AudioBuffer | null> {
+/** Renders one candidate in `key`; null when it has no sound (no shipped file to play). */
+export async function renderVariant(name: SfxName, variant: VariantInfo, key: MusicKey): Promise<AudioBuffer | null> {
     if (variant.id === 'current' && name === 'mapReveal') {
         const ctx = new OfflineAudioContext(2, Math.ceil(1.4 * SAMPLE_RATE), SAMPLE_RATE);
         buildOldChime(ctx);
@@ -264,6 +264,6 @@ export async function renderVariant(name: SfxName, variant: VariantInfo): Promis
     }
     const gesture = GESTURES[name];
     const ctx = new OfflineAudioContext(2, Math.ceil(gesture.length * SAMPLE_RATE), SAMPLE_RATE);
-    buildGesture(ctx, gesture, variant.id);
+    buildGesture(ctx, gesture, variant.id, key);
     return finish(await ctx.startRendering());
 }

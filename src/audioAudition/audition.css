@@ -6,6 +6,9 @@ html, body { margin: 0; background: #050507; color: #d8dbe6; font: 13px/1.4 syst
 .au-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0 14px; border-bottom: 1px solid #1b1d28;
   position: sticky; top: 0; background: #050507; z-index: 2; }
 .au-sep { margin-left: 10px; color: #6a7090; font-size: 12px; }
+.au-first { margin-left: 0; }
+.au-select { background: #11131c; color: #e8eaf2; border: 1px solid #262a3a; border-radius: 6px; padding: 4px 6px; font: inherit; }
+.au-keynote { margin: 0 0 6px; color: #c8b8ff; max-width: 980px; }
 .au-btn { background: #11131c; color: #e8eaf2; border: 1px solid #262a3a; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
 .au-btn:hover { border-color: #3a4160; }
 .au-btn.is-on { border-color: #5fd4ff; color: #5fd4ff; }

@@ -31,8 +31,8 @@ export function parsePicks(raw: string | null, names: readonly SfxName[]): Picks
 }
 
 /** The text the Copy button puts on the clipboard: one line per sound, in page order. */
-export function formatPicks(picks: Picks, names: readonly SfxName[], labelOf: (id: VariantId) => string): string {
-    const lines = ['Echoes sound picks (#211)'];
+export function formatPicks(picks: Picks, names: readonly SfxName[], labelOf: (id: VariantId) => string, key: string): string {
+    const lines = [`Echoes sound picks (#211), key ${key}`];
     for (const name of names) {
         const p = picks.pick[name];
         const note = picks.note[name]?.trim();

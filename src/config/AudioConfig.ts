@@ -5,6 +5,8 @@
 // browser supports (it does not fall back on a 404), so keep .mp3 first: it plays everywhere,
 // so dropping in only .mp3 files always works.
 
+import type { Mode, Tonic } from '../audio/MusicKey';
+
 export type SfxName = 'lidar' | 'bump' | 'torch' | 'sting' | 'sentry' | 'switch' | 'exit' | 'mapReveal' | 'stalkerHit' | 'stalkerDeath' | 'lightOut';
 
 export interface SfxDef {
@@ -23,6 +25,13 @@ const sfx = (name: string, volume: number, minIntervalMs: number): SfxDef => ({
 
 export const AudioConfig = {
     storageKey: 'pjx-echoes:audio:v1',
+
+    /**
+     * The game's musical key (owner, 2026-12-12: B minor). The sound audition (`/audio.html`, #211) writes every
+     * candidate in scale tones and renders it in this key; change it here (or try others with the page's key picker)
+     * and every synthesized sound follows. The music track itself is a recording in F minor: it does not follow.
+     */
+    key: { tonic: 'B', mode: 'minor' } as const satisfies { tonic: Tonic; mode: Mode },
     defaultMasterVolume: 1,
 
     sfx: {

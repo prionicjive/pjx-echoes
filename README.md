@@ -71,7 +71,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [ ] Active Echo Trail powers
 - [ ] Playtest every feature on phone, tablet and gamepad, then fix what turns up
 - [ ] Tune difficulty across Depths 1-6+
-- [ ] Cooler Stalker hit and death effects (polish, #184)
+- [x] Cooler Stalker hit and death effects (polish, #184)
 - [ ] Entity polish pass: look, light, particles and feel for every entity (#200)
 
 **v0.8.0 (the Tauri release):** the switch from the browser build to a Tauri app, and nothing else, so any regression is clearly from the switch (#217, spec first).

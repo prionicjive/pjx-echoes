@@ -1,0 +1,35 @@
+{
+  "note": "#184: what the Stalker's death leaves hanging: slow crimson embers that drift up and gutter out, unmasked.",
+  "texture": "circleSoftSmall",
+  "blendMode": "add",
+  "maxParticles": 12,
+  "burstCount": 12,
+  "emitAngle": 0,
+  "spreadAmount": 360,
+  "maxPoolSize": 3,
+  "particleOptions": {
+    "maxAge": 1.8,
+    "maxAgeVariance": { "min": 0.6, "max": 1.3 },
+    "width": 4,
+    "height": 4,
+    "alpha": [
+      { "t": 0, "v": 0, "ease": "out" },
+      { "t": 0.1, "v": 0.9 },
+      { "t": 0.45, "v": 0.5 },
+      { "t": 0.55, "v": 0.85 },
+      { "t": 1, "v": 0, "ease": "in" }
+    ],
+    "scaleX": [{ "t": 0, "v": 1 }, { "t": 1, "v": 0.4 }],
+    "scaleY": [{ "t": 0, "v": 1 }, { "t": 1, "v": 0.4 }],
+    "scaleVariance": { "min": 0.6, "max": 1.4 },
+    "tint": [
+      { "t": 0, "color": "#ff6080" },
+      { "t": 0.5, "color": "#d0102a" },
+      { "t": 1, "color": "#4a0016" }
+    ],
+    "speed": [{ "t": 0, "v": 40, "ease": "outQuart" }, { "t": 1, "v": 3 }],
+    "speedVariance": { "min": 0.3, "max": 1.1 },
+    "endDirection": { "x": 0, "y": -1 },
+    "spawn": { "radius": 10, "direction": "outward" }
+  }
+}

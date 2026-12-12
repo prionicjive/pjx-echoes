@@ -36,6 +36,9 @@ import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import { spawnEntity, type SpawnEnv } from './EntityFactories';
 import { MicroLife } from './MicroLife';
+import { awayAngleDegrees } from './StalkerFx';
+import { StalkerFxLayer } from './StalkerFxLayer';
+import { StalkerLooks } from '../config/StalkerLooksConfig';
 
 export interface LevelOptions {
     physicsWorld: planck.World;
@@ -67,6 +70,8 @@ export interface LevelContainers {
     wallsContainer: PIXI.Container;
     /** The player's trail: outside the entity group, so masked play never masks it. */
     playerTrailContainer: PIXI.Container;
+    /** Unmasked effects over the entities (#184: Stalker hits and deaths read outside the player light). */
+    fxContainer: PIXI.Container;
     preEntitiesContainer: PIXI.Container;
     entitiesContainer: PIXI.Container;
     postEntitiesContainer: PIXI.Container;
@@ -110,6 +115,10 @@ export class Level implements LevelContext {
     private readonly debug: DebugFlags;
     /** Dust in the light (#154). */
     private readonly microLife: MicroLife;
+    /** Stalker hit afterimages, death collapses, flashes and scorches (#184). */
+    private readonly stalkerFx: StalkerFxLayer;
+    /** Kept for the `?debug` Spawn Stalker button (#184 play-tests). */
+    private readonly spawnEnv: SpawnEnv;
 
     constructor(
         options: LevelOptions
@@ -171,6 +180,7 @@ export class Level implements LevelContext {
                 },
             },
         };
+        this.spawnEnv = env;
         let player: Player | null = null;
         for (const spawn of spawnListFromSkeleton(options.entitiesOptions)) {
             const entity = spawnEntity(spawn, env);
@@ -185,6 +195,7 @@ export class Level implements LevelContext {
             services: this.services,
             dustContainer: this.containers.preEntitiesContainer,
         });
+        this.stalkerFx = new StalkerFxLayer(this.containers.fxContainer, this.containers.preEntitiesContainer);
         DebugOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
 
@@ -266,6 +277,7 @@ export class Level implements LevelContext {
             all[i].update(deltaTime, alpha);
         }
         this.microLife.update(this.player.sprite.x, this.player.sprite.y);
+        this.stalkerFx.update(deltaTime);
     }
 
     /**
@@ -302,8 +314,8 @@ export class Level implements LevelContext {
 
     /**
      * The current LIDAR pulse's front this frame (`LidarManager.onPulseFront`, once per frame after the physics
-     * steps): every Stalker hears it or is hit by it. A hit flashes a ring on the LIDAR layer; a kill bursts, maps
-     * every wall around it (`LidarManager.revealArea`) and removes it.
+     * steps): every Stalker hears it or is hit by it. A hit sprays sparks away from the pulse and leaves an
+     * afterimage; a kill collapses, then bursts, maps every wall around it (`LidarManager.revealArea`) and is gone.
      */
     onPulseFront(front: Readonly<PulseFront>): void {
         const stalkers = this.registry.ofType(EntityType.Stalker);
@@ -314,31 +326,101 @@ export class Level implements LevelContext {
             const stalker = stalkers[i];
             if (!(stalker instanceof Stalker)) continue;
             const outcome = stalker.onPulseFront(front);
-            if (outcome === 'none') continue;
-            if (outcome === 'killed') {
-                killed.push(stalker);
-                continue;
-            }
-            // A small spray of sparks (owner: no ring on a hit; the death keeps its rings)
-            const p = stalker.body!.getPosition();
-            const ppm = Config.PixelsPerMeter;
-            this.services.particles.playBurst(this.containers.postEntitiesContainer, 'StalkerHitBurst', { x: p.x * ppm, y: p.y * ppm });
-            this.services.audio.playSfx('stalkerHit');
+            if (outcome === 'hit') this.stalkerHit(stalker, front.originX, front.originY);
+            else if (outcome === 'killed') killed.push(stalker);
         }
         // Collected first because removal splices the live bucket
-        let lastX = 0, lastY = 0;
-        for (const stalker of killed) {
-            const p = stalker.body!.getPosition();
-            lastX = p.x;
-            lastY = p.y;
-            this.killStalker(stalker);
-        }
-        const any = killed.length > 0;
+        for (const stalker of killed) this.killStalker(stalker, front.originX, front.originY);
         killed.length = 0;
-        if (any && !this.stalkersClearedFired && this.initialStalkerCount > 0 && this.registry.count(EntityType.Stalker) === 0) {
-            this.stalkersClearedFired = true;
-            this.onStalkersCleared?.(lastX, lastY);
+    }
+
+    /**
+     * `?debug` Stalker buttons (#184 play-tests): `spawn` puts a Stalker a few meters from the player (in open
+     * cave); `hit` and `kill` land one or every remaining LIDAR hit on the nearest Stalker, as if from the player.
+     * Returns false when there was nothing to do (no room to spawn, no Stalker left).
+     */
+    debugStalker(action: 'spawn' | 'hit' | 'kill'): boolean {
+        const p = this.player.body!.getPosition();
+        if (action === 'spawn') return this.debugSpawnStalker(p);
+        let nearest: Stalker | null = null;
+        let best = Infinity;
+        for (const entity of this.registry.ofType(EntityType.Stalker)) {
+            if (!(entity instanceof Stalker) || entity.destroyed) continue;
+            const q = entity.body!.getPosition();
+            const d = Math.hypot(q.x - p.x, q.y - p.y);
+            if (d < best) { best = d; nearest = entity; }
         }
+        if (!nearest) return false;
+        for (let left = action === 'kill' ? nearest.hitsLeft : 1; left > 0; left--) {
+            const outcome = nearest.debugHit(p.x, p.y);
+            if (outcome === 'hit') this.stalkerHit(nearest, p.x, p.y);
+            else if (outcome === 'killed') this.killStalker(nearest, p.x, p.y);
+        }
+        return true;
+    }
+
+    private debugSpawnStalker(p: Readonly<Point>): boolean {
+        const preset = StalkerLooks[this.spawnEnv.stalkerLook];
+        const dist = 3.5;
+        const dir = { x: 0, y: 0 };
+        for (let i = 0; i < 12; i++) {
+            const a = (i / 12) * Math.PI * 2;
+            dir.x = Math.cos(a);
+            dir.y = Math.sin(a);
+            if (this.raycastWalls(p, dir, dist + 1.2)) continue; // keep its body (and a margin) clear of rock
+            const center = { x: p.x + dir.x * dist, y: p.y + dir.y * dist };
+            const position = { x: center.x - preset.sprite.widthInMeters / 2, y: center.y - preset.sprite.heightInMeters / 2 };
+            this.registry.add(spawnEntity({ type: EntityType.Stalker, position, props: {} }, this.spawnEnv));
+            return true;
+        }
+        return false;
+    }
+
+    /** A hit it survives: sparks thrown away from the pulse origin (ox, oy), the LIDAR's afterimage, the hit sound. */
+    private stalkerHit(stalker: Stalker, ox: number, oy: number): void {
+        const p = stalker.body!.getPosition();
+        const ppm = Config.PixelsPerMeter;
+        const at = { x: p.x * ppm, y: p.y * ppm };
+        const fx = this.containers.fxContainer;
+        this.services.particles.playBurst(fx, 'StalkerHitSparks', at, undefined, awayAngleDegrees(ox, oy, p.x, p.y));
+        this.services.particles.playBurst(fx, 'StalkerHitBurst', at);
+        this.stalkerFx.afterimage(stalker.silhouette());
+        this.services.audio.playSfx('stalkerHit');
+    }
+
+    /**
+     * The killing hit: the body goes at once (nothing more can sting), the husk collapses for a beat with the hit
+     * sound, then the burst lands (`stalkerBurst`); the cave's last Stalker fires the clear reward with it.
+     */
+    private killStalker(stalker: Stalker, ox: number, oy: number): void {
+        const { x, y } = stalker.body!.getPosition();
+        const silhouette = stalker.silhouette();
+        const away = awayAngleDegrees(ox, oy, x, y);
+        this.gentlyDestroyEntity(stalker);
+        const last = !this.stalkersClearedFired && this.initialStalkerCount > 0 && this.registry.count(EntityType.Stalker) === 0;
+        if (last) this.stalkersClearedFired = true;
+        this.services.audio.playSfx('stalkerHit');
+        this.stalkerFx.collapse(silhouette, () => {
+            this.stalkerBurst(x, y, away);
+            if (last) this.onStalkersCleared?.(x, y);
+        });
+    }
+
+    /** The death burst at (x, y) meters: flash, shards away from the pulse, spray, embers, rings, red reveal, scorch. */
+    private stalkerBurst(x: number, y: number, awayDegrees: number): void {
+        const C = Config.Stalker;
+        const ppm = Config.PixelsPerMeter;
+        const at = { x: x * ppm, y: y * ppm };
+        const fx = this.containers.fxContainer;
+        this.services.audio.playSfx('stalkerDeath');
+        this.stalkerFx.flash(at.x, at.y);
+        this.stalkerFx.scorch(at.x, at.y);
+        this.services.particles.playBurst(fx, 'StalkerShards', at, undefined, awayDegrees);
+        this.services.particles.playBurst(fx, 'StalkerBurst', at);
+        this.services.particles.playBurst(fx, 'StalkerEmbers', at);
+        this.lidarManager.ring(x, y, C.lidarHit.ring, C.color);
+        this.lidarManager.ring(x, y, C.deathReveal.ring, C.color);
+        this.lidarManager.revealArea(this.lidarSurface, x, y, C.deathReveal.radius, C.deathReveal.speed, C.revealGradient);
     }
 
     /** Each live Stalker's mode and hits left, in spawn order (`?debug` readout, 4 Hz). */
@@ -358,18 +440,6 @@ export class Level implements LevelContext {
         const stalkers = [...this.registry.ofType(EntityType.Stalker)];
         for (const stalker of stalkers) this.gentlyDestroyEntity(stalker);
         return stalkers.length;
-    }
-
-    private killStalker(stalker: Stalker): void {
-        const C = Config.Stalker;
-        const { x, y } = stalker.body!.getPosition();
-        const ppm = Config.PixelsPerMeter;
-        this.services.audio.playSfx('stalkerDeath');
-        this.services.particles.playBurst(this.containers.postEntitiesContainer, 'StalkerBurst', { x: x * ppm, y: y * ppm });
-        this.lidarManager.ring(x, y, C.lidarHit.ring, C.color);
-        this.lidarManager.ring(x, y, C.deathReveal.ring, C.color);
-        this.lidarManager.revealArea(this.lidarSurface, x, y, C.deathReveal.radius, C.deathReveal.speed, C.revealGradient);
-        this.gentlyDestroyEntity(stalker);
     }
 
     private spawnGateDissolve(gate: Gate) {
@@ -415,6 +485,7 @@ export class Level implements LevelContext {
 
     destroy() {
         this.microLife.destroy();
+        this.stalkerFx.destroy();
 
         // Destroy the edges body
         if (this.edgesBody && this.edgesBody.getWorld()) {

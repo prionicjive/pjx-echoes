@@ -190,6 +190,7 @@ export class World {
             }),
             onToggle: toggle => this.onOverlayToggle(toggle),
             ascend: () => this.cave.ascend(),
+            stalker: action => { this.cave.level?.debugStalker(action); },
             modeSettings: this.modeSettings,
         });
 

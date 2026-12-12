@@ -6,6 +6,8 @@ import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName
 import { Config } from '../config/Config';
 import { DEFAULT_STALKER_LOOK, type StalkerLookName } from '../config/StalkerLookNames';
 import { StalkerLooks } from '../config/StalkerLooksConfig';
+import { hitPunch, stutterGlow, stutterOn, woundGlow } from '../level/StalkerFx';
+import type { StalkerSilhouette } from '../level/StalkerFxLayer';
 import type { LevelContext } from '../level/LevelContext';
 import { ParticleEffect } from '../particles/ParticleEffect';
 import { DynamicLight } from '../light/Light';
@@ -49,9 +51,17 @@ export class Stalker extends BaseEntity {
     /** Unit knockback direction queued by a LIDAR hit, applied on the next physics step (0, 0 = none). */
     private knockX = 0;
     private knockY = 0;
-    private tintedStunned = false;
+    /** The sprite tint drawn last frame (the stun stutters it between white and the look's). */
+    private drawnTint: number;
     /** The look's sprite tint (restored after the stun flash). */
     private readonly tint: number;
+    /** The sprite's scale at its look's size (the hit punch kicks it from here). */
+    private readonly spriteBaseScaleX: number;
+    private readonly spriteBaseScaleY: number;
+    /** Render seconds since the last LIDAR hit (#184: punch, stutter); large when never hit. */
+    private hitAge = Infinity;
+    /** Render seconds since spawn (the wounded halo's dropouts hash it). */
+    private clock = 0;
     /** The ominous glow (#122): an additive halo under the body, breathing with its mode. Not a light. */
     private readonly halo: PIXI.Sprite;
     private readonly glow: GlowState;
@@ -86,6 +96,9 @@ export class Stalker extends BaseEntity {
         const particleEffect = preset.particleEffect ? new ParticleEffect({ ...preset.particleEffect }) : undefined;
         super({ type: EntityType.Stalker, sprite, body, light, particleEffect, containers: options.containers, services: options.levelContext.services });
         this.tint = preset.sprite.color;
+        this.drawnTint = this.tint;
+        this.spriteBaseScaleX = this.sprite.scale.x;
+        this.spriteBaseScaleY = this.sprite.scale.y;
         EntityUtils.syncEffectToSprite(this);
         this.particleEffect?.play();
 
@@ -118,6 +131,19 @@ export class Stalker extends BaseEntity {
         return this.hp;
     }
 
+    /** The sprite as drawn now, for the hit afterimage and the death collapse (#184, `StalkerFxLayer`). */
+    silhouette(): StalkerSilhouette {
+        const s = this.sprite;
+        return {
+            texture: s.texture,
+            x: s.x, y: s.y,
+            width: s.texture.width * this.spriteBaseScaleX,
+            height: s.texture.height * this.spriteBaseScaleY,
+            rotation: s.rotation,
+            tint: this.tint,
+        };
+    }
+
     /** It touched the player: true when that is a sting (it then backs off), false while it is still backing off. */
     sting(): boolean {
         return this.brain.touched();
@@ -139,14 +165,31 @@ export class Stalker extends BaseEntity {
 
         // Rock shields it only when it hides the whole near side, not just the centre (RISK-6)
         if (!pulseReachesDisc(front.originX, front.originY, p.x, p.y, radius, this.wallBlocks)) return 'none';
-        const dx = p.x - front.originX, dy = p.y - front.originY;
+        return this.takeHit(front.originX, front.originY);
+    }
+
+    /**
+     * `?debug` Hit / Kill Stalker buttons (#184 play-tests): the same hit a pulse fired from (ox, oy) would land, without
+     * the pulse. Returns what it did (none once it is dead).
+     */
+    debugHit(ox: number, oy: number): PulseOutcome {
+        if (this.destroyed || this.hp <= 0) return 'none';
+        return this.takeHit(ox, oy);
+    }
+
+    /** One HP off, stunned, knocked away from (ox, oy) on the next step, and the hit's look restarted. */
+    private takeHit(ox: number, oy: number): PulseOutcome {
+        const p = this.body!.getPosition();
+        const radius = Config.Stalker.radius;
+        const dx = p.x - ox, dy = p.y - oy;
         const dist = Math.hypot(dx, dy);
         if (dist > radius) {
             this.knockX = dx / dist;
             this.knockY = dy / dist;
         }
         this.hp--;
-        this.brain.hitBy(front.originX, front.originY);
+        this.hitAge = 0;
+        this.brain.hitBy(ox, oy);
         return this.hp <= 0 ? 'killed' : 'hit';
     }
 
@@ -188,16 +231,26 @@ export class Stalker extends BaseEntity {
         this.sprite.y = pose.y * Config.PixelsPerMeter;
         EntityUtils.syncLightTo(this, pose);
         EntityUtils.syncEffectToSprite(this);
+        const fx = Config.Stalker.hitFx;
+        const step = deltaTime > 0 && Number.isFinite(deltaTime) ? deltaTime : 0;
+        this.clock += step;
+        this.hitAge += step;
+        // #184: the body stutters white through the stun (first cut always white: the flash) and punches out
         const stunned = this.brain.stunned;
-        if (stunned !== this.tintedStunned) {
-            this.sprite.tint = stunned ? Config.Stalker.stunTint : this.tint;
-            this.tintedStunned = stunned;
+        const tint = stunned && stutterOn(this.hitAge, fx.stutter) ? Config.Stalker.stunTint : this.tint;
+        if (tint !== this.drawnTint) {
+            this.sprite.tint = tint;
+            this.drawnTint = tint;
         }
+        const punch = hitPunch(this.hitAge, fx.punch);
+        this.sprite.scale.set(this.spriteBaseScaleX * punch, this.spriteBaseScaleY * punch);
 
         const glow = this.glow;
         stepGlow(glow, this.brain.mode, deltaTime, Config.Stalker.glow);
         this.halo.position.set(pose.x * Config.PixelsPerMeter, pose.y * Config.PixelsPerMeter);
-        this.halo.alpha = glow.alpha;
+        // The halo stutters with the stun, then stays dimmer and sputters for every HP lost
+        const hurt = stunned ? stutterGlow(this.hitAge, fx.stutter) : woundGlow(this.clock, Config.Stalker.hp - this.hp, fx.wound);
+        this.halo.alpha = glow.alpha * hurt;
         this.halo.scale.set(this.haloBaseScale * glow.scale);
     }
 

@@ -105,6 +105,42 @@ export const StalkerConfig = {
         end: { color: 0x6a0020, alpha: 0.3 },
     },
 
+    /**
+     * How a LIDAR hit reads (#184; curves in the pure `StalkerFx`). The body punches out and stutters white, the
+     * halo stutters through the stun and stays dimmer and glitchier for every HP lost, crimson sparks fly away from
+     * the pulse (`StalkerHitSparks`) and an unmasked afterimage (the LIDAR's snapshot of it) swells and fades where
+     * it was hit, so the hit reads outside the player's light too.
+     */
+    hitFx: {
+        /** Sprite scale kick at the hit, easing back to 1 over `seconds`. */
+        punch: { scale: 1.35, seconds: 0.22 },
+        /** Body tint and halo flicker through the stun: `hz` cuts a second, the halo dips by `depth` on an off cut. */
+        stutter: { hz: 18, depth: 0.8 },
+        /** Wounded halo: each HP lost dims it by `dim`, and on `dropHz` cuts a second it may drop out by `dropDepth`. */
+        wound: { dim: 0.22, dropHz: 9, dropChancePerWound: 0.12, dropDepth: 0.7 },
+        /** The afterimage: the body's silhouette at the hit point, in the halo's colour, growing as it fades. */
+        afterimage: { seconds: 0.45, alpha: 0.85, growTo: 1.6, color: 0xff2050 },
+    },
+
+    /**
+     * How a kill reads (#184; curves in the pure `StalkerFx`). An anticipation beat first: the body is gone at once
+     * (no sting can land) but an unmasked husk collapses inward, turning white-hot, while its halo inhales. Then the
+     * burst lands with the death sound, the rings and the red wall reveal: a core flash, shards thrown away from the
+     * pulse (`StalkerShards`), the old spray (`StalkerBurst`), drifting embers (`StalkerEmbers`) and a scorch that
+     * glows on the floor (masked: only in the light) and fades.
+     */
+    deathFx: {
+        /** The collapse before the burst, seconds; the husk shrinks to `collapseScale` of its size. */
+        collapseSeconds: 0.18,
+        collapseScale: 0.25,
+        /** The husk's halo: from `from` to `to` of the glow size, alpha rising to 1 (an inhale). */
+        inhale: { from: 1, to: 0.45 },
+        /** Additive core flash at the burst: grows to `size` meters across while it fades. */
+        flash: { seconds: 0.32, size: 6, alpha: 1, color: 0xffc0cc },
+        /** A dim glow left on the floor (masked), fading out. */
+        scorch: { seconds: 4, size: 2.4, alpha: 0.55, color: 0xb0001e },
+    },
+
     deathReveal: {
         /** Every wall within this distance of the death point is mapped (through rock). */
         radius: 6,

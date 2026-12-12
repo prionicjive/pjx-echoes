@@ -11,6 +11,7 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
 - Keep `.mp3` FIRST in every `src` array: Howler picks the first codec the browser supports and does not fall back on a 404.
 - SFX are Web Audio Howls (preloaded in `Game.init`).
   Music is one `html5: true` looping Howl, created lazily on the first gesture.
+- The music (`main.mp3`, "Echoes (main theme)", B minor, 50 bpm, piano over a drone) is original: every sound in it is synthesized by `scripts/music/compose.py` (seeded, no samples), so the project owns it (licensing, #119). Re-render steps and the loop crossfade: `public/audio/music/README.txt`. Its key matches the SFX key; change both together.
 - **Missing/undecodable files warn once per asset and become silent no-ops. Never throw or loop on audio failure.**
 
 ## Music gating, mute, unlock

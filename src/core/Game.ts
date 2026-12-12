@@ -15,7 +15,6 @@ import { HudOverlay } from './HudOverlay.ts';
 import { PracticeHint } from './PracticeHint.ts';
 import { SoundPrompt } from './SoundPrompt.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
-import { buildCaveLink } from './CaveLink.ts';
 
 export class Game {
     private app: PIXI.Application | null = null;
@@ -114,12 +113,6 @@ export class Game {
         else this.hint?.retire();
     }
 
-    /** The pause screen's cave link (#145): this page's address with the live cave's seed and depth. */
-    private caveLinkUrl(): string | undefined {
-        const cave = this.world?.getCaveKey();
-        return cave ? buildCaveLink(window.location.href, cave) : undefined;
-    }
-
     /**
      * HUD Title/Skins button, Esc or gamepad Start: re-opens the intro over the current (frozen) cave. Input is locked and
      * physics held by the world, the music fades out, and Play resumes the SAME cave via handlePlay().
@@ -139,10 +132,7 @@ export class Game {
                     modeSettings: this.world.modeSettings,
                 controlSettings: this.world.controlSettings,
                 }
-                : {
-                    resume: true, modeSettings: this.world.modeSettings, controlSettings: this.world.controlSettings,
-                    caveLink: this.caveLinkUrl(),
-                }
+                : { resume: true, modeSettings: this.world.modeSettings, controlSettings: this.world.controlSettings }
         );
         void this.intro.reveal();
     }

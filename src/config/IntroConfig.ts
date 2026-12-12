@@ -33,15 +33,6 @@ export const IntroConfig = {
     /** Play label when re-opened mid-practice; the room number is appended ("Resume — Practice 2 / 3"). */
     resumePracticeLabel: 'Resume — Practice',
 
-    /** Pause screen in a procedural cave (#145): copies a `?seed=&depth=` link that reopens this exact cave. */
-    caveLink: {
-        label: 'Copy cave link',
-        copiedLabel: 'Link copied',
-        /** The clipboard was unavailable or refused: the link shows, selected, in a field under the button. */
-        manualLabel: 'Copy the link below',
-        fieldLabel: 'Cave link',
-    },
-
     /** Gamepad menu navigation (see input/MenuPad): stick thresholds are after the input deadzone, 0..1. */
     nav: {
         stickEngage: 0.5,

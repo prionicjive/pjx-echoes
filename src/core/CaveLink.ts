@@ -7,7 +7,8 @@
  * a `?debug` tool, parsed by `DebugFlags`). Both are one-shot overrides for the first procedural cave (`GameFlow`):
  * never saved, so opening a link leaves the device's own progress as it was.
  *
- * Pure module (no `window` / `document`): `World` passes `location.search` in, `Game` passes the page address.
+ * Pure module (no `window` / `document`): `World` passes `location.search` and the page address in.
+ * The `?debug` panel's Cave link button copies one (`DebugOverlayHooks.caveLink`).
  */
 
 export interface CaveKeyParams {

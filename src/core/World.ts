@@ -33,7 +33,7 @@ import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { StageLayers } from './StageLayers.ts';
 import { PostFx } from './PostFx.ts';
 import { SafeStorage } from '../storage/SafeStorage.ts';
-import { parseCaveLink, type CaveKeyParams } from './CaveLink.ts';
+import { buildCaveLink, parseCaveLink, type CaveKeyParams } from './CaveLink.ts';
 import { DEFAULT_SAVE_PROGRESS, LEGACY_SAVE_KEY, SAVE_PROGRESS_KEY, SaveProgress, sanitizeProgress } from '../storage/SaveProgress.ts';
 import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
 import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
@@ -193,6 +193,10 @@ export class World {
             }),
             onToggle: toggle => this.onOverlayToggle(toggle),
             ascend: () => this.cave.ascend(),
+            caveLink: () => {
+                const cave = this.getCaveKey();
+                return cave ? buildCaveLink(window.location.href, cave) : null;
+            },
             modeSettings: this.modeSettings,
         });
 
@@ -459,7 +463,7 @@ export class World {
         return this.inputLockChanged.on(cb);
     }
 
-    /** The live procedural cave as a seed and depth (the pause screen's cave link, #145); null in practice rooms. */
+    /** The live procedural cave as a seed and depth (the `?debug` Cave link button, #145); null in practice rooms. */
     getCaveKey(): CaveKeyParams | null {
         const seed = this.cave.level?.getSeed();
         return this.flow.practiceIndex === null && seed ? { seed, depth: this.getDepth() } : null;

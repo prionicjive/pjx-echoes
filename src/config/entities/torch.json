@@ -12,7 +12,7 @@
     "alphaVariance": 0.3,
     "numRays": 360,
     "startColor": "#dfb503",
-    "endColor": "#ab3347",
+    "endColor": "#c8741f",
     "flickerAlphaDuration": 0.5,
     "flickerAlphaDurationVariance": 2.5,
     "oscillateColorDuration": 1.5,

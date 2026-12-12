@@ -14,6 +14,7 @@ import { PhysicsManager } from '../physics/PhysicsManager';
 import { FixedStepClock } from '../physics/FixedStep.ts';
 import { worldToScreenPx } from '../physics/movementForce';
 import { LidarManager } from '../lidar/LidarManager.ts';
+import { pulseStyleFor } from '../config/LidarConfig.ts';
 import { EdgeRevealLayer } from '../lidar/EdgeRevealLayer.ts';
 import { createDebugFlags, type DebugFlags } from './DebugFlags.ts';
 import { MaskingSystem } from './MaskingSystem.ts';
@@ -156,7 +157,7 @@ export class World {
         const debugSetup = createDebugFlags(window.location.search);
         this.debug = debugSetup.flags;
         // #152: retained LIDAR glows are one mesh; the `?debug` Glow button brings back the stroked chunks per level
-        this.lidarManager = new LidarManager(() => this.debug.lidarGlowStrokes);
+        this.lidarManager = new LidarManager(() => this.debug.lidarGlowStrokes, pulseStyleFor(this.debug.lidarPalette));
         this.flow = new GameFlow({
             practiceRoomCount: Config.Practice.rooms.length,
             seedOverride: new URLSearchParams(window.location.search).get('seed'),

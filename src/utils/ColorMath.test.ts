@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bloomWeight, distinctColors, hslToRgb, randomColor, rgbToHex, rgbToHsl } from './ColorMath';
 import { hexToRgb } from '../testing/colorHelpers';
+import { DepthScalingConfig, ProcGenLevelsConfig } from '../config/ProcGenLevelsConfig';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -9,11 +10,12 @@ describe('ColorMath palette + HSL', () => {
         expect(rgbToHex(255, 128, 64)).toBe(0xff8040);
         expect(rgbToHex(...(Object.values(hexToRgb(0x123456)) as [number, number, number]))).toBe(0x123456);
     });
-    it('distinctColors returns 16 fresh arrays', () => {
+    it('distinctColors returns fresh arrays, enough for every exit group of a cave', () => {
         const a = distinctColors();
-        expect(a).toHaveLength(16);
+        const maxExits = Math.max(ProcGenLevelsConfig.Standard.numExits, ...DepthScalingConfig.ramp.map(k => k.numExits));
+        expect(a.length).toBeGreaterThanOrEqual(maxExits);
         a.pop();
-        expect(distinctColors()).toHaveLength(16);
+        expect(distinctColors()).toHaveLength(a.length + 1);
     });
     it('distinctColors has no duplicates (a repeat lets two exit groups share a color)', () => {
         const colors = distinctColors();

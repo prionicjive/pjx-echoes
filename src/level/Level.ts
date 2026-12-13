@@ -570,6 +570,22 @@ export class Level implements LevelContext {
         return this.player.body!.getPosition();
     }
 
+    /** Meters from the player to the nearest live Stalker, through rock (Infinity with none): the CRT presence, #143. */
+    nearestStalkerDistance(): number {
+        const stalkers = this.registry.ofType(EntityType.Stalker);
+        if (stalkers.length === 0 || !this.player.body) return Infinity;
+        const p = this.player.body.getPosition();
+        let best = Infinity;
+        for (let i = 0; i < stalkers.length; i++) {
+            const body = stalkers[i].body;
+            if (!body) continue;
+            const q = body.getPosition();
+            const d = Math.hypot(q.x - p.x, q.y - p.y);
+            if (d < best) best = d;
+        }
+        return best;
+    }
+
     entitiesNear(center: Readonly<Point>, radius: number, out: BaseEntity[], type?: EntityType): BaseEntity[] {
         return this.registry.near(center, radius, out, type);
     }

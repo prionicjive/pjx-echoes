@@ -28,6 +28,8 @@ export interface CollisionDispatcherOptions {
     onSentryCollected(): void;
     /** The player was stung (a Stalker's touch): the camera shake. */
     onPlayerStung(): void;
+    /** A torch was picked up (the gamepad haptics, #143). */
+    onTorchCollected(): void;
     /** The flow's phase queries (`GameFlow`): each handler counts only where its `CONTACT_GATES` gate is open. */
     flow: ContactPhase;
     /** A Sentry centred at (ox, oy) hit a wall at (x, y), meters (inside the physics step): Sentry Echoes. */
@@ -91,6 +93,7 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         torchPickup: (_player, torch) => {
             if (torch.entity) {
                 this.services.audio.playSfx('torch');
+                this.options.onTorchCollected();
                 this.player!.onPickup(torch.type);
                 this.playPickupBurst('TorchBurst', torch.entity);
                 this.level!.gentlyDestroyEntity(torch.entity);

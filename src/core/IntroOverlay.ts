@@ -58,6 +58,7 @@ export interface IntroOptions {
  */
 export class IntroOverlay {
     private readonly root: HTMLDivElement;
+    private readonly cursorDot: HTMLSpanElement;
     private readonly panel: HTMLDivElement;
     private readonly items: HTMLElement[];
     private readonly muteBtn: HTMLButtonElement;
@@ -147,6 +148,10 @@ export class IntroOverlay {
         }
         this.root.append(this.muteBtn);
         if (modeSettings) this.drawer = new ModesDrawer(this.root, modeSettings, () => this.closeDrawer(!this.pointerLast), options.controlSettings ?? null);
+        // The luminous cursor point (#143, JUICE-16): glides to the cursor's control; shown only with the nav cursor
+        this.cursorDot = el('span', 'echoes-intro__cursor');
+        this.cursorDot.setAttribute('aria-hidden', 'true');
+        this.root.append(this.cursorDot);
         document.body.appendChild(this.root);
 
         // Mute stays the last staggered item: generate-og waits for it to be fully opaque
@@ -392,7 +397,10 @@ export class IntroOverlay {
             return { x: r.left, y: r.top, w: r.width, h: r.height };
         });
         const next = moveFocus(rects, this.cursor, dir);
-        if (next !== null) this.setCursor(next);
+        if (next !== null && next !== this.cursor) {
+            this.setCursor(next);
+            AudioManager.instance.playSfx('menuTick');
+        }
     }
 
     /** Highlights `index` (and gives it DOM focus so assistive tech follows). */
@@ -400,11 +408,34 @@ export class IntroOverlay {
         this.navItems[this.cursor].removeAttribute('data-nav-cursor');
         this.cursor = index;
         const item = this.navItems[index];
+        const glide = this.navVisible;
         this.navVisible = true;
         this.root.classList.add('echoes-intro--nav');
         item.setAttribute('data-nav-cursor', '');
         item.focus({ preventScroll: true });
         item.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        this.placeCursorDot(item, glide);
+    }
+
+    /**
+     * Puts the luminous point beside `item` (left of it, or right where the left would leave the screen): an eased
+     * glide from the last control, or a jump when the cursor first shows. Root-relative with its scroll, so the point
+     * scrolls with the controls on short screens.
+     */
+    private placeCursorDot(item: HTMLElement, glide: boolean) {
+        const C = Config.GameFeel.MenuCursor;
+        const root = this.root.getBoundingClientRect();
+        const r = item.getBoundingClientRect();
+        const size = this.cursorDot.offsetWidth || 8;
+        let x = r.left - C.gapPx - size;
+        if (x < root.left + 2) x = r.right + C.gapPx;
+        const pos = {
+            x: x - root.left + this.root.scrollLeft,
+            y: r.top + r.height / 2 - size / 2 - root.top + this.root.scrollTop,
+        };
+        const still = !glide || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (still) gsap.set(this.cursorDot, pos);
+        else gsap.to(this.cursorDot, { ...pos, duration: C.glideSeconds, ease: 'power3.out', overwrite: 'auto' });
     }
 
     /**
@@ -435,10 +466,12 @@ export class IntroOverlay {
         const index = this.navItems.indexOf(e.target as HTMLElement);
         if (index < 0 || (index === this.cursor && this.navVisible)) return;
         this.navItems[this.cursor].removeAttribute('data-nav-cursor');
+        const glide = this.navVisible;
         this.cursor = index;
         this.navVisible = true;
         this.root.classList.add('echoes-intro--nav');
         this.navItems[index].setAttribute('data-nav-cursor', '');
+        this.placeCursorDot(this.navItems[index], glide);
     };
 
     private readonly onKeyDown = (e: KeyboardEvent) => {
@@ -473,6 +506,7 @@ export class IntroOverlay {
         this.unsubscribeModes?.();
         this.unsubscribeModes = null;
         this.drawer?.destroy();
+        gsap.killTweensOf(this.cursorDot);
     }
 
     /**

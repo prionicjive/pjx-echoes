@@ -17,6 +17,7 @@ import { SkinsConfig } from '../config/SkinsConfig';
 import { DEFAULT_MODE_SETTINGS } from '../storage/ModeSettings';
 import { parseAphorisms } from '../core/Aphorisms';
 import { LIGHT_OUT_RADIUS } from '../light/LightHealth';
+import { tintForBand } from '../light/DepthTint';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { collisionFixtures } from './collisionMasks';
 import { listSourceFiles, parseFile, rel } from './sourceGraph';
@@ -133,6 +134,13 @@ describe('filters', () => {
             expect(skin.crt.noise, `skin "${skin.id}"`).toBeLessThanOrEqual(0.1);
         }
     });
+
+    it('the Stalker presence (#143) adds at most 0.035 grain on top (a sense of unease, not a detector)', () => {
+        const { maxExtraNoise, nearMeters, farMeters } = Config.GameFeel.StalkerPresence;
+        expect(maxExtraNoise).toBeGreaterThan(0);
+        expect(maxExtraNoise).toBeLessThanOrEqual(0.035);
+        expect(nearMeters).toBeLessThan(farMeters);
+    });
 });
 
 describe('audio', () => {
@@ -200,14 +208,28 @@ describe('skin colors stay distinct from entity colors', () => {
             const start = channels(skin.lightStart);
             const end = channels(skin.lightEnd);
             expect(start.some((v, i) => v === 0xff && end[i] === 0xff), skin.id).toBe(true);
+            // ...in every depth band too (#143: the tint never touches a full channel)
+            for (const band of Config.GameFeel.DepthTint.bands) {
+                const s = channels(tintForBand(skin.lightStart, band));
+                const e = channels(tintForBand(skin.lightEnd, band));
+                expect(s.some((v, i) => v === 0xff && e[i] === 0xff), `${skin.id} from depth ${band.fromDepth}`).toBe(true);
+            }
         }
+    });
+
+    it('depth band 1 is the plain skin colour (the OG image and the first caves look as they always did)', () => {
+        const [first] = Config.GameFeel.DepthTint.bands;
+        expect(first.fromDepth).toBe(1);
+        expect([first.red, first.green]).toEqual([1, 1]);
     });
 
     it(`ball, light start and trail start keep CIELAB ΔE >= ${MIN_DELTA_E} from every entity color`, () => {
         const failures: string[] = [];
         const usedExceptions = new Set<string>();
         for (const skin of SkinsConfig.presets) {
-            const fields = { ballColor: skin.ballColor, lightStart: skin.lightStart, trailStart: skin.trailStart };
+            const fields: Record<string, number> = { ballColor: skin.ballColor, lightStart: skin.lightStart, trailStart: skin.trailStart };
+            // The depth-band tints of the light (#143) keep the same distance
+            for (const band of Config.GameFeel.DepthTint.bands.slice(1)) fields[`lightStart@depth${band.fromDepth}`] = tintForBand(skin.lightStart, band);
             for (const [field, color] of Object.entries(fields)) {
                 for (const [entity, entityColor] of Object.entries(entityColors)) {
                     const de = deltaE(color, entityColor);

@@ -107,6 +107,7 @@ export class CaveSession {
         }
         this._level = level;
         this._player = level.getPlayer();
+        this._player.setDepth(this.caveDepth); // depth-band light tint (#143); practice rooms keep the plain colours
     }
 
     /** Destroys every entity (player included): sprites, lights, effects; bodies are queued. */

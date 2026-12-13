@@ -486,6 +486,30 @@
     filter: opacity(var(--dim, 1));
 }
 
+/*
+ * The luminous cursor point (#143, JUICE-16): a small glowing dot beside the nav cursor's control, glided there by
+ * GSAP (IntroOverlay.placeCursorDot). Like the ring it only shows with --nav, so the boot screen and the OG capture
+ * never have one.
+ */
+.echoes-intro__cursor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3; /* Above the Modes drawer */
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--accent) 45%, #fff);
+    box-shadow: 0 0 0.35rem 0.1rem var(--accent), 0 0 1.1rem 0.25rem color-mix(in srgb, var(--accent) 45%, transparent);
+    opacity: 0;
+    transition: opacity 0.18s ease-out;
+}
+
+.echoes-intro--nav .echoes-intro__cursor {
+    opacity: 1;
+}
+
 @keyframes echoes-nav-pulse {
     0%, 100% { filter: drop-shadow(0 0 0.3rem var(--ring)); }
     50% { filter: drop-shadow(0 0 0.9rem var(--ring)); }

@@ -112,6 +112,56 @@ export const StalkerConfig = {
         end: { color: 0x6a0020, alpha: 0.3 },
     },
 
+    /**
+     * How a LIDAR hit reads (#184; curves in the pure `StalkerFx`). The body punches out and stutters white, the
+     * halo stutters through the stun and stays dimmer and glitchier for every HP lost, crimson sparks fly away from
+     * the pulse (`StalkerHitSparks`) and an unmasked afterimage (the LIDAR's snapshot of it) swells and fades where
+     * it was hit, so the hit reads outside the player's light too.
+     */
+    hitFx: {
+        /** Sprite scale kick at the hit, easing back to 1 over `seconds`. */
+        punch: { scale: 1.35, seconds: 0.22 },
+        /** The halo flares out at the hit and settles back (round 2: hits felt light). */
+        haloPunch: { scale: 1.9, seconds: 0.35 },
+        /**
+         * Round 3 (owner: "a glitch shake, distorted by the attack"): the body jumps, stretches and splits red / cyan
+         * on fast cuts after a hit, then a wounded Stalker keeps ticking now and then (`hitGlitch`, `woundGlitch`).
+         */
+        glitch: {
+            seconds: 0.75, hz: 22, offset: 0.45, stretch: 0.45, split: 0.45, cleanShare: 0.2, slices: 6, sliceShift: 0.7,
+            tic: { hz: 7, chancePerWound: 0.07, strength: 0.45 },
+        },
+        /** An unmasked core flash at the hit, smaller and quicker than the death's. */
+        flash: { seconds: 0.24, size: 3.4, alpha: 0.95, color: 0xff7090 },
+        /** Round 4: the white flash is only this long (it drowned the glitch out); the glitch carries the hit. */
+        flashSeconds: 0.06,
+        /** Body tint and halo flicker through the stun: `hz` cuts a second, the halo dips by `depth` on an off cut. */
+        stutter: { hz: 18, depth: 0.8 },
+        /** Wounded halo: each HP lost dims it by `dim`, and on `dropHz` cuts a second it may drop out by `dropDepth`. */
+        wound: { dim: 0.22, dropHz: 9, dropChancePerWound: 0.12, dropDepth: 0.7 },
+        /** The afterimage: the body's silhouette at the hit point, in the halo's colour, growing as it fades. */
+        afterimage: { seconds: 0.55, alpha: 1, growTo: 2, color: 0xff2050 },
+    },
+
+    /**
+     * How a kill reads (#184; curves in the pure `StalkerFx`). An anticipation beat first: the body is gone at once
+     * (no sting can land) but an unmasked husk collapses inward, turning white-hot, while its halo inhales. Then the
+     * burst lands with the death sound, the rings and the red wall reveal: a core flash, shards thrown away from the
+     * pulse (`StalkerShards`), the old spray (`StalkerBurst`), drifting embers (`StalkerEmbers`) and a scorch that
+     * glows on the floor (masked: only in the light) and fades.
+     */
+    deathFx: {
+        /** The collapse before the burst, seconds; the husk shrinks to `collapseScale` of its size. */
+        collapseSeconds: 0.18,
+        collapseScale: 0.25,
+        /** The husk's halo: from `from` to `to` of the glow size, alpha rising to 1 (an inhale). */
+        inhale: { from: 1, to: 0.45 },
+        /** Additive core flash at the burst: grows to `size` meters across while it fades. */
+        flash: { seconds: 0.32, size: 6, alpha: 1, color: 0xffc0cc },
+        /** A dim glow left on the floor (masked), fading out. */
+        scorch: { seconds: 4, size: 2.4, alpha: 0.55, color: 0xb0001e },
+    },
+
     deathReveal: {
         /** Every wall within this distance of the death point is mapped (through rock). */
         radius: 6,

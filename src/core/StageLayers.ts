@@ -31,6 +31,11 @@ export class StageLayers {
      * never masks it: like LIDAR, it shows where the player has been. Identical to the old placement in normal play.
      */
     readonly playerTrailContainer = new PIXI.Container();
+    /**
+     * Effects that must read outside the player's light in masked play (#184: the Stalker hit afterimage and sparks,
+     * its death collapse and burst): above the entity layers, outside `entityContainerGroup`, so never masked.
+     */
+    readonly fxContainer = new PIXI.Container();
     readonly uiContainer = new PIXI.Container(); // Added lastly to the stage directly
 
     // Scratch container never added anywhere: lights are rendered into it, then into the lightmap texture
@@ -103,6 +108,7 @@ export class StageLayers {
             levelGeometryContainer: this.levelGeometryContainer,
             wallsContainer: this.wallsContainer,
             playerTrailContainer: this.playerTrailContainer,
+            fxContainer: this.fxContainer,
             preEntitiesContainer: this.preEntitiesContainer,
             entitiesContainer: this.entitiesContainer,
             postEntitiesContainer: this.postEntitiesContainer,
@@ -169,6 +175,7 @@ export class StageLayers {
     /** Display objects across the entity layers (the player trail included). */
     entityCount(): number {
         return this.playerTrailContainer.children.length
+            + this.fxContainer.children.length
             + this.preEntitiesContainer.children.length
             + this.entitiesContainer.children.length
             + this.postEntitiesContainer.children.length;
@@ -247,6 +254,8 @@ export class StageLayers {
     private tearDownContainersInOrder(): void {
         this.tempLightmapContainer.removeChildren();
 
+        this.fxContainer.removeChildren();
+
         this.postEntitiesContainer.removeChildren();
         this.entitiesContainer.removeChildren();
         this.preEntitiesContainer.removeChildren();
@@ -288,6 +297,7 @@ export class StageLayers {
         this.entityContainerGroup.addChild(this.entitiesContainer);
         this.entityContainerGroup.addChild(this.postEntitiesContainer);
         this.worldContainer.addChild(this.entityContainerGroup);
+        this.worldContainer.addChild(this.fxContainer); // Unmasked, over the entities (#184)
 
         this.app.stage.addChild(this.uiContainer); // Added lastly to the stage directly
         this.applyOverlayLayers();
@@ -301,6 +311,7 @@ export class StageLayers {
         this.wallsContainer.visible = hidden !== 'walls';
         this.entityContainerGroup.visible = hidden !== 'entities';
         this.playerTrailContainer.visible = hidden !== 'entities';
+        this.fxContainer.visible = hidden !== 'entities';
         this.lidarContainer.visible = hidden !== 'lidar';
     }
 }

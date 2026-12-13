@@ -79,6 +79,8 @@ export interface DebugOverlayHooks {
     modeSettings: ModeSettings;
     /** Ascend button: puts the Ascendant look (#207) on the current player, as if the cave's last Stalker had died. */
     ascend: () => void;
+    /** Stalker buttons (#184 play-tests): spawn one near the player, land a hit on the nearest, or kill it. */
+    stalker: (action: 'spawn' | 'hit' | 'kill') => void;
     /** Cave link button (#145): a link that opens the live cave on any device (`CaveLink`); null in practice rooms. */
     caveLink: () => string | null;
 }
@@ -375,6 +377,10 @@ export class DebugOverlay {
             this.toggleButton('Masked', () => this.hooks.modeSettings.masked, () => { this.hooks.modeSettings.toggleMasked(); }),
             // #207 play-test: the Ascendant look without hunting the cave's Stalkers (once per cave, like the real one)
             this.button(() => 'Ascend', () => this.hooks.ascend()),
+            // #184 play-test: Stalker hit and death effects on demand (the nearest Stalker, hit as if from the player)
+            this.button(() => 'Spawn Stalker', () => this.hooks.stalker('spawn')),
+            this.button(() => 'Hit Stalker', () => this.hooks.stalker('hit')),
+            this.button(() => 'Kill Stalker', () => this.hooks.stalker('kill')),
             // FEEL-7 mouse tuning (read live by World every frame, so no re-apply)
             this.toggleButton('Hover Steer', () => this.flags.mouseHoverSteer, () => this.flipFlag('mouseHoverSteer', null)),
             this.button(() => `Snap ${this.flags.mouseNoSnap ? 'off' : 'on'}`, () => this.flipFlag('mouseNoSnap', null)),

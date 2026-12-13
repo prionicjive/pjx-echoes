@@ -1,0 +1,29 @@
+{
+  "note": "#184: the Stalker's death burst. Fast hot shards thrown mostly away from the killing pulse (Level sets emitAngle), white to crimson, unmasked.",
+  "texture": "circleSoftSmall",
+  "blendMode": "add",
+  "maxParticles": 26,
+  "burstCount": 26,
+  "emitAngle": 0,
+  "spreadAmount": 200,
+  "maxPoolSize": 3,
+  "particleOptions": {
+    "maxAge": 0.75,
+    "maxAgeVariance": { "min": 0.5, "max": 1.25 },
+    "width": 6,
+    "height": 6,
+    "alpha": [{ "t": 0, "v": 1 }, { "t": 0.55, "v": 0.85, "ease": "in" }, { "t": 1, "v": 0 }],
+    "scaleX": [{ "t": 0, "v": 1.1 }, { "t": 1, "v": 0.2 }],
+    "scaleY": [{ "t": 0, "v": 1.1 }, { "t": 1, "v": 0.2 }],
+    "scaleVariance": { "min": 0.5, "max": 1.4 },
+    "tint": [
+      { "t": 0, "color": "#ffffff" },
+      { "t": 0.15, "color": "#ffc0cc" },
+      { "t": 0.4, "color": "#ff2050", "ease": "out" },
+      { "t": 1, "color": "#4a0016" }
+    ],
+    "speed": [{ "t": 0, "v": 300, "ease": "outQuart" }, { "t": 1, "v": 5 }],
+    "speedVariance": { "min": 0.4, "max": 1.2 },
+    "spawn": { "radius": 4, "direction": "emit" }
+  }
+}

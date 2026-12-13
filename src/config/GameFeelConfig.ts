@@ -74,4 +74,48 @@ export const GameFeelConfig = {
         },
     },
 
+    /**
+     * Small zero-cost touches (#143). Each is judged by eye; one that does not read gets deleted, not tuned up.
+     *
+     * Stalker presence (JUICE-4): the CRT grain thickens as the nearest Stalker closes in (pure `StalkerPresence`),
+     * through the existing `noise` uniform of `BloomCrtFilter` (no new uniform or pass). A sense of unease, not a
+     * detector: capped low, and eased so it creeps rather than pops.
+     */
+    StalkerPresence: {
+        /** No extra grain while the nearest Stalker is farther than this, meters (its sight range is 12). */
+        farMeters: 10,
+        /** Full extra grain at this distance or closer, meters. */
+        nearMeters: 2.5,
+        /** Grain amplitude added at full presence, on top of the skin's `crt.noise` (0.087). */
+        maxExtraNoise: 0.03,
+        /** Seconds for the eased presence to cover ~63% of the way to a new target (rises and falls alike). */
+        easeSeconds: 0.9,
+    },
+
+    /**
+     * Depth-band tint (JUICE-13): the player light cools a little in deeper bands (pure `DepthTint`). Each band scales
+     * the light colour's red and green channels; a full 0xff channel is never touched, so masked play's
+     * `HardcoreMask.lightmapPeak` normalisation holds (`configInvariants.test.ts`).
+     */
+    DepthTint: {
+        /** From `fromDepth` on (until the next band): red and green kept at these fractions. */
+        bands: [
+            { fromDepth: 1, red: 1, green: 1 },
+            { fromDepth: 4, red: 0.88, green: 0.96 },
+            { fromDepth: 7, red: 0.76, green: 0.92 },
+            { fromDepth: 10, red: 0.64, green: 0.88 },
+        ],
+    },
+
+    /**
+     * Gamepad haptics (JUICE-17), `Gamepad.vibrationActuator` 'dual-rumble' where the browser exposes it (2026-12:
+     * Chrome / Edge desktop, Chrome for Android 159+, Safari macOS 16.4+; not Firefox, not iOS / iPad Safari). Only
+     * while the pad is the device in use. Magnitudes 0..1, durations ms.
+     */
+    Haptics: {
+        pulse: { duration: 90, strongMagnitude: 0.15, weakMagnitude: 0.5 },
+        sting: { duration: 180, strongMagnitude: 0.8, weakMagnitude: 0.5 },
+        torch: { duration: 140, strongMagnitude: 0.35, weakMagnitude: 0.55 },
+    },
+
 } as const;

@@ -8,6 +8,7 @@ const TOUCH_MOUSE_GRACE_MS = 800;
 import { pressKey, releaseKey } from "./KeyEdges";
 import { isSteeringButton } from "./MouseButtons";
 import { PadButtonEdges, StickSnapBackFilter } from "./PadEdges";
+import { rumbleActuator, sanitizeRumble, type HapticEvent } from "./Haptics";
 
 export interface PointerState {
     screen: Point,
@@ -81,6 +82,10 @@ export class InputManager {
     private doubleTapped = false;
     private lastTouchEndAt = -Infinity;
 
+    /** The pad read on the last poll (its `vibrationActuator` plays the haptics, #143). */
+    private pad: Gamepad | null = null;
+    /** The pad is the device in use: its last input came after any key, mouse or touch press (haptics, #143). */
+    private padInUse = false;
     private gamepadState: GamepadState = {
         connected: false,
         leftStick: { x: 0, y: 0 },
@@ -135,6 +140,7 @@ export class InputManager {
     }
 
     private onMouseDown(e: MouseEvent) {
+        this.padInUse = false;
         if (!isSteeringButton(e.button)) return;
         // A tap's compatibility mousedown (touch browsers fire one after touchend): the touch already counted
         if (this.touchState.active || performance.now() - this.lastTouchEndAt <= TOUCH_MOUSE_GRACE_MS) return;
@@ -199,6 +205,7 @@ export class InputManager {
     }
 
     private onTouchStart(e: TouchEvent) {
+        this.padInUse = false;
         this.activeTouches = e.touches.length;
         if (e.touches.length >= 2) {
             this.beginPinch(e);
@@ -295,6 +302,7 @@ export class InputManager {
     }
 
     private onKeyDown(e: KeyboardEvent) {
+        this.padInUse = false;
         pressKey(this.keysState.keys, this.keyByCode, e.key, e.code);
     }
 
@@ -308,6 +316,7 @@ export class InputManager {
         const pads = navigator.getGamepads?.() ?? [];
         const pad = Array.from(pads).find(p => p && p.connected) ?? null;
         if (!pad) {
+            this.pad = null;
             this.gamepadState = { connected: false, leftStick: { x: 0, y: 0 }, isDown: [], justPressed: [], buttonValues: [] };
             this.padEdges.update(null);
             this.snapBack.reset(performance.now());
@@ -331,6 +340,23 @@ export class InputManager {
         }
 
         this.gamepadState = { connected: true, leftStick, isDown, justPressed, buttonValues };
+        if (mag > dz || isDown.some(Boolean)) this.padInUse = true;
+        this.pad = pad;
+    }
+
+    /**
+     * Gamepad haptics (#143): a short dual-rumble for a game event, only while the pad is the device in use (a key,
+     * mouse or touch press hands it back) and only where the browser exposes `vibrationActuator`; elsewhere nothing.
+     */
+    public rumble(event: HapticEvent) {
+        if (!this.padInUse || !this.gamepadState.connected) return;
+        const actuator = rumbleActuator(this.pad);
+        if (!actuator) return;
+        try {
+            actuator.playEffect('dual-rumble', sanitizeRumble(Config.GameFeel.Haptics[event])).catch(() => {});
+        } catch {
+            // A pad that refuses the effect stays silent
+        }
     }
 
     // Call once per frame to reset "just pressed / released" flags

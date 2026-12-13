@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echoes v0.7.0 playtest</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="The Echoes friends-and-family playtest: play a little, answer a few quick questions, send them to Taylor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday work tool, quiet and exact, in the game's own night
+   IDEA a dive log: each sitting is one dive down a cave line, items are the readings you take
+   PICTURE the dive line of stations across the top, the current one lit like the player's light
+   COLOUR cave black ground, cool cyan light, coral for revert, violet for tweak
+   TYPE Sora display + Inter text
+   LAYOUT laptop: title and dive line, then one sitting's items in a single column with a sticky summary at right; phone: one column */
+:root{color-scheme:dark;--bg:#05080b;--panel:#0b1218;--edge:#1b2a33;--ink:#e4f3f5;--dim:#8aa3ac;--cy:#4fe3f0;--cy2:#123941;--tw:#b8a3ff;--rv:#ff7a66;--ok:#62e6a6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--cy)}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(24px,3.4vw,32px)}
+h3{font-size:19px}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.top{background:radial-gradient(60% 140% at 12% 0%,#0f2a31 0%,var(--bg) 70%);border-bottom:1px solid var(--edge)}
+.wrap{max-width:1180px;margin:0 auto}
+.hd{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.sub{color:var(--dim);margin:8px 0 0;max-width:62ch}
+.sync{font-size:14px;color:var(--dim);white-space:nowrap}
+.sync b{color:var(--cy);font-weight:600}
+.rail{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));position:relative}
+.rail::before{content:"";position:absolute;left:4%;right:4%;top:21px;height:2px;background:linear-gradient(90deg,var(--cy2),#17323a)}
+.st button{all:unset;cursor:pointer;display:grid;justify-items:center;gap:8px;width:100%;padding:0 2px;text-align:center;border-radius:10px}
+.st button:focus-visible{outline:2px solid var(--cy);outline-offset:4px}
+.dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:600 15px Sora,sans-serif;background:var(--panel);border:2px solid var(--edge);position:relative;color:var(--dim)}
+.st.part .dot{border-color:var(--cy);color:var(--cy)}
+.st.done .dot{background:var(--cy);border-color:var(--cy);color:#041014}
+.st.on .dot{box-shadow:0 0 0 6px rgba(79,227,240,.12),0 0 36px 10px rgba(79,227,240,.35);border-color:var(--cy);color:var(--ink)}
+.st.on.done .dot{color:#041014}
+.lbl{font-size:13px;color:var(--dim);line-height:1.25}
+.st.on .lbl{color:var(--ink);font-weight:600}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:32px;align-items:start}
+.chead{display:grid;gap:8px;margin-bottom:20px}
+.meta{display:flex;flex-wrap:wrap;gap:8px}
+.tag{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--cy2);color:var(--cy);white-space:nowrap}
+.tag.g{background:#141d23;color:var(--dim)}
+.intro{color:var(--dim);margin:0;max-width:66ch}
+.item{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:20px;margin-bottom:16px;display:grid;gap:14px}
+.item.answered{border-color:#1f4a52}
+.ih{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ref{font-size:13px;color:var(--dim);white-space:nowrap}
+.item ol{margin:0;padding-left:20px;color:#c4d8dc}
+.item ol li{margin:2px 0}
+.links{display:flex;flex-wrap:wrap;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:10px;border:1px solid var(--edge);background:#0f1a21;color:var(--ink);font:500 15px Inter,sans-serif;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--cy)}
+.btn:focus-visible,.chip:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.btn.pri{background:var(--cy);color:#041014;border-color:var(--cy);font-weight:600}
+.snip{display:flex;gap:8px;align-items:stretch}
+.snip code{flex:1;background:#060c10;border:1px solid var(--edge);border-radius:8px;padding:8px 10px;font-size:13px;overflow-wrap:anywhere;color:#bfe9ee}
+.ask{font-weight:600;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--edge);background:#0f1a21;color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--cy);color:#041014;border-color:var(--cy)}
+.chip.v-Tweak[aria-pressed=true],.chip.v-Change[aria-pressed=true]{background:var(--tw);border-color:var(--tw)}
+.chip.v-Revert[aria-pressed=true],.chip.v-Broken[aria-pressed=true],.chip.v-Drop[aria-pressed=true],.chip.v-Too[aria-pressed=true]{background:var(--rv);border-color:var(--rv)}
+.chip.v-Not[aria-pressed=true]{background:#5b6b72;border-color:#5b6b72;color:#fff}
+.scale{display:grid;grid-template-columns:auto repeat(5,44px) auto;gap:6px;align-items:center}
+.scale .chip{padding:0;width:44px}
+.scale span{font-size:13px;color:var(--dim)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px}
+label.n{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+input,textarea{font:16px Inter,sans-serif;color:var(--ink);background:#060c10;border:1px solid var(--edge);border-radius:8px;padding:9px 10px;width:100%}
+textarea{min-height:76px;resize:vertical}
+.notes{display:grid;gap:6px}
+.notes .row{justify-content:space-between}
+.saved{font-size:13px;color:var(--dim)}
+.mic{min-height:36px;padding:4px 12px;font-size:14px}
+.mic.live{border-color:var(--rv);color:var(--rv)}
+.side{position:sticky;top:16px;display:grid;gap:12px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px;display:grid;gap:10px}
+.big{font:700 clamp(36px,5vw,48px)/1 Sora,sans-serif}
+.bar{height:8px;border-radius:9px;background:#12202a;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--cy);border-radius:9px}
+.tal{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:15px}
+.tal b{font-variant-numeric:tabular-nums;text-align:right}
+.nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;margin-top:8px}
+.rep pre{background:#060c10;border:1px solid var(--edge);border-radius:12px;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#cfe8ec;max-height:70vh;overflow:auto}
+.note{font-size:14px;color:var(--dim)}
+.hide{display:none!important}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}.side .card.how{display:none}}
+@media(max-width:600px){.lbl{display:none}.dot{width:34px;height:34px;font-size:13px}.rail::before{top:16px}.st.on .lbl{display:block;position:absolute;left:0;right:0;top:44px;text-align:center}.rail{padding-bottom:26px}.item{padding:16px}.scale{grid-template-columns:repeat(5,44px);justify-content:start}.scale span{grid-column:1/-1}}
+@media(prefers-reduced-motion:no-preference){.st.on .dot{transition:box-shadow .4s}}
+</style>
+<style>
+.chip.v-Needs[aria-pressed=true]{background:var(--tw);border-color:var(--tw)}
+.chip.v-Stutters[aria-pressed=true],.chip.v-Did.bad[aria-pressed=true]{background:var(--rv);border-color:var(--rv)}
+.chip.v-Did[aria-pressed=true]{background:#5b6b72;border-color:#5b6b72;color:#fff}
+.who{background:var(--panel);border:1px solid var(--cy2);border-radius:14px;padding:18px 20px;margin-bottom:16px;display:grid;gap:10px}
+.who label{font-weight:600}
+.who input{max-width:22em}
+.bug{border-color:#3a2a2e}
+.bug h3{font-size:17px}
+.bug ol{margin:0;padding-left:20px;color:#c4d8dc;font-size:15px}
+.bug summary{cursor:pointer;font:600 17px Sora,sans-serif;min-height:28px}
+.tlist{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.tlist li{display:flex;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px 14px}
+.warn{color:var(--rv)}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap">
+    <div class="hd">
+      <div>
+        <h1>Echoes playtest</h1>
+        <p class="sub" id="roundSub">The v0.7.0 beta. Play a little, answer a few quick questions, move on. Every answer is optional and saves as you go. About 30 to 40 minutes in all, in as many sittings as you like.</p>
+      </div>
+      <div class="sync" id="sync">Connecting storage…</div>
+    </div>
+    <ol class="rail" id="rail"></ol>
+  </div>
+</header>
+<main class="band">
+  <div class="wrap main">
+    <section id="view"></section>
+    <aside class="side">
+      <div class="card">
+        <div class="big" id="pct">0%</div>
+        <div class="bar"><i id="pbar" style="width:0"></i></div>
+        <div class="tal" id="tally"></div>
+      </div>
+      <details class="card bug" open id="bugCard">
+        <summary>Hit a bug? Grab the cave link</summary>
+        <ol>
+          <li>Play from the <a href="/?debug" target="_blank" rel="noopener">Play Echoes</a> link here: it adds a small panel in a corner. Tap <b>Hide</b> on it to play.</li>
+          <li>When something breaks, tap <b>Show</b>, then <b>Cave link</b>. That copies a link to the exact cave you are in.</li>
+          <li>Paste it into the item's notes, or into <a href="#wrap" data-go="wrap">Bugs you hit</a>, with a line on what happened.</li>
+        </ol>
+        <p class="note" style="margin:0">The three practice rooms have no cave link: just say which room. Leave the panel's other buttons alone; they are developer switches.</p>
+      </details>
+    </aside>
+  </div>
+</main>
+<script>
+{
+const GAME=location.origin+'/';
+const PLAY={label:'Play Echoes',href:GAME+'?debug'};
+const FEEL=['Great','Okay','Needs work','Did not see it'],WORKS=['Works','Broken','Did not try'];
+const KIND={Great:'good',Okay:'good',Works:'good',Smooth:'good','Felt it':'good','Needs work':'tweak',Broken:'bug',Stutters:'bug','Did not feel it':'bug','Did not see it':'open','Did not try':'open'};
+const ROUND={id:'v070-beta',title:'v0.7.0 beta',
+prep:"v0.7.0 is tagged and live (release notes: `docs/release-notes/v0.7.0.md`). Follow Taylor's standing rules: functional bugs first; no new player abilities or gameplay before 1.1.0 (ideas of that kind go to the 1.1.0 backlog); config and JSON tweaks go to 1.0.0, deep polish (shaders, music, fonts) to v0.9.0; the Tauri switch is its own v0.8.0 release. Open each cave link a tester gave to reproduce a bug before fixing it.",
+chunks:[
+{id:'dive',short:'First dive',where:'Any device',min:10,intro:'Open the game, tap Hide on the little panel, and play the three practice rooms (or skip them with Play), then the first couple of caves. Answer as you go or when you stop.',items:[
+ {id:'first',title:'The first minutes',try:['Start the game and find your way through the practice rooms or the first cave.','Nobody will explain anything: that is the test.'],links:[PLAY],ask:'Was it clear what to do?',scale:['Lost','Clear'],v:FEEL},
+ {id:'move',title:'Moving and pinging',try:['Fly the glowing orb around and bump into walls.','Send a sonar pulse: it draws the cave walls in indigo.'],links:[PLAY],ask:'How does it feel to move?',scale:['Hard to steer','Smooth'],v:FEEL},
+ {id:'read',title:'Telling things apart',try:['Look for the exit, gates and the switches that open them, torches (they give you light) and the wandering purple Sentries.'],ask:'Could you tell what each thing is and what it does?',scale:['Confusing','Easy'],v:FEEL},
+ {id:'life',title:'Small signs of life',try:['Look closely: torches breathe, dust hangs in your light, rock corners glint as a pulse passes, the orb throws sparks when it hits a wall hard, and Sentries get pulled into the orb when you collect them.'],ask:'Does the cave feel alive, or busy?',scale:['Too still','Too busy'],v:FEEL}
+]},
+{id:'stalkers',short:'Stalkers',where:'Depth 2 and deeper',min:10,intro:'From the second cave on, dark Stalkers hunt you. Their touch stings and costs you light (your light is your health). Three sonar hits kill one.',items:[
+ {id:'chase',ref:'#206',title:'Being hunted',try:['Let a Stalker find you, then try to get away.','They are faster than before, but you are still a little faster.'],links:[PLAY],ask:'How hard is it to escape?',scale:['Too easy','Too hard'],v:FEEL},
+ {id:'stalker-look',ref:'#197',title:'What a Stalker looks like',try:['A Stalker is a dark mouth with a burning red rim and red-black wisps. It carries no light of its own.'],ask:'Is it scary, and can you see it coming?',scale:['Hard to spot','Easy to spot'],v:FEEL},
+ {id:'kill',ref:'#184',title:'Hitting and killing one',try:['Hit a Stalker with sonar pulses until it dies (three hits).','A hit flashes it white and throws sparks; a kill bursts it apart and lights up the walls around it.'],ask:'Do hits and kills feel good?',scale:['Weak','Huge'],v:FEEL},
+ {id:'grain',ref:'#143',title:'The screen gets grainy',try:['As a Stalker gets close, the screen grain thickens a little.'],ask:'Did you notice it before reading this?',choice:['Noticed it','Only once told','Never saw it'],v:FEEL},
+ {id:'hurt',title:'Getting stung',try:['Let a Stalker touch you (or two). Watch your light shrink.'],ask:'Was it clear you were hurt, and how much light you had left?',scale:['Unclear','Very clear'],v:FEEL}
+]},
+{id:'ascend',short:'Ascend',where:'Depth 2 and deeper',min:5,intro:'A secret reward: kill every Stalker in one cave.',items:[
+ {id:'ascend',ref:'#207',title:'Clearing a cave',try:['Kill every Stalker in a cave.','Your orb should turn gold and haloed, with a new trail and a new pulse, until the next cave.'],links:[PLAY],ask:'Did you get there, and did it feel like a reward?',choice:['Got it','Tried, could not','Did not try'],scale:['Meh','Amazing'],v:FEEL}
+]},
+{id:'sound',short:'Sound',where:'Headphones or speakers',min:5,intro:'Every sound effect is new this round. Play a cave with sound on.',items:[
+ {id:'sfx',ref:'#211',title:'Sound effects',try:['Listen to the pulses, pickups, gates, Stalker hits and deaths, and the light going out.'],links:[PLAY],ask:'Do the sounds fit the game?',scale:['Grating','Lovely'],v:FEEL},
+ {id:'mix',title:'Music and sound balance',try:['Play a minute and listen to how the music sits with the effects.'],ask:'How is the balance?',choice:['Music too loud','Effects too loud','Balanced'],v:FEEL}
+]},
+{id:'devices',short:'Other devices',where:'Phone, tablet, gamepad',min:10,intro:'Optional: only if you have one handy. Say which device and browser in the notes.',items:[
+ {id:'touch',title:'Playing by touch',try:['Open the game on a phone or tablet and play a cave.','Swipe or flick to move, pinch to zoom.'],links:[PLAY],ask:'Does it feel natural?',scale:['Awkward','Natural'],v:WORKS},
+ {id:'smooth',title:'Smoothness',try:['Play a deeper cave (Depth 6 or more) with lots of pulses.'],ask:'Does it stay smooth?',v:['Smooth','Stutters','Did not try']},
+ {id:'rumble',ref:'#245',title:'Gamepad rumble',try:['Play with a gamepad in Chrome or Edge (or Safari on a Mac).','It should give a short rumble on pulses, stings and torches.'],ask:'Did you feel it?',v:['Felt it','Did not feel it','Did not try']}
+]},
+{id:'wrap',short:'Wrap-up',where:'Anywhere',min:5,intro:'Last few. These go straight onto the list of what comes next.',items:[
+ {id:'deepest',title:'How deep did you get?',choice:['Depth 1-2','Depth 3-5','Depth 6-9','Depth 10+'],v:[]},
+ {id:'bugs',title:'Bugs you hit',ask:'What broke, on which device? Paste the cave link for each (see the box on how to get it).',v:[]},
+ {id:'best',title:'Best moment',ask:'What did you enjoy most?',v:[]},
+ {id:'worst',title:'Worst moment',ask:'What frustrated or confused you?',v:[]},
+ {id:'again',title:'Would you play again?',choice:['Yes, right now','Maybe later','Probably not'],v:[]},
+ {id:'ideas',title:'Ideas',ask:'Anything you wished the game did?',v:[]}
+]}
+]};
+const ITEMS=ROUND.chunks.flatMap(c=>c.items.map(i=>Object.assign(i,{chunk:c})));
+const BYID=Object.fromEntries(ITEMS.map(i=>[i.id,i]));
+const LS='echoes-playtest:'+ROUND.id;
+let ans={},name='',uid='',online=false,testers=[],ownerKey='',ownerMsg='',cur=ROUND.chunks[0].id;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+try{ans=JSON.parse(localStorage.getItem(LS)||'{}')||{};name=localStorage.getItem(LS+':name')||'';uid=localStorage.getItem(LS+':id')||'';ownerKey=localStorage.getItem(LS+':key')||''}catch(e){ans={}}
+const UID=/^[a-z0-9-]{8,64}$/;
+try{const q=new URLSearchParams(location.search).get('t');if(q&&UID.test(q)&&q!==uid){uid=q;ans={};history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
+if(!UID.test(uid))uid=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12)).toLowerCase();
+try{localStorage.setItem(LS+':id',uid)}catch(e){}
+
+const VIEWS=()=>ROUND.chunks.map(c=>c.id).concat('send','all');
+try{const h=location.hash.slice(1);if(VIEWS().includes(h)||h==='all')cur=h}catch(e){}
+const isDone=i=>{const a=ans[i.id];if(!a)return false;if(i.v.length)return !!a.v;return !!(a.t&&a.t.trim())||!!(a.c&&a.c.length)};
+const chunkState=c=>{const d=c.items.filter(isDone).length;return d===c.items.length?'done':d?'part':''};
+function rail(){
+  const showAll=cur==='all'||!!ownerKey,r=$('#rail'),extra=showAll?1:0;r.style.setProperty('--n',ROUND.chunks.length+1+extra);
+  r.innerHTML=ROUND.chunks.map((c,k)=>`<li class="st ${chunkState(c)} ${cur===c.id?'on':''}"><button data-go="${c.id}" aria-label="${esc(c.short)}, ${esc(c.where)}"><span class="dot">${k+1}</span><span class="lbl">${esc(c.short)}</span></button></li>`).join('')+
+  `<li class="st ${cur==='send'?'on':''}"><button data-go="send" aria-label="Send your answers"><span class="dot">✓</span><span class="lbl">Send</span></button></li>`+
+  (showAll?`<li class="st ${cur==='all'?'on':''}"><button data-go="all" aria-label="All testers"><span class="dot">★</span><span class="lbl">All testers</span></button></li>`:'');
+}
+function side(){
+  const done=ITEMS.filter(isDone).length,p=Math.round(done/ITEMS.length*100);
+  $('#pct').textContent=p+'%';$('#pbar').style.width=p+'%';
+  const cnt={};ITEMS.forEach(i=>{const v=ans[i.id]?.v;if(v)cnt[v]=(cnt[v]||0)+1});
+  const rows=[['Answered',done+' of '+ITEMS.length]].concat(Object.entries(cnt));
+  $('#tally').innerHTML=rows.map(([k,n])=>`<span>${esc(k)}</span><b>${esc(n)}</b>`).join('');
+}
+function itemHtml(i){
+  const a=ans[i.id]||{},ch=a.c||[];
+  const steps=i.try?`<ol>${i.try.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`:'';
+  const links=i.links?`<div class="links">${i.links.map(l=>`<a class="btn" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join('')}</div>`:'';
+  const scale=i.scale?`<div class="scale" role="group" aria-label="Rating"><span>${esc(i.scale[0])}</span>${[1,2,3,4,5].map(n=>`<button class="chip" data-s="${n}" aria-pressed="${a.s===n}">${n}</button>`).join('')}<span>${esc(i.scale[1])}</span></div>`:'';
+  const choice=i.choice?`<div class="row" role="group">${i.choice.map(c=>`<button class="chip" data-c="${esc(c)}" aria-pressed="${ch.includes(c)}">${esc(c)}</button>`).join('')}</div>`:'';
+  const verd=i.v.length?`<div class="row" role="group" aria-label="Verdict">${i.v.map(v=>`<button class="chip v-${v.split(' ')[0]} ${KIND[v]==='bug'?'bad':''}" data-v="${esc(v)}" aria-pressed="${a.v===v}">${esc(v)}</button>`).join('')}</div>`:'';
+  return `<article class="item ${isDone(i)?'answered':''}" id="it-${i.id}" data-id="${i.id}">
+<div class="ih"><h3>${esc(i.title)}</h3>${i.ref?`<span class="ref">${esc(i.ref)}</span>`:''}</div>
+${steps}${links}${i.ask?`<p class="ask">${esc(i.ask)}</p>`:''}${scale}${choice}${verd}
+<div class="notes"><div class="row"><label for="t-${i.id}" class="saved">${i.v.length?'Notes (what you saw, what you would change)':'Your answer'}</label><span class="saved" data-st></span></div>
+<textarea id="t-${i.id}" data-t placeholder="${i.v.length?'Optional':'Type here'}">${esc(a.t||'')}</textarea></div></article>`;
+}
+function whoHtml(){
+  return `<div class="who"><label for="tname">Your name (so Taylor knows whose answers these are)</label><input id="tname" autocomplete="given-name" value="${esc(name)}" placeholder="First name is fine"><p class="note" style="margin:0">Only Taylor can read your answers. Claude, the AI that helps build Echoes, reads them too to plan the fixes.</p><p class="note" style="margin:0">Playing on another device too? <button class="btn" data-copylink>Copy your link</button> and open it there: your answers follow you.</p></div>`;
+}
+function view(){
+  rail();side();
+  const v=$('#view');
+  if(cur==='send'){v.innerHTML=sendHtml();return}
+  if(cur==='all'){v.innerHTML=allHtml();return}
+  const k=ROUND.chunks.findIndex(c=>c.id===cur),c=ROUND.chunks[k],nx=ROUND.chunks[k+1],pv=ROUND.chunks[k-1];
+  v.innerHTML=(k===0?whoHtml():'')+`<div class="chead"><h2>${k+1}. ${esc(c.short)}</h2><div class="meta"><span class="tag">${esc(c.where)}</span><span class="tag g">About ${c.min} min</span><span class="tag g" data-count>${c.items.filter(isDone).length} of ${c.items.length} answered</span></div><p class="intro">${esc(c.intro)}</p></div>`+
+  c.items.map(itemHtml).join('')+
+  `<div class="nav">${pv?`<button class="btn" data-go="${pv.id}">← ${esc(pv.short)}</button>`:'<span></span>'}<button class="btn pri" data-go="${nx?nx.id:'send'}">${nx?'Next: '+esc(nx.short)+' →':'Send your answers →'}</button></div>`;
+}
+function go(id){cur=id;try{history.replaceState(null,'','#'+id)}catch(e){}view();scrollTo(0,0)}
+function persist(){try{localStorage.setItem(LS,JSON.stringify(ans));localStorage.setItem(LS+':name',name)}catch(e){}}
+let saveT=null,saving=false,again=false;
+function queueSave(delay){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;save()},delay||0)}
+async function save(){
+  if(saving){again=true;return}
+  saving=true;
+  try{const r=await fetch('/api/playtest',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({round:ROUND.id,tester:uid,name:name.trim(),devs:devs(),answers:ans})});
+    if(!r.ok)throw new Error(r.status);online=true;statusAll('Saved for Taylor');setSync('<b>Saved for Taylor</b> as you go')}
+  catch(e){online=false;statusAll('Saved on this device');setSync('<span class="warn">Not reaching the server:</span> saving on this device. Use Send at the end.')}
+  saving=false;if(again){again=false;save()}
+}
+let lastId=null;
+function statusAll(t){if(lastId){const el=document.querySelector(`#it-${lastId} [data-st]`);if(el)el.textContent=t}}
+function touch(id,patch,delay){
+  ans[id]=Object.assign({},ans[id],patch,{at:new Date().toISOString(),dev:devName()});
+  lastId=id;persist();statusAll('Saving…');queueSave(delay);
+  const card=$('#it-'+id);if(card)card.classList.toggle('answered',isDone(BYID[id]));
+  rail();side();
+  const m=document.querySelector('[data-count]');const c=ROUND.chunks.find(c=>c.id===cur);if(m&&c)m.textContent=c.items.filter(isDone).length+' of '+c.items.length+' answered';
+}
+function devName(){const u=navigator.userAgent;return /iPad|Macintosh/.test(u)&&navigator.maxTouchPoints>1?'iPad':/iPhone|Android.*Mobile/.test(u)?'Phone':/Android/.test(u)?'Tablet':'Computer'}
+const devs=()=>[...new Set(Object.values(ans).map(a=>a.dev).filter(Boolean))];
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go);return}
+  if(e.target.closest('[data-copyme]')){copy(md(),e.target.closest('button'),'Copy my answers');return}
+  if(e.target.closest('[data-copyall]')){copy(combined(),e.target.closest('button'),'Copy combined brief');return}
+  if(e.target.closest('[data-dl]')){download();return}
+  if(e.target.closest('[data-copylink]')){copy(location.origin+location.pathname+'?t='+uid,e.target.closest('button'),'Copy your link');return}
+  if(e.target.closest('[data-loadall]')){ownerKey=($('#okey')||{}).value||'';try{localStorage.setItem(LS+':key',ownerKey)}catch(e){}loadAll();return}
+  const card=e.target.closest('.item');if(!card)return;const id=card.dataset.id,i=BYID[id];
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.v!==undefined){const nv=ans[id]?.v===b.dataset.v?'':b.dataset.v;card.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===nv));touch(id,{v:nv});return}
+  if(b.dataset.s!==undefined){const n=+b.dataset.s,ns=ans[id]?.s===n?0:n;card.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.s===ns));touch(id,{s:ns});return}
+  if(b.dataset.c!==undefined){const v=b.dataset.c,c=(ans[id]?.c||[]).includes(v)?[]:[v];card.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',c.includes(x.dataset.c)));touch(id,{c});return}
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='tname'){name=e.target.value;persist();queueSave(900);return}
+  const card=e.target.closest('.item');if(!card)return;const id=card.dataset.id;
+  if(e.target.dataset.t!==undefined)touch(id,{t:e.target.value},900);
+});
+async function copy(text,btn,label){try{await navigator.clipboard.writeText(text);btn.textContent='Copied'}catch(e){btn.textContent='Select the text below and copy it'}setTimeout(()=>{btn.textContent=label},2200)}
+const fmtS=(i,a)=>i.scale&&a.s?`${a.s}/5 (1 = ${i.scale[0].toLowerCase()}, 5 = ${i.scale[1].toLowerCase()})`:'';
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const oneLine=t=>String(t||'').trim().replace(/\n+/g,' / ');
+function line(i,a){a=a||{};const bits=[a.v||'',fmtS(i,a),(a.c||[]).join(', ')].filter(Boolean);return `- **${i.title}**${i.ref?' ('+i.ref+')':''}: ${bits.join(' · ')||'no answer'}${a.t&&a.t.trim()?' · "'+oneLine(a.t)+'"':''}${a.dev?' ('+a.dev+')':''}`}
+function md(){
+  const who=name.trim()||'A tester';
+  let s=`# Echoes ${ROUND.title} playtest: ${who}\n\n${today()}. Devices: ${devs().join(', ')||'none yet'}. Answered ${ITEMS.filter(isDone).length} of ${ITEMS.length}.\n\n`;
+  ROUND.chunks.forEach((c,k)=>{s+=`## ${k+1}. ${c.short}\n\n${c.items.map(i=>line(i,ans[i.id])).join('\n')}\n\n`});
+  return s;
+}
+function sendHtml(){
+  const done=ITEMS.filter(isDone).length,ok=online;
+  return `<div class="chead rep"><h2>Send your answers</h2><p class="intro">${done<ITEMS.length?`You answered ${done} of ${ITEMS.length}: that is fine, skip whatever you did not try. `:'You answered everything. Thank you! '}${ok?'Your answers are already saved for Taylor, so you are done. Copy them too if you like.':'Your answers have not reached the server yet. Tap Copy my answers and paste them into a message or email to Taylor.'}</p>
+${name.trim()?'':'<p class="intro warn">Add your name on the first page so Taylor knows who wrote these.</p>'}
+<div class="row"><button class="btn pri" data-copyme>Copy my answers</button><button class="btn" data-dl>Download</button><button class="btn" data-go="${ROUND.chunks[0].id}">Back to the start</button></div><pre id="mdOut">${esc(md())}</pre></div>`;
+}
+function download(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([md()],{type:'text/markdown'}));a.download=`echoes-${ROUND.id}-${(name.trim()||'tester').replace(/[^\w-]+/g,'-')}.md`;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+/* Owner view: every tester's answers, merged into one brief for Claude. */
+function agg(i){
+  const rows=testers.map(t=>({who:t.name||'Unnamed',a:(t.answers||{})[i.id]})).filter(r=>r.a&&(r.a.v||r.a.s||(r.a.c||[]).length||(r.a.t||'').trim()));
+  const cnt={};rows.forEach(r=>{if(r.a.v)cnt[r.a.v]=(cnt[r.a.v]||0)+1;(r.a.c||[]).forEach(c=>{cnt[c]=(cnt[c]||0)+1})});
+  const sc=rows.map(r=>r.a.s).filter(Boolean),avg=sc.length?(sc.reduce((x,y)=>x+y,0)/sc.length).toFixed(1):'';
+  return {rows,cnt,avg,n:sc.length};
+}
+function combined(){
+  const named=testers.map(t=>t.name||'Unnamed');
+  let s=`# Echoes ${ROUND.title} playtest: all testers\n\n${today()}. ${testers.length} tester(s): ${named.join(', ')||'none yet'}. Build: ${GAME} (v0.7.0).\n\n`;
+  const flag=[],bugs=[];
+  ITEMS.filter(i=>i.v.length).forEach(i=>{const g=agg(i);g.rows.forEach(r=>{const k=KIND[r.a.v];if(k==='bug')bugs.push([i,r]);else if(k==='tweak')flag.push([i,r])})});
+  const said=id=>testers.filter(t=>((t.answers||{})[id]?.t||'').trim()).map(t=>`${t.name||'Unnamed'}: "${oneLine(t.answers[id].t)}"`);
+  s+=`## Instructions for Claude (next session)\n\nWork these in order. ${ROUND.prep} The testers' notes are the spec; where one is unclear, make the most likely reading and say what you chose. Where testers disagree, weigh the counts and ask Taylor.\n\n`;
+  let n=1;
+  const bugNotes=said('bugs');
+  if(bugs.length||bugNotes.length){s+=`${n++}. **Bugs:** file each as an issue (with its cave link and device), then fix in priority order.\n`;bugs.forEach(([i,r])=>{s+=`   - ${i.title} marked **${r.a.v}** by ${r.who}${r.a.dev?' ('+r.a.dev+')':''}${r.a.t?': "'+oneLine(r.a.t)+'"':''}\n`});bugNotes.forEach(b=>{s+=`   - ${b}\n`})}
+  if(flag.length){s+=`${n++}. **Needs work:** group by item, propose the change and its milestone to Taylor before building it.\n`;flag.forEach(([i,r])=>{s+=`   - ${i.title}${i.ref?' ('+i.ref+')':''}, ${r.who}${fmtS(i,r.a)?' '+fmtS(i,r.a):''}${r.a.t?': "'+oneLine(r.a.t)+'"':': no note'}\n`})}
+  const ideas=said('ideas');if(ideas.length){s+=`${n++}. **Ideas:** add each to the backlog (\`docs/audits/2026-12-09-backlog.md\`) and the roadmap with a proposed milestone (gameplay goes to 1.1.0 or later):\n${ideas.map(x=>'   - '+x).join('\n')}\n`}
+  s+=`${n++}. Summarise the round for Taylor (what testers loved, what hurt, counts below) and update the playtest notes in project memory.\n\n`;
+  s+=`## By item\n\n`;
+  ROUND.chunks.forEach((c,k)=>{s+=`### ${k+1}. ${c.short}\n\n`;c.items.forEach(i=>{const g=agg(i);const bits=[Object.entries(g.cnt).map(([v,x])=>`${v} ${x}`).join(', '),g.avg?`avg ${g.avg}/5 of ${g.n}`+(i.scale?` (1 = ${i.scale[0].toLowerCase()}, 5 = ${i.scale[1].toLowerCase()})`:''):''].filter(Boolean);
+    const notes=said(i.id);s+=`- **${i.title}**${i.ref?' ('+i.ref+')':''}${bits.length?': '+bits.join(' · '):notes.length?'':': no answers'}\n`;notes.forEach(x=>{s+=`  - ${x}\n`})});s+='\n'});
+  return s;
+}
+function allHtml(){
+  const form=`<div class="who"><label for="okey">Owner key (the PLAYTEST_KEY you set in Vercel)</label><div class="row"><input id="okey" type="password" autocomplete="current-password" value="${esc(ownerKey)}"><button class="btn pri" data-loadall>Load answers</button></div>${ownerMsg?`<p class="note warn" style="margin:0">${esc(ownerMsg)}</p>`:''}</div>`;
+  const list=testers.length?`<ul class="tlist">${testers.map(t=>{const a=t.answers||{};const d=ITEMS.filter(i=>{const x=a[i.id];return x&&(x.v||(x.t||'').trim()||(x.c||[]).length)}).length;return `<li><b>${esc(t.name||'Unnamed')}</b><span class="note">${d} of ${ITEMS.length} · ${esc((t.devs||[]).join(', '))}</span></li>`}).join('')}</ul>`:'<p class="intro">No answers loaded yet. Answers testers sent you by message are not here: paste those to Claude.</p>';
+  return `<div class="chead rep"><h2>All testers</h2><p class="intro">Everyone's saved answers, merged into one brief. Copy it into the Echoes thread and say "playtest done".</p>${form}${list}<div class="row"><button class="btn pri" data-copyall>Copy combined brief</button></div><pre>${esc(combined())}</pre></div>`;
+}
+async function loadAll(){
+  ownerMsg='Loading…';if(cur==='all')view();
+  try{const r=await fetch('/api/playtest?round='+encodeURIComponent(ROUND.id),{headers:{'x-playtest-key':ownerKey},cache:'no-store'});
+    if(r.status===401)throw new Error('Wrong key.');if(!r.ok)throw new Error('The server said '+r.status+'.');
+    const d=await r.json();testers=(d.testers||[]).filter(t=>t&&typeof t==='object').sort((a,b)=>String(a.name).localeCompare(String(b.name)));ownerMsg=''}
+  catch(e){ownerMsg=String(e.message||e)}
+  if(cur==='all')view();
+}
+async function loadMine(){
+  try{const r=await fetch('/api/playtest?round='+encodeURIComponent(ROUND.id)+'&tester='+encodeURIComponent(uid),{cache:'no-store'});
+    if(r.ok){const d=await r.json();if(d&&d.record)mergeMine(d.record);online=true;setSync('<b>Saved for Taylor</b> as you go');if(Object.keys(ans).length||name)queueSave(0)}
+    else if(r.status===404){online=true;setSync('<b>Saved for Taylor</b> as you go');if(Object.keys(ans).length||name)queueSave(0)}
+    else throw new Error(r.status)}
+  catch(e){setSync('<span class="warn">Not reaching the server:</span> saving on this device. Use Send at the end.')}
+}
+function mergeMine(d){
+  if(!d)return;let changed=false;
+  if(!name&&d.name){name=d.name;const el=$('#tname');if(el&&document.activeElement!==el)el.value=name;changed=true}
+  Object.entries(d.answers||{}).forEach(([id,x])=>{if(!BYID[id])return;const mine=ans[id];if(mine&&mine.at&&x.at&&mine.at>=x.at)return;
+    const card=$('#it-'+id);if(card&&card.contains(document.activeElement))return;
+    ans[id]=Object.assign({},x);changed=true;
+    if(card){const tmp=document.createElement('div');tmp.innerHTML=itemHtml(BYID[id]);card.replaceWith(tmp.firstElementChild)}});
+  if(changed){persist();rail();side()}
+}
+function setSync(t){$('#sync').innerHTML=t}
+try{if(matchMedia('(max-width:900px)').matches)$('#bugCard').open=false}catch(e){}
+view();
+loadMine();if(cur==='all'&&ownerKey)loadAll();
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(h&&h!==cur&&VIEWS().includes(h)){cur=h;view()}});
+}
+</script>
+</body>
+</html>

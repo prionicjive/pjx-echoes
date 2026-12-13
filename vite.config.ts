@@ -48,6 +48,7 @@ export default defineConfig({
           '**/audio.html',            // sound audition dev tool (#211)
           '**/assets/audio-*',        // its JS and CSS chunks
           '**/type.html',             // type specimen dev tool (#189)
+          '**/playtest.html',         // friends-and-family playtest page (not part of the game)
           '**/assets/type-*',         // its JS and CSS chunks
           '**/assets/fonts/candidates/**', // the UI font candidates it and `?debug&font=` preview
           'public/**',

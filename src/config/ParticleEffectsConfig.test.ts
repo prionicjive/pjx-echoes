@@ -8,10 +8,30 @@ import { SpritesheetConfig } from './SpritesheetConfig';
 const DIR = 'src/config/particles';
 const files = readdirSync(DIR).filter(f => f.endsWith('.json'));
 
+/** Every game source (.ts, .json) under src/ but tests, test helpers, the editors and the config that lists the names. */
+function gameSources(): Array<[string, string]> {
+    const skip = /\.test\.ts$|^src\/(testing|particleEffectPreviewer|entityEditor|audioAudition|typeSpecimen)\/|SpritesheetConfig\.ts$/;
+    return (readdirSync('src', { recursive: true }) as string[])
+        .map(f => `src/${f.replace(/\\/g, '/')}`)
+        .filter(p => /\.(ts|json)$/.test(p) && !skip.test(p))
+        .map(p => [p, readFileSync(p, 'utf8')]);
+}
+
 describe('particle effect files (#192)', () => {
     it('every effect the game plays has a file, and every file loads', () => {
         for (const name of PARTICLE_EFFECT_TYPES) expect(files, name).toContain(`${name}.json`);
         expect(Object.keys(ParticleEffectFiles).sort()).toEqual(files.map(f => f.replace('.json', '')).sort());
+    });
+
+    // AGENT-6 (#155): knip can't see a name only a JSON file or a string list holds, so dead presets hid here
+    it('ships no preset the game never plays, and no particle texture nothing draws', () => {
+        expect(files.map(f => f.replace('.json', '')).filter(n => !(PARTICLE_EFFECT_TYPES as readonly string[]).includes(n)), 'files outside PARTICLE_EFFECT_TYPES').toEqual([]);
+        const sources = gameSources().filter(([p]) => !p.endsWith('particles/types.ts'));
+        const named = (forms: RegExp[], skip?: string) => sources.some(([p, text]) => p !== skip && forms.some(f => f.test(text)));
+        const effectForms = (n: string) => [new RegExp(`['"]${n}['"]`), new RegExp(`ParticleEffectsConfig\\.${n}\\b`)];
+        expect(PARTICLE_EFFECT_TYPES.filter(n => !named(effectForms(n), `${DIR}/${n}.json`)), 'effects nothing plays').toEqual([]);
+        const textureForms = (t: string) => [new RegExp(`"texture": "${t}"`), new RegExp(`Particles\\.${t}\\b`)];
+        expect(Object.keys(SpritesheetConfig.Textures.Particles).filter(t => !named(textureForms(t))), 'textures nothing draws').toEqual([]);
     });
 
     it.each(files)('%s passes the checks a hand edit gets', file => {

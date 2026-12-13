@@ -3,7 +3,10 @@
 Spec for the v0.8.0 release (#217, "a release just for that"). The owner asked, before committing to Tauri, whether any
 other language, framework or library keeps a shareable web build while giving real benefits from a dedicated binary
 on some platforms, more than a wrapped web app. This doc answers that, recommends a path, and specs it. Nothing here
-is built yet; the issue and milestone keep their Tauri wording until the owner picks.
+is built yet.
+
+**Decided (owner, 2026-12-13):** Electron, not Tauri. No save carry-over from the web build. No signed Mac builds.
+The web build, as it has been, stays the first and foremost target: it is how Echoes is tested, played and prototyped.
 
 ## What Echoes is today
 
@@ -69,13 +72,17 @@ Unchanged: only the switch and what it strictly needs. No gameplay, look, audio 
 - v0.8.0: GitHub Releases (and optionally itch.io, which needs no fee or review) for the friends and family round.
 - Steam: a later decision, after #119. The background music is the old track, which is not royalty-free (owner,
   2026-12-12), so no paid or store release before #232 swaps it.
-- Signing: macOS builds need an Apple Developer account ($99/yr) for notarization, or Gatekeeper blocks them; Windows
-  builds run unsigned with a SmartScreen warning. Owner decides whether to pay for signing in v0.8.0 or ship unsigned
-  to testers first.
+- Signing: none in v0.8.0 (owner, 2026-12-13). Mac builds are unsigned, so testers open them with right-click > Open
+  (or System Settings > Privacy & Security > Open Anyway) the first time; Windows builds show a SmartScreen warning.
+  The release notes say how. Signing (Apple Developer account, $99/yr) waits for a store release.
 
-### The web build
-Keeps shipping at pjx-echoes.vercel.app from the same source and the same `npm run build`. The app is a second
-packaging of that build, not a fork.
+### The web build comes first
+The web build stays the primary target (owner, 2026-12-13): it keeps shipping at pjx-echoes.vercel.app from the same
+source and the same `npm run build`, with Vercel previews per PR, and stays the way to test, play and prototype. The
+app is a second packaging of that build, not a fork:
+- Every feature works on the web first. The app may add native extras (Steam hooks later), never replace web paths.
+- `npm run dev` and `npm run check` need no Electron install or desktop step; the app build is a separate script.
+- A change that breaks the web build to help the app is not accepted.
 
 ### Code layout
 - `desktop/` (Electron main + preload, `electron-builder` config), built from `dist/`. Nothing under `src/` imports
@@ -89,9 +96,8 @@ packaging of that build, not a fork.
 - The app loads from its own origin, so the web build's `localStorage` does not carry over by itself.
 - The desktop platform keeps the three `pjx-echoes:*` keys in a JSON file in the app's user-data folder (survives
   updates, and is what Steam Cloud would sync later), through the same `SafeStorage` interface.
-- Carry-over from the web: progress is small (`levelsCompleted`, `lastSeed`, two settings records). Options for the
-  owner: (a) none, the app starts fresh (it is a beta); (b) a copy / paste progress code on both builds, like the cave
-  link. (a) keeps v0.8.0 to the switch alone; (b) would be its own small issue.
+- No carry-over from the web (owner, 2026-12-13): the app starts fresh. Cave links (`?seed=&depth=`) still work on
+  the web build for sharing a cave.
 
 ### Checks per target (the "plays the same" bar)
 Rendering (lightmap, bloom / CRT, LIDAR glow), 60 Hz fixed step, audio start without a tap, music streaming without
@@ -106,10 +112,6 @@ A GitHub Actions matrix (windows, macos, ubuntu) building the app on tags, artif
 The app builds for the three desktop targets, plays the same as the web build on each (and on a Deck if one is at
 hand), and the owner has play-tested it.
 
-## Owner decisions needed
-1. Electron (recommended) or Tauri for v0.8.0, then #217, the milestone and README wording follow.
-2. Save carry-over: none (recommended for v0.8.0) or a progress code.
-3. Signing in v0.8.0 or unsigned tester builds first.
 
 ## Sources (read 2026-12-13)
 - Tauri, Linux graphics issues: https://v2.tauri.app/develop/debug/linux-graphics/

@@ -79,6 +79,10 @@ export interface DebugOverlayHooks {
     modeSettings: ModeSettings;
     /** Ascend button: puts the Ascendant look (#207) on the current player, as if the cave's last Stalker had died. */
     ascend: () => void;
+    /** Stalker buttons (#184 play-tests): spawn one near the player, land a hit on the nearest, or kill it. */
+    stalker: (action: 'spawn' | 'hit' | 'kill') => void;
+    /** Cave link button (#145): a link that opens the live cave on any device (`CaveLink`); null in practice rooms. */
+    caveLink: () => string | null;
 }
 
 /** Diagnostic: hide one layer at a time to see where the GPU time goes. */
@@ -161,6 +165,8 @@ export class DebugOverlay {
     private readonly renderers: (() => void)[] = [];
     private copyLabel = 'Copy';
     private copyTimer = 0;
+    private linkLabel = 'Cave link';
+    private linkTimer = 0;
     private readonly panel: HTMLDivElement;
     /** Game state (seed, cave, player, camera, skin, audio, light segments); wraps on narrow screens. */
     private readonly state: HTMLPreElement;
@@ -366,9 +372,15 @@ export class DebugOverlay {
             this.toggleButton('Wireframe', () => this.flags.showContourWireframe, () => this.flipFlag('showContourWireframe', 'geometry')),
             this.toggleButton('Map Reveal', () => this.flags.showMapReveal, () => this.flipFlag('showMapReveal', 'mapReveal')),
             this.button(() => `Stalker ${this.flags.stalkerAlwaysKnows ? 'always' : 'senses'}`, () => this.flipFlag('stalkerAlwaysKnows', null)),
+            // #206 play-test: the old Stalker speed against the new one, live
+            this.button(() => `Stalker speed ${this.flags.stalkerOldSpeed ? 'old' : 'new'}`, () => this.flipFlag('stalkerOldSpeed', null)),
             this.toggleButton('Masked', () => this.hooks.modeSettings.masked, () => { this.hooks.modeSettings.toggleMasked(); }),
             // #207 play-test: the Ascendant look without hunting the cave's Stalkers (once per cave, like the real one)
             this.button(() => 'Ascend', () => this.hooks.ascend()),
+            // #184 play-test: Stalker hit and death effects on demand (the nearest Stalker, hit as if from the player)
+            this.button(() => 'Spawn Stalker', () => this.hooks.stalker('spawn')),
+            this.button(() => 'Hit Stalker', () => this.hooks.stalker('hit')),
+            this.button(() => 'Kill Stalker', () => this.hooks.stalker('kill')),
             // FEEL-7 mouse tuning (read live by World every frame, so no re-apply)
             this.toggleButton('Hover Steer', () => this.flags.mouseHoverSteer, () => this.flipFlag('mouseHoverSteer', null)),
             this.button(() => `Snap ${this.flags.mouseNoSnap ? 'off' : 'on'}`, () => this.flipFlag('mouseNoSnap', null)),
@@ -410,6 +422,7 @@ export class DebugOverlay {
         const actions = this.group('Panel', [
             this.toggleButton('Freeze', () => this.frozen, () => { this.frozen = !this.frozen; }),
             this.button(() => this.copyLabel, () => this.copyReadout()),
+            this.button(() => this.linkLabel, () => this.copyCaveLink()),
             this.button(() => 'Reset', () => { this.resetWindows(); this.refresh(true); }),
             this.toggleButton('Stats', () => this.statsShown, () => this.setStatsShown(!this.statsShown)),
             this.button(() => 'Hide', () => this.setCollapsed(true)),
@@ -599,7 +612,7 @@ export class DebugOverlay {
             hiddenLayer: this.hiddenLayer,
             wallRim: this.flags.showWallRim, collisions: this.flags.showCollisionMarkers,
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
-            stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows,
+            stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows, stalkerOldSpeed: this.flags.stalkerOldSpeed,
             mouseHoverSteer: this.flags.mouseHoverSteer, mouseNoSnap: this.flags.mouseNoSnap,
             glowStrokes: this.flags.lidarGlowStrokes,
             masked: this.hooks.modeSettings.masked,
@@ -630,8 +643,33 @@ export class DebugOverlay {
      */
     private copyReadout(): void {
         if (this.collapsed || this.frozen || !this.statsShown) this.refresh(true); // never copy a stale or never-filled readout
-        const text = this.readoutText();
-        const done = (ok: boolean) => this.flashCopyLabel(ok ? 'Copied' : 'Copy failed');
+        this.copyText(this.readoutText(), ok => this.flashCopyLabel(ok ? 'Copied' : 'Copy failed'));
+    }
+
+    /**
+     * Cave link button (#145): copies `?seed=&depth=` for the live cave, so a playtester can send the exact cave they
+     * hit a problem in. Practice rooms have no link ("No cave link").
+     */
+    private copyCaveLink(): void {
+        const link = this.hooks.caveLink();
+        const flash = (label: string) => {
+            this.linkLabel = label;
+            this.rerenderButtons();
+            window.clearTimeout(this.linkTimer);
+            this.linkTimer = window.setTimeout(() => {
+                this.linkLabel = 'Cave link';
+                this.rerenderButtons();
+            }, 1500);
+        };
+        if (!link) {
+            flash('No cave link');
+            return;
+        }
+        this.copyText(link, ok => flash(ok ? 'Link copied' : 'Copy failed'));
+    }
+
+    /** Clipboard API where it works, else the selected-textarea fallback (must run inside the click). */
+    private copyText(text: string, done: (ok: boolean) => void): void {
         if (window.isSecureContext && navigator.clipboard?.writeText) {
             navigator.clipboard.writeText(text).then(() => done(true), () => done(this.copyViaSelection(text)));
         } else {

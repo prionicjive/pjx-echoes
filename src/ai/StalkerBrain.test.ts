@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MovementConfig } from '../config/MovementConfig';
 import { StalkerConfig } from '../config/StalkerConfig';
 import type { Point } from '../utils/types';
 import type { NavPath } from './NavGrid';
@@ -6,6 +7,9 @@ import { StalkerBrain, createStrategy, steerVelocity, type StalkerView, type Ste
 
 const DT = 1 / 60;
 const cfg = StalkerConfig;
+/** The pursuit speeds as played (base × `pursuitSpeedScale`). */
+const hunt = cfg.speed.hunt * cfg.pursuitSpeedScale;
+const wander = cfg.speed.wander * cfg.pursuitSpeedScale;
 
 /** Open field: every target is in a clear line; wander picks (x + 2, y). */
 const openNav: NavPath = {
@@ -28,11 +32,11 @@ describe('senses strategy', () => {
         const brain = new StalkerBrain('senses', seq());
         const out = brain.step(view(), DT, openNav, steer());
         expect(brain.mode).toBe('idle');
-        expect(out.vx).toBeCloseTo(cfg.speed.wander);
+        expect(out.vx).toBeCloseTo(wander);
 
         brain.step(view({ playerVisible: true }), DT, openNav, out);
         expect(brain.mode).toBe('hunt');
-        expect(out.vx).toBeCloseTo(cfg.speed.hunt);
+        expect(out.vx).toBeCloseTo(hunt);
     });
 
     it('hears a pulse inside hearRange and hunts its origin, but not beyond it', () => {
@@ -42,7 +46,7 @@ describe('senses strategy', () => {
         expect(brain.heard(0, -5, 0, 0)).toBe(true);
         expect(brain.mode).toBe('hunt');
         const out = brain.step(view(), DT, openNav, steer());
-        expect(out.vy).toBeCloseTo(-cfg.speed.hunt);
+        expect(out.vy).toBeCloseTo(-hunt);
     });
 
     it('holds at the last known spot (search) and gives up after giveUpSeconds without contact', () => {
@@ -81,7 +85,7 @@ describe('alwaysKnows strategy', () => {
         const brain = new StalkerBrain('alwaysKnows', seq());
         const out = brain.step(view({ playerX: 0, playerY: 10 }), DT, openNav, steer());
         expect(brain.mode).toBe('hunt');
-        expect(out.vy).toBeCloseTo(cfg.speed.hunt);
+        expect(out.vy).toBeCloseTo(hunt);
         for (let i = 0; i < 600; i++) brain.step(view(), DT, openNav, steer());
         expect(brain.mode).toBe('hunt');
     });
@@ -98,7 +102,7 @@ describe('StalkerBrain shared behaviour', () => {
 
         for (let i = 0; i < Math.ceil(cfg.lidarHit.stunSeconds / DT) + 1; i++) brain.step(view(), DT, openNav, out);
         expect(brain.mode).toBe('hunt');
-        expect(out.vx).toBeCloseTo(-cfg.speed.hunt);
+        expect(out.vx).toBeCloseTo(-hunt);
     });
 
     it('one touch, one sting: it retreats from the player and ignores touches meanwhile', () => {
@@ -107,7 +111,7 @@ describe('StalkerBrain shared behaviour', () => {
         expect(brain.touched()).toBe(false);
         const out = brain.step(view({ playerX: 1, playerY: 0 }), DT, openNav, steer());
         expect(brain.mode).toBe('retreat');
-        expect(out.vx).toBeCloseTo(-cfg.speed.retreat);
+        expect(out.vx).toBeCloseTo(-cfg.speed.retreat); // retreat is never scaled
 
         for (let i = 0; i < Math.ceil(cfg.touch.retreatSeconds / DT) + 1; i++) brain.step(view(), DT, openNav, out);
         expect(brain.mode).toBe('hunt');
@@ -168,5 +172,22 @@ describe('determinism', () => {
         expect(run()).toEqual(run());
         expect(createStrategy('senses', seq()).mode).toBe('idle');
         expect(spy).not.toHaveBeenCalled();
+    });
+});
+
+describe('pursuit speed scale (#206)', () => {
+    it('is slightly faster than the base speeds and still well under the player', () => {
+        expect(cfg.pursuitSpeedScale).toBeGreaterThan(1);
+        expect(hunt).toBeCloseTo(5); // owner pick, 2026-12-12
+        expect(hunt).toBeLessThan(MovementConfig.maxSpeed * 0.75); // the player can always outrun it
+    });
+
+    it('an explicit scale of 1 plays the base speeds (the ?debug A/B), and retreat ignores it', () => {
+        const brain = new StalkerBrain('alwaysKnows', seq());
+        const out = brain.step(view(), DT, openNav, steer(), 1);
+        expect(out.vx).toBeCloseTo(cfg.speed.hunt);
+        brain.touched();
+        brain.step(view({ playerX: 1 }), DT, openNav, out, 2);
+        expect(out.vx).toBeCloseTo(-cfg.speed.retreat);
     });
 });

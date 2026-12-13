@@ -21,7 +21,6 @@ export const SpritesheetConfig = {
         switchCore: 'switch_core.png',
         torchLantern: 'torch_lantern.png',
         Particles: {
-            ring: 'particles/ring.png',
             ringSoft: 'particles/ring_soft.png',
             circle: 'particles/circle.png',
             circleSoft: 'particles/circle_soft.png',

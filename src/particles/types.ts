@@ -1,6 +1,6 @@
 /** Every particle effect the game plays by name; each has a file `src/config/particles/<Name>.json` (#192). */
 export const PARTICLE_EFFECT_TYPES = [
-    'SentryTrail', 'PlayerTrail', 'Explosion', 'TorchRadiance', 'BlueFlame', 'SwitchEffect', 'EdgeImpact',
+    'SentryTrail', 'PlayerTrail', 'TorchRadiance', 'SwitchEffect', 'EdgeImpact',
     // One-shot bursts (ParticleEffectManager.playBurst)
     'GateDissolve', 'TorchBurst', 'StalkerBurst', 'StalkerHitBurst',
     // Stalker hit and death (#184): sparks away from the pulse, the death's shards and embers

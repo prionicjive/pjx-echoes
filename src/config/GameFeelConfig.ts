@@ -107,23 +107,15 @@ export const GameFeelConfig = {
         ],
     },
 
-    /** Luminous menu cursor (JUICE-16): the intro's keyboard / gamepad cursor point and its glide. */
-    MenuCursor: {
-        /** Seconds for the point to glide to the next control. */
-        glideSeconds: 0.22,
-        /** Gap between the point and the control's left edge, px. */
-        gapPx: 12,
-    },
-
     /**
      * Gamepad haptics (JUICE-17), `Gamepad.vibrationActuator` 'dual-rumble' where the browser exposes it (2026-12:
      * Chrome / Edge desktop, Chrome for Android 159+, Safari macOS 16.4+; not Firefox, not iOS / iPad Safari). Only
      * while the pad is the device in use. Magnitudes 0..1, durations ms.
      */
     Haptics: {
-        pulse: { duration: 60, strongMagnitude: 0, weakMagnitude: 0.35 },
+        pulse: { duration: 90, strongMagnitude: 0.15, weakMagnitude: 0.5 },
         sting: { duration: 180, strongMagnitude: 0.8, weakMagnitude: 0.5 },
-        torch: { duration: 110, strongMagnitude: 0.25, weakMagnitude: 0.45 },
+        torch: { duration: 140, strongMagnitude: 0.35, weakMagnitude: 0.55 },
     },
 
 } as const;

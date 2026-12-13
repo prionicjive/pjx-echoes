@@ -174,12 +174,4 @@ export const GESTURES: Readonly<Record<SfxName, Gesture>> = {
         space: 1.3,
         length: 4,
     },
-    menuTick: {
-        event: 'Menu cursor moved (keyboard / gamepad, #143)',
-        mood: 'neutral',
-        notes: [{ note: 'F6', at: 0, dur: 0.07, gain: 0.5, attack: 0.002 }],
-        noise: [{ at: 0, dur: 0.01, gain: 0.12, filter: 'highpass', from: 5000, to: 5000, attack: 0.001 }],
-        space: 0.25,
-        length: 0.4,
-    },
 };

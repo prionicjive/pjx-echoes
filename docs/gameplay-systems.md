@@ -184,10 +184,10 @@ Small signs of life, each kept only while it reads (audit 8.1: dark stays dark, 
 
 ### Small touches (#143)
 
-Four zero-cost touches, tunables in `Config.GameFeel` (`StalkerPresence`, `DepthTint`, `MenuCursor`, `Haptics`); each stays only while it reads.
+Zero-cost touches, tunables in `Config.GameFeel` (`StalkerPresence`, `DepthTint`, `Haptics`); each stays only while it reads (owner play-test 2026-12-12: grain and tint kept; the luminous menu cursor, JUICE-16, dropped as not needed).
 - **Stalker presence (JUICE-4):** the CRT grain thickens as the nearest Stalker closes in, through the existing `noise` uniform (`PostFx.setNoiseBoost`, no new uniform or pass). `Level.nearestStalkerDistance()` (straight line, through rock) → pure `StalkerPresence` (smoothstep from 10 m to 2.5 m, eased over 0.9 s so it creeps) → at most +0.03 on the skin's 0.087 (`configInvariants.test.ts` caps it at 0.035). Only while `GameFlow.acceptsGameplayEvents()`: it eases out under the menu and the cards.
 - **Depth-band tint (JUICE-13):** the player light cools a little per depth band (pure `DepthTint`: red and green scaled from depth 4, 7 and 10; a 0xff channel is never touched, so `HardcoreMask.lightmapPeak` holds). `CaveSession.build` calls `Player.setDepth`, which goes through `Light.setColors` like a skin change; depth 1 to 3 and practice rooms keep the plain colour (so the OG image is unchanged), and the Ascendant look keeps its own. The guardrails check the full channel and the skin ΔE for every band.
-- **Haptics (JUICE-17):** see docs/rendering-and-input.md (Gamepad support). The luminous menu cursor (JUICE-16) is in docs/ui-and-flow.md.
+- **Haptics (JUICE-17):** see docs/rendering-and-input.md (Gamepad support).
 
 ### Camera shake convention
 

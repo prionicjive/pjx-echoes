@@ -7,7 +7,7 @@
 
 import type { Mode, Tonic } from '../audio/MusicKey';
 
-export type SfxName = 'lidar' | 'bump' | 'torch' | 'sting' | 'sentry' | 'switch' | 'exit' | 'mapReveal' | 'stalkerHit' | 'stalkerDeath' | 'lightOut' | 'menuTick';
+export type SfxName = 'lidar' | 'bump' | 'torch' | 'sting' | 'sentry' | 'switch' | 'exit' | 'mapReveal' | 'stalkerHit' | 'stalkerDeath' | 'lightOut';
 
 /** A synthesized voice family (src/audio/SfxSynth.ts, auditioned at `/audio.html`, #211). */
 export type SynthFamily = 'sonar' | 'crystal' | 'analog';
@@ -45,7 +45,6 @@ export const AudioConfig = {
     voices: {
         lidar: 'sonar', bump: 'sonar', torch: 'sonar', sting: 'sonar', sentry: 'sonar', switch: 'sonar',
         exit: 'sonar', mapReveal: 'sonar', stalkerHit: 'sonar', stalkerDeath: 'sonar', lightOut: 'sonar',
-        menuTick: 'sonar',
     } satisfies Record<SfxName, SfxVoice> as Record<SfxName, SfxVoice>,
     defaultMasterVolume: 1,
 
@@ -65,8 +64,6 @@ export const AudioConfig = {
         stalkerDeath: sfx('stalkerDeath', 0.8, 200),
         // Optional: the player's light went out (the cave restarts)
         lightOut: sfx('lightOut', 0.8, 1000),
-        // The intro's keyboard / gamepad cursor moved (#143): a soft tick, synth only (no file ships)
-        menuTick: sfx('menuTick', 0.25, 40),
     } satisfies Record<SfxName, SfxDef>,
 
     /**

@@ -225,8 +225,11 @@ export class StalkerBrain {
         return true;
     }
 
-    /** Desired velocity for one fixed physics step. */
-    step(view: Readonly<StalkerView>, dt: number, nav: NavPath, out: Steer): Steer {
+    /**
+     * Desired velocity for one fixed physics step. `speedScale` multiplies the pursuit (hunt and wander) speed,
+     * never the retreat; `StalkerConfig.pursuitSpeedScale` unless the `?debug` A/B plays another.
+     */
+    step(view: Readonly<StalkerView>, dt: number, nav: NavPath, out: Steer, speedScale = this.cfg.pursuitSpeedScale): Steer {
         if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
         if (this.retreatTimer > 0) this.retreatTimer = Math.max(0, this.retreatTimer - dt);
 
@@ -250,6 +253,8 @@ export class StalkerBrain {
         } else {
             const stuck = this.stuckTimer >= this.cfg.nav.stuckSeconds;
             this.strategy.step(view, dt, nav, stuck ? 1 : this.cfg.nav.lookAheadTiles, out);
+            out.vx *= speedScale;
+            out.vy *= speedScale;
         }
         this.lastDesiredSpeed = Math.hypot(out.vx, out.vy);
         return out;

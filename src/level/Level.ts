@@ -174,6 +174,7 @@ export class Level implements LevelContext {
             stalker: {
                 nav: this.nav,
                 strategy: () => (this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses'),
+                speedScale: () => (this.debug.stalkerOldSpeed ? 1 : Config.Stalker.pursuitSpeedScale),
                 randomFor: (tile) => {
                     const rng = new RandomGenerator(`${this.seed}/stalker/${tile.x},${tile.y}`);
                     return () => rng.random();

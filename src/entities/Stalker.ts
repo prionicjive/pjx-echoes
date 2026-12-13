@@ -26,6 +26,8 @@ export interface StalkerOptions {
     nav: NavPath;
     /** The pursuit strategy to run, read every step (the `?debug` toggle swaps it live). */
     strategy(): StalkerStrategyName;
+    /** The pursuit speed scale, read every step (the `?debug` Stalker speed A/B swaps it live). */
+    speedScale(): number;
     /** Seeded random source for wandering (never `Math.random`: AI stays deterministic). */
     random: () => number;
     /** Which look (`StalkerLooksConfig`); stalker.json's when left out. */
@@ -45,6 +47,7 @@ export class Stalker extends BaseEntity {
     private readonly ctx: LevelContext;
     private readonly nav: NavPath;
     private readonly strategy: () => StalkerStrategyName;
+    private readonly speedScale: () => number;
     private readonly brain: StalkerBrain;
     private readonly tracker = new PulseFrontTracker();
     private hp = Config.Stalker.hp;
@@ -116,6 +119,7 @@ export class Stalker extends BaseEntity {
         this.ctx = options.levelContext;
         this.nav = options.nav;
         this.strategy = options.strategy;
+        this.speedScale = options.speedScale;
         this.brain = new StalkerBrain(options.strategy(), options.random);
 
         const g = Config.Stalker.glow;
@@ -298,7 +302,7 @@ export class Stalker extends BaseEntity {
         view.playerY = player.y;
         view.playerVisible = this.canSee(p, player);
 
-        this.brain.step(view, step, this.nav, this.steer);
+        this.brain.step(view, step, this.nav, this.steer, this.speedScale());
         if (this.brain.stunned) return; // the knockback coasts out under damping
         steerVelocity(v.x, v.y, this.steer.vx, this.steer.vy, Config.Stalker.maxAccel, step, this.steer);
         body.setLinearVelocity(this.velocity.set(this.steer.vx, this.steer.vy));

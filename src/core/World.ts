@@ -33,6 +33,7 @@ import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { StageLayers } from './StageLayers.ts';
 import { PostFx } from './PostFx.ts';
 import { SafeStorage } from '../storage/SafeStorage.ts';
+import { buildCaveLink, parseCaveLink, type CaveKeyParams } from './CaveLink.ts';
 import { DEFAULT_SAVE_PROGRESS, LEGACY_SAVE_KEY, SAVE_PROGRESS_KEY, SaveProgress, sanitizeProgress } from '../storage/SaveProgress.ts';
 import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
 import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
@@ -158,10 +159,12 @@ export class World {
         this.debug = debugSetup.flags;
         // #152: retained LIDAR glows are one mesh; the `?debug` Glow button brings back the stroked chunks per level
         this.lidarManager = new LidarManager(() => this.debug.lidarGlowStrokes, pulseStyleFor(this.debug.lidarPalette));
+        // A cave link (`?seed=&depth=`, #145) or `?debug&depth=`: one-shot, for the first procedural cave only
+        const caveLink = parseCaveLink(window.location.search);
         this.flow = new GameFlow({
             practiceRoomCount: Config.Practice.rooms.length,
-            seedOverride: new URLSearchParams(window.location.search).get('seed'),
-            depthOverride: debugSetup.depthOverride,
+            seedOverride: caveLink.seed,
+            depthOverride: caveLink.depth ?? debugSetup.depthOverride,
         });
         this.cave = new CaveSession({
             flow: this.flow,
@@ -191,6 +194,10 @@ export class World {
             onToggle: toggle => this.onOverlayToggle(toggle),
             ascend: () => this.cave.ascend(),
             stalker: action => { this.cave.level?.debugStalker(action); },
+            caveLink: () => {
+                const cave = this.getCaveKey();
+                return cave ? buildCaveLink(window.location.href, cave) : null;
+            },
             modeSettings: this.modeSettings,
         });
 
@@ -455,6 +462,12 @@ export class World {
     /** Subscribe to input lock/unlock (drives HUD visibility). Fires on every change. */
     onInputLockChanged(cb: (locked: boolean) => void): Unsubscribe {
         return this.inputLockChanged.on(cb);
+    }
+
+    /** The live procedural cave as a seed and depth (the `?debug` Cave link button, #145); null in practice rooms. */
+    getCaveKey(): CaveKeyParams | null {
+        const seed = this.cave.level?.getSeed();
+        return this.flow.practiceIndex === null && seed ? { seed, depth: this.getDepth() } : null;
     }
 
     /** Depth shown for the current cave (HUD, intro labels, `?debug`): `CaveSession.depth`. */

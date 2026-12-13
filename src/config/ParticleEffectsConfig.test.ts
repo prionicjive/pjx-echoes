@@ -24,9 +24,11 @@ describe('particle effect files (#192)', () => {
     });
 
     // AGENT-6 (#155): knip can't see a name only a JSON file or a string list holds, so dead presets hid here
-    it('ships no preset the game never plays, and no particle texture nothing draws', () => {
-        expect(files.map(f => f.replace('.json', '')).filter(n => !(PARTICLE_EFFECT_TYPES as readonly string[]).includes(n)), 'files outside PARTICLE_EFFECT_TYPES').toEqual([]);
-        const sources = gameSources().filter(([p]) => !p.endsWith('particles/types.ts'));
+    // Draft files outside PARTICLE_EFFECT_TYPES are allowed (the editor marks them "not used in game yet"), but they
+    // don't count as drawing a texture
+    it('lists no effect the game never plays, and no particle texture nothing in the game draws', () => {
+        const game = new Set<string>(PARTICLE_EFFECT_TYPES.map(n => `${DIR}/${n}.json`));
+        const sources = gameSources().filter(([p]) => !p.endsWith('particles/types.ts') && (!p.startsWith(`${DIR}/`) || game.has(p)));
         const named = (forms: RegExp[], skip?: string) => sources.some(([p, text]) => p !== skip && forms.some(f => f.test(text)));
         const effectForms = (n: string) => [new RegExp(`['"]${n}['"]`), new RegExp(`ParticleEffectsConfig\\.${n}\\b`)];
         expect(PARTICLE_EFFECT_TYPES.filter(n => !named(effectForms(n), `${DIR}/${n}.json`)), 'effects nothing plays').toEqual([]);

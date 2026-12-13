@@ -145,7 +145,13 @@ export class ParticleEffect {
     constructor(options: ParticleEffectOptions) {
         // Position, size and colour change every frame; the texture and anchor never do
         this.container = new ParticleContainer({ dynamicProperties: { position: true, vertex: true, color: true } });
-        const texture = Texture.from(options.texture);
+        // `Texture.from` yields undefined for a frame missing from the loaded spritesheet (e.g. a stale cached
+        // sprites.json after an update): warn and draw nothing instead of crashing the level build
+        let texture: Texture | undefined = Texture.from(options.texture);
+        if (!texture) {
+            console.warn(`[particles] texture "${options.texture}" is not in the loaded spritesheet; effect will be invisible`);
+            texture = Texture.EMPTY;
+        }
         this.texWidth = texture.orig.width;
         this.texHeight = texture.orig.height;
         this.container.texture = texture;

@@ -13,6 +13,11 @@ export interface PlayerActions {
      * then coasts instead of stopping it dead (#142).
      */
     attractorHover: boolean;
+    /**
+     * Gamepad Thrust with A released: the stick's unit direction, which turns the coasting momentum without adding
+     * force (owner play-test, 2026-12-11). Null otherwise.
+     */
+    coastDirection: Point | null;
     /** False when this frame's steering must not snap the velocity onto the new direction (mouse, `?debug` Snap off). */
     snapDirection: boolean;
     /** Flick velocity in px/sec on touch release */
@@ -102,6 +107,16 @@ function resolveMoveVector(input: InputSnapshot, schemes: ControlSchemes): Point
     return { x: kx / len, y: ky / len };
 }
 
+/** Gamepad Thrust only: the stick's direction while it is deflected and A is up (it steers the coast). */
+function resolveCoastDirection(input: InputSnapshot, schemes: ControlSchemes): Point | null {
+    if (!schemes.padThrust || !input.gamepad.connected) return null;
+    const { x, y } = input.gamepad.leftStick;
+    if (x === 0 && y === 0) return null;
+    if (ActionBindings.thrust.gamepadButtons.some(b => input.gamepad.isDown[b])) return null;
+    const len = Math.hypot(x, y);
+    return { x: x / len, y: y / len };
+}
+
 function resolveZoomRate(input: InputSnapshot): number {
     const { keys, gamepad } = input;
     const inB = ActionBindings.zoomIn;
@@ -155,6 +170,7 @@ export function resolvePlayerActions(input: InputSnapshot, schemes: ControlSchem
 
     return {
         moveVector: resolveMoveVector(input, schemes),
+        coastDirection: resolveCoastDirection(input, schemes),
         attractorScreenPos,
         attractorHover: hover,
         snapDirection: !(attractorScreenPos && mouse && schemes.mouseNoSnap),

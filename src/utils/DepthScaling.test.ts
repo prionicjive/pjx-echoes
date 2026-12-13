@@ -91,7 +91,7 @@ describe('Depth 1 guardrail', () => {
         }, message).toEqual({
             summary: {
                 depth: 1, width: 48, height: 48, percentOpen: 0.6, numExits: 1, torches: 3,
-                sentries: 4, stalkers: 0, totalLights: 1 + 2 + 3 + 4,
+                sentries: 5, stalkers: 0, totalLights: 1 + 2 + 3 + 5,
             },
             gen: {
                 type: 'DrunkardsWalkWithSmoothing',

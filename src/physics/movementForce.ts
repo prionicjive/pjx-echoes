@@ -37,3 +37,30 @@ export function inPointerStopZone(ballScreenPx: Point, pointerScreenPx: Point, s
     const distance = Math.hypot(ballScreenPx.x - pointerScreenPx.x, ballScreenPx.y - pointerScreenPx.y);
     return distance <= (pixelsPerMeter / 2) * scale;
 }
+
+/**
+ * Speed kept when a pointer snaps the velocity onto a new direction: the part of the current velocity that already
+ * points that way (`speed * cos`), never negative. A click ahead keeps its momentum; a click behind the heading
+ * starts from rest instead of flipping the full speed backwards, which read as a hop toward the click (owner
+ * play-test, 2026-12-11).
+ */
+export function snapSpeed(velocity: Point, direction: Point, speed: number): number {
+    const len = Math.hypot(velocity.x, velocity.y);
+    if (len === 0 || speed <= 0) return 0;
+    const cos = (velocity.x * direction.x + velocity.y * direction.y) / len;
+    return speed * Math.max(0, cos);
+}
+
+/**
+ * Turns `velocity` toward the unit `direction` by at most `maxRadians`, keeping its length (Gamepad Thrust: after A
+ * is released the stick steers the coasting momentum; owner play-test, 2026-12-11). A zero velocity stays zero.
+ */
+export function turnToward(velocity: Point, direction: Point, maxRadians: number): Point {
+    const len = Math.hypot(velocity.x, velocity.y);
+    if (len === 0) return { x: 0, y: 0 };
+    const from = Math.atan2(velocity.y, velocity.x);
+    let delta = Math.atan2(direction.y, direction.x) - from;
+    delta = Math.atan2(Math.sin(delta), Math.cos(delta)); // wrap to [-pi, pi]
+    const turn = Math.max(-maxRadians, Math.min(maxRadians, delta));
+    return { x: Math.cos(from + turn) * len, y: Math.sin(from + turn) * len };
+}

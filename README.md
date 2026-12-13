@@ -71,6 +71,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [ ] Active Echo Trail powers
 - [ ] Playtest every feature on phone, tablet and gamepad, then fix what turns up
 - [ ] Tune difficulty across Depths 1-6+
+- [ ] Cooler Stalker hit and death effects (polish, #184)
 
 **1.0.0:** the release, after the beta playtest.
 - [ ] Final art and sound for the Stalker and the light-out card (placeholders today)

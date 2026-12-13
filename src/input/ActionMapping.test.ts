@@ -85,6 +85,14 @@ describe('gamepad thrust scheme', () => {
         expect(v.x).toBeCloseTo(0.6);
         expect(v.y).toBeCloseTo(-0.8);
     });
+    it('A released: the stick direction steers the coast (no force), A held: no coast steering', () => {
+        const c = resolvePlayerActions(snapshot({ gamepad: pad({ x: 0.3, y: -0.4 }) }), thrust).coastDirection!;
+        expect(c.x).toBeCloseTo(0.6);
+        expect(c.y).toBeCloseTo(-0.8);
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ x: 0.3, down: [0] }) }), thrust).coastDirection).toBeNull();
+        expect(resolvePlayerActions(snapshot({ gamepad: pad() }), thrust).coastDirection).toBeNull();
+        expect(resolvePlayerActions(snapshot({ gamepad: pad({ x: 0.6 }) })).coastDirection).toBeNull(); // default scheme
+    });
     it('A with the stick inside the deadzone does nothing: the ball coasts', () => {
         expect(resolvePlayerActions(snapshot({ gamepad: pad({ down: [0] }) }), thrust).moveVector).toBeNull();
     });

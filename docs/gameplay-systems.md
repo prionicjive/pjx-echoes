@@ -28,7 +28,7 @@ Depth scaling, Sentry map reveal, Sentry Echoes, the Stalker, light as health an
 ## Sentry map reveal
 
 - `Config.MapReveal` (`MapRevealConfig.ts`) holds border color/thickness/alphas, pulse timings and the synthesized chime notes.
-- The reveal needs **every** Sentry in the cave (#136): the lifecycle `session` step sets the target to `Level.getInitialSentryCount()` (`SentryReward.beginCave`). The counts per depth are `sentries` in `DepthScalingConfig` (provisional 4 / 6 / 9 at Depth 1 / 3 / full size, see **Depth scaling**); a practice room opts in with `revealsMap`.
+- The reveal needs **every** Sentry in the cave (#136): the lifecycle `session` step sets the target to `Level.getInitialSentryCount()` (`SentryReward.beginCave`). The counts per depth are `sentries` in `DepthScalingConfig` (5 / 6 / 9 at Depth 1 / 3 / full size; Depth 1 raised from 4 after the owner play-test, see **Depth scaling**); a practice room opts in with `revealsMap`.
 - The per-cave count lives in `GameFlow`, never persisted:
   - `beginCave(target)` resets it when a level attaches (lifecycle `session` step); `endCave()` clears it on detach.
   - `CollisionDispatcher`'s `onSentryCollected` fires only for first-time pickups (deduped via `Level.hasSentry`).

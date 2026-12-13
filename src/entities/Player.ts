@@ -6,6 +6,7 @@
  * @module Player
  */
 
+import { bandForDepth, tintForBand, type DepthTintBand } from '../light/DepthTint';
 import * as planck from 'planck';
 import { Color, Texture } from 'pixi.js';
 import { AscendantConfig } from '../config/AscendantConfig';
@@ -78,6 +79,8 @@ export class Player extends BaseEntity {
     private coastActive = false;
     private coastX = 0;
     private coastY = 0;
+    /** The cave's depth band (#143): the light's colours are tinted by it. Null = the plain skin colours. */
+    private depthBand: DepthTintBand | null = null;
 
     constructor(options: PlayerOptions) {
         const preset = EntitiesConfig.Player;
@@ -146,12 +149,21 @@ export class Player extends BaseEntity {
     applySkin(skin: SkinPreset) {
         if (this.ascended) return; // the Ascendant look wins for the rest of the cave (the next cave takes the skin)
         this.sprite.tint = skin.ballColor;
-        this.light?.setColors(skin.lightStart, skin.lightEnd);
+        this.light?.setColors(tintForBand(skin.lightStart, this.depthBand), tintForBand(skin.lightEnd, this.depthBand));
         if (this.particleEffect) {
             this.particleEffect.template.startTint = new Color(skin.trailStart);
             this.particleEffect.template.endTint = new Color(skin.trailEnd);
             this.particleEffect.template.tint = undefined; // the skin's pair wins over a tint curve from PlayerTrail.json
         }
+    }
+
+    /**
+     * The cave's depth (null in practice rooms): the light takes its depth band's tint (#143, pure `DepthTint`),
+     * through `Light.setColors` like any skin change. The Ascendant look keeps its own colours.
+     */
+    setDepth(depth: number | null): void {
+        this.depthBand = bandForDepth(depth, Config.GameFeel.DepthTint.bands);
+        this.applySkin(this.services.skins.getActiveSkin());
     }
 
     /** True once the Ascendant look is on (#207). */

@@ -24,6 +24,9 @@ const WORLD_FILTER_AREA = new Rectangle(
  */
 export class PostFx {
     private readonly fx: BloomCrtFilter;
+    /** The skin's CRT grain amplitude, before the Stalker presence boost (#143). */
+    private baseNoise: number = FiltersConfig.crt.noise;
+    private noiseBoost = 0;
 
     constructor(private readonly target: PIXI.Container, private readonly overlay: DebugOverlay | null) {
         // Bloom + CRT as ONE filter (see BloomCrtFilter): two chained filters cost an extra full-resolution pass
@@ -63,7 +66,19 @@ export class PostFx {
             else fx.setBlurResolution(1, kernels);
         }
         Object.assign(fx, crtParams);
+        this.baseNoise = crtParams.noise;
+        fx.noise = this.baseNoise + this.noiseBoost;
         this.target.filters = fx.enabled ? [fx] : [];
+    }
+
+    /**
+     * Per frame: extra CRT grain amplitude on top of the skin's (#143, the Stalker presence). Only the existing
+     * `noise` uniform moves: no new uniform or pass.
+     */
+    setNoiseBoost(boost: number): void {
+        if (boost === this.noiseBoost) return;
+        this.noiseBoost = boost;
+        this.fx.noise = this.baseNoise + boost;
     }
 
     /** Per frame: re-seeds the CRT noise (only while the CRT half is on). */

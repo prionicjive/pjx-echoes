@@ -32,6 +32,7 @@ import { LevelLifecycle, LEVEL_STEP_ORDER, type LevelStepName, type LifecycleSte
 import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { StageLayers } from './StageLayers.ts';
 import { PostFx } from './PostFx.ts';
+import { easePresence, presenceTarget } from '../level/StalkerPresence.ts';
 import { SafeStorage } from '../storage/SafeStorage.ts';
 import { buildCaveLink, parseCaveLink, type CaveKeyParams } from './CaveLink.ts';
 import { DEFAULT_SAVE_PROGRESS, LEGACY_SAVE_KEY, SAVE_PROGRESS_KEY, SaveProgress, sanitizeProgress } from '../storage/SaveProgress.ts';
@@ -77,6 +78,8 @@ export class World {
 
     // Bloom + CRT filter, skin filter look and the `?debug` filter toggles
     private readonly postFx: PostFx;
+    /** Eased 0..1 nearness of the closest Stalker (#143, `StalkerPresence`): extra CRT grain. */
+    private stalkerPresence = 0;
 
     // Subsystems
     private collisionDispatcher!: CollisionDispatcher;
@@ -227,7 +230,12 @@ export class World {
             },
             onSentryCollected: () => this.sentries.onPickup(this.cave.level, this.cave.player),
             // A sting (a Stalker's touch): a micro-shake, but never while a transition is covering the cave
-            onPlayerStung: () => { if (this.flow.acceptsGameplayEvents()) this.cameraManager.shake(); },
+            onPlayerStung: () => {
+                if (!this.flow.acceptsGameplayEvents()) return;
+                this.cameraManager.shake();
+                this.inputManager.rumble('sting');
+            },
+            onTorchCollected: () => this.inputManager.rumble('torch'),
             flow: this.flow,
             onSentryHitWall: (x, y, ox, oy) => {
                 if (this.cave.level && this.modeSettings.isOn('sentryEchoes')) this.edgeReveals.queue(x, y, ox, oy, this.cave.level.getLidarSurface());
@@ -237,6 +245,7 @@ export class World {
         // LIDAR SFX plays only when a pulse actually starts (not on cooldown no-ops)
         this.lidarManager.onFired = () => {
             this.levelServices.audio.playSfx('lidar');
+            this.inputManager.rumble('pulse');
             this.lidarFired.emit();
         };
         // The pulse's front each frame: Stalkers hear it, take hits and die to it
@@ -582,6 +591,13 @@ export class World {
         this.lidarManager.render(this.stage.lidarContainer);
         this.edgeReveals.render(this.stage.lidarContainer);
         perf?.lap(PerfStage.LidarRender);
+
+        // Stalker presence (#143): the grain thickens as the nearest Stalker closes in (eased; none while the cave is
+        // not in play, so it fades out under the menu and the transition cards)
+        const presence = Config.GameFeel.StalkerPresence;
+        const distance = this.flow.acceptsGameplayEvents() ? this.cave.level!.nearestStalkerDistance() : Infinity;
+        this.stalkerPresence = easePresence(this.stalkerPresence, presenceTarget(distance, presence), deltaTime, presence);
+        this.postFx.setNoiseBoost(this.stalkerPresence < 1e-3 ? 0 : this.stalkerPresence * presence.maxExtraNoise);
 
         // Re-seed the CRT noise every frame
         this.postFx.reseedNoise();

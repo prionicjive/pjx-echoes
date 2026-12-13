@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { StalkerConfig } from '../config/StalkerConfig';
 import {
-    afterimageAt, awayAngleDegrees, collapseAt, cutHash, flashAt, hitGlitch, hitPunch, woundGlitch, type GlitchFrame, scorchAt, stutterGlow, stutterOn, woundGlow, type FxFrame,
+    afterimageAt, awayAngleDegrees, collapseAt, cutHash, flashAt, hitGlitch, hitPunch, sliceShift, woundGlitch, type GlitchFrame, scorchAt, stutterGlow, stutterOn, woundGlow, type FxFrame,
 } from './StalkerFx';
 
 const hit = StalkerConfig.hitFx;
@@ -20,7 +20,7 @@ describe('StalkerFx hit curves (#184)', () => {
 
     it('the glitch lands on a distortion, settles out, and ends clean', () => {
         const g = hit.glitch;
-        const f: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0 };
+        const f: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0, cut: 0, strength: 0 };
         expect(hitGlitch(0, 11, g, f)).toBe(true);
         expect(f.split).toBeGreaterThan(0);
         expect(Math.abs(f.dx)).toBeLessThanOrEqual(g.offset);
@@ -35,12 +35,24 @@ describe('StalkerFx hit curves (#184)', () => {
         expect(clean).toBeGreaterThan(0);
         expect(strongLate).toBeLessThan(strongEarly);
         expect(hitGlitch(g.seconds, 11, g, f)).toBe(false);
-        expect(f).toEqual({ dx: 0, dy: 0, sx: 1, sy: 1, split: 0 });
+        expect(f).toMatchObject({ dx: 0, dy: 0, sx: 1, sy: 1, split: 0, strength: 0 });
+        expect(sliceShift(f, 0, 11, g)).toBe(0);
+    });
+
+    it('a glitch frame tears some slices sideways, each its own way, within the shift', () => {
+        const g = hit.glitch;
+        const f: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0, cut: 0, strength: 0 };
+        hitGlitch(0, 3, g, f);
+        const shifts = Array.from({ length: 40 }, (_, i) => sliceShift(f, i, 3, g));
+        expect(shifts.some(v => v === 0)).toBe(true);
+        expect(shifts.some(v => v > 0)).toBe(true);
+        expect(shifts.some(v => v < 0)).toBe(true);
+        for (const v of shifts) expect(Math.abs(v)).toBeLessThanOrEqual(g.sliceShift);
     });
 
     it('a wounded Stalker tics now and then (more per wound); an unhurt one never does', () => {
         const g = hit.glitch;
-        const f: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0 };
+        const f: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0, cut: 0, strength: 0 };
         const tics = (wounds: number) => {
             let n = 0;
             for (let i = 0; i < 3000; i++) if (woundGlitch(i / g.tic.hz, wounds, 5, g, f)) n++;

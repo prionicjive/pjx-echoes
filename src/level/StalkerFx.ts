@@ -39,20 +39,30 @@ export interface GlitchTuning {
     split: number;
     /** Share of cuts that snap back clean (the stutter between jumps). */
     cleanShare: number;
+    /** The body is cut into this many horizontal slices that shift sideways on their own (the tear). */
+    slices: number;
+    /** Largest sideways shift of one slice, meters; a cut shifts about half the slices. */
+    sliceShift: number;
     /** Wounded tics after the stun: cuts a second, chance per cut per wound, and their strength (0..1). */
     tic: { hz: number; chancePerWound: number; strength: number };
 }
 
 /** A glitch's distortion this frame, written in place: offset (meters), scale multipliers, split (meters). */
-export interface GlitchFrame { dx: number; dy: number; sx: number; sy: number; split: number }
+export interface GlitchFrame {
+    dx: number; dy: number; sx: number; sy: number; split: number;
+    /** The glitch cut and its strength (0 = clean), for `sliceShift`. */
+    cut: number; strength: number;
+}
 
 function writeGlitch(cut: number, salt: number, strength: number, g: Readonly<GlitchTuning>, out: GlitchFrame): void {
     const base = cut * 5 + salt;
+    out.cut = cut;
     if (strength <= 0 || cutHash(base) < g.cleanShare) {
-        out.dx = out.dy = out.split = 0;
+        out.dx = out.dy = out.split = out.strength = 0;
         out.sx = out.sy = 1;
         return;
     }
+    out.strength = strength;
     const sign = (h: number) => h * 2 - 1;
     out.dx = sign(cutHash(base + 1)) * g.offset * strength;
     out.dy = sign(cutHash(base + 2)) * g.offset * 0.5 * strength;
@@ -77,6 +87,17 @@ export function hitGlitch(age: number, salt: number, g: Readonly<GlitchTuning>, 
     // The first cut always glitches: the hit lands on a distortion, never a clean frame
     writeGlitch(cut, salt, 1 - u * u, cut === 0 ? { ...g, cleanShare: 0 } : g, out);
     return true;
+}
+
+/**
+ * How far slice `slice` is torn sideways on a glitch frame, meters: about half the slices shift on each cut, each
+ * its own way, so the body reads as a corrupted image. 0 on a clean frame.
+ */
+export function sliceShift(frame: Readonly<GlitchFrame>, slice: number, salt: number, g: Readonly<GlitchTuning>): number {
+    if (frame.strength <= 0) return 0;
+    const base = frame.cut * 31 + slice * 7 + salt + 101;
+    if (cutHash(base) < 0.45) return 0;
+    return (cutHash(base + 1) * 2 - 1) * g.sliceShift * frame.strength;
 }
 
 /** A wounded Stalker's occasional tic at `time` seconds (more often per wound); clean when unhurt. */

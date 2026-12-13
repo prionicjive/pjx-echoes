@@ -121,11 +121,13 @@ export const StalkerConfig = {
          * on fast cuts after a hit, then a wounded Stalker keeps ticking now and then (`hitGlitch`, `woundGlitch`).
          */
         glitch: {
-            seconds: 0.7, hz: 26, offset: 0.5, stretch: 0.5, split: 0.4, cleanShare: 0.25,
+            seconds: 0.75, hz: 22, offset: 0.45, stretch: 0.45, split: 0.45, cleanShare: 0.2, slices: 6, sliceShift: 0.7,
             tic: { hz: 7, chancePerWound: 0.07, strength: 0.45 },
         },
         /** An unmasked core flash at the hit, smaller and quicker than the death's. */
         flash: { seconds: 0.24, size: 3.4, alpha: 0.95, color: 0xff7090 },
+        /** Round 4: the white flash is only this long (it drowned the glitch out); the glitch carries the hit. */
+        flashSeconds: 0.06,
         /** Body tint and halo flicker through the stun: `hz` cuts a second, the halo dips by `depth` on an off cut. */
         stutter: { hz: 18, depth: 0.8 },
         /** Wounded halo: each HP lost dims it by `dim`, and on `dropHz` cuts a second it may drop out by `dropDepth`. */

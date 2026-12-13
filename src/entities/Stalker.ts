@@ -6,7 +6,7 @@ import { StalkerBrain, steerVelocity, type StalkerMode, type StalkerStrategyName
 import { Config } from '../config/Config';
 import { DEFAULT_STALKER_LOOK, type StalkerLookName } from '../config/StalkerLookNames';
 import { StalkerLooks } from '../config/StalkerLooksConfig';
-import { hitGlitch, hitPunch, stutterGlow, stutterOn, woundGlitch, woundGlow, type GlitchFrame } from '../level/StalkerFx';
+import { hitGlitch, hitPunch, sliceShift, stutterGlow, woundGlitch, woundGlow, type GlitchFrame } from '../level/StalkerFx';
 import type { StalkerSilhouette } from '../level/StalkerFxLayer';
 import type { LevelContext } from '../level/LevelContext';
 import { ParticleEffect } from '../particles/ParticleEffect';
@@ -74,7 +74,10 @@ export class Stalker extends BaseEntity {
     private readonly glitchSalt: number;
     /** Split ring scale per unit of sprite scale. */
     private splitScale = 1;
-    private readonly glitchFrame: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0 };
+    private readonly glitchFrame: GlitchFrame = { dx: 0, dy: 0, sx: 1, sy: 1, split: 0, cut: 0, strength: 0 };
+    /** The body cut into horizontal bands (#184 round 4), shown instead of the body on a glitch frame. */
+    private readonly slices: PIXI.Sprite[] = [];
+    private slicing = false;
 
     // Per-step scratch (allocation-free)
     private readonly view: StalkerView = { x: 0, y: 0, vx: 0, vy: 0, playerX: 0, playerY: 0, playerVisible: false };
@@ -132,6 +135,45 @@ export class Stalker extends BaseEntity {
         this.glitchSalt = Math.floor(glowPhaseFor(options.spawnPoint.y, options.spawnPoint.x) * 1000);
         this.splitRed = this.splitCopy(0xff1040);
         this.splitCyan = this.splitCopy(0x20e0ff);
+        this.buildSlices(Config.Stalker.hitFx.glitch.slices);
+    }
+
+    /** Bands of the body's own texture frame (sub-textures of the shared source), under the body, hidden at rest. */
+    private buildSlices(count: number): void {
+        const tex = this.sprite.texture;
+        const f = tex.frame;
+        const parent = this.sprite.parent!;
+        for (let i = 0; i < count; i++) {
+            const y0 = Math.round((f.height * i) / count), y1 = Math.round((f.height * (i + 1)) / count);
+            const band = new PIXI.Texture({ source: tex.source, frame: new PIXI.Rectangle(f.x, f.y + y0, f.width, y1 - y0) });
+            const slice = new PIXI.Sprite({ texture: band, anchor: 0.5 });
+            slice.visible = false;
+            parent.addChildAt(slice, parent.getChildIndex(this.sprite));
+            this.slices.push(slice);
+        }
+    }
+
+    /** The body as torn bands on a glitch frame (true), or whole (false). Allocation-free. */
+    private placeSlices(gf: Readonly<GlitchFrame>, sx: number, sy: number, tint: number): void {
+        const tearing = gf.strength > 0;
+        if (tearing !== this.slicing) {
+            this.slicing = tearing;
+            this.sprite.visible = !tearing;
+            for (const slice of this.slices) slice.visible = tearing;
+        }
+        if (!tearing) return;
+        const ppm = Config.PixelsPerMeter;
+        const g = Config.Stalker.hitFx.glitch;
+        const fullH = this.sprite.texture.frame.height;
+        let top = -fullH / 2;
+        for (let i = 0; i < this.slices.length; i++) {
+            const slice = this.slices[i];
+            const h = slice.texture.frame.height;
+            slice.scale.set(sx, sy);
+            slice.position.set(this.sprite.x + sliceShift(gf, i, this.glitchSalt, g) * ppm, this.sprite.y + (top + h / 2) * sy);
+            slice.tint = tint;
+            top += h;
+        }
     }
 
     /** One colour-split copy `dx` px beside the body (hidden when the glitch is clean). Allocation-free. */
@@ -273,9 +315,9 @@ export class Stalker extends BaseEntity {
         const step = deltaTime > 0 && Number.isFinite(deltaTime) ? deltaTime : 0;
         this.clock += step;
         this.hitAge += step;
-        // #184: the body stutters white through the stun (first cut always white: the flash) and punches out
+        // #184: a white blink at the hit (round 4: only a blink, it drowned out the glitch), then its own tint
         const stunned = this.brain.stunned;
-        const tint = stunned && stutterOn(this.hitAge, fx.stutter) ? Config.Stalker.stunTint : this.tint;
+        const tint = this.hitAge < fx.flashSeconds ? Config.Stalker.stunTint : this.tint;
         if (tint !== this.drawnTint) {
             this.sprite.tint = tint;
             this.drawnTint = tint;
@@ -293,6 +335,7 @@ export class Stalker extends BaseEntity {
         const split = gf.split * ppm;
         this.placeSplit(this.splitRed, -split, sx, sy);
         this.placeSplit(this.splitCyan, split, sx, sy);
+        this.placeSlices(gf, sx, sy, tint);
 
         const glow = this.glow;
         stepGlow(glow, this.brain.mode, deltaTime, Config.Stalker.glow);
@@ -315,6 +358,13 @@ export class Stalker extends BaseEntity {
     }
 
     private destroyHalo(): void {
+        for (const slice of this.slices) {
+            if (slice.destroyed) continue;
+            const band = slice.texture;
+            slice.removeFromParent();
+            slice.destroy();
+            band.destroy(false); // its own frame over the shared spritesheet source, which stays
+        }
         for (const copy of [this.splitRed, this.splitCyan]) {
             if (copy.destroyed) continue;
             copy.removeFromParent();

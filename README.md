@@ -64,15 +64,15 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 **Done (v0.3 beta):** menus checked on a physical gamepad; rendering performance pass (light masks, particles, the world filter) and code cleanup.
 
-**v0.6.0:** stable and polished, no known bugs: every bug fixed, Hardcore as the default with a gentler Wander Mode, a quieter intro with one Cool Cyan look (the skin picker goes), and the performance work. All of it is built (2026-12-10) and waiting on the owner's play-test and iPad readings before the tag.
+**Done (v0.6.0, tagged 2026-12-11):** stable and polished: every known bug fixed, masked play as the default with a gentler Wander Mode, a quieter intro with one Cool Cyan look, and the performance work. Notes: [docs/release-notes/v0.6.0.md](docs/release-notes/v0.6.0.md).
 
-**v0.7.0 (the true beta):** effects and new gameplay on top of v0.6.0, then a wide playtest with friends and family.
-- [ ] Special cave surfaces (new tile types)
-- [ ] Active Echo Trail powers
+**v0.7.0 (the true beta):** effects and polish on top of v0.6.0, then a wide playtest with friends and family. Notes: [docs/release-notes/v0.7.0.md](docs/release-notes/v0.7.0.md).
+- [x] Cooler Stalker hit and death effects (polish, #184)
+- [x] Entity polish pass: look, light, particles and feel for every entity (#200)
+- [x] The Ascendant orb after a cave's last Stalker (#207), micro-life (#154), small touches (#143)
+- [x] Particle and entity editors, sound audition, type specimen (#192, #191, #211, #189)
 - [ ] Playtest every feature on phone, tablet and gamepad, then fix what turns up
 - [ ] Tune difficulty across Depths 1-6+
-- [x] Cooler Stalker hit and death effects (polish, #184)
-- [ ] Entity polish pass: look, light, particles and feel for every entity (#200)
 
 **v0.8.0 (the Tauri release):** the switch from the browser build to a Tauri app, and nothing else, so any regression is clearly from the switch (#217, spec first).
 - [ ] Echoes as a Tauri app, playing the same as the web build
@@ -91,6 +91,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)
 
 **1.1.0:** after the release.
+- [ ] New gameplay, moved from v0.7.0 (#157, spec parked): special cave surfaces, active Echo Trail powers (Hush, Echo Flare)
 - [ ] Customization screen: ball, light, trail and LIDAR colours, and post-processing switches (spec first)
 
 ## Contributing

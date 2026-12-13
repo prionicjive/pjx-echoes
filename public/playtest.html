@@ -335,7 +335,7 @@ function allHtml(){
 async function loadAll(){
   ownerMsg='Loading…';if(cur==='all')view();
   try{const r=await fetch('/api/playtest?round='+encodeURIComponent(ROUND.id),{headers:{'x-playtest-key':ownerKey},cache:'no-store'});
-    if(r.status===401)throw new Error('Wrong key.');if(!r.ok)throw new Error('The server said '+r.status+'.');
+    if(r.status===401)throw new Error('Wrong key, or PLAYTEST_KEY is not set in Vercel yet.');if(r.status===503)throw new Error('The Blob store is not connected to this deployment yet.');if(!r.ok)throw new Error('The server said '+r.status+'.');
     const d=await r.json();testers=(d.testers||[]).filter(t=>t&&typeof t==='object').sort((a,b)=>String(a.name).localeCompare(String(b.name)));ownerMsg=''}
   catch(e){ownerMsg=String(e.message||e)}
   if(cur==='all')view();

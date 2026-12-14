@@ -33,6 +33,8 @@ export interface DebugFlags {
     readonly mouseHoverSteer: boolean;
     /** Glow button (#152 A/B): retained LIDAR glows stroked into Graphics chunks (the old path), from the next cave. */
     readonly lidarGlowStrokes: boolean;
+    /** Shadows button (A/B): lights cast only their fixed rays, without the corner rays that make shadow edges exact. */
+    readonly lightFixedRays: boolean;
     /** Snap button (FEEL-7): mouse steering stops snapping the velocity onto the cursor direction. */
     readonly mouseNoSnap: boolean;
     /**

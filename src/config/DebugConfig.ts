@@ -13,5 +13,6 @@ export const DebugConfig = Object.freeze({
     stalkerOldSpeed: false, // Stalker speed (#206 A/B): the pre-#206 pursuit speed (scale 1) instead of `StalkerConfig.pursuitSpeedScale` (read live every step)
     mouseHoverSteer: false, // Hover Steer (FEEL-7): the mouse steers with no button held, as the Controls drawer's Mouse follow
     lidarGlowStrokes: false, // Glow strokes (#152 A/B): retained LIDAR glows as stroked Graphics chunks instead of the mesh, from the next cave
+    lightFixedRays: false, // Shadows (A/B): lights cast only their fixed rays (the old, stepped shadow edges) instead of adding corner rays (read live every frame)
     mouseNoSnap: false, // Snap off (FEEL-7): mouse steering keeps momentum instead of snapping onto the cursor direction
 });

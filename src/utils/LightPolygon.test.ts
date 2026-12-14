@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildLightPolygon, getRayDirections, lightFanIndices, writeLightFanPositions } from './LightPolygon';
+import { buildExactLightPolygon, buildLightPolygon, getRayDirections, lightFanIndices, lightPolygonCapacity, MAX_CORNER_RAYS, writeLightFanPositions } from './LightPolygon';
 import { findClosestIntersection } from '../testing/rayReference';
 import type { Segment } from './types';
+import { segmentJoins } from './SpatialGrid';
 
 const seg = (ax: number, ay: number, bx: number, by: number) => ({ a: { x: ax, y: ay }, b: { x: bx, y: by } });
 const box = (x0: number, y0: number, x1: number, y1: number) => [
@@ -142,5 +143,64 @@ describe('light mask fan (#93)', () => {
                 - (pos[b * 2 + 1] - pos[a * 2 + 1]) * (pos[c * 2] - pos[a * 2]);
             expect(cross).toBeGreaterThan(0);
         }
+    });
+});
+
+describe('buildExactLightPolygon (shadow edges at corners)', () => {
+    const origin = { x: 5, y: 5 };
+    // A pillar between the light and the far wall: its corners cast the shadow edges
+    const walls = [...box(0, 0, 20, 10), ...box(8, 6, 9, 7)];
+
+    function exactFan(o: P, segs: Segment[], numRays: number, radius: number, joined = true): P[] {
+        const out = new Float32Array(lightPolygonCapacity(numRays) * 2);
+        const n = buildExactLightPolygon(o.x, o.y, segs, segs.length, numRays, radius, out, new Float64Array(MAX_CORNER_RAYS), joined ? segmentJoins(segs) : undefined);
+        return Array.from({ length: n }, (_, i) => ({ x: out[i * 2], y: out[i * 2 + 1] }));
+    }
+    const angleOf = (p: P, o: P) => (Math.atan2(p.y - o.y, p.x - o.x) + Math.PI * 2) % (Math.PI * 2);
+
+    it('keeps the fan in ascending angle order, fixed rays included', () => {
+        const poly = exactFan(origin, walls, 36, 30);
+        expect(poly.length).toBeGreaterThan(36);
+        for (let i = 1; i < poly.length; i++) expect(angleOf(poly[i], origin)).toBeGreaterThanOrEqual(angleOf(poly[i - 1], origin));
+    });
+
+    it('puts a vertex on each silhouette corner and one on the far wall just past it', () => {
+        const poly = exactFan(origin, walls, 36, 30);
+        // The pillar's silhouette corners seen from (5, 5): (9, 6) and (8, 7)
+        for (const corner of [{ x: 9, y: 6 }, { x: 8, y: 7 }]) {
+            expect(poly.some(p => dist(p, corner) < 5e-3)).toBe(true); // a grazing face: the stopping ray lands ε·d/sin² off
+            // The grazing ray beside it carries on to the outer wall on the lit side
+            const a = angleOf(corner, origin);
+            const past = poly.filter(p => Math.abs(angleOf(p, origin) - a) < 1e-3 && dist(p, origin) > dist(corner, origin) + 1);
+            expect(past.length).toBeGreaterThanOrEqual(1);
+        }
+    });
+
+    it('moves its shadow edge smoothly where fixed rays step', () => {
+        // Slide the light a little: the exact edge vertex tracks the corner; the fixed-ray fan has none there
+        for (const dy of [0, 0.01, 0.02]) {
+            const o = { x: 5, y: 5 + dy };
+            expect(exactFan(o, walls, 36, 30).some(p => dist(p, { x: 9, y: 6 }) < 5e-3)).toBe(true);
+            expect(fan(o, walls, 36, 30).some(p => dist(p, { x: 9, y: 6 }) < 5e-3)).toBe(false);
+        }
+    });
+
+    it('with the contour joins, casts corner rays only at silhouette corners', () => {
+        // Inside the room no box corner bounds a shadow; the pillar has two silhouette corners: 2 rays each
+        expect(exactFan(origin, walls, 36, 30)).toHaveLength(36 + 4);
+        // Without the joins every corner in reach gets its two rays (still correct, only more rays)
+        expect(exactFan(origin, walls, 36, 30, false)).toHaveLength(36 + 2 * 16);
+    });
+
+    it('casts nothing extra for corners beyond the radius, and caps the corner rays', () => {
+        expect(exactFan(origin, walls, 36, 2)).toHaveLength(36);
+        const many: Segment[] = Array.from({ length: 400 }, (_, i) => seg(5 + Math.cos(i) * 3, 5 + Math.sin(i) * 3, 5 + Math.cos(i) * 3.01, 5 + Math.sin(i) * 3.01));
+        expect(exactFan(origin, many, 36, 30).length).toBeLessThanOrEqual(lightPolygonCapacity(36));
+    });
+
+    it('pads unused mask slots with the first vertex, so the fan still closes', () => {
+        const out = new Float32Array((5 + 1) * 2);
+        writeLightFanPositions([1, 0, 0, 1, -1, 0], 3, 0, 0, 10, out);
+        expect(Array.from(out)).toEqual([0, 0, 10, 0, 0, 10, -10, 0, 10, 0, 10, 0]);
     });
 });

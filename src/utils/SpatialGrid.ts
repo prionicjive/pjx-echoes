@@ -12,6 +12,11 @@ export interface GridRayHit { t: number; index: number }
 export interface LightCollisionData {
     segments: Segment[];
     grid: SpatialGrid | null;
+    /**
+     * The segment that continues each segment's contour (its `a` is this one's `b`), where there is one: lights use it
+     * to cast corner rays only at silhouette corners (`buildExactLightPolygon`). Missing: every corner gets rays.
+     */
+    next?: ReadonlyMap<Segment, Segment>;
 }
 
 /**
@@ -248,5 +253,20 @@ export function gatherNearbySegments(data: LightCollisionData, bounds: QueryBoun
 const LIGHT_GRID_CELL_SIZE = 4;
 
 export function createLightCollisionData(segments: Segment[], cellSize = LIGHT_GRID_CELL_SIZE): LightCollisionData {
-    return { segments, grid: new SpatialGrid(segments, cellSize) };
+    return { segments, grid: new SpatialGrid(segments, cellSize), next: segmentJoins(segments) };
+}
+
+/** Each segment's continuation: the one segment whose `a` is exactly its `b` (contour loops run head to tail). */
+export function segmentJoins(segments: readonly Segment[]): Map<Segment, Segment> {
+    const byStart = new Map<string, Segment | null>();
+    for (const s of segments) {
+        const key = `${s.a.x},${s.a.y}`;
+        byStart.set(key, byStart.has(key) ? null : s); // two segments start here: no single continuation
+    }
+    const next = new Map<Segment, Segment>();
+    for (const s of segments) {
+        const n = byStart.get(`${s.b.x},${s.b.y}`);
+        if (n && n !== s) next.set(s, n);
+    }
+    return next;
 }

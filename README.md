@@ -71,8 +71,11 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [x] Entity polish pass: look, light, particles and feel for every entity (#200)
 - [x] The Ascendant orb after a cave's last Stalker (#207), micro-life (#154), small touches (#143)
 - [x] Particle and entity editors, sound audition, type specimen (#192, #191, #211, #189)
+- [x] Friends-and-family playtest (round 1, 2026-12-13); its fixes ship in v0.7.1
 - [ ] Playtest every feature on phone, tablet and gamepad, then fix what turns up
 - [ ] Tune difficulty across Depths 1-6+
+
+**v0.7.1 (playtest fixes):** the music gap at the loop and touch flicks (#252, #253), stings and a failing light you can't miss (#255), exact shadow edges. Notes: [docs/release-notes/v0.7.1.md](docs/release-notes/v0.7.1.md).
 
 **v0.8.0 (the desktop app release):** Echoes as an Electron app for Windows, macOS and Linux / Steam Deck, and nothing else, so any regression is clearly from the app. The web build stays the first target, for testing, playing and prototyping (#217, spec: docs/specs/2026-12-13-native-app-v0.8.0.md).
 - [ ] Echoes as an Electron app, playing the same as the web build

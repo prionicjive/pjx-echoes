@@ -1,3 +1,4 @@
+import type { LightDrainTuning } from '../light/LightDrain';
 import type { LowLightTuning } from '../light/LowLight';
 import type { ParticleEffectType } from '../particles/types';
 
@@ -49,7 +50,32 @@ export const GameFeelConfig = {
             radiusDip: 0.85,        // Deepest radius multiplier
             alphaDip: 0.45,         // Deepest alpha multiplier
         },
+        /**
+         * The hit throws the player away from the Stalker (#255, playtest 2026-12-13: the sting read as too minimal).
+         * Steering is ignored for `steerLockSeconds`, or a held key or pointer would re-aim the velocity at once.
+         */
+        knockback: {
+            speed: 6,               // m/s, away from the Stalker's centre (the player tops out at 7)
+            steerLockSeconds: 0.22,
+        },
+        /** The orb pops: it swells by `scale` and eases back over `seconds` (#255). */
+        pop: { scale: 0.45, seconds: 0.4 },
     },
+
+    /**
+     * Critical light (#255, playtest 2026-12-13: a tester died several times thinking it was a bug): below
+     * `startRadius` the whole picture drains of colour and dims toward the light going out (pure `LightDrain`,
+     * `BloomCrtFilter`'s `uDrain`), and a sting adds a short kick so the drop reads at the moment of the hit.
+     * A fresh light is 7 m and a sting costs 2 m, so the drain starts after two stings or a long fade.
+     */
+    LightDrain: {
+        startRadius: 3.2,
+        saturationLoss: 0.9,
+        darken: 0.3,
+        easeSeconds: 0.6,
+        stingKick: 0.55,
+        stingKickSeconds: 0.7,
+    } satisfies LightDrainTuning,
 
     /**
      * Low-light warning (pure `LowLight`): below `threshold` meters of light (health) the player light gutters, more

@@ -158,6 +158,8 @@ export class CollisionDispatcher implements LevelBound<Level, Player> {
         if (!(entity instanceof Stalker) || !entity.sting()) return;
         this.services.audio.playSfx('sting');
         this.player!.onPickup(stalker.type);
+        const from = entity.body?.getPosition();
+        if (from) this.player!.knockBackFrom(from.x, from.y); // #255: applied on the player's next physics step
         this.options.onPlayerStung();
     }
 

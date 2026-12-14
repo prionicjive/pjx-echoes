@@ -139,6 +139,7 @@ uniform vec3 uVignette;
 uniform float uSeed;
 uniform float uTime;
 uniform vec2 uDimensions;
+uniform vec2 uDrain;
 
 uniform vec4 uInputSize;
 
@@ -201,6 +202,13 @@ void main(void)
         // The two-filter chain stored the bloom result in an 8-bit texture, which clamped overbright pixels to 1
         // BEFORE the CRT darkened them (vignette, scanlines). Clamp here to keep that exact look.
         finalColor = clamp(finalColor, 0.0, 1.0);
+    }
+
+    // Critical light (#255): drain the colour toward grey and dim it as the player's light nears out
+    if (uDrain.x > 0.0 || uDrain.y > 0.0)
+    {
+        float luma = dot(finalColor.rgb, vec3(0.299, 0.587, 0.114));
+        finalColor.rgb = mix(finalColor.rgb, vec3(luma), uDrain.x) * (1.0 - uDrain.y);
     }
 
     // CRT (CRTFilter), applied to the bloom-combined colour
@@ -293,7 +301,7 @@ export class BloomCrtFilter extends Filter {
     private readonly fx: {
         uBloomOn: number; uCrtOn: number; uBloomScale: number; uBrightness: number;
         uLine: Float32Array; uNoise: Float32Array; uVignette: Float32Array;
-        uSeed: number; uTime: number; uDimensions: Float32Array;
+        uSeed: number; uTime: number; uDimensions: Float32Array; uDrain: Float32Array;
     };
 
     constructor(options: BloomCrtFilterOptions = {}) {
@@ -312,6 +320,7 @@ export class BloomCrtFilter extends Filter {
                     uSeed: { value: o.seed, type: 'f32' },
                     uTime: { value: o.time, type: 'f32' },
                     uDimensions: { value: new Float32Array(2), type: 'vec2<f32>' },
+                    uDrain: { value: new Float32Array(2), type: 'vec2<f32>' },
                 },
                 uMapTexture: Texture.WHITE,
                 uNoiseTexture: Texture.WHITE.source,
@@ -401,6 +410,15 @@ export class BloomCrtFilter extends Filter {
         this.blur.destroy();
         this.noiseTexture.destroy(true);
         super.destroy();
+    }
+
+    /**
+     * Critical-light drain (#255, pure `LightDrain`): `saturation` 0..1 pulls the colour toward grey, `darken` 0..1
+     * dims it. Both 0 skips the step. Applied after the bloom combine, before the CRT.
+     */
+    setDrain(saturation: number, darken: number): void {
+        this.fx.uDrain[0] = saturation;
+        this.fx.uDrain[1] = darken;
     }
 
     // ---- bloom ---------------------------------------------------------------------------------------------

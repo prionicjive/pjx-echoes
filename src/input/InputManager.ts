@@ -245,6 +245,7 @@ export class InputManager {
         this.pointer.isDown = false;
         this.pointer.justReleased = true;
         this.touchState.active = false;
+        this.readFlick();
 
         // Only a short, non-swipe touch counts as a tap
         const dx = this.touchState.lastPos.x - this.touchState.startPos.x;
@@ -261,6 +262,28 @@ export class InputManager {
             this.doubleTapped = true;
         }
         this.lastTapTime = now;
+    }
+
+    /**
+     * A short touch is one flick (#253): its whole start-to-lift vector gives the direction, so the ball goes the way
+     * the finger flicked, not toward where it was. Takes the faster of its average and a release-window swipe's speed.
+     * A long touch keeps the release-window reading from `onTouchMove`.
+     */
+    private readFlick() {
+        const now = performance.now();
+        const flick = GestureRecognizer.detectFlick(
+            { ...this.touchState.startPos, time: this.touchState.startTime },
+            { ...this.touchState.lastPos, time: now },
+            Config.Movement.Gesture.Flick
+        );
+        if (!flick) return;
+        const recentSwipe = this.touchState.lastSwipeTime > 0
+            && now - this.touchState.lastSwipeTime < Config.Movement.Gesture.swipeReleaseWindowInMs;
+        this.touchState.lastSwipeTime = now;
+        this.touchState.lastSwipeSpeedPixelsPerSecond = recentSwipe
+            ? Math.max(flick.speedPixelsPerSecond, this.touchState.lastSwipeSpeedPixelsPerSecond)
+            : flick.speedPixelsPerSecond;
+        this.touchState.lastSwipeDirection = flick.direction;
     }
 
     private onTouchMove(e: TouchEvent) {

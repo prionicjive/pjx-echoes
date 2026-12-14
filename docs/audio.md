@@ -11,7 +11,7 @@ Howler-based audio. Only `src/audio/AudioManager.ts` imports Howler.
 - Keep `.mp3` FIRST in every `src` array: Howler picks the first codec the browser supports and does not fall back on a 404.
 - SFX are Web Audio Howls (preloaded in `Game.init`).
   Music is one `html5: true` looping Howl, created lazily on the first gesture.
-- The music (`main.mp3`) is the original F minor track, which is not royalty-free (licensing, #119). The owner restored it on 2026-12-12 over the original B minor theme from #215 until a better track is chosen; that theme is still re-renderable from `scripts/music/compose.py` (`python3 scripts/music/compose.py /tmp/theme.wav --seed 7`, then encode to mp3 at -1.6 dB, as in #215). Its key (F minor) is the SFX key (`AudioConfig.key`).
+- The music (`main.mp3`) is the original F minor track, which is not royalty-free (licensing, #119). The owner restored it on 2026-12-12 over the original B minor theme from #215 until a better track is chosen; that theme is still re-renderable from `scripts/music/compose.py` (`python3 scripts/music/compose.py /tmp/theme.wav --seed 7`, then encode to mp3 at -1.6 dB, as in #215). Its key (F minor) is the SFX key (`AudioConfig.key`). Its silent tail is trimmed (#252: the file ended in about 15 s of fade and silence, which the loop played as the music cutting out; now 4:26 with a 2.5 s fade), and `restoreMusic()` restarts a stream that stopped behind a transition card.
 - **Missing/undecodable files warn once per asset and become silent no-ops. Never throw or loop on audio failure.**
 
 ## Music gating, mute, unlock

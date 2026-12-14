@@ -15,6 +15,7 @@ import { ParticleEffectsConfig } from '../config/ParticleEffectsConfig';
 import { Config } from '../config/Config';
 import type { SkinPreset } from '../config/SkinsConfig';
 import { PlayerActions } from '../input/ActionMapping';
+import { flickSpeedMetersPerSecond } from '../input/GestureRecognizer';
 import { LevelContext } from '../level/LevelContext';
 import { DynamicLight } from '../light/Light';
 import { PlayerHealth } from '../light/PlayerHealth';
@@ -323,33 +324,14 @@ export class Player extends BaseEntity {
     private handleSwipe(velocityInPixelsPerSecond: { x: number, y: number }, scale: number) {
         // Screen px/s -> meters/s (physics space). Dividing by zoom scale keeps a flick matching
         // the on-screen finger speed at every zoom level.
-        let velocityInMetersPerSecond = { 
-            x: velocityInPixelsPerSecond.x / (Config.PixelsPerMeter * scale), 
-            y: velocityInPixelsPerSecond.y / (Config.PixelsPerMeter * scale)
-        };
-         
-        // This exaggerates fast flicks, and damps slow ones
-        const speedMetersPerSecond = Math.sqrt(
-            velocityInMetersPerSecond.x * velocityInMetersPerSecond.x + velocityInMetersPerSecond.y * velocityInMetersPerSecond.y
-        );
-        
-        if (speedMetersPerSecond === 0) return;
+        const vx = velocityInPixelsPerSecond.x / (Config.PixelsPerMeter * scale);
+        const vy = velocityInPixelsPerSecond.y / (Config.PixelsPerMeter * scale);
+        const fingerSpeed = Math.hypot(vx, vy);
+        if (fingerSpeed === 0) return;
 
-        // Calculate the non-linear scale to boost and smooth flickers / swipes
-        const nonlinearScale = Math.pow(
-            speedMetersPerSecond, 
-            Config.Movement.Gesture.swipeSpeedScaleExponent) / Math.pow(
-                Config.Movement.Gesture.maxSpeedMetersPerSecond, 
-                Config.Movement.Gesture.maxSpeedScaleExponent
-            );
-        
-        let vx = (velocityInMetersPerSecond.x / speedMetersPerSecond);
-        vx *= nonlinearScale;
-        let vy = (velocityInMetersPerSecond.y / speedMetersPerSecond);
-        vy *= nonlinearScale;
-         
-        // Apply to player body
-        this.body!.setLinearVelocity(new planck.Vec2(vx, vy));   
+        // A power curve damps slow flicks and lifts fast ones (#253)
+        const speed = flickSpeedMetersPerSecond(fingerSpeed, Config.Movement.Gesture);
+        this.body!.setLinearVelocity(new planck.Vec2(vx / fingerSpeed * speed, vy / fingerSpeed * speed));
     }
 
     private applyForceTowards(levelRelativePositionInPixels: Point) {

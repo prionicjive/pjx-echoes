@@ -346,9 +346,13 @@ export class AudioManager {
         this.tweenDuck(0, Config.Audio.music.silenceFadeSeconds);
     }
 
-    /** Fades the music back up (next cave fading in). */
+    /**
+     * Fades the music back up (next cave fading in). If the stream stopped behind the cover (a stalled or interrupted
+     * HTML5 stream), it starts again here rather than waiting for the next tap or key (#252).
+     */
     restoreMusic(): void {
         this.tweenDuck(1, Config.Audio.music.restoreFadeSeconds);
+        if (this.musicAllowed && !(this.music?.playing() ?? false)) this.startMusic();
     }
 
     private tweenDuck(target: number, seconds: number): void {

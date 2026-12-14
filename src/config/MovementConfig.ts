@@ -3,9 +3,22 @@ export const MovementConfig = {
         swipeReleaseWindowInMs: 120,
         minSwipeDistance: 100,
         swipeSpeedPixelsPerSecondThreshold: 750,
+        // Flick speed curve (`flickSpeedMetersPerSecond`): finger m/s ^ 0.95 / 10 ^ maxSpeedScaleExponent. 0.85 (was 1.1
+        // until #253, when a 1000 px/s flick at masked zoom 1.8 gave 2.3 m/s, a third of a drag) gives ~4 m/s there,
+        // ~2 m/s for a light flick, and a hard one (2000 px/s) reaches the `maxSpeed` cap.
         swipeSpeedScaleExponent: 0.95,
-        maxSpeedScaleExponent: 1.1,
+        maxSpeedScaleExponent: 0.85,
         maxSpeedMetersPerSecond: 10.00,
+        /**
+         * A short touch is read as one flick from its whole start-to-lift vector (`GestureRecognizer.detectFlick`,
+         * #253): the general direction and speed, not wherever the finger last was. A longer touch is a drag (the ball
+         * goes to the finger) and its release keeps the `swipeReleaseWindowInMs` reading above.
+         */
+        Flick: {
+            maxDurationMs: 250,
+            minDistancePx: 30, // Above tapMaxDistancePx: a tap is never a flick
+            minSpeedPixelsPerSecond: 300,
+        },
         doubleTapMaxIntervalMs: 300,
         tapMaxDistancePx: 15, // Max start→end travel for a touch to count as a tap
     },

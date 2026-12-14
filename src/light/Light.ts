@@ -3,7 +3,9 @@ import gsap from 'gsap';
 import { SpriteUtils } from '../utils/SpriteUtils';
 import { Config } from '../config/Config';
 import { GraphicsUtils } from '../utils/GraphicsUtils';
-import { buildLightPolygon, lightFanIndices, writeLightFanPositions } from '../utils/LightPolygon';
+import {
+    buildExactLightPolygon, buildLightPolygon, lightFanIndices, lightPolygonCapacity, MAX_CORNER_RAYS, writeLightFanPositions,
+} from '../utils/LightPolygon';
 import { Point, Segment } from '../utils/types';
 import { LightCollisionData, gatherNearbySegments } from '../utils/SpatialGrid';
 import { ViewBounds, isLightInView, samePolygonPose } from './LightCulling';
@@ -45,6 +47,15 @@ export abstract class Light {
     /** Radial vertex fan [x0, y0, x1, y1, ...] in world meters; one reusable buffer per light. */
     protected polygon: Float32Array;
     protected polygonCount: number = 0;
+    /** Scratch for the corner-ray angles (`buildExactLightPolygon`). */
+    private readonly cornerScratch = new Float64Array(MAX_CORNER_RAYS);
+    /**
+     * Exact shadow edges (rays at wall corners, `buildExactLightPolygon`) for every light; false casts the fixed rays
+     * only, as before (the `?debug` Shadows A/B). World sets it from the debug flags; a change rebuilds every polygon.
+     */
+    static exactShadows = true;
+    /** Which way the current polygon was cast (a change of `exactShadows` makes it stale). */
+    protected builtExact = true;
     /** Reusable scratch for spatial queries (only the first `lastNearbySegmentCount` entries are valid). */
     protected nearby: Segment[] = [];
     /** Never skip raycasting for this light (the player light feeds masking). */
@@ -82,7 +93,7 @@ export abstract class Light {
         this.pos = pos;
         this.collisionData = collisionData;
         this.options = options;
-        this.polygon = new Float32Array(options.numRays * 2);
+        this.polygon = new Float32Array(lightPolygonCapacity(options.numRays) * 2);
 
         this.radius = (this.options.baseRadius - this.options.radiusVariance) + (Math.random() * this.options.radiusVariance * 2); // Determine a radius based on config
         this.alpha = (this.options.baseAlpha - this.options.alphaVariance) + (Math.random() * this.options.alphaVariance * 2); // Determine a alpha based on config
@@ -104,12 +115,13 @@ export abstract class Light {
         // A mesh, not a Graphics fill: the fan needs no triangulation, and only its positions change per frame.
         // Never batched: a batched mesh whose buffers change makes PIXI rebuild its container's whole draw list,
         // and a stencil mask is its own draw call either way (#93).
-        const fanPositions = new Float32Array((options.numRays + 1) * 2);
+        const slots = lightPolygonCapacity(options.numRays);
+        const fanPositions = new Float32Array((slots + 1) * 2);
         this.mask = new PIXI.Mesh({
             geometry: new PIXI.MeshGeometry({
                 positions: fanPositions,
                 uvs: new Float32Array(fanPositions.length),
-                indices: lightFanIndices(options.numRays),
+                indices: lightFanIndices(slots),
                 shrinkBuffersToFit: true,
             }),
             texture: PIXI.Texture.WHITE,
@@ -179,9 +191,10 @@ export abstract class Light {
             { minX: pos.x - r, maxX: pos.x + r, minY: pos.y - r, maxY: pos.y + r },
             this.nearby
         );
-        this.polygonCount = buildLightPolygon(
-            pos.x, pos.y, this.nearby, count, this.options.numRays, r, this.polygon
-        );
+        this.builtExact = Light.exactShadows;
+        this.polygonCount = this.builtExact
+            ? buildExactLightPolygon(pos.x, pos.y, this.nearby, count, this.options.numRays, r, this.polygon, this.cornerScratch, this.collisionData.next)
+            : buildLightPolygon(pos.x, pos.y, this.nearby, count, this.options.numRays, r, this.polygon);
         this.isDirty = true;
         return count;
     }
@@ -369,7 +382,8 @@ export class DynamicLight extends Light {
         this.culled = false;
         // PERF-7: the walls a light sees are static for the level (light collision is the contour only), so an
         // unchanged position and radius give the same polygon. Keep it, and the mask upload behind isDirty.
-        if (this.hasPolygon && samePolygonPose(this.builtX, this.builtY, this.builtRadius, this.pos.x, this.pos.y, this.radius)) {
+        if (this.hasPolygon && this.builtExact === Light.exactShadows
+            && samePolygonPose(this.builtX, this.builtY, this.builtRadius, this.pos.x, this.pos.y, this.radius)) {
             this.reusedPolygon = true;
             return;
         }

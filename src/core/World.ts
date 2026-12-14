@@ -8,6 +8,7 @@ import { InputManager } from '../input/InputManager.ts';
 import { MenuPad } from '../input/MenuPad.ts';
 import type { MenuIntent } from '../input/MenuNav.ts';
 import { Level } from '../level/Level.ts';
+import { Light } from '../light/Light.ts';
 import { LightManager } from '../light/LightManager.ts';
 import { ParticleEffectManager } from '../particles/ParticleEffectManager.ts';
 import type { LevelServices } from '../level/LevelContext.ts';
@@ -607,6 +608,7 @@ export class World {
         const viewport = this.stage.viewport();
         const cameraOffset = this.cameraManager.getCameraOffset();
         const scale = this.cameraManager.getScale();
+        Light.exactShadows = !this.debug.lightFixedRays; // `?debug` Shadows A/B; dynamic lights follow at once, static ones next cave
         if (!perf || perf.lightsOn) {
             this.lightRenderPipeline.updateAndRenderLights(cameraOffset, viewport.width, viewport.height, scale);
         } else if (this.modeSettings.masked) {

@@ -10,7 +10,7 @@ import type { LevelBound, LevelSession } from './LevelLifecycle.ts';
 import { LightManager, LightUpdateStats } from '../light/LightManager.ts';
 import { Light, DynamicLight } from '../light/Light.ts';
 import { LightUtils } from '../utils/LightUtils.ts';
-import { lightFanIndices, writeLightFanPositions } from '../utils/LightPolygon.ts';
+import { lightFanIndices, lightPolygonCapacity, writeLightFanPositions } from '../utils/LightPolygon.ts';
 import { syncChildren } from '../utils/syncChildren.ts';
 
 export class LightRenderPipeline implements LevelBound<Level, Player> {
@@ -237,20 +237,20 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         count: number,
         cameraOffset: { x: number; y: number }
     ): PIXI.Mesh<PIXI.MeshGeometry, PIXI.Shader> {
-        const numRays = playerLight.options.numRays;
+        const slots = lightPolygonCapacity(playerLight.options.numRays);
         let mask = this.playerViewMask;
-        if (!mask || mask.geometry.positions.length !== (numRays + 1) * 2) {
+        if (!mask || mask.geometry.positions.length !== (slots + 1) * 2) {
             if (mask) {
                 const old = mask.geometry;
                 mask.destroy();
                 old.destroy();
             }
-            const positions = new Float32Array((numRays + 1) * 2);
+            const positions = new Float32Array((slots + 1) * 2);
             mask = new PIXI.Mesh({
                 geometry: new PIXI.MeshGeometry({
                     positions,
                     uvs: new Float32Array(positions.length),
-                    indices: lightFanIndices(numRays),
+                    indices: lightFanIndices(slots),
                     shrinkBuffersToFit: true,
                 }),
                 texture: PIXI.Texture.WHITE,

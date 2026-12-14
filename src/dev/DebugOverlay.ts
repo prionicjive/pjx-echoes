@@ -79,6 +79,8 @@ export interface DebugOverlayHooks {
     modeSettings: ModeSettings;
     /** Ascend button: puts the Ascendant look (#207) on the current player, as if the cave's last Stalker had died. */
     ascend: () => void;
+    /** Sting me button (#255 play-test): a sting on the player as if a Stalker touched it from just ahead. */
+    stingPlayer: () => void;
     /** Stalker buttons (#184 play-tests): spawn one near the player, land a hit on the nearest, or kill it. */
     stalker: (action: 'spawn' | 'hit' | 'kill') => void;
     /** Cave link button (#145): a link that opens the live cave on any device (`CaveLink`); null in practice rooms. */
@@ -377,6 +379,8 @@ export class DebugOverlay {
             this.toggleButton('Masked', () => this.hooks.modeSettings.masked, () => { this.hooks.modeSettings.toggleMasked(); }),
             // #207 play-test: the Ascendant look without hunting the cave's Stalkers (once per cave, like the real one)
             this.button(() => 'Ascend', () => this.hooks.ascend()),
+            // #255 play-test: the knockback, orb pop and colour drain without a Stalker (twice from a fresh light starts the drain)
+            this.button(() => 'Sting me', () => this.hooks.stingPlayer()),
             // #184 play-test: Stalker hit and death effects on demand (the nearest Stalker, hit as if from the player)
             this.button(() => 'Spawn Stalker', () => this.hooks.stalker('spawn')),
             this.button(() => 'Hit Stalker', () => this.hooks.stalker('hit')),

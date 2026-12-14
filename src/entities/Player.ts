@@ -72,6 +72,13 @@ export class Player extends BaseEntity {
     private steerX = 0;
     private steerY = 0;
     private steerIntensity = 0;
+    /** Sting knockback (#255): the direction waiting for the next physics step (0, 0 = none), then steps of no steering. */
+    private knockX = 0;
+    private knockY = 0;
+    private knockPending = false;
+    private steerLockSteps = 0;
+    /** The orb's sting pop (#255): seconds since it started, or -1 when none is playing. */
+    private popTime = -1;
     /** This input frame snaps the velocity onto the steering direction (`PlayerActions.snapDirection`; `?debug` Snap off clears it for the mouse). */
     private steerSnap = true;
     /** This frame's steering came from a pointer: its snap keeps only the speed already heading that way (`snapSpeed`). */
@@ -371,7 +378,15 @@ export class Player extends BaseEntity {
     protected override fixedUpdate(step: number) {
         const at = this.body!.getPosition();
         this.trail.record(at.x, at.y);
-        if (this.steerIntensity > 0) {
+        if (this.knockPending) {
+            this.knockPending = false;
+            const kb = Config.GameFeel.Sting.knockback;
+            this.body!.setLinearVelocity(new planck.Vec2(this.knockX * kb.speed, this.knockY * kb.speed));
+            this.steerLockSteps = Math.round(kb.steerLockSeconds / step);
+        }
+        if (this.steerLockSteps > 0) {
+            this.steerLockSteps--; // Thrown clear: held steering would re-aim the velocity at once
+        } else if (this.steerIntensity > 0) {
             this.applyDirectionalForce(new planck.Vec2(this.steerX, this.steerY), this.steerIntensity);
         } else if (this.coastActive) {
             // Gamepad Thrust, A up: the stick turns the coasting momentum (no force, so it still dwindles)
@@ -383,6 +398,30 @@ export class Player extends BaseEntity {
         if (this.lightFadePerSecond > 0 && this.ctx.isGameplayActive() && this.health.fade(this.lightFadePerSecond * step)) {
             this.dynamicLight.fadeBaseRadiusTo(this.health.radius);
         }
+    }
+
+    /**
+     * A sting threw the player away from the Stalker at (`fromX`, `fromY`), meters (#255). Called from contact handling,
+     * so the velocity is set on the next physics step, never inside one. Also starts the orb's pop. A Stalker exactly
+     * on the player's centre throws it back along its own heading.
+     */
+    knockBackFrom(fromX: number, fromY: number): void {
+        const at = this.body!.getPosition();
+        let dx = at.x - fromX;
+        let dy = at.y - fromY;
+        let len = Math.hypot(dx, dy);
+        if (!(len > 1e-6)) {
+            const v = this.body!.getLinearVelocity();
+            dx = -v.x;
+            dy = -v.y;
+            len = Math.hypot(dx, dy);
+        }
+        if (len > 1e-6) {
+            this.knockX = dx / len;
+            this.knockY = dy / len;
+            this.knockPending = true;
+        }
+        this.popTime = 0;
     }
 
     /** The player's health: `PlayerHealth.radius`, meters (the target the light's tweens head for). */
@@ -449,6 +488,7 @@ export class Player extends BaseEntity {
         this.dynamicLight.setGutter(low.radiusMul, low.alphaMul);
         this.sprite.x = pose.x * Config.PixelsPerMeter;
         this.sprite.y = pose.y * Config.PixelsPerMeter;
+        if (this.popTime >= 0) this.popTime += deltaTime;
         this.applyStretch(pose.angle);
 
         EntityUtils.syncLightTo(this, pose);
@@ -466,7 +506,22 @@ export class Player extends BaseEntity {
         const speed = Math.hypot(v.x, v.y);
         const s = Config.GameFeel.MicroLife.stretch * Math.min(1, speed / Config.Movement.maxSpeed);
         this.sprite.rotation = speed > 0.05 ? Math.atan2(v.y, v.x) : angle;
-        this.sprite.scale.set(this.baseScaleX * (1 + s), this.baseScaleY * (1 - s));
+        const pop = this.popScale();
+        this.sprite.scale.set(this.baseScaleX * (1 + s) * pop, this.baseScaleY * (1 - s) * pop);
+    }
+
+    /** The sting pop's scale this frame (#255): a quick swell that eases back, 1 when none is playing. */
+    private popScale(): number {
+        if (this.popTime < 0) return 1;
+        const { scale, seconds } = Config.GameFeel.Sting.pop;
+        const t = this.popTime / seconds;
+        if (t >= 1) {
+            this.popTime = -1;
+            return 1;
+        }
+        // Up in the first 15%, then an ease-out back to rest
+        const shape = t < 0.15 ? t / 0.15 : Math.pow(1 - (t - 0.15) / 0.85, 2);
+        return 1 + scale * shape;
     }
 
     /** The Sentry implosion's motes close in on the orb where it is now, not where it was picked up. */

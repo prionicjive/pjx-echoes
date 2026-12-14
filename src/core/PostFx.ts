@@ -81,6 +81,11 @@ export class PostFx {
         this.fx.noise = this.baseNoise + boost;
     }
 
+    /** Per frame: the critical-light drain (#255), 0..1 each; only the `uDrain` uniform moves. */
+    setDrain(saturation: number, darken: number): void {
+        this.fx.setDrain(saturation, darken);
+    }
+
     /** Per frame: re-seeds the CRT noise (only while the CRT half is on). */
     reseedNoise(): void {
         if (this.fx.crtEnabled) this.fx.seed = Math.random();

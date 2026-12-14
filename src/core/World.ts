@@ -2,6 +2,7 @@ import type { SkinPreset } from '../config/SkinsConfig';
 import * as PIXI from 'pixi.js';
 import planck from 'planck';
 import { Config } from '../config/Config.ts';
+import { EntityType } from '../entities/types.ts';
 import { Player } from '../entities/Player.ts';
 import { InputManager } from '../input/InputManager.ts';
 import { MenuPad } from '../input/MenuPad.ts';
@@ -33,6 +34,7 @@ import { Emitter, type Unsubscribe } from './Emitter.ts';
 import { StageLayers } from './StageLayers.ts';
 import { PostFx } from './PostFx.ts';
 import { easePresence, presenceTarget } from '../level/StalkerPresence.ts';
+import { createLightDrain, stepLightDrain, stingLightDrain, type LightDrainFrame } from '../light/LightDrain.ts';
 import { SafeStorage } from '../storage/SafeStorage.ts';
 import { buildCaveLink, parseCaveLink, type CaveKeyParams } from './CaveLink.ts';
 import { DEFAULT_SAVE_PROGRESS, LEGACY_SAVE_KEY, SAVE_PROGRESS_KEY, SaveProgress, sanitizeProgress } from '../storage/SaveProgress.ts';
@@ -80,6 +82,9 @@ export class World {
     private readonly postFx: PostFx;
     /** Eased 0..1 nearness of the closest Stalker (#143, `StalkerPresence`): extra CRT grain. */
     private stalkerPresence = 0;
+    /** Critical-light colour drain (#255): eased state and this frame's output (reused, no allocation). */
+    private readonly lightDrain = createLightDrain();
+    private readonly lightDrainFrame: LightDrainFrame = { saturation: 0, darken: 0 };
 
     // Subsystems
     private collisionDispatcher!: CollisionDispatcher;
@@ -196,6 +201,7 @@ export class World {
             }),
             onToggle: toggle => this.onOverlayToggle(toggle),
             ascend: () => this.cave.ascend(),
+            stingPlayer: () => this.debugSting(),
             stalker: action => { this.cave.level?.debugStalker(action); },
             caveLink: () => {
                 const cave = this.getCaveKey();
@@ -230,11 +236,7 @@ export class World {
             },
             onSentryCollected: () => this.sentries.onPickup(this.cave.level, this.cave.player),
             // A sting (a Stalker's touch): a micro-shake, but never while a transition is covering the cave
-            onPlayerStung: () => {
-                if (!this.flow.acceptsGameplayEvents()) return;
-                this.cameraManager.shake();
-                this.inputManager.rumble('sting');
-            },
+            onPlayerStung: this.sting.onPlayerStung,
             onTorchCollected: () => this.inputManager.rumble('torch'),
             flow: this.flow,
             onSentryHitWall: (x, y, ox, oy) => {
@@ -308,6 +310,9 @@ export class World {
             swapLevel: () => {
                 this.debugOverlay?.skipFrame();
                 this.reset();
+                // A new cave (or the same one rebuilt after a light-out) starts with full colour
+                this.lightDrain.level = 0;
+                this.lightDrain.kick = 0;
             },
             onRevealed: () => this.inputManager.clearState(),
         });
@@ -329,6 +334,36 @@ export class World {
      * Resulting teardown: session, light pipeline, camera, collisions, level,
      * stage containers, lights / map reveal / LIDAR / particles, physics.
      */
+    /**
+     * A sting landed (a Stalker's touch, or `?debug` Sting me): the shake (its one call site, guarded by
+     * `architecture.test.ts`), the rumble and the colour drain's kick (#255). Never while a transition covers the cave.
+     */
+    private readonly sting = {
+        onPlayerStung: (): void => {
+            if (!this.flow.acceptsGameplayEvents()) return;
+            this.cameraManager.shake();
+            this.inputManager.rumble('sting');
+            stingLightDrain(this.lightDrain, Config.GameFeel.LightDrain);
+        },
+    };
+
+    /**
+     * `?debug` Sting me (#255 play-test): a sting as if a Stalker touched the orb from just ahead of it: the light cost,
+     * the knockback, the pop, the SFX, the shake and the drain. Only while playing, never on a light that is out.
+     */
+    private debugSting(): void {
+        const player = this.cave.player;
+        if (!player?.body || player.isLightOut() || !this.flow.acceptsGameplayEvents()) return;
+        const at = player.body.getPosition();
+        const v = player.body.getLinearVelocity();
+        const speed = Math.hypot(v.x, v.y);
+        const ahead = speed > 0.1 ? { x: v.x / speed, y: v.y / speed } : { x: 1, y: 0 };
+        this.levelServices.audio.playSfx('sting');
+        player.onPickup(EntityType.Stalker);
+        player.knockBackFrom(at.x + ahead.x, at.y + ahead.y);
+        this.sting.onPlayerStung();
+    }
+
     private buildLevelLifecycle(): LevelLifecycle {
         const bind = (system: LevelBound<Level, Player>): StepHooks => ({
             attach: () => system.attach(this.session()),
@@ -598,6 +633,17 @@ export class World {
         const distance = this.flow.acceptsGameplayEvents() ? this.cave.level!.nearestStalkerDistance() : Infinity;
         this.stalkerPresence = easePresence(this.stalkerPresence, presenceTarget(distance, presence), deltaTime, presence);
         this.postFx.setNoiseBoost(this.stalkerPresence < 1e-3 ? 0 : this.stalkerPresence * presence.maxExtraNoise);
+
+        // Critical light (#255): the picture drains of colour as the player's light nears out (also under the light-out
+        // card, which it reaches fully drained; the swap resets it)
+        const player = this.cave.player;
+        if (player) {
+            const drain = stepLightDrain(
+                this.lightDrain, deltaTime, player.lightHealth(), Config.Player.lightOutRadius, Config.GameFeel.LightDrain,
+                this.lightDrainFrame,
+            );
+            this.postFx.setDrain(drain.saturation, drain.darken);
+        }
 
         // Re-seed the CRT noise every frame
         this.postFx.reseedNoise();

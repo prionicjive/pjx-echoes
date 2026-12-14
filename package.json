@@ -36,6 +36,7 @@
     "workbox-window": "^7.4.1"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "gsap": "^3.12.7",
     "howler": "^2.2.4",
     "pixi.js": "^8.9.1",

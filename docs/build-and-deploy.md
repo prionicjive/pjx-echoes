@@ -52,3 +52,16 @@ Service worker/offline behaviour and the generated link-preview image.
 - Loop protection is `GITHUB_TOKEN` pushes + `paths-ignore` + a `github-actions[bot]` actor guard.
 - `package-lock.json` is committed (CI uses `npm ci`).
 - If the intro layout/skin look changes, re-run the script locally and commit the new PNG.
+
+## Playtest page (`/playtest.html`)
+
+The friends-and-family playtest is a plain static page, `public/playtest.html` (no Vite processing, left out of the service worker's precache). It is not part of the game. Each tester gets a random id kept in their browser; every answer change saves their whole answer set to the Vercel function `api/playtest.ts`, which validates it with the pure `parsePlaytestSave` (`src/playtest/PlaytestPayload.ts`) and writes one private Vercel Blob per tester at `playtest/<round>/<tester>.json`. The tester's "Copy your link" (`?t=<id>`) carries their answers to another device. `#all` is the owner view: it asks for the key, loads every tester and builds one combined brief for Claude.
+
+One-time setup in Vercel (project settings), then redeploy:
+
+1. Storage → Create → Blob, access **Private**, connected to this project. Any env prefix works: the function looks for a `*_READ_WRITE_TOKEN` (`vercel_blob_rw_…`) or a `*_STORE_ID` (`store_…`, used with the function's own Vercel OIDC token). The live store is `pjx-echoes-playtest-blob`, connected with the prefix `PLAYTEST_KEY` (so `PLAYTEST_KEY_STORE_ID`).
+2. Settings → Environment Variables → `PLAYTEST_KEY`, any passphrase: the owner view asks for it.
+
+To run a round before the page reaches main, serve the `playtest` branch: Vercel builds every pushed branch, so give it a branch domain (Settings → Domains, Preview environment, Git Branch `playtest`), turn off Vercel Authentication for previews, and enable `PLAYTEST_KEY` and the store for Preview.
+
+Without the store the page still works but says it is saving on the device only, and testers send their answers with Copy my answers. A new round: a new id in `PLAYTEST_ROUNDS` and in the page's round id, plus its chunks and items.

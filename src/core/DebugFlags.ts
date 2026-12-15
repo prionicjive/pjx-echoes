@@ -37,6 +37,8 @@ export interface DebugFlags {
     readonly lightFixedRays: boolean;
     /** Snap button (FEEL-7): mouse steering stops snapping the velocity onto the cursor direction. */
     readonly mouseNoSnap: boolean;
+    /** Turn button (A/B, v0.7.0 playtest): steering curves the velocity at a capped turn rate instead of snapping it (`Player.weightyTurn`). */
+    readonly weightyTurn: boolean;
     /**
      * Sentry look (#187 play-test): `?debug&sentry=<name>` (a `SentryLooks` name), read when a cave is built.
      * Not a toggle: the `?debug` Sentry button reloads the page with the next name. The default look without it.

@@ -41,4 +41,6 @@ export const MovementConfig = {
     instantlyChangeDirection: true, // Change the linear velocity to whatever the pointer direction is
     /** Gamepad Thrust: after A is released, how fast the stick turns the coasting momentum (degrees per second). */
     thrustCoastTurnDegPerSecond: 360,
+    /** `?debug` Turn weighty (v0.7.0 playtest A/B): how fast steering turns the velocity, degrees per second (a U-turn in about 0.6 s), instead of snapping. */
+    weightyTurnDegPerSecond: 300,
 };

@@ -6,7 +6,7 @@ import { DEFAULT_STALKER_LOOK } from '../config/StalkerLookNames';
 import { createDebugFlags, type DebugToggleKey } from './DebugFlags';
 
 const KEYS: DebugToggleKey[] = [
-    'showWallRim', 'showCollisionMarkers', 'showContourWireframe', 'showMapReveal', 'stalkerAlwaysKnows', 'stalkerOldSpeed', 'mouseHoverSteer', 'mouseNoSnap', 'lidarGlowStrokes', 'lightFixedRays',
+    'showWallRim', 'showCollisionMarkers', 'showContourWireframe', 'showMapReveal', 'stalkerAlwaysKnows', 'stalkerOldSpeed', 'mouseHoverSteer', 'mouseNoSnap', 'lidarGlowStrokes', 'lightFixedRays', 'weightyTurn',
 ];
 
 describe('?debug parsing', () => {

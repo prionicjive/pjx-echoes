@@ -81,6 +81,8 @@ export class Player extends BaseEntity {
     private popTime = -1;
     /** This input frame snaps the velocity onto the steering direction (`PlayerActions.snapDirection`; `?debug` Snap off clears it for the mouse). */
     private steerSnap = true;
+    /** `?debug` Turn A/B (v0.7.0 playtest, set by World each frame): steering turns the velocity at `Movement.weightyTurnDegPerSecond` instead of snapping it. */
+    static weightyTurn = false;
     /** This frame's steering came from a pointer: its snap keeps only the speed already heading that way (`snapSpeed`). */
     private steerFromPointer = false;
     /** The held pointer's screen position last input frame (null when not held): a pointer passing over the orb does not stop it (`pointerAtRest`). */
@@ -392,7 +394,7 @@ export class Player extends BaseEntity {
         if (this.steerLockSteps > 0) {
             this.steerLockSteps--; // Thrown clear: held steering would re-aim the velocity at once
         } else if (this.steerIntensity > 0) {
-            this.applyDirectionalForce(new planck.Vec2(this.steerX, this.steerY), this.steerIntensity);
+            this.applyDirectionalForce(new planck.Vec2(this.steerX, this.steerY), this.steerIntensity, step);
         } else if (this.coastActive) {
             // Gamepad Thrust, A up: the stick turns the coasting momentum (no force, so it still dwindles)
             const v = this.body!.getLinearVelocity();
@@ -461,15 +463,22 @@ export class Player extends BaseEntity {
      *
      * @param direction - Unit vector of desired movement.
      * @param intensity - 0..1 scale on the force (stick magnitude).
+     * @param step - Physics step, seconds (the weighty turn's rate is per second).
      */
-    private applyDirectionalForce(direction: planck.Vec2, intensity: number) {
+    private applyDirectionalForce(direction: planck.Vec2, intensity: number, step: number) {
         const f = movementForce(direction, intensity);
         const force = new planck.Vec2(f.x, f.y);
 
         const currLinearVelocity = this.body!.getLinearVelocity();
         const speed: number = Math.min(currLinearVelocity.length(), Config.Movement.maxSpeed);
 
-        if (Config.Movement.instantlyChangeDirection && this.steerSnap) {
+        if (Player.weightyTurn) {
+            // Weighty turn (A/B): the momentum curves toward the new heading at a capped rate, keeping its speed
+            const maxTurn = (Config.Movement.weightyTurnDegPerSecond * Math.PI / 180) * step;
+            const v = speed > 0 ? PhysicsUtils.normalizeVector(currLinearVelocity).mul(speed) : currLinearVelocity;
+            const turned = turnToward({ x: v.x, y: v.y }, { x: direction.x, y: direction.y }, maxTurn);
+            this.body!.setLinearVelocity(new planck.Vec2(turned.x, turned.y));
+        } else if (Config.Movement.instantlyChangeDirection && this.steerSnap) {
             // A pointer behind the heading keeps none of the speed (no hop toward the click); sticks and keys keep it all
             const kept = this.steerFromPointer ? snapSpeed(currLinearVelocity, direction, speed) : speed;
             this.body!.setLinearVelocity(PhysicsUtils.normalizeVector(force).mul(kept));

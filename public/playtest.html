@@ -136,7 +136,7 @@ textarea{min-height:76px;resize:vertical}
       <details class="card bug" open id="bugCard">
         <summary>Hit a bug? Grab the cave link</summary>
         <ol>
-          <li>Play from the <a href="/?debug" target="_blank" rel="noopener">Play Echoes</a> link here: it adds a small panel in a corner. Tap <b>Hide</b> on it to play.</li>
+          <li>Play from the <a href="/?debug=hidden" target="_blank" rel="noopener">Play Echoes</a> link here: it adds a small <b>Show</b> button in a corner. Ignore it while you play.</li>
           <li>When something breaks, tap <b>Show</b>, then <b>Cave link</b>. That copies a link to the exact cave you are in.</li>
           <li>Paste it into the item's notes, or into <a href="#wrap" data-go="wrap">Bugs you hit</a>, with a line on what happened.</li>
         </ol>
@@ -148,7 +148,7 @@ textarea{min-height:76px;resize:vertical}
 <script>
 {
 const GAME=location.origin+'/';
-const PLAY={label:'Play Echoes',href:GAME+'?debug'};
+const PLAY={label:'Play Echoes',href:GAME+'?debug=hidden'};
 const FEEL=['Great','Okay','Needs work','Did not see it'],WORKS=['Works','Broken','Did not try'];
 const KIND={Great:'good',Okay:'good',Works:'good',Smooth:'good','Felt it':'good','Needs work':'tweak',Broken:'bug',Stutters:'bug','Did not feel it':'bug','Did not see it':'open','Did not try':'open'};
 const ROUND={id:'v070-beta',title:'v0.7.0 beta',

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Config } from '../config/Config';
 import { EntitiesConfig } from '../config/EntitiesConfig';
 import { FixedStepClock } from './FixedStep';
-import { MOVEMENT_REFERENCE_HZ, inPointerStopZone, movementForce, snapSpeed, turnToward, worldToScreenPx } from './movementForce';
+import { MOVEMENT_REFERENCE_HZ, inPointerStopZone, movementForce, pointerAtRest, snapSpeed, turnToward, worldToScreenPx } from './movementForce';
 
 const K = Config.Movement.forceFactorPerSecond;
 const MASS = Math.PI * Config.Player.radius ** 2 * (EntitiesConfig.Player.body?.fixture.density ?? NaN); // Planck circle mass
@@ -146,5 +146,16 @@ describe('turnToward (thrust coast steering)', () => {
         const v = turnToward({ x: -1, y: 0.01 }, { x: -1, y: -0.01 }, 1);
         expect(v.x).toBeCloseTo(-1);
         expect(turnToward({ x: 0, y: 0 }, { x: 1, y: 0 }, 1)).toEqual({ x: 0, y: 0 });
+    });
+});
+
+describe('pointerAtRest', () => {
+    it('counts a fresh press and a still pointer as resting', () => {
+        expect(pointerAtRest(null, { x: 10, y: 10 }, 2)).toBe(true);
+        expect(pointerAtRest({ x: 10, y: 10 }, { x: 11, y: 11 }, 2)).toBe(true);
+    });
+
+    it('counts a pointer dragged across the orb as passing', () => {
+        expect(pointerAtRest({ x: 10, y: 10 }, { x: 18, y: 10 }, 2)).toBe(false);
     });
 });

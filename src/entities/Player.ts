@@ -23,7 +23,7 @@ import { createLowLight, stepLowLight, type LowLightFrame } from '../light/LowLi
 import { ParticleEffect } from '../particles/ParticleEffect';
 import type { PhysicsManager } from '../physics/PhysicsManager';
 import { TrailHistory } from '../physics/TrailHistory';
-import { inPointerStopZone, movementForce, snapSpeed, turnToward } from '../physics/movementForce';
+import { inPointerStopZone, movementForce, pointerAtRest, snapSpeed, turnToward } from '../physics/movementForce';
 import { PhysicsUtils } from '../utils/PhysicsUtils';
 import { Point } from '../utils/types';
 import { BaseEntity, EntityContainers } from './BaseEntity';
@@ -83,6 +83,8 @@ export class Player extends BaseEntity {
     private steerSnap = true;
     /** This frame's steering came from a pointer: its snap keeps only the speed already heading that way (`snapSpeed`). */
     private steerFromPointer = false;
+    /** The held pointer's screen position last input frame (null when not held): a pointer passing over the orb does not stop it (`pointerAtRest`). */
+    private lastHeldPointer: Point | null = null;
     /** Gamepad Thrust coast: unit stick direction the momentum turns toward, or no coast when `coastActive` is false. */
     private coastActive = false;
     private coastX = 0;
@@ -263,6 +265,7 @@ export class Player extends BaseEntity {
         this.clearSteering(); // re-set below while a direction or the pointer is held
         this.steerSnap = actions.snapDirection;
         this.handleLidar(actions);
+        const heldPointer = actions.attractorScreenPos && !actions.attractorHover ? actions.attractorScreenPos : null;
         if (actions.attractorScreenPos) {
             this.handleAttractorMove(actions.attractorScreenPos, actions.attractorHover, context);
         } else if (actions.swipeVelocityPx) {
@@ -270,6 +273,7 @@ export class Player extends BaseEntity {
         } else if (actions.pointerReleasedScreenPos) {
             this.handlePointerRelease(actions.pointerReleasedScreenPos, context.levelPosition, context.scale);
         }
+        this.lastHeldPointer = heldPointer ? { x: heldPointer.x, y: heldPointer.y } : null;
         if (actions.moveVector && !actions.attractorScreenPos) {
             this.handleDirectionalMove(actions.moveVector);
         } else if (actions.coastDirection && !actions.attractorScreenPos) {
@@ -294,8 +298,9 @@ export class Player extends BaseEntity {
 
     /**
      * Touch / mouse held (or the hovering cursor in the mouse follow scheme): pull toward the pointer. Inside the
-     * stop zone a held pointer stops the ball dead (with the direction snap on), a hovering cursor lets it coast:
-     * a cursor resting on the ball would otherwise pin it in place (#142, audit 9.2 follow-up 3).
+     * stop zone a held pointer resting there stops the ball dead (with the direction snap on); a hovering cursor, or a
+     * held one passing over the orb (`pointerAtRest`), lets it coast: a cursor resting on the ball would otherwise pin
+     * it in place (#142, audit 9.2 follow-up 3).
      */
     private handleAttractorMove(
         target: Point,
@@ -312,7 +317,7 @@ export class Player extends BaseEntity {
         const snaps = Config.Movement.instantlyChangeDirection && this.steerSnap;
         if (!inStopZone || !snaps) {
             if (!inStopZone || !hover) this.applyForceTowards(levelRelative);
-        } else if (!hover) {
+        } else if (!hover && pointerAtRest(this.lastHeldPointer, target, Config.Movement.pointerStopRestPx)) {
             this.body!.setLinearVelocity(new planck.Vec2(0, 0));
         }
     }

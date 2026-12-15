@@ -19,13 +19,18 @@ describe('?debug parsing', () => {
         expect(flags.enabled).toBe(false);
         expect(toggles).toBeNull();
     });
+    it('opens the panel collapsed only for ?debug=hidden', () => {
+        expect(createDebugFlags('?debug=hidden').flags.panel).toBe('hidden');
+        expect(createDebugFlags('?debug').flags.panel).toBe('shown');
+        expect(createDebugFlags('?debug=1').flags.panel).toBe('shown');
+    });
 });
 
 describe('debug off (normal play)', () => {
     it('is the frozen DebugConfig defaults and nothing else', () => {
         const { flags } = createDebugFlags('');
         expect(Object.isFrozen(flags)).toBe(true);
-        expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE });
+        expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE, panel: 'shown' });
         expect(flags.showMapReveal).toBe(true);
         for (const key of KEYS.filter(k => k !== 'showMapReveal')) expect(flags[key], key).toBe(false);
     });
@@ -43,7 +48,7 @@ describe('debug off (normal play)', () => {
 
 describe('debug on', () => {
     it('starts from the defaults with enabled set', () => {
-        expect(createDebugFlags('?debug').flags).toEqual({ enabled: true, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE });
+        expect(createDebugFlags('?debug').flags).toEqual({ enabled: true, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE, panel: 'shown' });
     });
 
     it.each(KEYS)('toggling %s flips only that flag, visible through the read-only view', key => {

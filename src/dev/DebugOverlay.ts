@@ -124,6 +124,7 @@ export class DebugOverlay {
     static create(app: PIXI.Application, debug: DebugSetup, hooks: DebugOverlayHooks): DebugOverlay | null {
         if (!debug.toggles) return null;
         DebugOverlay.current = new DebugOverlay(app, debug.flags, debug.toggles, hooks);
+        if (debug.flags.panel === 'hidden') DebugOverlay.current.setCollapsed(true);
         return DebugOverlay.current;
     }
 

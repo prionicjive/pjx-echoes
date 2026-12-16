@@ -15,4 +15,5 @@ export const DebugConfig = Object.freeze({
     lidarGlowStrokes: false, // Glow strokes (#152 A/B): retained LIDAR glows as stroked Graphics chunks instead of the mesh, from the next cave
     lightFixedRays: false, // Shadows (A/B): lights cast only their fixed rays (the old, stepped shadow edges) instead of adding corner rays (read live every frame)
     mouseNoSnap: false, // Snap off (FEEL-7): mouse steering keeps momentum instead of snapping onto the cursor direction
+    weightyTurn: false, // Turn (A/B, v0.7.0 playtest): steering turns the velocity at `Movement.weightyTurnDegPerSecond`, an arc, instead of snapping onto the new direction (read live every step)
 });

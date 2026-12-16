@@ -609,6 +609,7 @@ export class World {
         const cameraOffset = this.cameraManager.getCameraOffset();
         const scale = this.cameraManager.getScale();
         Light.exactShadows = !this.debug.lightFixedRays; // `?debug` Shadows A/B; dynamic lights follow at once, static ones next cave
+        Player.weightyTurn = this.debug.weightyTurn; // `?debug` Turn A/B, read on every physics step
         if (!perf || perf.lightsOn) {
             this.lightRenderPipeline.updateAndRenderLights(cameraOffset, viewport.width, viewport.height, scale);
         } else if (this.modeSettings.masked) {

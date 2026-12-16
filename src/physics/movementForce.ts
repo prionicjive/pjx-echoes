@@ -39,6 +39,17 @@ export function inPointerStopZone(ballScreenPx: Point, pointerScreenPx: Point, s
 }
 
 /**
+ * True when a held pointer is resting rather than passing: it moved at most `restPx` screen px since the last input
+ * frame (or has no last position, a fresh press). Only a resting pointer in the stop zone stops the ball dead; a
+ * pointer dragged across the orb to a new spot let the ball coast, where it once stopped it as if the button had been
+ * let go (v0.7.0 playtest, 2026-12-14).
+ */
+export function pointerAtRest(previous: Point | null, pointer: Point, restPx: number): boolean {
+    if (!previous) return true;
+    return Math.hypot(pointer.x - previous.x, pointer.y - previous.y) <= restPx;
+}
+
+/**
  * Speed kept when a pointer snaps the velocity onto a new direction: the part of the current velocity that already
  * points that way (`speed * cos`), never negative. A click ahead keeps its momentum; a click behind the heading
  * starts from rest instead of flipping the full speed backwards, which read as a hop toward the click (owner

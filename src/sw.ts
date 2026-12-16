@@ -16,6 +16,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { RangeRequestsPlugin } from 'workbox-range-requests';
+import { SHELL_NAVIGATION_DENYLIST } from './swNavigation';
 
 interface WorkerScope {
     __WB_MANIFEST: Array<string | { url: string; revision: string | null }>;
@@ -34,9 +35,10 @@ const MUSIC_URL = '/audio/music/main.mp3';
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 
-// Offline navigations (including `/?seed=...`) get the precached shell; leave other pages and files alone.
+// Offline navigations (including `/?seed=...`) get the precached shell; leave other pages and files alone
+// (`/playtest.html?t=...` included: `servesGameShell`).
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), {
-    denylist: [/^\/particles\.html/, /\.[a-z0-9]+$/i],
+    denylist: [...SHELL_NAVIGATION_DENYLIST],
 }));
 
 // ---- Streamed music --------------------------------------------------------------------------------

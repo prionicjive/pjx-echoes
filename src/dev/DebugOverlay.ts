@@ -124,6 +124,7 @@ export class DebugOverlay {
     static create(app: PIXI.Application, debug: DebugSetup, hooks: DebugOverlayHooks): DebugOverlay | null {
         if (!debug.toggles) return null;
         DebugOverlay.current = new DebugOverlay(app, debug.flags, debug.toggles, hooks);
+        if (debug.flags.panel === 'hidden') DebugOverlay.current.setCollapsed(true);
         return DebugOverlay.current;
     }
 
@@ -388,6 +389,8 @@ export class DebugOverlay {
             // FEEL-7 mouse tuning (read live by World every frame, so no re-apply)
             this.toggleButton('Hover Steer', () => this.flags.mouseHoverSteer, () => this.flipFlag('mouseHoverSteer', null)),
             this.button(() => `Snap ${this.flags.mouseNoSnap ? 'off' : 'on'}`, () => this.flipFlag('mouseNoSnap', null)),
+            // v0.7.0 playtest A/B: a weightier, curved turn against the instant snap (every input, live)
+            this.button(() => `Turn ${this.flags.weightyTurn ? 'weighty' : 'snap'}`, () => this.flipFlag('weightyTurn', null)),
             // #152 A/B: read at the next cave (a light-out restart or exit), so the glow already drawn stays as it is
             this.button(() => `Glow ${this.flags.lidarGlowStrokes ? 'strokes' : 'mesh'}`, () => this.flipFlag('lidarGlowStrokes', null)),
             // Shadow edges A/B: exact (corner rays) against the old fixed rays only, live

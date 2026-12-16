@@ -37,6 +37,8 @@ export interface DebugFlags {
     readonly lightFixedRays: boolean;
     /** Snap button (FEEL-7): mouse steering stops snapping the velocity onto the cursor direction. */
     readonly mouseNoSnap: boolean;
+    /** Turn button (A/B, v0.7.0 playtest): steering curves the velocity at a capped turn rate instead of snapping it (`Player.weightyTurn`). */
+    readonly weightyTurn: boolean;
     /**
      * Sentry look (#187 play-test): `?debug&sentry=<name>` (a `SentryLooks` name), read when a cave is built.
      * Not a toggle: the `?debug` Sentry button reloads the page with the next name. The default look without it.
@@ -59,6 +61,11 @@ export interface DebugFlags {
     readonly googleTitleFont: string | null;
     /** LIDAR palette (colour consultation): `?debug&lidar=<name>` (a `LidarPalettes` name), like `sentryLook`; the LIDAR button reloads. */
     readonly lidarPalette: LidarPaletteName;
+    /**
+     * `?debug=hidden`: the panel opens collapsed to its Show pill (the playtest page's Play link, so a tester's first
+     * look is the plain game; v0.7.0 playtest). Not a toggle: Show / Hide change it live.
+     */
+    readonly panel: 'shown' | 'hidden';
 }
 
 /** The on / off flags (`sentryLook`, `stalkerLook`, `uiFont`, `uiFontScope`, `googleFont`, `googleTitleFont` and `lidarPalette` are set from the URL only). */
@@ -86,6 +93,7 @@ export interface DebugSetup {
 const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({
     enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK,
     uiFont: CURRENT_UI_FONT, uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE,
+    panel: 'shown',
 });
 
 /** `?debug` present in a `location.search` string (same `.has` rule as `?leakcheck`). */
@@ -114,6 +122,7 @@ export function createDebugFlags(search: string): DebugSetup {
         googleFont: parseFamilyParam(params.get('gfont')),
         googleTitleFont: parseFamilyParam(params.get('gtitle')),
         lidarPalette: isLidarPaletteName(lidar) ? lidar : DEFAULT_LIDAR_PALETTE,
+        panel: params.get('debug') === 'hidden' ? 'hidden' : 'shown',
     };
     return {
         flags: state,

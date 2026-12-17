@@ -10,6 +10,7 @@ import { IntroConfig } from './IntroConfig';
 import { HudConfig } from './HudConfig';
 import { MapRevealConfig } from './MapRevealConfig';
 import { PracticeConfig } from './PracticeConfig';
+import { OnboardingConfig } from './OnboardingConfig';
 import { GameFeelConfig } from './GameFeelConfig';
 import { ContourConfig } from './ContourConfig';
 import { WallRenderConfig } from './WallRenderConfig';
@@ -36,6 +37,7 @@ export const Config = {
     Hud: HudConfig,
     MapReveal: MapRevealConfig,
     Practice: PracticeConfig,
+    Onboarding: OnboardingConfig,
     GameFeel: GameFeelConfig,
     Contour: ContourConfig,
     WallRender: WallRenderConfig,

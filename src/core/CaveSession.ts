@@ -108,6 +108,8 @@ export class CaveSession {
         this._level = level;
         this._player = level.getPlayer();
         this._player.setDepth(this.caveDepth); // depth-band light tint (#143); practice rooms keep the plain colours
+        const startLight = this.practiceRoom()?.startLight;
+        if (startLight !== undefined) this._player.startDim(startLight); // Room 1: light as health, shown (#256)
     }
 
     /** Destroys every entity (player included): sprites, lights, effects; bodies are queued. */
@@ -143,10 +145,16 @@ export class CaveSession {
         services.audio.playSfx('lightOut');
     }
 
-    /** This cave's light fade: none in practice rooms (the tutorial) or in Wander Mode. */
+    /** True when the light fades in this cave (the onboarding coach's fade line). */
+    fades(): boolean {
+        return this.lightFadeRate() > 0;
+    }
+
+    /** This cave's light fade: none in practice rooms (the tutorial; the last one fades, #256) or in Wander Mode. */
     private lightFadeRate(): number {
         const fade = Config.Player.lightFade;
-        if (this.practiceRoom()) return fade.practicePerSecond;
+        const room = this.practiceRoom();
+        if (room) return room.fades && !this.options.modeSettings.wander ? fade.perSecond : fade.practicePerSecond;
         return this.options.modeSettings.wander ? 0 : fade.perSecond;
     }
 

@@ -72,15 +72,23 @@ export class Game {
         this.app.ticker.add((ticker) => this.update(ticker.deltaMS));
 
         // Intro / skin picker over a dim scrim. The opaque black cover fades out beneath it.
+        // A first run (#256, when practice is required): Begin leads into the practice rooms, with no other way in
+        const firstRun = this.world.practiceRequired();
         this.intro = new IntroOverlay(
             this.world.getDepth(),
-            () => this.handlePlay(),
-            {
-                secondary: { label: Config.Intro.practiceLabel, onSelect: () => this.handlePractice() },
-                hasProgress: this.world.saveProgress.getLevelsCompleted() > 0,
-                modeSettings: this.world.modeSettings,
-                controlSettings: this.world.controlSettings,
-            }
+            () => (firstRun ? this.handlePractice() : this.handlePlay()),
+            firstRun
+                ? {
+                    playLabel: Config.Onboarding.beginLabel,
+                    modeSettings: this.world.modeSettings,
+                    controlSettings: this.world.controlSettings,
+                }
+                : {
+                    secondary: { label: Config.Intro.practiceLabel, onSelect: () => this.handlePractice() },
+                    hasProgress: this.world.saveProgress.getLevelsCompleted() > 0,
+                    modeSettings: this.world.modeSettings,
+                    controlSettings: this.world.controlSettings,
+                }
         );
         void this.overlay.hide(Config.Intro.underlayFadeDuration);
         void this.intro.reveal();
@@ -103,14 +111,13 @@ export class Game {
         // the intro / pause menu through the world's menu intents (keyboard goes through the overlay's own listener)
         this.world.onPauseRequested(() => this.openTitle());
         this.world.onMenuIntent(intent => this.intro?.handleIntent(intent));
-        // The first real LIDAR pulse retires the Room 1 hint for good
+        // The first real LIDAR pulse retires the pulse hint for good
         this.world.onLidarFired(() => this.hint?.retire());
     }
 
-    /** Room 1 shows the LIDAR hint; leaving Room 1 (or normal play) retires it without a pulse. */
+    /** The LIDAR hint shows in any cave until the first real pulse (#256: a tester never found the pulse). */
     private updateHint() {
-        if (this.world?.getPracticeProgress()?.index === 0) this.hint?.show();
-        else this.hint?.retire();
+        this.hint?.show();
     }
 
     /**
@@ -128,7 +135,10 @@ export class Game {
                 ? {
                     resume: true,
                     playLabel: `${Config.Intro.resumePracticeLabel} ${practice.index + 1} / ${practice.total}`,
-                    secondary: { label: Config.Intro.skipPracticeLabel, onSelect: () => this.handleSkipPractice() },
+                    // A required first run has no Skip practice (#256)
+                    secondary: this.world.practiceRequired()
+                        ? undefined
+                        : { label: Config.Intro.skipPracticeLabel, onSelect: () => this.handleSkipPractice() },
                     modeSettings: this.world.modeSettings,
                 controlSettings: this.world.controlSettings,
                 }

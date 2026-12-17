@@ -313,6 +313,16 @@ export class GameFlow {
         return this.sentriesCollected >= this.sentryTarget ? 'completed' : 'counted';
     }
 
+    /** Sentries counted this cave (allocation-free, read every frame by the onboarding coach). */
+    get sentriesCollectedCount(): number {
+        return this.sentriesCollected;
+    }
+
+    /** This cave's Sentry target (0: no map reveal here). */
+    get sentryTargetCount(): number {
+        return this.sentryTarget;
+    }
+
     sentryProgress(): SentryProgress {
         return { collected: this.sentriesCollected, target: this.sentryTarget };
     }

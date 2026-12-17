@@ -60,6 +60,16 @@ export class PlayerHealth {
         return true;
     }
 
+    /**
+     * Starts the light smaller (a practice room's `startLight`, #256): drops health to `radius` when that is below it
+     * and above the out radius. Returns true when it changed.
+     */
+    dimTo(radius: number): boolean {
+        if (!(radius < this.value) || lightIsOut(radius, this.rules.lightOutRadius)) return false;
+        this.value = radius;
+        return true;
+    }
+
     /** World accepted the light-out: health drops to 0, so the light stays out. */
     snuff(): void {
         this.value = 0;

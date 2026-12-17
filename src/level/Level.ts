@@ -119,6 +119,7 @@ export class Level implements LevelContext {
     private readonly stalkerFx: StalkerFxLayer;
     /** Kept for the `?debug` Spawn Stalker button (#184 play-tests). */
     private readonly spawnEnv: SpawnEnv;
+    private _stalkerHits = 0;
 
     constructor(
         options: LevelOptions
@@ -327,6 +328,7 @@ export class Level implements LevelContext {
             const stalker = stalkers[i];
             if (!(stalker instanceof Stalker)) continue;
             const outcome = stalker.onPulseFront(front);
+            if (outcome !== 'none') this._stalkerHits++;
             if (outcome === 'hit') this.stalkerHit(stalker, front.originX, front.originY);
             else if (outcome === 'killed') killed.push(stalker);
         }
@@ -568,6 +570,11 @@ export class Level implements LevelContext {
 
     getPlayerPosition(): Readonly<Point> {
         return this.player.body!.getPosition();
+    }
+
+    /** LIDAR hits landed on this cave's Stalkers, kills included (the onboarding `Coach`'s first-hit line, #256). */
+    get stalkerHitsLanded(): number {
+        return this._stalkerHits;
     }
 
     /** Meters from the player to the nearest live Stalker, through rock (Infinity with none): the CRT presence, #143. */

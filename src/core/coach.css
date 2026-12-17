@@ -1,0 +1,98 @@
+/*
+ * Onboarding cues (see Coach.ts, #256). Plain CSS: z-index 900 like the HUD, under the transition (1000) and intro
+ * (1100) overlays, so a card or the menu always covers them. Never interactive.
+ */
+
+.echoes-coach-tag,
+.echoes-coach-line,
+.echoes-coach-note {
+    position: fixed;
+    z-index: 900;
+    margin: 0;
+    box-sizing: border-box;
+    color: #fff;
+    text-align: center;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    text-shadow: 0 0 10px rgba(50, 221, 255, 0.45), 0 0 3px #000, 0 0 2px #000;
+}
+
+/* Follows the thing it names: Coach sets the transform to its screen position each frame */
+.echoes-coach-tag {
+    left: 0;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15em;
+    max-width: min(22rem, 80vw);
+    white-space: nowrap;
+    font-size: clamp(0.85rem, 2vmin, 1.05rem);
+    letter-spacing: 0.08em;
+}
+
+.echoes-coach-tag__name {
+    font-size: 1.05em;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+}
+
+.echoes-coach-tag__line {
+    opacity: 0.8;
+}
+
+.echoes-coach-tag__more {
+    margin-top: 0.2em;
+    white-space: normal;
+    width: max-content;
+    max-width: min(18rem, 70vw);
+    font-size: 0.85em;
+    line-height: 1.35;
+    opacity: 0.7;
+}
+
+/* A moment's line: just under the player, who is always mid-screen */
+.echoes-coach-line {
+    left: 50%;
+    top: 62%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(30rem, 86vw);
+    font-size: clamp(1rem, 2.5vmin, 1.3rem);
+    line-height: 1.4;
+    letter-spacing: 0.06em;
+}
+
+/* Guided: the room's note, top-centre clear of the HUD buttons */
+.echoes-coach-note {
+    left: 50%;
+    top: max(4.5rem, calc(env(safe-area-inset-top) + 4rem));
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4em;
+    width: max-content;
+    max-width: min(32rem, 84vw);
+    padding: 0.8em 1.2em;
+    border-radius: 0.6em;
+    background: rgba(8, 10, 18, 0.55);
+    font-size: clamp(0.95rem, 2.3vmin, 1.2rem);
+    line-height: 1.45;
+}
+
+.echoes-coach-note__title {
+    font-size: 0.85em;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    opacity: 0.75;
+}
+
+.echoes-coach {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    pointer-events: none;
+}

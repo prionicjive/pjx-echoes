@@ -5,6 +5,7 @@ import type { DebugSetup, DebugToggleKey, DebugToggles, DebugFlags } from '../co
 import { SENTRY_LOOK_NAMES } from '../config/SentryLookNames.ts';
 import { STALKER_LOOK_NAMES } from '../config/StalkerLookNames.ts';
 import { LIDAR_PALETTE_NAMES } from '../config/LidarPalettes.ts';
+import { TEACH_STYLES } from '../config/OnboardingConfig.ts';
 import { UI_FONT_CANDIDATES, UI_FONT_IDS, UI_FONT_STYLE_LABELS, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
 import { parseFamilyParam } from '../config/GoogleFontParam.ts';
 import { applyGoogleFontPreview, applyUiFontPreview } from './UiFontPreview.ts';
@@ -417,6 +418,20 @@ export class DebugOverlay {
                 location.search = params.toString();
             }),
         ]);
+        // #256 onboarding takes: the teaching style and a brand-new player's first run, each a reload (they shape the intro)
+        const teach = this.group('Teach', [
+            this.button(() => `Teach ${this.flags.teachStyle}`, () => {
+                const params = new URLSearchParams(location.search);
+                params.set('teach', TEACH_STYLES[(TEACH_STYLES.indexOf(this.flags.teachStyle) + 1) % TEACH_STYLES.length]);
+                location.search = params.toString();
+            }),
+            this.button(() => `First run ${this.flags.firstRun ? 'on' : 'off'}`, () => {
+                const params = new URLSearchParams(location.search);
+                if (this.flags.firstRun) params.delete('firstrun');
+                else params.set('firstrun', '');
+                location.search = params.toString();
+            }),
+        ]);
         // #189: the candidate UI fonts on the real intro / pause / HUD / cards, live; the URL keeps the choice for a reload
         const type = this.group('Type', [
             this.button(() => `Font ${this.uiFont}`, () => {
@@ -442,7 +457,7 @@ export class DebugOverlay {
         left.append(this.state, this.text);
         const right = document.createElement('div');
         Object.assign(right.style, { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start', maxWidth: '340px' });
-        right.append(this.counters, perf, debug, type, actions);
+        right.append(this.counters, perf, debug, teach, type, actions);
 
         // Scrolls when the panel is taller than the screen (more buttons than a short window fits): the scrolling body
         // takes pointer input, so a wheel or a drag over it scrolls instead of the buttons falling off the top

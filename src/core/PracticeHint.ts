@@ -3,9 +3,9 @@ import './hud.css';
 import { Config } from '../config/Config';
 
 /**
- * Room 1's single LIDAR cue: a faint line at the bottom-center of the screen. It never takes input
- * (pointer-events: none) and pads for safe areas. Game shows it while Room 1 is playable and retires
- * it (permanently) on the first real pulse or when Room 1 is left.
+ * The LIDAR cue: a faint line at the bottom-center of the screen. It never takes input
+ * (pointer-events: none) and pads for safe areas. Game shows it whenever a cave is playable (practice or not, #256)
+ * and retires it (permanently) on the first real pulse.
  */
 export class PracticeHint {
     private readonly el: HTMLParagraphElement;

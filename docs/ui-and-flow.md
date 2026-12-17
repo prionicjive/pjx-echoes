@@ -101,9 +101,9 @@ Choosing a UI face for the intro, pause menu and UI, in two styles: Quadrata (Ro
   - Clear space: cool cyan, orange, hot pink (between Stalker crimson and Sentry purple; e.g. `0xff3399` is ΔE 47 from crimson) and low-chroma near-whites. Pure red is the Stalker's.
   - Never change entity colors to make room for a skin.
 
-## Practice mode (3-room tutorial)
+## Practice mode (5-room tutorial)
 
-- `PracticeConfig` (`Config.Practice`) defines three hand-crafted rooms as ASCII grids.
+- `PracticeConfig` (`Config.Practice`) defines five hand-crafted rooms as ASCII grids, one lesson each (#256, v0.7.0 playtest): 1 light and torches (no Sentries; the light starts dim, `startLight` 2.8 m, so the colour drain shows and the torches visibly grow it back), 2 Sentries (all five map the room and show the hidden exit), 3 switch and gate, 4 a Stalker (pulse to fight), 5 everything together, with the real light fade (`fades`) and a Stalker by the switch.
   - Legend: `#` wall, `.` floor, `P` spawn, `T` torch, `S` sentry, `K` stalker, `s` switch, `G` gate, `E` exit.
   - Rows are equal width and the room is fully walled.
 - `LevelBlueprint.buildPracticeBlueprint` (called by `World` and the tests) runs `LevelBlueprint.buildAsciiBlueprint`, which parses a room (via `AsciiRoom`) into the same `LevelSkeleton`.
@@ -119,23 +119,36 @@ Choosing a UI face for the intro, pause menu and UI, in two styles: Quadrata (Ro
 - **Practice never calls `recordLevelCompleted` or `setLastSeed`.**
   - Saved `levelsCompleted`/`lastSeed` are untouched.
   - Practice progress is not persisted (a reload returns to the intro).
-- Per-room `revealsMap`: Rooms 1 & 2 have no map reveal; Room 3's reveal needs all 4 of its Sentries (#136).
+- Per-room `revealsMap`: Rooms 2 and 5 reveal the map once all their Sentries are caught (#136); the others have none.
+- Per-room `startLight` (`Player.startDim` → `PlayerHealth.dimTo`) and `fades` (`CaveSession.lightFadeRate`: the real `Config.Player.lightFade.perSecond`, none in Wander Mode; the other rooms use `practicePerSecond`, 0).
 - Transition cards come from `FlowLabels.transitionCard(flow.nextLevel(), depth, quote)`.
   - Going deeper: `DEPTH N` over a positive aphorism (`public/text/positive-aphorisms.txt`, `Config.Transition.exit`; the same `AphorismDeck` no-repeat rule and fallback as the light-out card).
-  - Practice: `PRACTICE n / 3` over the room's subtitle (a positive aphorism if it has none).
+  - Practice: `PRACTICE n / 5` over the room's subtitle (a positive aphorism if it has none).
   - Hand-off: the normal `DEPTH N` card with `handoffSubtitle`.
   - `TransitionOverlay.show()` takes `{ title, subtitle?, quote? }`.
-- The pause screen's Play button reads `Resume — Practice n / 3` (`Config.Intro.resumePracticeLabel`).
+- The pause screen's Play button reads `Resume — Practice n / 5` (`Config.Intro.resumePracticeLabel`).
 - **Intro:** `IntroOverlay` takes `IntroOptions` (`resume`, `playLabel`, `secondary`).
   - The secondary pill beside Play is **Practice** on boot (`Game.handlePractice`).
   - It is **Skip practice** when re-opened mid-practice (`handleSkipPractice`).
   - There is none on a normal-play resume.
   - All three go through `Game.finishIntro()` (music enabled inside the gesture).
   - Enter/Space still means Play unless the secondary button has focus.
-- **One-tap sound prompt (gamepad only):** `SoundPrompt` asks a pad player whose audio is still locked for one tap, next to Play and once in the cave (stacked above the Room 1 hint); see [audio](audio.md).
-- **Room 1 LIDAR hint:** `PracticeHint` (bottom-center, `pointer-events: none`, safe-area padded; touch vs desktop copy via `(pointer: coarse)`).
-  - It shows while Room 1 is playable and hides during locks.
-  - It is retired for good by `World.onLidarFired` (the real pulse event) or on leaving Room 1.
+- **One-tap sound prompt (gamepad only):** `SoundPrompt` asks a pad player whose audio is still locked for one tap, next to Play and once in the cave (stacked above the LIDAR hint); see [audio](audio.md).
+- **LIDAR hint:** `PracticeHint` (bottom-center, `pointer-events: none`, safe-area padded; touch vs desktop copy via `(pointer: coarse)`).
+  - It shows whenever a cave is playable, practice or not (#256: a tester never found the pulse), and hides during locks.
+  - It is retired for good by `World.onLidarFired` (the real pulse event).
+
+## Onboarding (#256)
+
+How the game explains itself, in three styles compared on the preview (`OnboardingConfig.defaultStyle` without `?debug`; `?debug&teach=quiet|brief|guided` or the `?debug` Teach button):
+
+- **quiet:** no words beyond the LIDAR hint and the practice room cards (each room's `subtitle`): the rooms alone teach.
+- **brief:** a one-line name tag the first time each thing (Torch, Sentry, Switch, Gate, Stalker, Exit) is in the player's light and in sight, pinned under it; and one line under the player at a few moments: the light first low (below 3.2 m, where the colour drains), the first sting, the first LIDAR hit on a Stalker, the Sentry map reveal, and the first cave whose light fades.
+- **guided:** brief, plus a second, longer line on each tag and moment, and a short note at the top as each practice room starts (`roomNotes`; a note's `covers` silences the moment lines it already says).
+
+Pieces: pure `CoachRules` (what to say and when; each tip once, keyed `tag:Torch`, `moment:sting`, `note:2`), the DOM `Coach` (`coach.css`; under the transition and intro overlays, hidden while the game is paused; one tag, one line and one note at a time, the others queue), fed a `CoachView` by `World.update` every frame (`Level.stalkerHitsLanded`, `Player.stingsTaken`, `GameFlow.sentriesCollectedCount`, `CaveSession.fades`). Tips already shown are saved per device in `OnboardingProgress` (`pjx-echoes:onboarding:v1`, with `practiceDone`); under `?debug` they are kept in memory only, so every reload teaches again.
+
+**Required practice on a first run:** with `OnboardingConfig.requirePracticeFirst` (off for now), a player with no cave completed who never finished the practice rooms sees **Begin** (`beginLabel`) instead of Play and Practice; it leads into Room 1, and the pause screen has no Skip practice until the last room's exit (`World.practiceRequired()`, pure `practiceRequired`). `?debug&firstrun` (the `?debug` First run button) plays as a brand-new player whatever is saved, until practice is finished in that session.
 
 ## Level transitions
 

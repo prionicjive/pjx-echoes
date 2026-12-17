@@ -42,6 +42,9 @@ import { DEFAULT_SAVE_PROGRESS, LEGACY_SAVE_KEY, SAVE_PROGRESS_KEY, SaveProgress
 import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
 import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
 import { SentryReward } from './SentryReward.ts';
+import { Coach, type CoachView } from './Coach.ts';
+import { memorySeenStore, practiceRequired } from './CoachRules.ts';
+import { DEFAULT_ONBOARDING, ONBOARDING_KEY, OnboardingProgress, sanitizeOnboarding } from '../storage/OnboardingProgress.ts';
 import { MapRevealLayer } from '../lidar/MapRevealLayer.ts';
 import { sampleWorldDebug } from './WorldDebugProbe.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
@@ -106,6 +109,20 @@ export class World {
     readonly controlSettings = new ControlSettings(
         new SafeStorage(CONTROL_SETTINGS_KEY, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings),
     );
+
+    /** Onboarding (#256): practice finished (saved), and the tips already shown on this device. */
+    readonly onboarding = new OnboardingProgress(
+        new SafeStorage(ONBOARDING_KEY, DEFAULT_ONBOARDING, sanitizeOnboarding),
+    );
+    /** Practice finished in this page's session (ends a `?debug&firstrun` first run). */
+    private practiceDoneThisSession = false;
+    /** The onboarding cues (tags, moment lines, guided room notes); built after the `?debug` parse. */
+    private readonly coach: Coach;
+    /** Bumped on every cave build, so the coach knows a new cave began; its per-frame view is reused. */
+    private caveSerial = 0;
+    private readonly coachView: CoachView = {
+        playing: false, caveSerial: 0, level: null, player: null, practiceIndex: null, fading: false, sentriesCollected: 0, sentryTarget: 0,
+    };
 
     // LIDAR
     private lidarManager: LidarManager;
@@ -220,6 +237,10 @@ export class World {
         // Every PIXI container, the lightmap texture/sprite and the window resize listener
         this.stage = new StageLayers(app, this.debugOverlay, this.debug);
         this.mapReveal = new MapRevealLayer(this.stage.mapRevealContainer);
+        // Onboarding cues (#256). Under `?debug` the tips are never saved as seen, so every reload teaches again (style: `?debug&teach=`)
+        this.coach = new Coach(
+            this.debug.teachStyle, this.debug.enabled ? memorySeenStore() : this.onboarding.seenStore(), this.stage.worldContainer,
+        );
         this.sentries = new SentryReward(this.flow, this.mapReveal, this.levelServices.audio);
 
         // Collision dispatcher: needs the entity containers, so it is built after StageLayers
@@ -232,6 +253,11 @@ export class World {
             onExitReached: () => {
                 if (!this.flow.requestExit()) return false;
                 if (this.flow.practiceIndex === null) this.saveProgress.recordLevelCompleted();
+                else if (this.flow.nextLevel().kind === 'depth') {
+                    // The last practice room: a required first run is over (#256)
+                    this.onboarding.markPracticeDone();
+                    this.practiceDoneThisSession = true;
+                }
                 this.levelServices.audio.playSfx('exit');
                 return true;
             },
@@ -433,6 +459,7 @@ export class World {
     /** Builds the cave the flow points at (`CaveSession.build`), timed for the `?debug` level-build buckets. */
     private buildLevel() {
         this.debugOverlay?.beginBuild(); // the blueprint builders (via LevelFactory.markPhase) and Level add phase marks
+        this.caveSerial++;
         this.cave.build({
             physicsWorld: this.world!,
             physicsManager: this.physicsManager!,
@@ -482,6 +509,20 @@ export class World {
     /** Subscribe to LIDAR pulses actually starting (used to retire the Room 1 hint). */
     onLidarFired(cb: () => void): Unsubscribe {
         return this.lidarFired.on(cb);
+    }
+
+    /**
+     * True while Play must lead into the practice rooms (#256): a first-time player when `OnboardingConfig` requires
+     * it, or any player under `?debug&firstrun`, until they finish the last room.
+     */
+    practiceRequired(): boolean {
+        return practiceRequired({
+            policy: Config.Onboarding.requirePracticeFirst,
+            forced: this.debug.firstRun,
+            levelsCompleted: this.saveProgress.getLevelsCompleted(),
+            practiceDone: this.onboarding.practiceDone,
+            doneThisSession: this.practiceDoneThisSession,
+        });
     }
 
     /** Current practice room as { index (0-based), total }, or null in normal play. */
@@ -647,6 +688,18 @@ export class World {
             );
             this.postFx.setDrain(drain.saturation, drain.darken);
         }
+
+        // Onboarding cues (#256): tags on things first seen, a line at key moments, the guided room notes
+        const cv = this.coachView;
+        cv.playing = this.flow.acceptsGameplayEvents();
+        cv.caveSerial = this.caveSerial;
+        cv.level = this.cave.level;
+        cv.player = player;
+        cv.practiceIndex = this.flow.practiceIndex;
+        cv.fading = this.cave.fades();
+        cv.sentriesCollected = this.flow.sentriesCollectedCount;
+        cv.sentryTarget = this.flow.sentryTargetCount;
+        this.coach.update(deltaTime, cv);
 
         // Re-seed the CRT noise every frame
         this.postFx.reseedNoise();

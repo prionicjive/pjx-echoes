@@ -326,14 +326,14 @@ describe('scanLidar stretches on real caves (3 caves, every spawn and Sentry)', 
     });
 
     it('unrolls the Practice 1 hallway (right of spawn) in steps of at most maxRadialSpan', () => {
-        // Hallway walls are the faces y = 2 and y = 5 for x in about 8.5..21.5 (rounded corners), 1.5 m from spawn
+        // Hallway walls are the faces y = 2 and y = 5 for x in about 8.5..23.5 (rounded corners), 1.5 m from spawn
         const { origin: o, surface: s } = practiceCase(0);
         const onHallway = (y: number) => (st: ScanStretch) => {
             const ranges: number[] = [];
             stretchRanges(s, st, ranges);
             for (let r = 0; r < ranges.length; r += 2) {
                 for (const p of traceLoopInterval(s, st.loop, ranges[r], ranges[r + 1])) {
-                    if (Math.abs(p.y - y) > 1e-9 || p.x < 8 || p.x > 22) return false;
+                    if (Math.abs(p.y - y) > 1e-9 || p.x < 8 || p.x > 24) return false;
                 }
             }
             return true;

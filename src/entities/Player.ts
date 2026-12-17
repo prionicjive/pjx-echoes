@@ -431,6 +431,11 @@ export class Player extends BaseEntity {
         this.popTime = 0;
     }
 
+    /** A practice room's dim start (#256, `PracticeRoom.startLight`): health and light drop to `radius` at once. */
+    startDim(radius: number): void {
+        if (this.health.dimTo(radius)) this.dynamicLight.fadeBaseRadiusTo(this.health.radius);
+    }
+
     /** The player's health: `PlayerHealth.radius`, meters (the target the light's tweens head for). */
     lightHealth(): number {
         return this.health.radius;

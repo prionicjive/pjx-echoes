@@ -67,12 +67,14 @@ describe('level blueprint golden pin', () => {
           ]
         `);
     });
-    it('practice rooms 1-3', () => {
-        expect([0, 1, 2].map(i => line(`room${i + 1}`, buildPracticeRoom(i)))).toMatchInlineSnapshot(`
+    it('practice rooms 1-5', () => {
+        expect([0, 1, 2, 3, 4].map(i => line(`room${i + 1}`, buildPracticeRoom(i)))).toMatchInlineSnapshot(`
           [
-            "room1 seed=practice-1 30x7 map=aae4a2c9ef9f open=112:6a2b00f084e7 skel=da0f0006e669 edges=9566366d6acb loops=1 lines=12 arcs=12 edgeCount=60",
-            "room2 seed=practice-2 30x9 map=f67e076bd5fa open=141:188dff61d72c skel=3054381de668 edges=38d13fa000cb loops=1 lines=14 arcs=14 edgeCount=70",
-            "room3 seed=practice-3 32x14 map=157dfb2d977c open=249:4f3721c0657f skel=7ed26589aedf edges=389681734ae1 loops=1 lines=26 arcs=26 edgeCount=130",
+            "room1 seed=practice-1 32x7 map=2f4f82e0872a open=118:581623db1bb2 skel=68649a594924 edges=d7cb64d58f3c loops=1 lines=12 arcs=12 edgeCount=60",
+            "room2 seed=practice-2 34x13 map=03f78b6d87a3 open=288:5b87fb36633d skel=d6b836eb28fb edges=1aaa4e991303 loops=2 lines=24 arcs=24 edgeCount=120",
+            "room3 seed=practice-3 30x9 map=f67e076bd5fa open=141:188dff61d72c skel=3054381de668 edges=38d13fa000cb loops=1 lines=14 arcs=14 edgeCount=70",
+            "room4 seed=practice-4 34x9 map=a7553cb00a7c open=204:2ae508871791 skel=f09d686e326c edges=ef95f7f06053 loops=1 lines=12 arcs=12 edgeCount=60",
+            "room5 seed=practice-5 32x14 map=157dfb2d977c open=249:4f3721c0657f skel=7ee2301f03c7 edges=389681734ae1 loops=1 lines=26 arcs=26 edgeCount=130",
           ]
         `);
     });

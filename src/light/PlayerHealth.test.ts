@@ -13,6 +13,17 @@ describe('PlayerHealth (the same numbers as the light-as-health rules)', () => {
         expect(h.isOut()).toBe(false);
     });
 
+    it('dimTo lowers a fresh light (a practice room start), never raises it or puts it out', () => {
+        const h = start();
+        expect(h.dimTo(9)).toBe(false);
+        expect(h.dimTo(Config.Player.lightOutRadius)).toBe(false);
+        expect(h.radius).toBe(7);
+        expect(h.dimTo(2.8)).toBe(true);
+        expect(h.radius).toBe(2.8);
+        expect(h.heal()).toBe(true);
+        expect(h.radius).toBeCloseTo(4.8, 9);
+    });
+
     it('stings cost 2 m down to the 1.5 m floor, and the third puts the light out', () => {
         const h = start();
         h.sting();

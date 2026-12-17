@@ -90,10 +90,10 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [ ] The chosen UI font on every screen (#189, #233)
 - [ ] Post-processing and glow work for the final look (#234)
 - [ ] A settings panel: music and effects volume, fullscreen, shake and rumble (#264)
+- [ ] Onboarding: a Sentry-free first room, a Sentry room, a Stalker room, practice on first play, and a clearer way to explain the game, then a fresh-eyes playtest (#256, #265, #266, #267)
 - [ ] Moved from v0.7.0: one exit sanctuary with switch-opened gates (#148), clearing a cave's Stalkers switches on Full Sight and Wander for that cave (#208), a customizable sonar look (#118), post-processing prototypes (#144, #147, #153)
 
 **1.0.0:** the release, after the beta playtest, the desktop app and the deep polish. Tuning only, in the app.
-- [ ] Onboarding: a Sentry-free first room, a Sentry room, a Stalker room, practice on first play, and a clearer way to explain the game (#256, #265, #266, #267)
 - [ ] Feel and difficulty from the playtests (#257, #263)
 - [ ] Final tuning: audio tones and volume balance (#226), font sizes and spacing (#227), visual effects (#228), colour balance (#230)
 - [ ] Licensing audit of text, art, audio, music and dependencies

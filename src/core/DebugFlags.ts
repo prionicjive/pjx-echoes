@@ -37,6 +37,8 @@ export interface DebugFlags {
     readonly lightFixedRays: boolean;
     /** Snap button (FEEL-7): mouse steering stops snapping the velocity onto the cursor direction. */
     readonly mouseNoSnap: boolean;
+    /** Others button (A/B): masked play's other lights keep full strength out to 60% of the player light (the old look) instead of fading with it (`LightRenderPipeline.otherLightsFull`). */
+    readonly otherLightsFull: boolean;
     /** Turn button (A/B, v0.7.0 playtest): steering curves the velocity at a capped turn rate instead of snapping it (`Player.weightyTurn`). */
     readonly weightyTurn: boolean;
     /**

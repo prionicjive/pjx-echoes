@@ -133,6 +133,7 @@ uniform float uBloomOn;
 uniform float uCrtOn;
 uniform float uBloomScale;
 uniform float uBrightness;
+uniform float uHueSafe;
 uniform vec4 uLine;
 uniform vec2 uNoise;
 uniform vec3 uVignette;
@@ -199,9 +200,17 @@ void main(void)
     {
         finalColor.rgb *= uBrightness;
         finalColor += vec4(texture(uMapTexture, vTextureCoord).rgb * uBloomScale, 0.0);
-        // The two-filter chain stored the bloom result in an 8-bit texture, which clamped overbright pixels to 1
-        // BEFORE the CRT darkened them (vignette, scanlines). Clamp here to keep that exact look.
-        finalColor = clamp(finalColor, 0.0, 1.0);
+        // Overbright pixels are clamped to 1 BEFORE the CRT darkens them (vignette, scanlines), as the old two-filter
+        // chain's 8-bit texture did. Hue-safe (the default, twin: ColorMath.bloomClip): an overbright colour is scaled
+        // down by its brightest channel instead, so its hue holds. A per-channel clamp turned two overlapping glows
+        // (the orb on a Sentry, a torch, a Stalker's halo) into one white blob that "bled" them together.
+        if (uHueSafe > 0.5)
+        {
+            float peak = max(max(finalColor.r, finalColor.g), finalColor.b);
+            if (peak > 1.0) finalColor.rgb /= peak;
+            finalColor = clamp(finalColor, 0.0, 1.0);
+        }
+        else finalColor = clamp(finalColor, 0.0, 1.0);
     }
 
     // Critical light (#255): drain the colour toward grey and dim it as the player's light nears out
@@ -281,6 +290,11 @@ function createExtractFilter(threshold: number, knee: number): Filter {
 export class BloomCrtFilter extends Filter {
     /** Skip the bloom half (no extract / blur passes, no combine). */
     bloomEnabled = true;
+    /**
+     * Overbright bloom pixels keep their hue (scaled by their brightest channel) instead of clamping each channel to
+     * white; false is the old clamp (the `?debug` Clip A/B). See `ColorMath.bloomClip`.
+     */
+    hueSafe = true;
     /** Skip the CRT half. */
     crtEnabled = true;
 
@@ -299,7 +313,7 @@ export class BloomCrtFilter extends Filter {
     /** 1 = full-resolution bloom; 2 = the blur runs at half resolution. */
     private downscale = 1;
     private readonly fx: {
-        uBloomOn: number; uCrtOn: number; uBloomScale: number; uBrightness: number;
+        uBloomOn: number; uCrtOn: number; uBloomScale: number; uBrightness: number; uHueSafe: number;
         uLine: Float32Array; uNoise: Float32Array; uVignette: Float32Array;
         uSeed: number; uTime: number; uDimensions: Float32Array; uDrain: Float32Array;
     };
@@ -314,6 +328,7 @@ export class BloomCrtFilter extends Filter {
                     uCrtOn: { value: 1, type: 'f32' },
                     uBloomScale: { value: o.bloomScale, type: 'f32' },
                     uBrightness: { value: o.brightness, type: 'f32' },
+                    uHueSafe: { value: 1, type: 'f32' },
                     uLine: { value: new Float32Array(4), type: 'vec4<f32>' },
                     uNoise: { value: new Float32Array(2), type: 'vec2<f32>' },
                     uVignette: { value: new Float32Array(3), type: 'vec3<f32>' },
@@ -373,6 +388,7 @@ export class BloomCrtFilter extends Filter {
         fx.uBloomOn = this.bloomEnabled ? 1 : 0;
         fx.uBloomScale = this.bloomScale;
         fx.uBrightness = this.brightness;
+        fx.uHueSafe = this.hueSafe ? 1 : 0;
         noiseShift(this.seed, this.resources.noiseUniforms.uniforms.uNoiseShift);
 
         if (!this.bloomEnabled) {

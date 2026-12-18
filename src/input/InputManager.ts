@@ -1,3 +1,4 @@
+import { padFamilyOf, type InputDevice, type PadFamily } from './InputPrompts';
 import { Config } from "../config/Config";
 import { Point } from "../utils/types";
 import { GestureRecognizer } from "./GestureRecognizer";
@@ -86,6 +87,9 @@ export class InputManager {
     private pad: Gamepad | null = null;
     /** The pad is the device in use: its last input came after any key, mouse or touch press (haptics, #143). */
     private padInUse = false;
+    /** The last non-pad device pressed (a mouse counts as the keyboard); before any, a coarse pointer means touch. */
+    private lastDevice: 'keyboard' | 'touch' =
+        typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
     private gamepadState: GamepadState = {
         connected: false,
         leftStick: { x: 0, y: 0 },
@@ -141,9 +145,10 @@ export class InputManager {
 
     private onMouseDown(e: MouseEvent) {
         this.padInUse = false;
-        if (!isSteeringButton(e.button)) return;
         // A tap's compatibility mousedown (touch browsers fire one after touchend): the touch already counted
         if (this.touchState.active || performance.now() - this.lastTouchEndAt <= TOUCH_MOUSE_GRACE_MS) return;
+        this.lastDevice = 'keyboard';
+        if (!isSteeringButton(e.button)) return;
         this.pointer.kind = 'mouse';
         this.pointer.isDown = true;
         this.pointer.justReleased = false;
@@ -206,6 +211,7 @@ export class InputManager {
 
     private onTouchStart(e: TouchEvent) {
         this.padInUse = false;
+        this.lastDevice = 'touch';
         this.activeTouches = e.touches.length;
         if (e.touches.length >= 2) {
             this.beginPinch(e);
@@ -326,6 +332,7 @@ export class InputManager {
 
     private onKeyDown(e: KeyboardEvent) {
         this.padInUse = false;
+        this.lastDevice = 'keyboard';
         pressKey(this.keysState.keys, this.keyByCode, e.key, e.code);
     }
 
@@ -429,6 +436,16 @@ export class InputManager {
     public getPointerState(): PointerState { return { ...this.pointer }; }
     public getTouchState(): TouchState { return { ...this.touchState }; }
     public getKeysState(): KeysState { return { ...this.keysState }; }
+    /** The device the player is using now (the onboarding pulse prompt names its control, #256). */
+    public inputDevice(): InputDevice {
+        return this.padInUse && this.gamepadState.connected ? 'pad' : this.lastDevice;
+    }
+
+    /** Whose button labels the pad in use wears (`padFamilyOf` its id); Xbox with no pad. */
+    public padFamily(): PadFamily {
+        return padFamilyOf(this.pad?.id ?? '');
+    }
+
     public getGamepadState(): GamepadState { return { ...this.gamepadState, leftStick: { ...this.gamepadState.leftStick } }; }
     public getActions(schemes?: ControlSchemes): PlayerActions {
         return resolvePlayerActions({

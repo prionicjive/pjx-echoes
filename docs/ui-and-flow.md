@@ -133,13 +133,14 @@ Choosing a UI face for the intro, pause menu and UI, in two styles: Quadrata (Ro
   - There is none on a normal-play resume.
   - All three go through `Game.finishIntro()` (music enabled inside the gesture).
   - Enter/Space still means Play unless the secondary button has focus.
-- **One-tap sound prompt (gamepad only):** `SoundPrompt` asks a pad player whose audio is still locked for one tap, next to Play and once in the cave (stacked above the LIDAR hint); see [audio](audio.md).
+- **One-tap sound prompt (gamepad only):** `SoundPrompt` asks a pad player whose audio is still locked for one tap, next to Play and once in the cave (stacked above the pulse prompt); see [audio](audio.md).
+- **Pulse prompt (#256):** `PulsePrompt` (bottom-center, `pointer-events: none`, safe-area padded) says how to pulse with the device in use: `InputManager.inputDevice()` (the last of keyboard / mouse, touch or pad pressed; a coarse pointer means touch before any) and `padFamily()` (pure `padFamilyOf`: Xbox A, PlayStation ✕, Nintendo B; the thrust scheme names the bumper), worded by pure `pulsePromptText` from `OnboardingConfig.pulsePrompt`. It changes the moment the player switches devices, shows in every teaching style and any cave after `showDelay` seconds of play, hides during locks, and is retired for good by the first real pulse (`LidarManager.onFired`).
 
 ## Onboarding (#256)
 
 How the game explains itself, in three styles compared on the preview (`OnboardingConfig.defaultStyle` without `?debug`; `?debug&teach=quiet|brief|guided` or the `?debug` Teach button):
 
-- **quiet:** no words beyond the LIDAR hint and the tutorial room cards (each room's `subtitle`): the rooms alone teach.
+- **quiet:** no words beyond the pulse prompt and the tutorial room cards (each room's `subtitle`): the rooms alone teach.
 - **brief:** a one-line name tag the first time each thing (Torch, Sentry, Switch, Gate, Stalker, Exit) is in the player's light and in sight, pinned under it; and one line under the player at a few moments: the light first low (below 3.2 m, where the color drains), the first sting, the first LIDAR hit on a Stalker, the Sentry map reveal, and the first cave whose light fades.
 - **guided:** brief, plus a second, longer line on each tag and moment, and a short note at the top as each tutorial room starts (`roomNotes`; a note's `covers` silences the moment lines it already says).
 

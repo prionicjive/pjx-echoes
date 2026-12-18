@@ -2,7 +2,7 @@
 // the tutorial rooms. Read by the pure `CoachRules` (what to say, when) and the DOM `Coach` (how it looks).
 //
 // Three styles, compared on the preview with `?debug&teach=quiet|brief|guided` (the `?debug` Teach button):
-//   quiet  : no words beyond the Room 1 pulse hint and the room cards; the rooms alone teach.
+//   quiet  : no words beyond the pulse prompt and the room cards; the rooms alone teach.
 //   brief  : a one-line name tag the first time you see each thing, and one line at a few key moments.
 //   guided : brief, plus a short note at the start of each tutorial room and a second line on each tag.
 
@@ -87,6 +87,19 @@ export const OnboardingConfig = {
         { title: 'Stalkers', text: 'Stalkers hunt in the dark and steal your light. Your pulse wounds them: three hits.', covers: [] },
         { title: 'The Caves', text: 'From here on your light fades as you explore. Everything you know, together.', covers: ['fading'] },
     ] satisfies readonly { title: string; text: string; covers: readonly MomentKey[] }[],
+
+    /**
+     * The pulse prompt (every style, any cave, until the first pulse): it names the control of the device in use and
+     * changes the moment the player switches (`InputPrompts.pulsePromptText`; `{button}` = the pad's pulse button).
+     */
+    pulsePrompt: {
+        keyboard: 'Press Space to pulse',
+        touch: 'Double-tap to pulse',
+        pad: 'Press {button} to pulse',
+        /** Seconds of play before it fades in (the cave first, then the words). */
+        showDelay: 1.2,
+        opacity: 0.75,
+    },
 
     /** Meters: a thing is "seen" inside this share of the light radius, in line of sight. */
     seenRadiusShare: 1,

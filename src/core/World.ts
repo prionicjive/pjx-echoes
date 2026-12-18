@@ -43,6 +43,7 @@ import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSet
 import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
 import { SentryReward } from './SentryReward.ts';
 import { Coach, type CoachView } from './Coach.ts';
+import { PulsePrompt } from './PulsePrompt.ts';
 import { memorySeenStore, tutorialRequired } from './CoachRules.ts';
 import { DEFAULT_ONBOARDING, ONBOARDING_KEY, OnboardingProgress, sanitizeOnboarding } from '../storage/OnboardingProgress.ts';
 import { MapRevealLayer } from '../lidar/MapRevealLayer.ts';
@@ -118,6 +119,8 @@ export class World {
     private tutorialDoneThisSession = false;
     /** The onboarding cues (tags, moment lines, guided room notes); built after the `?debug` parse. */
     private readonly coach: Coach;
+    /** How to pulse, in the words of the device in use, until the first pulse (#256). */
+    private readonly pulsePrompt = new PulsePrompt();
     /** Bumped on every cave build, so the coach knows a new cave began; its per-frame view is reused. */
     private caveSerial = 0;
     private readonly coachView: CoachView = {
@@ -276,6 +279,7 @@ export class World {
             this.levelServices.audio.playSfx('lidar');
             this.inputManager.rumble('pulse');
             this.lidarFired.emit();
+            this.pulsePrompt.retire();
         };
         // The pulse's front each frame: Stalkers hear it, take hits and die to it
         this.lidarManager.onPulseFront = (front) => this.cave.level?.onPulseFront(front);
@@ -695,6 +699,9 @@ export class World {
         cv.sentriesCollected = this.flow.sentriesCollectedCount;
         cv.sentryTarget = this.flow.sentryTargetCount;
         this.coach.update(deltaTime, cv);
+        this.pulsePrompt.update(
+            deltaTime, cv.playing, this.inputManager.inputDevice(), this.inputManager.padFamily(), this.controlSettings.isOn('padThrust'),
+        );
 
         // Re-seed the CRT noise every frame
         this.postFx.reseedNoise();

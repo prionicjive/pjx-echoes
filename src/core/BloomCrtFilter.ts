@@ -59,10 +59,10 @@ void main(void)
  *
  * The maths is identical to pixi-filters' (the CRT shader reads its input once at the pixel's own coordinate;
  * `curvature` only changes the scanline phase, it does not resample), so the CRT operations are applied to the
- * bloom-combined colour in the same fragment shader:
+ * bloom-combined color in the same fragment shader:
  *
  *   extract bright pixels -> Kawase blur passes -> combine: `base * brightness + blur * bloomScale`, then CRT
- *   (noise, vignette, interlaced lines) on that colour.
+ *   (noise, vignette, interlaced lines) on that color.
  *
  * The bloom's blur can run at reduced resolution (`setBlurResolution(2, ...)`): the extract pass writes a
  * half-size texture, the Kawase passes run there at a quarter of the pixel cost and the combine upsamples it.
@@ -204,21 +204,21 @@ void main(void)
         finalColor = clamp(finalColor, 0.0, 1.0);
     }
 
-    // Critical light (#255): drain the colour toward grey and dim it as the player's light nears out
+    // Critical light (#255): drain the color toward grey and dim it as the player's light nears out
     if (uDrain.x > 0.0 || uDrain.y > 0.0)
     {
         float luma = dot(finalColor.rgb, vec3(0.299, 0.587, 0.114));
         finalColor.rgb = mix(finalColor.rgb, vec3(luma), uDrain.x) * (1.0 - uDrain.y);
     }
 
-    // CRT (CRTFilter), applied to the bloom-combined colour
+    // CRT (CRTFilter), applied to the bloom-combined color
     if (uCrtOn > 0.5)
     {
         vec2 coord = vTextureCoord * uInputSize.xy / uDimensions;
 
         if (uNoise[0] > 0.0 && uNoise[1] > 0.0)
         {
-            // Grain on every pixel at full strength (the owner's look); colour only, alpha untouched
+            // Grain on every pixel at full strength (the owner's look); color only, alpha untouched
             finalColor.rgb += vec3(noise(vTextureCoord));
         }
 
@@ -413,7 +413,7 @@ export class BloomCrtFilter extends Filter {
     }
 
     /**
-     * Critical-light drain (#255, pure `LightDrain`): `saturation` 0..1 pulls the colour toward grey, `darken` 0..1
+     * Critical-light drain (#255, pure `LightDrain`): `saturation` 0..1 pulls the color toward grey, `darken` 0..1
      * dims it. Both 0 skips the step. Applied after the bloom combine, before the CRT.
      */
     setDrain(saturation: number, darken: number): void {

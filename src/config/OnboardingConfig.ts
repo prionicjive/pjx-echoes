@@ -46,8 +46,8 @@ export const OnboardingConfig = {
     tags: {
         Torch: { name: 'Torch', brief: 'feeds your light', more: 'Your light is your life. Touch a torch to grow it.' },
         Sentry: { name: 'Sentry', brief: 'catch them all', more: 'Each one lengthens your trail. All of them map the cave.' },
-        Switch: { name: 'Switch', brief: 'opens its gate', more: 'Touch it to open the gate of the same colour.' },
-        Gate: { name: 'Gate', brief: 'find its switch', more: 'Somewhere nearby, a switch of the same colour opens it.' },
+        Switch: { name: 'Switch', brief: 'opens its gate', more: 'Touch it to open the gate of the same color.' },
+        Gate: { name: 'Gate', brief: 'find its switch', more: 'Somewhere nearby, a switch of the same color opens it.' },
         Stalker: { name: 'Stalker', brief: 'pulse to wound it', more: 'It hunts in the dark and steals light. Three pulses end it.' },
         Exit: { name: 'Exit', brief: 'go deeper', more: 'It leads down into the next cave.' },
     } satisfies Record<TagSubject, TagCopy>,
@@ -83,14 +83,14 @@ export const OnboardingConfig = {
     roomNotes: [
         { title: 'Light', text: 'You are a light in the dark. Your light is your life: it shrinks when hurt. Torches grow it.', covers: ['lowLight'] },
         { title: 'Sentries', text: 'Sentries drift through the caves. Catch every one to map the cave.', covers: [] },
-        { title: 'Gates', text: 'A gate blocks the way. Touch the switch of the same colour to open it.', covers: [] },
+        { title: 'Gates', text: 'A gate blocks the way. Touch the switch of the same color to open it.', covers: [] },
         { title: 'Stalkers', text: 'Stalkers hunt in the dark and steal your light. Your pulse wounds them: three hits.', covers: [] },
         { title: 'The caves', text: 'From here on your light fades as you explore. Everything you know, together.', covers: ['fading'] },
     ] satisfies readonly { title: string; text: string; covers: readonly MomentKey[] }[],
 
     /** Meters: a thing is "seen" inside this share of the light radius, in line of sight. */
     seenRadiusShare: 1,
-    /** Below this light radius (meters) the low-light line plays once (the colour starts to drain at 3.2 m). */
+    /** Below this light radius (meters) the low-light line plays once (the color starts to drain at 3.2 m). */
     lowLightRadius: 3.2,
     /** Seconds between "seen" scans (the tag search is cheap, but needn't run every frame). */
     scanInterval: 0.15,

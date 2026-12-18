@@ -132,7 +132,7 @@ Underneath its physics engine and raycasters, *Echoes* is **tactile sensory cart
 - **The Four-Beat Sensory Loop (`[Both]`):**
   1. **SEE — Hush & Blindness:** Dropping into pure `#000000` void where your warmth is a burning candle (`LightHealth`) and everything outside your light cone is unseen (`HardcoreConfig` now as default play). Failure is a dimming room, not an arcade game-over screen.
   2. **HEAR — The Ping (Agency vs. Exposure):** Firing `LidarPulse` turns unseen stone into permanent neon line art, hurts Stalkers in line-of-sight, *and* rings a `20 m` dinner bell in the dark (`StalkerConfig.senses`).
-  3. **REMEMBER — Reading Negative Space:** `"First colour wins"` (`LidarCoverage`) makes every mapped cave an autobiography of where you stood when you discovered it.
+  3. **REMEMBER — Reading Negative Space:** `"First color wins"` (`LidarCoverage`) makes every mapped cave an autobiography of where you stood when you discovered it.
   4. **RETURN — Literary Pause & Same-Seed Mastery:** Quiet aphorism reflection cards ([positive-aphorisms.txt](../../../public/text/positive-aphorisms.txt), [negative-aphorisms.txt](../../../public/text/negative-aphorisms.txt)), `AudioManager.silenceMusic()` on light-out, and **same-seed rebuild on retry** turn failure into spatial mastery.
 
 #### Frictions Identified Across Both Audits (Updated With 2026-12-08 Decisions)

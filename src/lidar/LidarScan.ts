@@ -9,7 +9,7 @@ import { getRayDirections } from '../utils/LightPolygon';
 import type { GridRayHit, LightCollisionData } from '../utils/SpatialGrid';
 import { nextEdge, paramOnEdge, prevEdge, traceLoopInterval, type LidarSurface } from './LidarSurface';
 
-/** A glow vertex: on the wall, with the open-side unit normal there and the pulse's depth colour. Read-only. */
+/** A glow vertex: on the wall, with the open-side unit normal there and the pulse's depth color. Read-only. */
 export interface GlowPoint {
     readonly x: number;              // world meters
     readonly y: number;
@@ -344,7 +344,7 @@ export function traceGlow(
 
 /**
  * Glow polyline for arc lengths `from`..`to` of loop k (no wrap) for an area reveal centred at (ox, oy): each point's
- * colour and opacity from `gradient` at its distance over `radius` (the Stalker's death and clear reveals).
+ * color and opacity from `gradient` at its distance over `radius` (the Stalker's death and clear reveals).
  */
 export function traceGradientGlow(
     s: LidarSurface, k: number, from: number, to: number, ox: number, oy: number, radius: number, gradient: Readonly<RevealGradient>
@@ -355,7 +355,7 @@ export function traceGradientGlow(
     });
 }
 
-/** An area reveal's colour and opacity at distance ratio `t` (0 = centre, 1 = radius; clamped, NaN = centre). */
+/** An area reveal's color and opacity at distance ratio `t` (0 = centre, 1 = radius; clamped, NaN = centre). */
 export function sampleRevealGradient(t: number, g: Readonly<RevealGradient>): RevealStop {
     const k = t > 0 ? Math.min(1, t) : 0;
     return { color: lerpColor(g.start.color, g.end.color, k), alpha: g.start.alpha * (1 - k) + g.end.alpha * k };

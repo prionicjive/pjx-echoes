@@ -18,7 +18,7 @@ describe('bandForDepth', () => {
 });
 
 describe('tintForBand', () => {
-    it('leaves the colour alone without a band or in an identity band', () => {
+    it('leaves the color alone without a band or in an identity band', () => {
         expect(tintForBand(0x55aaff, null)).toBe(0x55aaff);
         expect(tintForBand(0x55aaff, BANDS[0])).toBe(0x55aaff);
     });

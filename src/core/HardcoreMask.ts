@@ -9,7 +9,7 @@
  * still move the fade edge; alpha flicker still shows in the light itself.
  */
 
-/** Peak alpha of `GraphicsUtils.getRadialGradientTexture()` (its centre colour stop). */
+/** Peak alpha of `GraphicsUtils.getRadialGradientTexture()` (its centre color stop). */
 export const LIGHT_GRADIENT_PEAK = 0.6;
 
 /** Below this light alpha the peak is clamped, so a fully faded light never divides by ~0. */
@@ -83,7 +83,7 @@ export function lightVisibility(d: number, fadeStart: number, fadeEnd: number): 
 }
 
 /**
- * Colour stops ([offset, alpha], offset 0 = centre, 1 = radius) of the `'erase'` sprite that applies
+ * Color stops ([offset, alpha], offset 0 = centre, 1 = radius) of the `'erase'` sprite that applies
  * `lightVisibility` to the lightmap: alpha = 1 - visibility, so 0 inside and 1 at the radius and beyond (a canvas
  * gradient repeats its last stop). The stops are dense across the fade band, because a canvas gradient
  * interpolates linearly between them.

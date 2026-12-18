@@ -10,7 +10,7 @@ This file sits in `docs/specs/`, which the doc-reference guardrail does not read
 
 - **O-1, one finger on touch.** Steering is hold, a flick is a swipe, a double-tap is LIDAR. Nothing here may need a second finger while steering. Pinch zoom stays a zoom gesture.
 - **O-2, nothing customizable is gated.** None of these features unlocks a look, a mode or anything else. Every Modes row stays free to flip.
-- **Audit 8.5, experiential rewards only.** No meters, counters, currencies or HUD icons. Every cue lives in the world: light, sound, rings, contour colour.
+- **Audit 8.5, experiential rewards only.** No meters, counters, currencies or HUD icons. Every cue lives in the world: light, sound, rings, contour color.
 - **No weapon creep.** The flare stuns, it never damages. LIDAR stays the only thing that hurts a Stalker.
 - **Pure logic, tested.** Each rule below lives in a pure module with Vitest tests, in the style of `StalkerBrain`, `PlayerHealth` and `TrailHistory`. Entities and managers only wire it up.
 - **Seeded order.** Anything new that cave generation draws goes at the end of the `LevelBlueprint` RNG order, so existing caves keep their draws.
@@ -110,7 +110,7 @@ The CLAUDE.md "Add a special surface" recipe is not enough for real surfaces. To
 | Surface | Kind | Behaviour | Look |
 |---|---|---|---|
 | **Moss / velvet stone** | wall | Swallows LIDAR rays: the pulse records no coverage there and the ray stops, so the map has dark gaps. Wall bumps against it make no `bump` noise and only a soft thud. | Under the player's light, a dim, desaturated wall stroke, so it reads as "soft" up close. LIDAR never paints it. |
-| **Singing crystal** | wall | High bounce (restitution about 0.85, walls are 0.15). Struck by the orb (above the bump threshold) or by a pulse front, it rings: an **8 m secondary LIDAR scan** from the crystal (line of sight, mapping nearby rock) and a `crystal` noise of **16 m** at the crystal, which lures Stalkers there. Each crystal rests 3 s between rings. | A cold, bright contour colour when it rings, with a chime SFX. |
+| **Singing crystal** | wall | High bounce (restitution about 0.85, walls are 0.15). Struck by the orb (above the bump threshold) or by a pulse front, it rings: an **8 m secondary LIDAR scan** from the crystal (line of sight, mapping nearby rock) and a `crystal` noise of **16 m** at the crystal, which lures Stalkers there. Each crystal rests 3 s between rings. | A cold, bright contour color when it rings, with a chime SFX. |
 | **Mirror water** | floor | Low damping while on it (the player's `linearDamping` 0.35 drops to about 0.1), so the ball glides. The light shows **+25% radius** while on water: a modifier on top of `PlayerHealth.radius`, never a change to health, which is why ARCH-7 came first. Crossing faster than 3 m/s makes `ripple` noise (10 m, every 0.4 s) and draws ripple rings. | No floor texture (audit 8.5 forbids it). Water shows only through its effects: the bigger reflected light, the ripple rings, and a faint shimmer line along its edge when lit. |
 
 ### 4.3 Generation

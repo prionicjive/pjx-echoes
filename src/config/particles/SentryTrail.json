@@ -1,5 +1,5 @@
 {
-  "note": "The glow trail behind a Sentry (#200, owner: a simple trail in its own colour, juiced a little: denser and glowing, violet fading to the deep violet of its light). Size: a Sentry's diameter.",
+  "note": "The glow trail behind a Sentry (#200, owner: a simple trail in its own color, juiced a little: denser and glowing, violet fading to the deep violet of its light). Size: a Sentry's diameter.",
   "texture": "circleSoftSmall",
   "blendMode": "add",
   "emitPerSecond": 30,

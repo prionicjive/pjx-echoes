@@ -60,7 +60,7 @@ export interface DebugFlags {
      */
     readonly googleFont: string | null;
     readonly googleTitleFont: string | null;
-    /** LIDAR palette (colour consultation): `?debug&lidar=<name>` (a `LidarPalettes` name), like `sentryLook`; the LIDAR button reloads. */
+    /** LIDAR palette (color consultation): `?debug&lidar=<name>` (a `LidarPalettes` name), like `sentryLook`; the LIDAR button reloads. */
     readonly lidarPalette: LidarPaletteName;
     /**
      * `?debug=hidden`: the panel opens collapsed to its Show pill (the playtest page's Play link, so a tester's first

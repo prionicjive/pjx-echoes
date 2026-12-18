@@ -1,6 +1,6 @@
 /* One-tap sound prompt for gamepad players (#158): quiet text, never takes input. */
 
-/* In-cave line: bottom-center, stacked above the Room 1 LIDAR hint; fades by itself (SoundPrompt). */
+/* In-cave line: bottom-center; fades by itself (SoundPrompt). */
 .echoes-sound-prompt {
     position: fixed;
     left: 0;

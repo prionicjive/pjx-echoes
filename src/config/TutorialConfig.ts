@@ -1,5 +1,5 @@
 // Hand-crafted practice rooms (see GameFlow.practiceIndex / LevelBlueprint.buildAsciiBlueprint) and the
-// copy for the practice HUD label, transition cards and the LIDAR hint.
+// copy for the practice HUD label and transition cards.
 //
 // Legend:  # wall   . floor   P player spawn   T torch   S sentry
 //          K stalker   s switch   G gate  E exit   (T, S, K: the glyphs in `SCATTERED_ENTITIES`)
@@ -7,7 +7,7 @@
 // momentum-based ball never has to thread a 1-tile gap. All rows of a room must be the same width and fully enclosed by walls. Each room holds at most
 // one exit group (E + s + G tiles), paired automatically.
 
-interface PracticeRoom {
+interface TutorialRoom {
     rows: readonly string[];
     /** Whether collecting every Sentry in the room reveals its map (#136: the reveal always needs all of them). */
     revealsMap: boolean;
@@ -15,7 +15,7 @@ interface PracticeRoom {
     subtitle?: string;
     /**
      * The player's light starts this small (meters, below the player look's 7 m): light as health shown, not told
-     * (#256). The torches then grow it back and the colour returns (`LightDrain` drains it below 3.2 m).
+     * (#256). The torches then grow it back and the color returns (`LightDrain` drains it below 3.2 m).
      */
     startLight?: number;
     /** The light fades here as in a real cave (`Config.Player.lightFade.perSecond`); practice rooms don't fade otherwise. */
@@ -24,8 +24,8 @@ interface PracticeRoom {
 
 // #256 (v0.7.0 playtest): one lesson per room. Room 1 is light and torches only (the Sentries there confused a
 // fresh tester), the Sentries get a room of their own, and the Stalker one (pulse to fight) is new.
-const rooms: readonly PracticeRoom[] = [
-    // Room 1: light & torches. The light starts dim (drained of colour); three torches along a 3-high lane grow it
+const rooms: readonly TutorialRoom[] = [
+    // Room 1: light & torches. The light starts dim (drained of color); three torches along a 3-high lane grow it
     // back. Open exit.
     {
         revealsMap: false,
@@ -121,25 +121,15 @@ const rooms: readonly PracticeRoom[] = [
     },
 ];
 
-export const PracticeConfig = {
+export const TutorialConfig = {
     rooms,
 
-    /** HUD / transition label: "PRACTICE 2 / 5" */
-    label: 'PRACTICE',
+    /** HUD / transition label: "TUTORIAL 2 / 5" */
+    label: 'TUTORIAL',
 
     /** Subtitle on the card that hands off from the last room into normal procedural play. */
     handoffSubtitle: 'Now, go deeper.',
 
-    /** Gate + switch colour (index into ColorMath `distinctColors()`: Pearl, a near-white that no entity owns). */
+    /** Gate + switch color (index into ColorMath `distinctColors()`: Pearl, a near-white that no entity owns). */
     gateColorIndex: 2,
-
-    /** LIDAR cue (any cave until the first pulse). Touch (coarse pointer) vs keyboard/gamepad copy; fades out on the first pulse. */
-    hint: {
-        touchText: 'Double-tap to pulse LIDAR',
-        desktopText: 'Space / A to pulse LIDAR',
-        showDelay: 1.5,
-        fadeInDuration: 1.2,
-        fadeOutDuration: 0.35,
-        opacity: 0.5,
-    },
 } as const;

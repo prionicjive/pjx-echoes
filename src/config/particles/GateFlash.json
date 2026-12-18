@@ -1,5 +1,5 @@
 {
-  "note": "Gate opening (#200): each gate tile flares white-hot in its pair's colour and shrinks to nothing, under GateDissolve's sparks. In game the pair's colour replaces the tint.",
+  "note": "Gate opening (#200): each gate tile flares white-hot in its pair's color and shrinks to nothing, under GateDissolve's sparks. In game the pair's color replaces the tint.",
   "texture": "circleSoftSmall",
   "blendMode": "add",
   "maxParticles": 1,

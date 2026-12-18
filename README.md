@@ -11,7 +11,7 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Procedural caves:** seeded maze generation (Drunkard's Walk with cellular-automata smoothing) with smooth, rounded cave walls, so any level is reproducible
 - **Progressive depths:** caves start small and grow with each depth until they reach full size (Depth 6)
 - **Dynamic lighting:** raycasted occlusion against the rounded wall contours, so you only see what your light reaches
-- **LIDAR pulse:** ping from the player and the wave traces every wall it reaches, following curves continuously; revealed walls keep the colour of the first pulse that found them
+- **LIDAR pulse:** ping from the player and the wave traces every wall it reaches, following curves continuously; revealed walls keep the color of the first pulse that found them
 - **Physics movement:** force-based control via mouse, touch (swipe/flick), keyboard, or gamepad; physics steps at a fixed 60 Hz and drawing is interpolated between steps, so it feels the same at 30-144 Hz; gamepad and mouse each offer a second control scheme (Gamepad Thrust, Mouse Follow) in the Modes drawer
 - **Zoom:** pinch or scroll to zoom from 0.6x to 2.0x
 - **Progression:** find a switch to open gates and unlock the exit, then descend to the next depth
@@ -89,7 +89,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [ ] Moved from v0.7.0: one exit sanctuary with switch-opened gates (#148), clearing a cave's Stalkers switches on Full Sight and Wander for that cave (#208), a customizable sonar look (#118), post-processing prototypes (#144, #147, #153)
 
 **1.0.0:** the release, after the beta playtest, the desktop app and the deep polish. Tuning only, in the app.
-- [ ] Final tuning: audio tones and volume balance (#226), font sizes and spacing (#227), visual effects (#228), colour balance (#230)
+- [ ] Final tuning: audio tones and volume balance (#226), font sizes and spacing (#227), visual effects (#228), color balance (#230)
 - [ ] Licensing audit of text, art, audio, music and dependencies
 - [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)
 

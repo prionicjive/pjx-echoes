@@ -1,6 +1,6 @@
 // Depth-band tint for the player light (#143, JUICE-13). Pure: the light cools a little in deeper bands by scaling
 // its red and green channels. A channel at 0xff is never touched, so a light that keeps a full channel through its
-// colour tween still does (masked play normalises the lightmap by it: `HardcoreMask.lightmapPeak`).
+// color tween still does (masked play normalises the lightmap by it: `HardcoreMask.lightmapPeak`).
 
 export interface DepthTintBand {
     /** First depth of this band (it lasts until the next band's `fromDepth`). */
@@ -11,7 +11,7 @@ export interface DepthTintBand {
     green: number;
 }
 
-/** The band for `depth` (null in practice rooms, which keep the plain colour): the last band whose `fromDepth` <= depth. */
+/** The band for `depth` (null in practice rooms, which keep the plain color): the last band whose `fromDepth` <= depth. */
 export function bandForDepth(depth: number | null, bands: readonly DepthTintBand[]): DepthTintBand | null {
     if (depth === null) return null;
     let found: DepthTintBand | null = null;

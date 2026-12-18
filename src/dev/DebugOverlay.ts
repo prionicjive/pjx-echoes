@@ -381,7 +381,7 @@ export class DebugOverlay {
             this.toggleButton('Masked', () => this.hooks.modeSettings.masked, () => { this.hooks.modeSettings.toggleMasked(); }),
             // #207 play-test: the Ascendant look without hunting the cave's Stalkers (once per cave, like the real one)
             this.button(() => 'Ascend', () => this.hooks.ascend()),
-            // #255 play-test: the knockback, orb pop and colour drain without a Stalker (twice from a fresh light starts the drain)
+            // #255 play-test: the knockback, orb pop and color drain without a Stalker (twice from a fresh light starts the drain)
             this.button(() => 'Sting me', () => this.hooks.stingPlayer()),
             // #184 play-test: Stalker hit and death effects on demand (the nearest Stalker, hit as if from the player)
             this.button(() => 'Spawn Stalker', () => this.hooks.stalker('spawn')),
@@ -410,7 +410,7 @@ export class DebugOverlay {
                 params.set('stalker', STALKER_LOOK_NAMES[(i + 1) % STALKER_LOOK_NAMES.length]);
                 location.search = params.toString();
             }),
-            // Colour consultation: reloads with the next LIDAR palette, like the Sentry button
+            // Color consultation: reloads with the next LIDAR palette, like the Sentry button
             this.button(() => `LIDAR ${this.flags.lidarPalette}`, () => {
                 const i = LIDAR_PALETTE_NAMES.indexOf(this.flags.lidarPalette);
                 const params = new URLSearchParams(location.search);

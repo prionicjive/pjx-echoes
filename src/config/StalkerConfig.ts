@@ -105,7 +105,7 @@ export const StalkerConfig = {
 
     /**
      * The look of the Stalker's LIDAR-style reveals (#123): its bloom red at the centre, fading to a dim blood red at
-     * the reveal's radius. The start colour is the glow's (`glow.color`), bright enough to bloom.
+     * the reveal's radius. The start color is the glow's (`glow.color`), bright enough to bloom.
      */
     revealGradient: {
         start: { color: 0xff2050, alpha: 1 },
@@ -139,7 +139,7 @@ export const StalkerConfig = {
         stutter: { hz: 18, depth: 0.8 },
         /** Wounded halo: each HP lost dims it by `dim`, and on `dropHz` cuts a second it may drop out by `dropDepth`. */
         wound: { dim: 0.22, dropHz: 9, dropChancePerWound: 0.12, dropDepth: 0.7 },
-        /** The afterimage: the body's silhouette at the hit point, in the halo's colour, growing as it fades. */
+        /** The afterimage: the body's silhouette at the hit point, in the halo's color, growing as it fades. */
         afterimage: { seconds: 0.55, alpha: 1, growTo: 2, color: 0xff2050 },
     },
 

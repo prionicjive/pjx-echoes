@@ -13,7 +13,7 @@ const TITLE_SELECTORS = ['.echoes-intro__title', '.echoes-modes__title', '[data-
 
 /** Every UI root whose text inherits the family. */
 const ALL_SELECTORS = [
-    '.echoes-intro', '.echoes-modes', '.echoes-hud', '.echoes-sound-prompt', '.echoes-practice-hint',
+    '.echoes-intro', '.echoes-modes', '.echoes-hud', '.echoes-sound-prompt',
     '[data-echoes="transition-cover"]', ...TITLE_SELECTORS,
 ];
 

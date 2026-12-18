@@ -1,7 +1,7 @@
 import type { LidarGradient } from './LidarConfig';
 
 /**
- * The everyday LIDAR gradients, by name (colour consultation, 2026-12-12): pure, no PIXI. `LidarConfig.colorGradient`
+ * The everyday LIDAR gradients, by name (color consultation, 2026-12-12): pure, no PIXI. `LidarConfig.colorGradient`
  * is the default one; `?debug&lidar=<name>` (the `?debug` LIDAR button) plays another, to compare in game. Sampled by
  * distance ratio 0 (the origin) to 1 (max radius). Every option except `rainbow` reads distance by lightness first
  * (bright near, dim far) and keeps out of the hues the entities own (OKLCH: Stalker red 24°, torch gold 92°, exit

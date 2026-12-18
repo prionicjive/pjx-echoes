@@ -1,5 +1,5 @@
 """
-Entity polish art (#200): grey 64 px frames for tinting, so each entity keeps its colour (the tint) and gains shape
+Entity polish art (#200): grey 64 px frames for tinting, so each entity keeps its color (the tint) and gains shape
 inside it. Drawn bold, since a 1 m entity is only 16 px at zoom 1 (29 px at the masked zoom 1.8).
   exit_portal.png    rounded square rim, an inner frame and a bright core: a doorway with depth
   gate_lattice.png   rounded square rim with an X lattice over a dim membrane: neighbouring tiles read as one fence

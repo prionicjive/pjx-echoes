@@ -1,12 +1,12 @@
-# Colour consultation (2026-12-12)
+# Color consultation (2026-12-12)
 
-Audit of every LIDAR gradient and entity colour, judged by hue ownership, perceptual distance (OKLab ΔE, OKLCH hue)
+Audit of every LIDAR gradient and entity color, judged by hue ownership, perceptual distance (OKLab ΔE, OKLCH hue)
 and how much of the screen each hue family takes. Visual report with swatches, a hue wheel, measured screen area and
 in-game comparisons: https://claude.ai/artifact/V5UpBRDDtZs8bi1Z3BKGSn (owner's link).
 
 ## Hue owners
 
-| Owner | Colour | OKLCH hue |
+| Owner | Color | OKLCH hue |
 | --- | --- | --- |
 | Stalker | `#d0102a` (glow `#ff2050`) | 24° |
 | Torch | `#dfb503` | 92° |
@@ -20,10 +20,10 @@ as the same family.
 ## Findings
 
 - **The LIDAR was louder than what it reveals.** The full-chroma rainbow (`#ffaa00` → `#aaff00` → `#00ff88` →
-  `#0044ff`) was about 60% of the colour weight in masked play and sat on the torch (ΔE 0.06), exit (0.11), player and
+  `#0044ff`) was about 60% of the color weight in masked play and sat on the torch (ΔE 0.06), exit (0.11), player and
   gate hues.
 - **Red was not exclusive.** The torch light faded to rose `#ab3347` (3° of hue from the Stalker glow); in Full Sight,
-  red was the largest colour family (26% of the weight), almost none of it Stalkers.
+  red was the largest color family (26% of the weight), almost none of it Stalkers.
 - **12 of the 16 exit group colours read as an entity** (Light Green ΔE 0.03 from the exit, Red and Pink as Stalkers,
   Cyan as the player). A cave has at most 3 exit groups.
 
@@ -34,7 +34,7 @@ as the same family.
   change `DEFAULT_LIDAR_PALETTE` in `src/config/LidarPalettes.ts`.
 - Torch light end and `TorchRadiance` end: `#ab3347` → ember `#c8741f`.
 - Exit group palette (`distinctColors()`): Orchid `#ff96d2`, Tangerine `#ff7a3d`, Pearl `#e6ecff`. One RNG draw per
-  group whatever the length, so cave layouts are unchanged (only `skel` hashes moved in the goldens: the colour).
+  group whatever the length, so cave layouts are unchanged (only `skel` hashes moved in the goldens: the color).
 
 ## Kept on purpose
 

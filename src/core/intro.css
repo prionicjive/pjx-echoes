@@ -1,7 +1,7 @@
 /*
  * Intro / pause screen (see IntroOverlay.ts). Plain CSS, no dependencies.
  * Unlike TransitionOverlay this needs a stylesheet because of :hover / :focus-visible and
- * orientation / size media queries. The accent colour arrives as a custom property set from TS.
+ * orientation / size media queries. The accent color arrives as a custom property set from TS.
  * rem is the base unit: 1rem = 16px by default, so 3rem = 48px (comfortable touch target).
  */
 

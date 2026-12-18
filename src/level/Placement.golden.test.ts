@@ -1,7 +1,7 @@
 // Golden pin of procgen placement on the paths the depth goldens rarely reach: no far tiles, exit and switch
 // fallbacks, an exhausted pool, fractional distance boundaries. Hashes the LevelSkeleton, so any change in RNG
 // draws or tile choice fails. Exit group colours are left out of the hash: placement only, and past the
-// `distinctColors()` palette (3) a colour comes from Math.random.
+// `distinctColors()` palette (3) a color comes from Math.random.
 // If placement changes ON PURPOSE, review the diff and run `npx vitest run -u`.
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';

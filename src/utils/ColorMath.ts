@@ -93,7 +93,7 @@ export function randomColor(minBrightness: number = 0, maxBrightness: number = 1
 }
 
 /**
- * Exit group (switch + gates) colors, picked from the hue gaps no entity owns (colour consultation, 2026-12-12): each is
+ * Exit group (switch + gates) colors, picked from the hue gaps no entity owns (color consultation, 2026-12-12): each is
  * OKLab ΔE >= 0.15 from the player, Sentry, Stalker, torch and exit colors and from the indigo LIDAR. A cave has at most
  * 3 exit groups (`DepthScalingConfig` numExits), so 3 colors cover every cave without a repeat (`randomColor()` is the
  * fallback past that). Placement draws `rng.nextInt(palette.length)`: one draw whatever the length, so changing the

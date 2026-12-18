@@ -3,7 +3,7 @@
 // sound audition page (`/audio.html`) tries others with its key picker. Pure.
 //
 // Tones, all inside the key's pentatonic (major: 1 2 3 5 6, minor: 1 ♭3 4 5 ♭7), so they never clash with it:
-//   R root · T third (major 3 / minor ♭3) · F fifth · C colour (major 2 / minor 4) · S sixth / seventh (major 6 /
+//   R root · T third (major 3 / minor ♭3) · F fifth · C color (major 2 / minor 4) · S sixth / seventh (major 6 /
 //   minor ♭7) · M the relative major's root (major: the root, minor: the ♭3). The Sentry climb is a major pentatonic
 //   from its sample's pitch (`sentryPickupRate()`), so a Sentry rooted on M climbs inside the key in both modes.
 // A note is a tone and a register, `F5`; the register is the root's octave (C-based, with the root kept within

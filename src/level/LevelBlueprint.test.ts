@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Config } from '../config/Config';
-import { PracticeConfig } from '../config/PracticeConfig';
+import { TutorialConfig } from '../config/TutorialConfig.ts';
 import { buildCaveContours } from '../utils/CaveContourUtils';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { parseAsciiRoom } from './AsciiRoom';
@@ -109,21 +109,21 @@ describe('buildProcGenBlueprint', () => {
 });
 
 describe('buildPracticeBlueprint', () => {
-    it('uses the configured gate colour and the 1-based practice-N seed', () => {
-        PracticeConfig.rooms.forEach((room, i) => {
+    it('uses the configured gate color and the 1-based practice-N seed', () => {
+        TutorialConfig.rooms.forEach((room, i) => {
             const phases: BlueprintPhase[] = [];
             expect(buildPracticeBlueprint(i, p => phases.push(p)))
-                .toEqual(buildAsciiBlueprint(room.rows, distinctColors()[PracticeConfig.gateColorIndex], `practice-${i + 1}`));
+                .toEqual(buildAsciiBlueprint(room.rows, distinctColors()[TutorialConfig.gateColorIndex], `practice-${i + 1}`));
             expect(phases).toEqual(['map', 'contours']);
         });
     });
     it('throws for a room that does not exist', () => {
-        expect(() => buildPracticeBlueprint(PracticeConfig.rooms.length)).toThrow(/No practice room/);
+        expect(() => buildPracticeBlueprint(TutorialConfig.rooms.length)).toThrow(/No practice room/);
     });
 });
 
 describe('buildAsciiBlueprint', () => {
-    PracticeConfig.rooms.forEach((room, i) => {
+    TutorialConfig.rooms.forEach((room, i) => {
         it(`room ${i + 1} matches parseAsciiRoom and carries the given seed`, () => {
             const phases: BlueprintPhase[] = [];
             const bp = buildAsciiBlueprint(room.rows, 0x448aff, `practice-${i + 1}`, p => phases.push(p));

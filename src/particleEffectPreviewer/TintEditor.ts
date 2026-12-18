@@ -1,5 +1,5 @@
-// TintEditor.ts: a particle's colour over its life (#192), edited like a gradient tool. The bar runs from birth (left)
-// to death (right); each colour stop is a handle under it. Click a stop to edit it below (colour picker, and the
+// TintEditor.ts: a particle's color over its life (#192), edited like a gradient tool. The bar runs from birth (left)
+// to death (right); each color stop is a handle under it. Click a stop to edit it below (color picker, and the
 // bezier blend to the next stop); drag a stop sideways to move it in time; double-click the bar to add a stop;
 // Delete or the Remove button takes the picked one away.
 
@@ -26,7 +26,7 @@ export class TintEditor {
         this.root = el('div', 'pe-tint');
         this.root.tabIndex = 0;
         this.bar = el('div', 'pe-tint-bar');
-        this.bar.title = 'Colour over a particle\'s life: birth on the left, death on the right. Double-click to add a colour stop there.';
+        this.bar.title = 'Color over a particle\'s life: birth on the left, death on the right. Double-click to add a color stop there.';
         this.stops = el('div', 'pe-tint-stops');
         this.title = el('div', 'pe-tint-title');
         this.fields = el('div', 'pe-tint-fields');
@@ -122,7 +122,7 @@ export class TintEditor {
         const i = this.selected;
 
         const colorCol = el('div', 'pe-tint-col');
-        colorCol.append(el('div', 'pe-sub', 'Colour'));
+        colorCol.append(el('div', 'pe-sub', 'Color'));
         this.picker = new ColorPicker(k.color, (hex, done) => {
             this.keys[i] = { ...this.keys[i], color: hex };
             this.drawBar();
@@ -131,7 +131,7 @@ export class TintEditor {
         colorCol.append(this.picker.root);
         const buttons = el('div', 'pe-tint-buttons');
         const add = el('button', undefined, 'Add stop');
-        add.title = 'Add a colour stop halfway to the next one (or double-click the bar)';
+        add.title = 'Add a color stop halfway to the next one (or double-click the bar)';
         add.addEventListener('click', () => this.add());
         const del = el('button', undefined, 'Remove');
         del.title = 'Remove this stop (or press Delete)';
@@ -151,7 +151,7 @@ export class TintEditor {
                 this.emit(done);
             }));
         } else {
-            blendCol.append(el('div', 'pe-sub', 'Blend'), el('div', 'pe-hint', 'The last stop holds its colour to the end. Pick an earlier stop to shape the blend between two stops.'));
+            blendCol.append(el('div', 'pe-sub', 'Blend'), el('div', 'pe-hint', 'The last stop holds its color to the end. Pick an earlier stop to shape the blend between two stops.'));
         }
         this.fields.append(blendCol);
     }

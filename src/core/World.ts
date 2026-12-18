@@ -86,7 +86,7 @@ export class World {
     private readonly postFx: PostFx;
     /** Eased 0..1 nearness of the closest Stalker (#143, `StalkerPresence`): extra CRT grain. */
     private stalkerPresence = 0;
-    /** Critical-light colour drain (#255): eased state and this frame's output (reused, no allocation). */
+    /** Critical-light color drain (#255): eased state and this frame's output (reused, no allocation). */
     private readonly lightDrain = createLightDrain();
     private readonly lightDrainFrame: LightDrainFrame = { saturation: 0, darken: 0 };
 
@@ -337,7 +337,7 @@ export class World {
             swapLevel: () => {
                 this.debugOverlay?.skipFrame();
                 this.reset();
-                // A new cave (or the same one rebuilt after a light-out) starts with full colour
+                // A new cave (or the same one rebuilt after a light-out) starts with full color
                 this.lightDrain.level = 0;
                 this.lightDrain.kick = 0;
             },
@@ -363,7 +363,7 @@ export class World {
      */
     /**
      * A sting landed (a Stalker's touch, or `?debug` Sting me): the shake (its one call site, guarded by
-     * `architecture.test.ts`), the rumble and the colour drain's kick (#255). Never while a transition covers the cave.
+     * `architecture.test.ts`), the rumble and the color drain's kick (#255). Never while a transition covers the cave.
      */
     private readonly sting = {
         onPlayerStung: (): void => {
@@ -504,11 +504,6 @@ export class World {
     /** Subscribe to gamepad menu input (moves, A / B / Start) while the intro or pause menu is open. */
     onMenuIntent(cb: (intent: MenuIntent) => void): Unsubscribe {
         return this.menuIntent.on(cb);
-    }
-
-    /** Subscribe to LIDAR pulses actually starting (used to retire the Room 1 hint). */
-    onLidarFired(cb: () => void): Unsubscribe {
-        return this.lidarFired.on(cb);
     }
 
     /**
@@ -678,7 +673,7 @@ export class World {
         this.stalkerPresence = easePresence(this.stalkerPresence, presenceTarget(distance, presence), deltaTime, presence);
         this.postFx.setNoiseBoost(this.stalkerPresence < 1e-3 ? 0 : this.stalkerPresence * presence.maxExtraNoise);
 
-        // Critical light (#255): the picture drains of colour as the player's light nears out (also under the light-out
+        // Critical light (#255): the picture drains of color as the player's light nears out (also under the light-out
         // card, which it reaches fully drained; the swap resets it)
         const player = this.cave.player;
         if (player) {

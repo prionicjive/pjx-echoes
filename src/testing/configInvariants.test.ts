@@ -200,7 +200,7 @@ describe('skin colors stay distinct from entity colors', () => {
         expect(deltaE(0x000000, 0xffffff)).toBeCloseTo(100, 0);
     });
 
-    it('every skin light keeps a full 0xff channel through its colour tween (masked play normalises by it)', () => {
+    it('every skin light keeps a full 0xff channel through its color tween (masked play normalises by it)', () => {
         // HardcoreMask.lightmapPeak assumes the player light's brightest channel is 1: the tint tweens between
         // lightStart and lightEnd per channel, so both need 0xff in the same channel
         const channels = (c: number) => [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff];
@@ -217,7 +217,7 @@ describe('skin colors stay distinct from entity colors', () => {
         }
     });
 
-    it('depth band 1 is the plain skin colour (the OG image and the first caves look as they always did)', () => {
+    it('depth band 1 is the plain skin color (the OG image and the first caves look as they always did)', () => {
         const [first] = Config.GameFeel.DepthTint.bands;
         expect(first.fromDepth).toBe(1);
         expect([first.red, first.green]).toEqual([1, 1]);

@@ -76,7 +76,7 @@ export class StageLayers {
 
         this.lightmapSprite = new PIXI.Sprite(this._lightmapTexture);
         // Normal, not additive (PERF-5): the lightmap is the first thing drawn onto the world's freshly cleared target
-        // (black canvas, or a transparent filter texture), and over a zero colour both blends give the same pixels;
+        // (black canvas, or a transparent filter texture), and over a zero color both blends give the same pixels;
         // normal also matches the walls drawn next, so no blend-state change between them. Keep it the first draw (attach()).
         this.lightmapSprite.blendMode = 'normal';
         this.lightmapSprite.width = width; // Make sure the lightmap sprite is as big as the screen

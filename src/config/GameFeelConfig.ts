@@ -11,13 +11,13 @@ import type { ParticleEffectType } from '../particles/types';
 export const GameFeelConfig = {
     /**
      * Gate tiles dissolve into particles tinted by their pair color (no camera shake). Each tile flares
-     * (`GateFlash`) and throws sparks (`GateDissolve`), and one ring in the pair's colour sweeps out over the
+     * (`GateFlash`) and throws sparks (`GateDissolve`), and one ring in the pair's color sweeps out over the
      * whole group on the LIDAR layer, so it reads in masked play too (#200).
      */
     GateDissolve: {
         /** 0..1 lighten applied to the gate color so the burst reads against dark caves. */
         tintLighten: 0.35,
-        /** Bursts per gate tile, each tinted with the lightened pair colour. */
+        /** Bursts per gate tile, each tinted with the lightened pair color. */
         bursts: ['GateFlash', 'GateDissolve'] as readonly ParticleEffectType[],
         /** The sweep: starts at the group's centre and ends this far (m) past its farthest tile. */
         ring: { from: 0.5, grow: 0.6, fade: 0.5, alpha: 0.9, thickness: 2 },
@@ -64,7 +64,7 @@ export const GameFeelConfig = {
 
     /**
      * Critical light (#255, playtest 2026-12-13: a tester died several times thinking it was a bug): below
-     * `startRadius` the whole picture drains of colour and dims toward the light going out (pure `LightDrain`,
+     * `startRadius` the whole picture drains of color and dims toward the light going out (pure `LightDrain`,
      * `BloomCrtFilter`'s `uDrain`), and a sting adds a short kick so the drop reads at the moment of the hit.
      * A fresh light is 7 m and a sting costs 2 m, so the drain starts after two stings or a long fade.
      */
@@ -120,7 +120,7 @@ export const GameFeelConfig = {
 
     /**
      * Depth-band tint (JUICE-13): the player light cools a little in deeper bands (pure `DepthTint`). Each band scales
-     * the light colour's red and green channels; a full 0xff channel is never touched, so masked play's
+     * the light color's red and green channels; a full 0xff channel is never touched, so masked play's
      * `HardcoreMask.lightmapPeak` normalisation holds (`configInvariants.test.ts`).
      */
     DepthTint: {

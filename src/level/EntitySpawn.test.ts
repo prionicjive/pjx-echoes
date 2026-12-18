@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PracticeConfig } from '../config/PracticeConfig';
+import { TutorialConfig } from '../config/TutorialConfig.ts';
 import { EntityType } from '../entities/types';
 import { buildCave, buildPracticeRoom } from '../testing/caves';
 import { spawnListFromSkeleton } from './EntitySpawn';
@@ -42,7 +42,7 @@ describe('spawnListFromSkeleton', () => {
 
     it('matches the skeleton counts for the Practice rooms and a Depth 1 cave', () => {
         const caves = [
-            ...PracticeConfig.rooms.map((_, i) => buildPracticeRoom(i).skeleton),
+            ...TutorialConfig.rooms.map((_, i) => buildPracticeRoom(i).skeleton),
             buildCave('spawn-list', 1).skeleton,
             buildCave('spawn-list', 6).skeleton,
         ];

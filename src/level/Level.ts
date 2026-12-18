@@ -455,7 +455,7 @@ export class Level implements LevelContext {
         for (const burst of feel.bursts) this.services.particles.playBurst(this.containers.postEntitiesContainer, burst, at, tint);
     }
 
-    /** One ring in the pair's colour from the opening group's gate centre out past its farthest gate (#200). */
+    /** One ring in the pair's color from the opening group's gate centre out past its farthest gate (#200). */
     private sweepGateRing(group: readonly BaseEntity[]) {
         let sx = 0, sy = 0, n = 0, color = 0;
         for (const entity of group) {

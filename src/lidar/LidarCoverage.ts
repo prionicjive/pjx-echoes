@@ -1,7 +1,7 @@
 // Pure (no PIXI / Planck / DOM): which parts of each contour loop the LIDAR has already revealed in this level.
 // Stored as sorted, merged arc-length intervals per loop, so memory is bounded by the cave's walls, not by how
 // many times the player fires. A stretch is drawn only where it is not covered yet: the first pulse to reveal a
-// stretch of wall keeps its colour, and later pulses add only the new parts.
+// stretch of wall keeps its color, and later pulses add only the new parts.
 
 /** Gaps and slivers up to this arc length (meters) count as covered / are dropped. */
 const COVERAGE_EPS = 1e-6;

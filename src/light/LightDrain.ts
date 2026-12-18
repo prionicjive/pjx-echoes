@@ -1,12 +1,12 @@
-// Pure (no PIXI / GSAP / DOM): the critical-light colour drain (#255). As the player's light (their health) nears
-// out, the whole picture loses its colour and dims, so it reads that losing all light ends the run; a sting gives it a
+// Pure (no PIXI / GSAP / DOM): the critical-light color drain (#255). As the player's light (their health) nears
+// out, the whole picture loses its color and dims, so it reads that losing all light ends the run; a sting gives it a
 // short extra kick, so the drop reads at the moment of the hit. World steps it once per frame and hands the result to
 // `PostFx.setDrain` (the `uDrain` uniform of `BloomCrtFilter`).
 
 export interface LightDrainTuning {
     /** Light radius (meters) below which the drain starts; it is full at the radius where the light goes out. */
     startRadius: number;
-    /** Share of the colour taken away at full drain (1 = greyscale). */
+    /** Share of the color taken away at full drain (1 = greyscale). */
     saturationLoss: number;
     /** Share of the brightness taken away at full drain. */
     darken: number;

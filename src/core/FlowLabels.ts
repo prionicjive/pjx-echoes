@@ -7,7 +7,7 @@ import type { NextLevel } from './GameFlow.ts';
  * debug overlay's cave line. `depth` is the depth of the next procedural cave (levels completed + 1).
  */
 
-/** `PRACTICE n / total` for a 0-based room index. */
+/** `TUTORIAL n / total` for a 0-based room index. */
 function practiceLabel(index: number): string {
     return `${Config.Practice.label} ${index + 1} / ${Config.Practice.rooms.length}`;
 }

@@ -91,7 +91,7 @@ export function buildAsciiBlueprint(rows: readonly string[], exitColor: number, 
 }
 
 /**
- * Practice room `index` (0-based, `Config.Practice.rooms`) exactly as the game builds it: gate/switch colour
+ * Practice room `index` (0-based, `Config.Practice.rooms`) exactly as the game builds it: gate/switch color
  * `distinctColors()[Config.Practice.gateColorIndex]`, seed label `practice-N` (1-based).
  */
 export function buildPracticeBlueprint(index: number, onPhase?: PhaseHook): LevelBlueprint {

@@ -52,7 +52,7 @@ const CURVE_HELP: Record<CurveProp, string> = {
 /** Notes on effects whose look the game changes at play time. */
 const PLAY_TIME_NOTES: Record<string, string> = {
     PlayerTrail: 'In game the skin\'s trail colours replace this tint, and the trail\'s maxAge grows with progress.',
-    GateDissolve: 'In game each gate pair\'s colour replaces this tint.',
+    GateDissolve: 'In game each gate pair\'s color replaces this tint.',
 };
 
 const DEFAULT_SETTINGS: PreviewSettings = {
@@ -396,7 +396,7 @@ class ParticleEditor {
         const head = el('div', 'pe-trackhead');
         const badge = el('span', 'pe-badge');
         badge.title = 'How the file holds it: "start / end" is two colours (startTint, endTint); it becomes a "curve" once you add a key or an ease; "default" = white.';
-        head.append(el('b', undefined, 'tint'), badge, el('span', 'pe-hint', 'Colour over life. Click a stop under the bar to edit it; drag it to move; double-click the bar to add one.'));
+        head.append(el('b', undefined, 'tint'), badge, el('span', 'pe-hint', 'Color over life. Click a stop under the bar to edit it; drag it to move; double-click the bar to add one.'));
         const vars = el('div', 'pe-vars');
         const refresh = () => {
             const track = readTint(this.opts_());

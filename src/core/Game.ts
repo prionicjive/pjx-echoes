@@ -12,7 +12,6 @@ import { World } from './World.ts';
 import { TransitionOverlay } from './TransitionOverlay.ts';
 import { IntroOverlay } from './IntroOverlay.ts';
 import { HudOverlay } from './HudOverlay.ts';
-import { PracticeHint } from './PracticeHint.ts';
 import { SoundPrompt } from './SoundPrompt.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
 
@@ -22,7 +21,6 @@ export class Game {
     private overlay: TransitionOverlay | null = null;
     private intro: IntroOverlay | null = null;
     private hud: HudOverlay | null = null;
-    private hint: PracticeHint | null = null;
     private soundPrompt: SoundPrompt | null = null;
     /** Gameplay input is unlocked (mirrors `World.onInputLockChanged`). */
     private playing = false;
@@ -96,28 +94,15 @@ export class Game {
         // In-game HUD: starts hidden; shown only while input is unlocked (so never over the
         // intro or a level transition). The depth shows on the pause screen ("Resume — Depth N"), not in play (#136).
         this.hud = new HudOverlay(() => this.openTitle());
-        this.hint = new PracticeHint();
         this.soundPrompt = new SoundPrompt();
         this.world.onInputLockChanged(locked => {
             this.playing = !locked;
-            if (!locked) {
-                this.updateHint();
-            } else {
-                this.hint?.hide();
-            }
             this.hud?.setVisible(!locked);
         });
         // Esc / gamepad Start during play opens the pause menu (same path as the HUD Title button); a gamepad drives
         // the intro / pause menu through the world's menu intents (keyboard goes through the overlay's own listener)
         this.world.onPauseRequested(() => this.openTitle());
         this.world.onMenuIntent(intent => this.intro?.handleIntent(intent));
-        // The first real LIDAR pulse retires the pulse hint for good
-        this.world.onLidarFired(() => this.hint?.retire());
-    }
-
-    /** The LIDAR hint shows in any cave until the first real pulse (#256: a tester never found the pulse). */
-    private updateHint() {
-        this.hint?.show();
     }
 
     /**

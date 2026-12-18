@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bloomWeight, distinctColors, hslToRgb, randomColor, rgbToHex, rgbToHsl } from './ColorMath';
+import { bloomClip, bloomWeight, distinctColors, hslToRgb, randomColor, rgbToHex, rgbToHsl } from './ColorMath';
 import { hexToRgb } from '../testing/colorHelpers';
 import { DepthScalingConfig, ProcGenLevelsConfig } from '../config/ProcGenLevelsConfig';
 
@@ -54,5 +54,32 @@ describe('bloomWeight (BloomCrtFilter extract twin)', () => {
             expect(w - prev).toBeLessThan(0.06); // no jump: the hard cutoff jumps by 1
             prev = w;
         }
+    });
+});
+
+describe('bloomClip (BloomCrtFilter combine twin, light bleed fix)', () => {
+    const cyan: [number, number, number] = [0.2, 0.87, 1];
+    const gold: [number, number, number] = [1, 0.8, 0];
+    const sum = (a: readonly number[], b: readonly number[]) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]] as const;
+
+    it('leaves in-range colours alone', () => {
+        expect(bloomClip(0.2, 0.5, 0.9)).toEqual([0.2, 0.5, 0.9]);
+        expect(bloomClip(0.2, 0.5, 0.9, false)).toEqual([0.2, 0.5, 0.9]);
+    });
+
+    it('keeps an overbright glow its own hue instead of washing it toward white', () => {
+        const [r, g, b] = bloomClip(...sum(cyan, cyan)); // the orb plus its own bloom
+        expect(b).toBe(1);
+        expect(r / b).toBeCloseTo(cyan[0] / cyan[2], 9);
+        expect(g / b).toBeCloseTo(cyan[1] / cyan[2], 9);
+        expect(bloomClip(...sum(cyan, cyan), false)).toEqual([0.4, 1, 1]); // the old clamp: two thirds of the way to white
+    });
+
+    it('two overlapping glows (orb on a torch) never become white', () => {
+        const over = sum(sum(cyan, gold), sum(cyan, gold)); // both, plus their bloom
+        expect(bloomClip(...over, false)).toEqual([1, 1, 1]);
+        const [r, g, b] = bloomClip(...over);
+        expect(Math.min(r, g, b)).toBeLessThan(0.6);
+        expect(Math.max(r, g, b)).toBe(1);
     });
 });

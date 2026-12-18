@@ -58,6 +58,7 @@ export class PostFx {
         fx.enabled = bloomOn || crtOn;
         fx.threshold = bloom.threshold;
         fx.bloomScale = bloom.bloomScale;
+        fx.hueSafe = !(this.overlay?.bloomClamp ?? false); // `?debug` Clip A/B
         // `?debug` Bloom full/half A/B; without `?debug` the config decides (set once at construction)
         if (this.overlay) {
             const half = this.overlay.bloomHalf;

@@ -44,35 +44,35 @@ export const OnboardingConfig = {
     beginLabel: 'Begin',
 
     tags: {
-        Torch: { name: 'Torch', brief: 'feeds your light', more: 'Your light is your life. Touch a torch to grow it.' },
-        Sentry: { name: 'Sentry', brief: 'catch them all', more: 'Each one lengthens your trail. All of them map the cave.' },
-        Switch: { name: 'Switch', brief: 'opens its gate', more: 'Touch it to open the gate of the same color.' },
-        Gate: { name: 'Gate', brief: 'find its switch', more: 'Somewhere nearby, a switch of the same color opens it.' },
-        Stalker: { name: 'Stalker', brief: 'pulse to wound it', more: 'It hunts in the dark and steals light. Three pulses end it.' },
-        Exit: { name: 'Exit', brief: 'go deeper', more: 'It leads down into the next cave.' },
+        Torch: { name: 'Torch', brief: 'Grows your light.', more: 'Your light is your life. Touch a torch to grow it.' },
+        Sentry: { name: 'Sentry', brief: 'Capture them all.', more: 'Each one lengthens your trail. Capturing all of them maps the cave.' },
+        Switch: { name: 'Switch', brief: 'Opens its gate.', more: 'Touch it to open the gate of the same color.' },
+        Gate: { name: 'Gate', brief: 'Find its switch.', more: 'Somewhere nearby, a switch of the same color opens it.' },
+        Stalker: { name: 'Stalker', brief: 'Pulse to wound it.', more: 'It hunts in the dark and steals light. Three pulses will eliminate it.' },
+        Exit: { name: 'Exit', brief: 'Go deeper.', more: 'It leads down into the next cave.' },
     } satisfies Record<TagSubject, TagCopy>,
 
     /** One line each (brief), or a longer one (guided). */
     moments: {
         lowLight: {
             brief: 'Your light is your life.',
-            guided: 'Your light is your life. When it goes out, the cave starts over. Torches feed it.',
+            guided: 'Your light is your life. When it goes out, the cave starts over. Torches grow it.',
         },
         sting: {
             brief: 'Stung. Stalkers steal light.',
-            guided: 'A Stalker’s touch steals light. The third sting puts it out.',
+            guided: 'A Stalker’s sting steals light. The third sting puts it out.',
         },
         stalkerHit: {
             brief: 'It’s hurt. Pulse again.',
             guided: 'Your pulse hurts it. Two more hits and it’s gone.',
         },
         mapped: {
-            brief: 'Every Sentry: the cave is mapped.',
-            guided: 'Every Sentry caught: the cave’s walls are mapped for you.',
+            brief: 'The cave is now mapped.',
+            guided: 'Once every sentry is caught, the cave’s walls are mapped for you.',
         },
         fading: {
             brief: 'Your light fades as you go.',
-            guided: 'Out here your light slowly fades. Find torches, and find the exit.',
+            guided: 'Your light slowly fades. Find torches and find the exit.',
         },
     } satisfies Record<MomentKey, { brief: string; guided: string }>,
 
@@ -81,11 +81,11 @@ export const OnboardingConfig = {
      * note already says, so they don't repeat it a moment later.
      */
     roomNotes: [
-        { title: 'Light', text: 'You are a light in the dark. Your light is your life: it shrinks when hurt. Torches grow it.', covers: ['lowLight'] },
-        { title: 'Sentries', text: 'Sentries drift through the caves. Catch every one to map the cave.', covers: [] },
+        { title: 'Light', text: 'You are a light in the dark. Your light is your life - it shrinks when hurt. Torches grow it.', covers: ['lowLight'] },
+        { title: 'Sentries', text: 'Sentries drift through the caves. Catching all of them fully maps the cave.', covers: [] },
         { title: 'Gates', text: 'A gate blocks the way. Touch the switch of the same color to open it.', covers: [] },
         { title: 'Stalkers', text: 'Stalkers hunt in the dark and steal your light. Your pulse wounds them: three hits.', covers: [] },
-        { title: 'The caves', text: 'From here on your light fades as you explore. Everything you know, together.', covers: ['fading'] },
+        { title: 'The Caves', text: 'From here on your light fades as you explore. Everything you know, together.', covers: ['fading'] },
     ] satisfies readonly { title: string; text: string; covers: readonly MomentKey[] }[],
 
     /** Meters: a thing is "seen" inside this share of the light radius, in line of sight. */

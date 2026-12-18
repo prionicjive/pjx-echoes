@@ -74,33 +74,27 @@ export function lightFilterArea(x: number, y: number, radius: number, ppm: numbe
 
 /**
  * Share of a non-player light (torch, Sentry, exit, switch) kept in masked play at distance fraction `d`
- * from the player light (0 centre, 1 radius): the entity mask's curve (`maskAlpha` of the player light alone, whose
- * normalised brightness is 1 - d), so other lights are gone exactly where entities fade out, times the player
- * light's own brightness there raised to `falloff` (`HardcoreConfig.otherLightFalloff`). With a falloff above 0
- * another light dims as the player's own light does, away from the orb, so it tints the orb's glow instead of
- * flooding the whole view at full strength with its own hard shadow wedges ("light bleeding"). Falloff 0 is the
- * old curve (the `?debug` Others A/B): full normal-play strength wherever entities are fully visible; 1 is the
- * player light's own linear gradient.
+ * from the player light (0 centre, 1 radius). It is the entity mask's own curve (`maskAlpha` of the player light
+ * alone, whose normalised brightness is 1 - d), so other lights glow at their full normal-play strength wherever
+ * entities are fully visible, and fade out exactly where entities do.
  */
-export function lightVisibility(d: number, fadeStart: number, fadeEnd: number, falloff = 0): number {
-    const mask = smoothstep(fadeStart, fadeEnd, 1 - d);
-    return falloff > 0 ? mask * Math.max(0, Math.min(1, 1 - d)) ** falloff : mask;
+export function lightVisibility(d: number, fadeStart: number, fadeEnd: number): number {
+    return smoothstep(fadeStart, fadeEnd, 1 - d);
 }
 
 /**
  * Colour stops ([offset, alpha], offset 0 = centre, 1 = radius) of the `'erase'` sprite that applies
- * `lightVisibility` to the lightmap: alpha = 1 - visibility, so 0 at the centre and 1 at the radius and beyond (a
- * canvas gradient repeats its last stop). The stops are dense where the curve bends (across the fade band, and from
- * the centre with a falloff), because a canvas gradient interpolates linearly between them.
+ * `lightVisibility` to the lightmap: alpha = 1 - visibility, so 0 inside and 1 at the radius and beyond (a canvas
+ * gradient repeats its last stop). The stops are dense across the fade band, because a canvas gradient
+ * interpolates linearly between them.
  */
-export function visibilityEraserStops(fadeStart: number, fadeEnd: number, falloff = 0, steps = falloff > 0 ? 32 : 16): [number, number][] {
+export function visibilityEraserStops(fadeStart: number, fadeEnd: number, steps = 16): [number, number][] {
     const stops: [number, number][] = [[0, 0]];
-    // Falloff 0 is flat (nothing erased) inside the fade band; a falloff above 0 falls from the centre on
-    const from = falloff > 0 ? 0 : 1 - fadeEnd;
+    const from = 1 - fadeEnd;
     const to = 1 - fadeStart;
     for (let i = 0; i <= steps; i++) {
         const d = from + (to - from) * (i / steps);
-        stops.push([d, 1 - lightVisibility(d, fadeStart, fadeEnd, falloff)]);
+        stops.push([d, 1 - lightVisibility(d, fadeStart, fadeEnd)]);
     }
     stops.push([1, 1]);
     return stops;

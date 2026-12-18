@@ -395,8 +395,6 @@ export class DebugOverlay {
             this.button(() => `Glow ${this.flags.lidarGlowStrokes ? 'strokes' : 'mesh'}`, () => this.flipFlag('lidarGlowStrokes', null)),
             // Shadow edges A/B: exact (corner rays) against the old fixed rays only, live
             this.button(() => `Shadows ${this.flags.lightFixedRays ? 'rays' : 'exact'}`, () => this.flipFlag('lightFixedRays', null)),
-            // Masked play's other lights A/B: fading with the player light against the old full strength, live
-            this.button(() => `Others ${this.flags.otherLightsFull ? 'full' : 'fade'}`, () => this.flipFlag('otherLightsFull', null)),
             // #187 play-test: reloads with the next look (same seed / depth params), since a look is built with the cave
             this.button(() => `Sentry ${this.flags.sentryLook}`, () => {
                 const i = SENTRY_LOOK_NAMES.indexOf(this.flags.sentryLook);

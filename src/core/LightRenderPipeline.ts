@@ -33,11 +33,6 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     private playerViewMask: PIXI.Mesh<PIXI.MeshGeometry, PIXI.Shader> | null = null;
     /** Masked play: holds the non-player lights clipped to `playerViewMask` (page-lifetime). */
     private readonly playerViewGroup = new PIXI.Container();
-    /**
-     * `?debug` Others A/B (World sets it every frame): masked play's other lights keep full strength out to 60% of
-     * the player light, the old look, instead of fading with it (`HardcoreMask.lightVisibility`).
-     */
-    otherLightsFull = false;
     /** Masked play: fades the non-player light out toward the player light's edge (built on first use). */
     private visibilityEraser: PIXI.Sprite | null = null;
     /** Masked play: the player light's lightmap peak this frame (`LightFalloffFilter` normalises by it). */
@@ -172,7 +167,7 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
     /**
      * Masked-play lightmap in one render pass (#98). Same draw order as before: non-player lights overlapping the
      * player light, clipped to its polygon (`playerViewMask`, a fan mesh: no triangulation); then the `'erase'`
-     * sprite that fades them with the player light, out to its edge (`HardcoreMask.lightVisibility`); then the player
+     * sprite that fades them out toward the player light's edge (`HardcoreMask.lightVisibility`); then the player
      * light on top. Four passes into the lightmap became one, and each pass made a tile-based GPU load and store the
      * whole lightmap. Both child lists stay attached between frames (PERF-6), and the group comes before its mask
      * (RISK-2), so a steady frame adds and removes nothing.
@@ -277,15 +272,12 @@ export class LightRenderPipeline implements LevelBound<Level, Player> {
         playerRadius: number,
         cameraOffset: { x: number; y: number }
     ): PIXI.Sprite {
-        const texture = GraphicsUtils.getLightVisibilityEraserTexture(this.otherLightsFull);
         let eraser = this.visibilityEraser;
         if (!eraser) {
-            eraser = new PIXI.Sprite(texture);
+            eraser = new PIXI.Sprite(GraphicsUtils.getLightVisibilityEraserTexture());
             eraser.anchor.set(0.5);
             eraser.blendMode = 'erase';
             this.visibilityEraser = eraser;
-        } else if (eraser.texture !== texture) {
-            eraser.texture = texture;
         }
         const ppm = Config.PixelsPerMeter;
         eraser.position.set(playerPos.x * ppm - cameraOffset.x, playerPos.y * ppm - cameraOffset.y);

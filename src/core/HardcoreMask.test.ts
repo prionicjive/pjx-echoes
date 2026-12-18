@@ -108,32 +108,9 @@ describe('HardcoreMask: entity filter area (player light box)', () => {
 });
 
 describe('HardcoreMask: other lights in masked play (light visibility eraser)', () => {
-    /** The old curve (falloff 0, the `?debug` Others A/B). */
     const vis = (d: number) => lightVisibility(d, maskFadeStart, maskFadeEnd);
-    const { otherLightFalloff } = HardcoreConfig;
-    const dimmed = (d: number) => lightVisibility(d, maskFadeStart, maskFadeEnd, otherLightFalloff);
 
-    it('dims other lights away from the orb (light bleed fix): full at the centre, never above the old curve', () => {
-        expect(otherLightFalloff).toBeGreaterThan(0);
-        expect(otherLightFalloff).toBeLessThan(1); // 1 (the player light's own gradient) left them barely visible
-        expect(dimmed(0)).toBe(1);
-        expect(dimmed(1 - maskFadeStart)).toBeCloseTo(0, 12);
-        expect(dimmed(1)).toBe(0);
-        expect(dimmed(1.5)).toBe(0);
-        let prev = 1;
-        for (let d = 0; d <= 1.0001; d += 0.01) {
-            const v = dimmed(d);
-            expect(v).toBeLessThanOrEqual(prev + 1e-12);
-            expect(v).toBeLessThanOrEqual(vis(d) + 1e-12);
-            expect(v).toBeCloseTo(vis(d) * Math.max(0, 1 - d) ** otherLightFalloff, 12);
-            prev = v;
-        }
-        // Half way out the old curve kept them whole; now they are clearly dimmer, yet well above the player's own 0.5
-        expect(dimmed(0.5)).toBeLessThan(0.8);
-        expect(dimmed(0.5)).toBeGreaterThan(0.5);
-    });
-
-    it('keeps other lights at full strength where entities are fully visible, and none beyond the radius (falloff 0)', () => {
+    it('keeps other lights at full strength where entities are fully visible, and none beyond the radius', () => {
         expect(vis(0)).toBe(1);
         expect(vis(1 - maskFadeEnd)).toBe(1); // 60% of the radius with the shipped config
         expect(vis(1 - maskFadeStart)).toBeCloseTo(0, 12); // 1 - (1 - 0.03) is not exactly 0.03
@@ -152,9 +129,8 @@ describe('HardcoreMask: other lights in masked play (light visibility eraser)', 
         }
     });
 
-    it.each([0, otherLightFalloff])('eraser stops (falloff %f) are ordered, run 0 -> 1 and reproduce 1 - visibility between stops', falloff => {
-        const vis = (d: number) => lightVisibility(d, maskFadeStart, maskFadeEnd, falloff);
-        const stops = visibilityEraserStops(maskFadeStart, maskFadeEnd, falloff);
+    it('eraser stops are ordered, run 0 -> 1 and reproduce 1 - visibility between stops', () => {
+        const stops = visibilityEraserStops(maskFadeStart, maskFadeEnd);
         expect(stops[0]).toEqual([0, 0]);
         expect(stops[stops.length - 1]).toEqual([1, 1]);
         for (let i = 1; i < stops.length; i++) {

@@ -136,6 +136,8 @@ export class DebugOverlay {
     hiddenLayer: PerfLayer = 'all';
     /** Bloom blur resolution: true = half (a quarter of the pixel cost), false = full resolution. Starts at the shipped config, so the button label is right from the first draw. */
     bloomHalf: boolean = FiltersConfig.bloom.halfRes;
+    /** Bloom Clip A/B (light bleed fix): true = the old per-channel clamp to white, false = the hue-safe clip (`BloomCrtFilter.hueSafe`). */
+    bloomClamp = false;
     /** #189 UI font preview: starts from `?font=` / `?fontScope=`, then the Font / Font on buttons change it live. */
     private uiFont: UiFontId;
     private uiFontScope: UiFontScope;
@@ -362,6 +364,8 @@ export class DebugOverlay {
             this.toggleButton('Bloom', () => this.bloomOn, () => { this.bloomOn = !this.bloomOn; this.hooks.onToggle('filters'); }),
             this.toggleButton('CRT', () => this.crtOn, () => { this.crtOn = !this.crtOn; this.hooks.onToggle('filters'); }),
             this.button(() => `Bloom ${this.bloomHalf ? 'half' : 'full'}`, () => { this.bloomHalf = !this.bloomHalf; this.hooks.onToggle('filters'); }),
+            // Light bleed A/B: overbright glows keep their hue (new) or clamp each channel to white (old)
+            this.button(() => `Clip ${this.bloomClamp ? 'white' : 'hue'}`, () => { this.bloomClamp = !this.bloomClamp; this.hooks.onToggle('filters'); }),
             this.toggleButton('Lights', () => this.lightsOn, () => { this.lightsOn = !this.lightsOn; this.hooks.onToggle('lights'); }),
             this.button(() => `Layer: ${this.hiddenLayer === 'all' ? 'all' : '-' + this.hiddenLayer}`, () => {
                 const i = PERF_LAYERS.indexOf(this.hiddenLayer);

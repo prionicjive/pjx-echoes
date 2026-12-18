@@ -118,3 +118,18 @@ export function bloomWeight(brightness: number, threshold: number, knee: number)
     const t = Math.min(1, Math.max(0, (brightness - (threshold - knee)) / (2 * knee)));
     return t * t * (3 - 2 * t);
 }
+
+/**
+ * Bloom combine clip: the JS twin of `BloomCrtFilter`'s combine (`hueSafe`), pinned in plain-Node tests. An overbright
+ * colour (base + bloom, any channel above 1) is scaled down by its brightest channel, so its hue holds and two
+ * overlapping glows stay their own colours instead of clamping channel by channel into one white blob (the light
+ * bleed fix). `hueSafe` false is the old per-channel clamp. Channels are 0..1 (and may exceed 1 before the clip).
+ */
+export function bloomClip(r: number, g: number, b: number, hueSafe = true): [number, number, number] {
+    const clamp = (v: number) => Math.min(1, Math.max(0, v));
+    if (hueSafe) {
+        const peak = Math.max(r, g, b);
+        if (peak > 1) { r /= peak; g /= peak; b /= peak; }
+    }
+    return [clamp(r), clamp(g), clamp(b)];
+}

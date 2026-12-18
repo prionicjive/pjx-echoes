@@ -20,7 +20,7 @@ describe('CoachRules', () => {
     it('brief: one-line tags, once each, and no room notes', () => {
         const r = rules('brief');
         expect(r.enterCave(0, false)).toEqual([]);
-        expect(r.sighted('Torch')).toEqual({ kind: 'tag', subject: 'Torch', name: 'Torch', line: 'feeds your light', more: null });
+        expect(r.sighted('Torch')).toEqual({ kind: 'tag', subject: 'Torch', name: 'Torch', line: OnboardingConfig.tags.Torch.brief, more: null });
         expect(r.wantsTag('Torch')).toBe(false);
         expect(r.sighted('Torch')).toBeNull();
     });

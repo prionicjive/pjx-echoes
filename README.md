@@ -77,18 +77,24 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 **v0.7.1 (playtest fixes):** the music gap at the loop and touch flicks (#252, #253), stings and a failing light you can't miss (#255), exact shadow edges. Notes: [docs/release-notes/v0.7.1.md](docs/release-notes/v0.7.1.md).
 
+**What is left, in four buckets** (owner, 2026-12-17; GitHub labels `bucket: bugs`, `bucket: feel`, `bucket: app`, `bucket: onboarding`; detail in [docs/audits/2026-12-09-backlog.md](docs/audits/2026-12-09-backlog.md)): bugs and functional issues first, then feel and polish, Electron as a true app, and onboarding that explains the game through better practice rooms.
+
 **v0.8.0 (the desktop app release):** Echoes as an Electron app for Windows, macOS and Linux / Steam Deck, and nothing else, so any regression is clearly from the app. The web build stays the first target, for testing, playing and prototyping (#217, spec: docs/specs/2026-12-13-native-app-v0.8.0.md).
 - [ ] Echoes as an Electron app, playing the same as the web build
+- [ ] Feels like an app, not a page: quit, fullscreen window, no browser leftovers, pause on blur, update notice (#261)
 
 **v0.9.0 (the deep polish release):** every functional bug first, then the engine, shader and asset work behind the final look, sound and type.
-- [ ] Fix every functional bug from the beta playtest and the desktop app (#225)
+- [ ] Fix every functional bug from the beta playtest and the desktop app (#225), after a device pass on phone, tablet, gamepad and the app (#262)
 - [ ] Royalty-free music and the audio engine changes (#232)
 - [ ] Final art and sound for the Stalker and the light-out card (placeholders today; #96, #97)
 - [ ] The chosen UI font on every screen (#189, #233)
 - [ ] Post-processing and glow work for the final look (#234)
+- [ ] A settings panel: music and effects volume, fullscreen, shake and rumble (#264)
+- [ ] Onboarding: a Sentry-free first room, a Sentry room, a Stalker room, practice on first play, and a clearer way to explain the game, then a fresh-eyes playtest (#256, #265, #266, #267)
 - [ ] Moved from v0.7.0: one exit sanctuary with switch-opened gates (#148), clearing a cave's Stalkers switches on Full Sight and Wander for that cave (#208), a customizable sonar look (#118), post-processing prototypes (#144, #147, #153)
 
 **1.0.0:** the release, after the beta playtest, the desktop app and the deep polish. Tuning only, in the app.
+- [ ] Feel and difficulty from the playtests (#257, #263)
 - [ ] Final tuning: audio tones and volume balance (#226), font sizes and spacing (#227), visual effects (#228), color balance (#230)
 - [ ] Licensing audit of text, art, audio, music and dependencies
 - [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)

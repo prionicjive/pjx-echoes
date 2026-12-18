@@ -1,5 +1,5 @@
-// Hand-crafted practice rooms (see GameFlow.practiceIndex / LevelBlueprint.buildAsciiBlueprint) and the
-// copy for the practice HUD label and transition cards.
+// Hand-crafted tutorial rooms (see GameFlow.tutorialIndex / LevelBlueprint.buildAsciiBlueprint) and the
+// copy for the tutorial HUD label and transition cards.
 //
 // Legend:  # wall   . floor   P player spawn   T torch   S sentry
 //          K stalker   s switch   G gate  E exit   (T, S, K: the glyphs in `SCATTERED_ENTITIES`)
@@ -18,7 +18,7 @@ interface TutorialRoom {
      * (#256). The torches then grow it back and the color returns (`LightDrain` drains it below 3.2 m).
      */
     startLight?: number;
-    /** The light fades here as in a real cave (`Config.Player.lightFade.perSecond`); practice rooms don't fade otherwise. */
+    /** The light fades here as in a real cave (`Config.Player.lightFade.perSecond`); tutorial rooms don't fade otherwise. */
     fades?: boolean;
 }
 

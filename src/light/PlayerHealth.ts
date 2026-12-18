@@ -61,7 +61,7 @@ export class PlayerHealth {
     }
 
     /**
-     * Starts the light smaller (a practice room's `startLight`, #256): drops health to `radius` when that is below it
+     * Starts the light smaller (a tutorial room's `startLight`, #256): drops health to `radius` when that is below it
      * and above the out radius. Returns true when it changed.
      */
     dimTo(radius: number): boolean {

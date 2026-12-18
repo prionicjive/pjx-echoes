@@ -1,6 +1,6 @@
 // Test-only helpers: build caves through the real pure builders (level/LevelBlueprint), so tests and the game
 // share one generation pipeline. Only the blocky reference `edges` are test-specific.
-import { buildPracticeBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint';
+import { buildTutorialBlueprint, buildProcGenBlueprint } from '../level/LevelBlueprint';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { createMergedEdgesFromTilemap } from './blockyEdges';
 
@@ -20,7 +20,7 @@ export function buildCaveUncached(seed: string, depth: number) {
     return { ...blueprint, edges: createMergedEdgesFromTilemap(blueprint.map) };
 }
 
-/** Practice room `index` (0-based): the same `buildPracticeBlueprint` call World makes. */
-export function buildPracticeRoom(index: number) {
-    return buildPracticeBlueprint(index);
+/** Tutorial room `index` (0-based): the same `buildTutorialBlueprint` call World makes. */
+export function buildTutorialRoom(index: number) {
+    return buildTutorialBlueprint(index);
 }

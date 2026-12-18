@@ -68,7 +68,7 @@ export function mockFrame(screen: ScreenId, o: MockOptions): HTMLElement {
         const actions = el('div', 'ts-actions');
         const play = el('span', 'ts-play', screen === 'intro' ? IntroConfig.playLabel : `${IntroConfig.resumeLabel} ${SAMPLE_DEPTH}`);
         actions.append(play);
-        if (screen === 'intro') actions.append(el('span', 'ts-secondary', IntroConfig.practiceLabel));
+        if (screen === 'intro') actions.append(el('span', 'ts-secondary', IntroConfig.tutorialLabel));
         panel.append(title(), el('p', 'ts-tagline', IntroConfig.tagline), actions);
         scrim.append(panel, corner('ts-icon--modes', '≡'), corner('ts-icon--mute', '♪'));
         frame.append(scrim);

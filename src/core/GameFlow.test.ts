@@ -4,7 +4,7 @@ import { GameFlow, FlowPhase, type CaveKey } from './GameFlow';
 const ROOMS = 3;
 
 function makeFlow(seedOverride: string | null = null) {
-    const flow = new GameFlow({ practiceRoomCount: ROOMS, seedOverride });
+    const flow = new GameFlow({ tutorialRoomCount: ROOMS, seedOverride });
     const locks: boolean[] = [];
     flow.onInputLockChanged(l => locks.push(l));
     return { flow, locks };
@@ -59,15 +59,15 @@ describe('GameFlow: initial state', () => {
         expect(flow.isInputLocked()).toBe(true);
         expect(flow.isPhysicsHeld()).toBe(true);
         expect(flow.acceptsGameplayEvents()).toBe(false);
-        expect(flow.practiceIndex).toBeNull();
-        expect(flow.practiceProgress()).toBeNull();
+        expect(flow.tutorialIndex).toBeNull();
+        expect(flow.tutorialProgress()).toBeNull();
         expect(flow.sentryProgress()).toEqual({ collected: 0, target: 0 });
         expect(locks).toEqual([]); // no notification on construction
     });
 
-    it('rejects an invalid practice room count', () => {
-        expect(() => new GameFlow({ practiceRoomCount: -1 })).toThrow();
-        expect(() => new GameFlow({ practiceRoomCount: 1.5 })).toThrow();
+    it('rejects an invalid tutorial room count', () => {
+        expect(() => new GameFlow({ tutorialRoomCount: -1 })).toThrow();
+        expect(() => new GameFlow({ tutorialRoomCount: 1.5 })).toThrow();
     });
 });
 
@@ -111,10 +111,10 @@ describe('GameFlow: transition table', () => {
             const ok = accepted.includes(from);
             it(`${name} from ${from} is ${ok ? `accepted -> ${result}` : 'refused (no change)'}`, () => {
                 const { flow } = flowIn(from);
-                const practiceBefore = flow.practiceIndex;
+                const tutorialBefore = flow.tutorialIndex;
                 expect(call(flow)).toBe(ok);
                 expect(flow.phase).toBe(ok ? result : from);
-                if (!ok) expect(flow.practiceIndex).toBe(practiceBefore);
+                if (!ok) expect(flow.tutorialIndex).toBe(tutorialBefore);
             });
         }
     }
@@ -195,97 +195,97 @@ describe('GameFlow: exits', () => {
         expect(flow.nextLevel()).toEqual({ kind: 'depth', handoff: false });
         expect(runExit(flow)).toEqual({ kind: 'depth', handoff: false });
         expect(runExit(flow)).toEqual({ kind: 'depth', handoff: false });
-        expect(flow.practiceIndex).toBeNull();
+        expect(flow.tutorialIndex).toBeNull();
     });
 });
 
-describe('GameFlow: practice progression', () => {
+describe('GameFlow: tutorial progression', () => {
     it('Room 1 -> 2 -> 3 -> hand-off to procedural play', () => {
         const { flow } = makeFlow();
-        expect(flow.startPractice()).toBe(true);
-        expect(flow.practiceProgress()).toEqual({ index: 0, total: ROOMS });
-        expect(flow.currentLevel()).toEqual({ kind: 'practice', index: 0 });
+        expect(flow.startTutorial()).toBe(true);
+        expect(flow.tutorialProgress()).toEqual({ index: 0, total: ROOMS });
+        expect(flow.currentLevel()).toEqual({ kind: 'tutorial', index: 0 });
         flow.startPlay();
 
-        expect(flow.nextLevel()).toEqual({ kind: 'practice', index: 1 });
-        expect(runExit(flow)).toEqual({ kind: 'practice', index: 1 });
-        expect(flow.practiceProgress()).toEqual({ index: 1, total: ROOMS });
+        expect(flow.nextLevel()).toEqual({ kind: 'tutorial', index: 1 });
+        expect(runExit(flow)).toEqual({ kind: 'tutorial', index: 1 });
+        expect(flow.tutorialProgress()).toEqual({ index: 1, total: ROOMS });
 
-        expect(runExit(flow)).toEqual({ kind: 'practice', index: 2 });
-        expect(flow.practiceProgress()).toEqual({ index: 2, total: ROOMS });
+        expect(runExit(flow)).toEqual({ kind: 'tutorial', index: 2 });
+        expect(flow.tutorialProgress()).toEqual({ index: 2, total: ROOMS });
 
         expect(flow.nextLevel()).toEqual({ kind: 'depth', handoff: true });
         expect(runExit(flow)).toEqual({ kind: 'depth', handoff: true });
-        expect(flow.practiceProgress()).toBeNull();
+        expect(flow.tutorialProgress()).toBeNull();
         expect(flow.currentLevel()).toEqual({ kind: 'depth', handoff: false });
 
         expect(runExit(flow)).toEqual({ kind: 'depth', handoff: false });
     });
 
-    it('practice index only advances at the swap, not when the exit is requested', () => {
+    it('tutorial index only advances at the swap, not when the exit is requested', () => {
         const { flow } = makeFlow();
-        flow.startPractice();
+        flow.startTutorial();
         flow.startPlay();
         flow.requestExit();
         flow.beginTransition();
         flow.coverComplete();
-        expect(flow.practiceIndex).toBe(0);
+        expect(flow.tutorialIndex).toBe(0);
         flow.takeSwap();
-        expect(flow.practiceIndex).toBe(1);
+        expect(flow.tutorialIndex).toBe(1);
     });
 
-    it('leavePractice from the menu returns to procedural play; resume keeps the room otherwise', () => {
+    it('leaveTutorial from the menu returns to procedural play; resume keeps the room otherwise', () => {
         const { flow } = makeFlow();
-        flow.startPractice();
+        flow.startTutorial();
         flow.startPlay();
         runExit(flow); // Room 2
         flow.pauseForMenu();
-        expect(flow.practiceProgress()).toEqual({ index: 1, total: ROOMS });
+        expect(flow.tutorialProgress()).toEqual({ index: 1, total: ROOMS });
 
-        expect(flow.leavePractice()).toBe(true);
-        expect(flow.practiceIndex).toBeNull();
-        expect(flow.leavePractice()).toBe(false); // already procedural
+        expect(flow.leaveTutorial()).toBe(true);
+        expect(flow.tutorialIndex).toBeNull();
+        expect(flow.leaveTutorial()).toBe(false); // already procedural
         expect(flow.startPlay()).toBe(true);
     });
 
-    it('startPractice / leavePractice are refused outside the intro (boot / menu)', () => {
+    it('startTutorial / leaveTutorial are refused outside the intro (boot / menu)', () => {
         for (const phase of ['playing', 'exitPending', 'covering', 'covered', 'revealing'] as FlowPhase[]) {
             const { flow } = flowIn(phase);
-            expect(flow.startPractice()).toBe(false);
-            expect(flow.practiceIndex).toBeNull();
+            expect(flow.startTutorial()).toBe(false);
+            expect(flow.tutorialIndex).toBeNull();
         }
         const { flow } = makeFlow();
-        flow.startPractice();
+        flow.startTutorial();
         flow.startPlay();
-        expect(flow.leavePractice()).toBe(false);
-        expect(flow.practiceIndex).toBe(0);
+        expect(flow.leaveTutorial()).toBe(false);
+        expect(flow.tutorialIndex).toBe(0);
     });
 
-    it('startPractice is accepted from the menu and restarts at Room 1', () => {
+    it('startTutorial is accepted from the menu and restarts at Room 1', () => {
         const { flow } = flowIn('menu');
-        expect(flow.startPractice()).toBe(true);
-        expect(flow.practiceIndex).toBe(0);
+        expect(flow.startTutorial()).toBe(true);
+        expect(flow.tutorialIndex).toBe(0);
     });
 
-    it('startPractice is refused when there are no practice rooms', () => {
-        const flow = new GameFlow({ practiceRoomCount: 0 });
-        expect(flow.startPractice()).toBe(false);
+    it('startTutorial is refused when there are no tutorial rooms', () => {
+        const flow = new GameFlow({ tutorialRoomCount: 0 });
+        expect(flow.startTutorial()).toBe(false);
         expect(flow.nextLevel()).toEqual({ kind: 'depth', handoff: false });
     });
 
-    it('a single-room practice hands off straight after Room 1', () => {
-        const flow = new GameFlow({ practiceRoomCount: 1 });
-        flow.startPractice();
+    it('a single-room tutorial hands off straight after Room 1', () => {
+        const flow = new GameFlow({ tutorialRoomCount: 1 });
+        flow.startTutorial();
         flow.startPlay();
         expect(flow.nextLevel()).toEqual({ kind: 'depth', handoff: true });
         expect(runExit(flow)).toEqual({ kind: 'depth', handoff: true });
-        expect(flow.practiceIndex).toBeNull();
+        expect(flow.tutorialIndex).toBeNull();
     });
 
     it('does not change lock state', () => {
         const { flow, locks } = makeFlow();
-        flow.startPractice();
-        flow.leavePractice();
+        flow.startTutorial();
+        flow.leaveTutorial();
         expect(locks).toEqual([]);
         expect(flow.phase).toBe('boot');
     });
@@ -372,14 +372,14 @@ describe('GameFlow: seed override', () => {
     });
 
     it('treats an empty string as no override', () => {
-        expect(new GameFlow({ practiceRoomCount: 3, seedOverride: '' }).takeSeedOverride()).toBeNull();
-        expect(new GameFlow({ practiceRoomCount: 3 }).takeSeedOverride()).toBeNull();
+        expect(new GameFlow({ tutorialRoomCount: 3, seedOverride: '' }).takeSeedOverride()).toBeNull();
+        expect(new GameFlow({ tutorialRoomCount: 3 }).takeSeedOverride()).toBeNull();
     });
 });
 
 describe('GameFlow: depth override (?debug&depth=)', () => {
     it('is consumed exactly once, by the first procedural level', () => {
-        const flow = new GameFlow({ practiceRoomCount: ROOMS, seedOverride: 'abc', depthOverride: 6 });
+        const flow = new GameFlow({ tutorialRoomCount: ROOMS, seedOverride: 'abc', depthOverride: 6 });
         expect(flow.takeDepthOverride()).toBe(6);
         expect(flow.takeDepthOverride()).toBeNull();
         // The seed override is independent and still pending
@@ -388,13 +388,13 @@ describe('GameFlow: depth override (?debug&depth=)', () => {
 
     it('ignores a missing or invalid depth', () => {
         for (const depthOverride of [undefined, null, 0, -3, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-            expect(new GameFlow({ practiceRoomCount: ROOMS, depthOverride }).takeDepthOverride(), String(depthOverride)).toBeNull();
+            expect(new GameFlow({ tutorialRoomCount: ROOMS, depthOverride }).takeDepthOverride(), String(depthOverride)).toBeNull();
         }
     });
 
     it('does not depend on the phase (taken whenever the next procedural cave is built)', () => {
-        const flow = new GameFlow({ practiceRoomCount: ROOMS, depthOverride: 4 });
-        expect(flow.startPractice()).toBe(true);
+        const flow = new GameFlow({ tutorialRoomCount: ROOMS, depthOverride: 4 });
+        expect(flow.startTutorial()).toBe(true);
         expect(flow.startPlay()).toBe(true);
         expect(flow.takeDepthOverride()).toBe(4);
     });
@@ -433,13 +433,13 @@ describe('GameFlow: light out (restart)', () => {
 
     it('a death first wins: a later exit is refused and the swap rebuilds the current level', () => {
         const { flow } = makeFlow();
-        flow.startPractice();
+        flow.startTutorial();
         flow.startPlay();
         expect(flow.requestDeath(null)).toBe(true);
         expect(flow.requestExit()).toBe(false);
         flow.beginTransition();
         flow.coverComplete();
-        expect(flow.takeSwap()).toEqual({ kind: 'practice', index: 0 });
+        expect(flow.takeSwap()).toEqual({ kind: 'tutorial', index: 0 });
     });
 
     it('transitionKind is null at rest and stays set from the request until the reveal ends', () => {
@@ -460,17 +460,17 @@ describe('GameFlow: light out (restart)', () => {
         expect(flow.transitionKind).toBeNull();
     });
 
-    it('keeps the practice room (Room 2 stays Room 2; the last room never hands off)', () => {
+    it('keeps the tutorial room (Room 2 stays Room 2; the last room never hands off)', () => {
         const { flow } = makeFlow();
-        flow.startPractice();
+        flow.startTutorial();
         flow.startPlay();
         runExit(flow); // -> Room 2
-        expect(runDeath(flow, null)).toEqual({ kind: 'practice', index: 1 });
-        expect(flow.practiceIndex).toBe(1);
-        expect(flow.nextLevel()).toEqual({ kind: 'practice', index: 2 });
+        expect(runDeath(flow, null)).toEqual({ kind: 'tutorial', index: 1 });
+        expect(flow.tutorialIndex).toBe(1);
+        expect(flow.nextLevel()).toEqual({ kind: 'tutorial', index: 2 });
         runExit(flow); // -> Room 3 (last)
-        expect(runDeath(flow, null)).toEqual({ kind: 'practice', index: 2 });
-        expect(flow.practiceIndex).toBe(2);
+        expect(runDeath(flow, null)).toEqual({ kind: 'tutorial', index: 2 });
+        expect(flow.tutorialIndex).toBe(2);
         expect(flow.nextLevel()).toEqual({ kind: 'depth', handoff: true });
     });
 
@@ -487,16 +487,16 @@ describe('GameFlow: light out (restart)', () => {
         expect(flow.takeDepthOverride()).toBeNull();
     });
 
-    it('stores no cave in practice, nor an empty seed or a bad depth', () => {
+    it('stores no cave in tutorial, nor an empty seed or a bad depth', () => {
         const cases: [boolean, CaveKey][] = [
             [true, { seed: 'abc', depth: 2 }],
             [false, { seed: '', depth: 2 }],
             [false, { seed: 'abc', depth: 0 }],
             [false, { seed: 'abc', depth: 2.5 }],
         ];
-        for (const [practice, cave] of cases) {
+        for (const [tutorial, cave] of cases) {
             const { flow } = makeFlow();
-            if (practice) flow.startPractice();
+            if (tutorial) flow.startTutorial();
             flow.startPlay();
             runDeath(flow, cave);
             expect(flow.takeSeedOverride(), JSON.stringify(cave)).toBeNull();

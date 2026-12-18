@@ -56,7 +56,7 @@ export interface LevelOptions {
     debug: DebugFlags;
     /** `GameFlow.acceptsGameplayEvents()`: enemy AI and the light's fade only run while this is true. */
     isGameplayActive(): boolean;
-    /** How fast the player's light fades while playing (meters per second; World picks the practice rate in rooms). */
+    /** How fast the player's light fades while playing (meters per second; World picks the tutorial rate in rooms). */
     lightFadePerSecond: number;
     /**
      * The last Stalker of a cave that spawned any just died at (x, y) meters (once per level). World decides the

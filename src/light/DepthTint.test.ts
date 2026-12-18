@@ -7,7 +7,7 @@ const BANDS = [
 ];
 
 describe('bandForDepth', () => {
-    it('picks the last band that has started; none in practice', () => {
+    it('picks the last band that has started; none in tutorial', () => {
         expect(bandForDepth(null, BANDS)).toBeNull();
         expect(bandForDepth(1, BANDS)).toBe(BANDS[0]);
         expect(bandForDepth(3, BANDS)).toBe(BANDS[0]);

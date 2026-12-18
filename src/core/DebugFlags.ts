@@ -73,7 +73,7 @@ export interface DebugFlags {
      * are never saved as seen, so every reload teaches again.
      */
     readonly teachStyle: TeachStyle;
-    /** `?debug&firstrun`: play as a brand-new player (Play leads into the practice rooms, no Skip). The First run button reloads. */
+    /** `?debug&firstrun`: play as a brand-new player (Play leads into the tutorial rooms, no Skip). The First run button reloads. */
     readonly firstRun: boolean;
 }
 

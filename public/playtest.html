@@ -140,7 +140,7 @@ textarea{min-height:76px;resize:vertical}
           <li>When something breaks, tap <b>Show</b>, then <b>Cave link</b>. That copies a link to the exact cave you are in.</li>
           <li>Paste it into the item's notes, or into <a href="#wrap" data-go="wrap">Bugs you hit</a>, with a line on what happened.</li>
         </ol>
-        <p class="note" style="margin:0">The three practice rooms have no cave link: just say which room. Leave the panel's other buttons alone; they are developer switches.</p>
+        <p class="note" style="margin:0">The three tutorial rooms have no cave link: just say which room. Leave the panel's other buttons alone; they are developer switches.</p>
       </details>
     </aside>
   </div>
@@ -154,8 +154,8 @@ const KIND={Great:'good',Okay:'good',Works:'good',Smooth:'good','Felt it':'good'
 const ROUND={id:'v070-beta',title:'v0.7.0 beta',
 prep:"v0.7.0 is tagged and live (release notes: `docs/release-notes/v0.7.0.md`). Follow Taylor's standing rules: functional bugs first; no new player abilities or gameplay before 1.1.0 (ideas of that kind go to the 1.1.0 backlog); config and JSON tweaks go to 1.0.0, deep polish (shaders, music, fonts) to v0.9.0; the Tauri switch is its own v0.8.0 release. Open each cave link a tester gave to reproduce a bug before fixing it.",
 chunks:[
-{id:'dive',short:'First dive',where:'Any device',min:10,intro:'Open the game, tap Hide on the little panel, and play the three practice rooms (or skip them with Play), then the first couple of caves. Answer as you go or when you stop.',items:[
- {id:'first',title:'The first minutes',try:['Start the game and find your way through the practice rooms or the first cave.','Nobody will explain anything: that is the test.'],links:[PLAY],ask:'Was it clear what to do?',scale:['Lost','Clear'],v:FEEL},
+{id:'dive',short:'First dive',where:'Any device',min:10,intro:'Open the game, tap Hide on the little panel, and play the three tutorial rooms (or skip them with Play), then the first couple of caves. Answer as you go or when you stop.',items:[
+ {id:'first',title:'The first minutes',try:['Start the game and find your way through the tutorial rooms or the first cave.','Nobody will explain anything: that is the test.'],links:[PLAY],ask:'Was it clear what to do?',scale:['Lost','Clear'],v:FEEL},
  {id:'move',title:'Moving and pinging',try:['Fly the glowing orb around and bump into walls.','Send a sonar pulse: it draws the cave walls in indigo.'],links:[PLAY],ask:'How does it feel to move?',scale:['Hard to steer','Smooth'],v:FEEL},
  {id:'read',title:'Telling things apart',try:['Look for the exit, gates and the switches that open them, torches (they give you light) and the wandering purple Sentries.'],ask:'Could you tell what each thing is and what it does?',scale:['Confusing','Easy'],v:FEEL},
  {id:'life',title:'Small signs of life',try:['Look closely: torches breathe, dust hangs in your light, rock corners glint as a pulse passes, the orb throws sparks when it hits a wall hard, and Sentries get pulled into the orb when you collect them.'],ask:'Does the cave feel alive, or busy?',scale:['Too still','Too busy'],v:FEEL}

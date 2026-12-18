@@ -227,7 +227,7 @@ describe('hand-crafted grids', () => {
     });
 });
 
-describe('practice rooms', () => {
+describe('tutorial rooms', () => {
     TutorialConfig.rooms.forEach((room, i) => {
         it(`room ${i + 1}: valid contours, no self-intersections`, () => {
             const { map } = parseAsciiRoom(room.rows, 0x448aff);

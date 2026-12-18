@@ -64,7 +64,7 @@ describe('routeContact', () => {
 
 /** A real GameFlow driven into each phase. */
 function flowIn(phase: FlowPhase): GameFlow {
-    const flow = new GameFlow({ practiceRoomCount: 0 });
+    const flow = new GameFlow({ tutorialRoomCount: 0 });
     const steps: Record<FlowPhase, (f: GameFlow) => void> = {
         boot: () => {},
         playing: f => f.startPlay(),

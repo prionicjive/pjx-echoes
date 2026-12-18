@@ -1,7 +1,7 @@
 import { Config } from '../config/Config.ts';
 import type { Player } from '../entities/Player.ts';
 import type { Level } from '../level/Level.ts';
-import { buildPracticeBlueprint, buildProcGenBlueprint, withoutStalkers } from '../level/LevelBlueprint.ts';
+import { buildTutorialBlueprint, buildProcGenBlueprint, withoutStalkers } from '../level/LevelBlueprint.ts';
 import { LevelFactory, type LevelDeps } from '../level/LevelFactory.ts';
 import type { LevelServices } from '../level/LevelContext.ts';
 import type { ModeSettings } from '../storage/ModeSettings.ts';
@@ -10,7 +10,7 @@ import { resolveProcGenForDepth, type DepthSummary } from '../utils/DepthScaling
 import type { GameFlow } from './GameFlow.ts';
 import type { LevelSession } from './LevelLifecycle.ts';
 
-type PracticeRoom = (typeof Config.Practice.rooms)[number];
+type TutorialRoom = (typeof Config.Tutorial.rooms)[number];
 
 /** What the session needs from World, read when a cave is built or an event arrives (never kept). */
 export interface CaveSessionOptions {
@@ -34,9 +34,9 @@ export type CaveBuildDeps = Omit<LevelDeps, 'services' | 'isGameplayActive' | 'l
 export class CaveSession {
     private _level: Level | null = null;
     private _player: Player | null = null;
-    /** Depth the current procedural cave was built at (the `?debug&depth=` override or saved progress + 1); null in practice. */
+    /** Depth the current procedural cave was built at (the `?debug&depth=` override or saved progress + 1); null in tutorial. */
     private caveDepth: number | null = null;
-    /** Resolved depth-scaling summary of the current procedural cave (null in practice rooms), for the `?debug` overlay. */
+    /** Resolved depth-scaling summary of the current procedural cave (null in tutorial rooms), for the `?debug` overlay. */
     private _summary: DepthSummary | null = null;
 
     constructor(private readonly options: CaveSessionOptions) {}
@@ -59,10 +59,10 @@ export class CaveSession {
         return { level: this._level!, player: this._player! };
     }
 
-    /** The practice room the flow points at, or null in normal play. */
-    practiceRoom(): PracticeRoom | null {
-        const index = this.options.flow.practiceIndex;
-        return index === null ? null : Config.Practice.rooms[index];
+    /** The tutorial room the flow points at, or null in normal play. */
+    tutorialRoom(): TutorialRoom | null {
+        const index = this.options.flow.tutorialIndex;
+        return index === null ? null : Config.Tutorial.rooms[index];
     }
 
     /** Depth of the cave being entered (levels completed so far + 1). */
@@ -72,29 +72,29 @@ export class CaveSession {
 
     /**
      * Depth shown for the current cave (HUD, intro labels, `?debug`): the depth the procedural cave was built at, so a
-     * `?debug&depth=` cave reads right; in practice, the depth the next procedural cave will have.
+     * `?debug&depth=` cave reads right; in tutorial, the depth the next procedural cave will have.
      */
     depth(): number {
         return this.caveDepth ?? this.nextDepth();
     }
 
-    /** Builds the practice room or the depth-scaled procedural cave the flow points at. */
+    /** Builds the tutorial room or the depth-scaled procedural cave the flow points at. */
     build(deps: CaveBuildDeps): void {
         const { flow, modeSettings, saveProgress, services } = this.options;
         const levelDeps: LevelDeps = {
             ...deps,
             services,
             isGameplayActive: () => flow.acceptsGameplayEvents(),
-            // Practice rooms are the tutorial and Wander Mode is pressure-free: no fade there (hits still count in practice)
+            // Tutorial rooms are the tutorial and Wander Mode is pressure-free: no fade there (hits still count in tutorial)
             lightFadePerSecond: this.lightFadeRate(),
             onStalkersCleared: () => this.onStalkersCleared(),
         };
         this._summary = null;
         this.caveDepth = null;
         let level: Level;
-        if (this.practiceRoom()) {
+        if (this.tutorialRoom()) {
             // Hand-crafted room: same Level pipeline, but never recorded as the last seed
-            level = LevelFactory.create(buildPracticeBlueprint(flow.practiceIndex!, LevelFactory.markPhase), levelDeps);
+            level = LevelFactory.create(buildTutorialBlueprint(flow.tutorialIndex!, LevelFactory.markPhase), levelDeps);
         } else {
             // A procedurally generated cave, scaled to the current depth (or the one-shot `?debug&depth=`)
             this.caveDepth = flow.takeDepthOverride() ?? this.nextDepth();
@@ -107,8 +107,8 @@ export class CaveSession {
         }
         this._level = level;
         this._player = level.getPlayer();
-        this._player.setDepth(this.caveDepth); // depth-band light tint (#143); practice rooms keep the plain colours
-        const startLight = this.practiceRoom()?.startLight;
+        this._player.setDepth(this.caveDepth); // depth-band light tint (#143); tutorial rooms keep the plain colours
+        const startLight = this.tutorialRoom()?.startLight;
         if (startLight !== undefined) this._player.startDim(startLight); // Room 1: light as health, shown (#256)
     }
 
@@ -121,17 +121,17 @@ export class CaveSession {
 
     /**
      * Wander Mode switched while a cave is live (the Modes drawer on the title or pause screen). On: the Stalkers
-     * leave quietly and the fade stops. Off: the fade restarts; Stalkers come back from the next cave. Practice rooms
+     * leave quietly and the fade stops. Off: the fade restarts; Stalkers come back from the next cave. Tutorial rooms
      * keep theirs (they teach them).
      */
     applyWander(wander: boolean): void {
         this._player?.setLightFade(this.lightFadeRate());
-        if (wander && this._level && !this.practiceRoom()) this._level.removeStalkers();
+        if (wander && this._level && !this.tutorialRoom()) this._level.removeStalkers();
     }
 
     /**
      * The player's light (their health) went out: ask the flow for a restart of this cave (same seed and depth; a
-     * practice room is rebuilt from its index). Refused outside normal play, so an exit already taken wins; the light
+     * tutorial room is rebuilt from its index). Refused outside normal play, so an exit already taken wins; the light
      * stays out, so nothing is lost by a refused request. An accepted one snuffs what is left of the light (it goes out at
      * `Config.Player.lightOutRadius`, while it still reads), so the card follows the light looking gone (#160). Cheap
      * when the light is lit: one comparison per frame. World calls it after the physics steps.
@@ -150,11 +150,11 @@ export class CaveSession {
         return this.lightFadeRate() > 0;
     }
 
-    /** This cave's light fade: none in practice rooms (the tutorial; the last one fades, #256) or in Wander Mode. */
+    /** This cave's light fade: none in tutorial rooms (the tutorial; the last one fades, #256) or in Wander Mode. */
     private lightFadeRate(): number {
         const fade = Config.Player.lightFade;
-        const room = this.practiceRoom();
-        if (room) return room.fades && !this.options.modeSettings.wander ? fade.perSecond : fade.practicePerSecond;
+        const room = this.tutorialRoom();
+        if (room) return room.fades && !this.options.modeSettings.wander ? fade.perSecond : fade.tutorialPerSecond;
         return this.options.modeSettings.wander ? 0 : fade.perSecond;
     }
 

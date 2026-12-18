@@ -43,7 +43,7 @@ import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSet
 import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
 import { SentryReward } from './SentryReward.ts';
 import { Coach, type CoachView } from './Coach.ts';
-import { memorySeenStore, practiceRequired } from './CoachRules.ts';
+import { memorySeenStore, tutorialRequired } from './CoachRules.ts';
 import { DEFAULT_ONBOARDING, ONBOARDING_KEY, OnboardingProgress, sanitizeOnboarding } from '../storage/OnboardingProgress.ts';
 import { MapRevealLayer } from '../lidar/MapRevealLayer.ts';
 import { sampleWorldDebug } from './WorldDebugProbe.ts';
@@ -110,18 +110,18 @@ export class World {
         new SafeStorage(CONTROL_SETTINGS_KEY, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings),
     );
 
-    /** Onboarding (#256): practice finished (saved), and the tips already shown on this device. */
+    /** Onboarding (#256): tutorial finished (saved), and the tips already shown on this device. */
     readonly onboarding = new OnboardingProgress(
         new SafeStorage(ONBOARDING_KEY, DEFAULT_ONBOARDING, sanitizeOnboarding),
     );
-    /** Practice finished in this page's session (ends a `?debug&firstrun` first run). */
-    private practiceDoneThisSession = false;
+    /** Tutorial finished in this page's session (ends a `?debug&firstrun` first run). */
+    private tutorialDoneThisSession = false;
     /** The onboarding cues (tags, moment lines, guided room notes); built after the `?debug` parse. */
     private readonly coach: Coach;
     /** Bumped on every cave build, so the coach knows a new cave began; its per-frame view is reused. */
     private caveSerial = 0;
     private readonly coachView: CoachView = {
-        playing: false, caveSerial: 0, level: null, player: null, practiceIndex: null, fading: false, sentriesCollected: 0, sentryTarget: 0,
+        playing: false, caveSerial: 0, level: null, player: null, tutorialIndex: null, fading: false, sentriesCollected: 0, sentryTarget: 0,
     };
 
     // LIDAR
@@ -134,9 +134,9 @@ export class World {
     /** The glowing-border map reveal of the Sentry reward, once per cave. */
     private readonly mapReveal: MapRevealLayer;
 
-    // Session / flow state (intro hold, play, exit transitions, menu, practice progression, Sentry count,
+    // Session / flow state (intro hold, play, exit transitions, menu, tutorial progression, Sentry count,
     // one-shot `?seed=` / `?debug&depth=` overrides): pure and unit-tested. The physics step only runs while the
-    // intro is closed, so sentries can't drift into the idle player behind the menu. Practice rooms never touch
+    // intro is closed, so sentries can't drift into the idle player behind the menu. Tutorial rooms never touch
     // saved progress (levelsCompleted / lastSeed). Built in the constructor, after the `?debug` parse.
     private readonly flow: GameFlow;
     // Level-exit transition: overlay + music sequencing on top of the flow
@@ -188,7 +188,7 @@ export class World {
         // A cave link (`?seed=&depth=`, #145) or `?debug&depth=`: one-shot, for the first procedural cave only
         const caveLink = parseCaveLink(window.location.search);
         this.flow = new GameFlow({
-            practiceRoomCount: Config.Practice.rooms.length,
+            tutorialRoomCount: Config.Tutorial.rooms.length,
             seedOverride: caveLink.seed,
             depthOverride: caveLink.depth ?? debugSetup.depthOverride,
         });
@@ -208,9 +208,9 @@ export class World {
                 echoPings: this.edgeReveals.liveCount,
                 walls: { culled: this.wallsCulled, total: this.cave.level?.wallChunkCount() ?? 0 },
                 camera: this.cameraManager, particles: this.levelServices.particles,
-                practice: this.flow.practiceProgress(), depth: this.getDepth(), seed: this.cave.level?.getSeed() ?? '',
+                tutorial: this.flow.tutorialProgress(), depth: this.getDepth(), seed: this.cave.level?.getSeed() ?? '',
                 player: this.cave.player,
-                caveLine: caveDebugLine(this.cave.summary, this.flow.practiceProgress(), this.cave.nextDepth()),
+                caveLine: caveDebugLine(this.cave.summary, this.flow.tutorialProgress(), this.cave.nextDepth()),
                 skinName: SkinManager.instance.getActiveSkin().name,
                 masked: this.modeSettings.masked,
                 audioLine: this.levelServices.audio.getDebugLine(),
@@ -252,11 +252,11 @@ export class World {
             // the transition itself starts after world.step()
             onExitReached: () => {
                 if (!this.flow.requestExit()) return false;
-                if (this.flow.practiceIndex === null) this.saveProgress.recordLevelCompleted();
+                if (this.flow.tutorialIndex === null) this.saveProgress.recordLevelCompleted();
                 else if (this.flow.nextLevel().kind === 'depth') {
-                    // The last practice room: a required first run is over (#256)
-                    this.onboarding.markPracticeDone();
-                    this.practiceDoneThisSession = true;
+                    // The last tutorial room: a required first run is over (#256)
+                    this.onboarding.markTutorialDone();
+                    this.tutorialDoneThisSession = true;
                 }
                 this.levelServices.audio.playSfx('exit');
                 return true;
@@ -442,8 +442,8 @@ export class World {
             lightPipeline: bind(this.lightRenderPipeline),
             session: {
                 attach: () => {
-                    // The map reveal needs every Sentry that spawned (#136); practice rooms opt in per room
-                    const room = this.cave.practiceRoom();
+                    // The map reveal needs every Sentry that spawned (#136); tutorial rooms opt in per room
+                    const room = this.cave.tutorialRoom();
                     this.sentries.beginCave(room ? room.revealsMap : true, this.cave.level!.getInitialSentryCount());
                 },
                 detach: () => this.sentries.endCave(),
@@ -507,32 +507,32 @@ export class World {
     }
 
     /**
-     * True while Play must lead into the practice rooms (#256): a first-time player when `OnboardingConfig` requires
+     * True while Play must lead into the tutorial rooms (#256): a first-time player when `OnboardingConfig` requires
      * it, or any player under `?debug&firstrun`, until they finish the last room.
      */
-    practiceRequired(): boolean {
-        return practiceRequired({
-            policy: Config.Onboarding.requirePracticeFirst,
+    tutorialRequired(): boolean {
+        return tutorialRequired({
+            policy: Config.Onboarding.requireTutorialFirst,
             forced: this.debug.firstRun,
             levelsCompleted: this.saveProgress.getLevelsCompleted(),
-            practiceDone: this.onboarding.practiceDone,
-            doneThisSession: this.practiceDoneThisSession,
+            tutorialDone: this.onboarding.tutorialDone,
+            doneThisSession: this.tutorialDoneThisSession,
         });
     }
 
-    /** Current practice room as { index (0-based), total }, or null in normal play. */
-    getPracticeProgress(): { index: number; total: number } | null {
-        return this.flow.practiceProgress();
+    /** Current tutorial room as { index (0-based), total }, or null in normal play. */
+    getTutorialProgress(): { index: number; total: number } | null {
+        return this.flow.tutorialProgress();
     }
 
-    /** Swaps the (frozen, behind-the-intro) cave for practice Room 1. Saved progress is untouched. */
-    startPractice() {
-        if (this.flow.startPractice()) this.reset();
+    /** Swaps the (frozen, behind-the-intro) cave for tutorial Room 1. Saved progress is untouched. */
+    startTutorial() {
+        if (this.flow.startTutorial()) this.reset();
     }
 
-    /** Leaves practice for a fresh procedural cave at the current depth. Saved progress is untouched. */
-    leavePractice() {
-        if (this.flow.leavePractice()) this.reset();
+    /** Leaves tutorial for a fresh procedural cave at the current depth. Saved progress is untouched. */
+    leaveTutorial() {
+        if (this.flow.leaveTutorial()) this.reset();
     }
 
     /** True while input is discarded (intro, level transition, or menu). */
@@ -545,10 +545,10 @@ export class World {
         return this.inputLockChanged.on(cb);
     }
 
-    /** The live procedural cave as a seed and depth (the `?debug` Cave link button, #145); null in practice rooms. */
+    /** The live procedural cave as a seed and depth (the `?debug` Cave link button, #145); null in tutorial rooms. */
     getCaveKey(): CaveKeyParams | null {
         const seed = this.cave.level?.getSeed();
-        return this.flow.practiceIndex === null && seed ? { seed, depth: this.getDepth() } : null;
+        return this.flow.tutorialIndex === null && seed ? { seed, depth: this.getDepth() } : null;
     }
 
     /** Depth shown for the current cave (HUD, intro labels, `?debug`): `CaveSession.depth`. */
@@ -690,7 +690,7 @@ export class World {
         cv.caveSerial = this.caveSerial;
         cv.level = this.cave.level;
         cv.player = player;
-        cv.practiceIndex = this.flow.practiceIndex;
+        cv.tutorialIndex = this.flow.tutorialIndex;
         cv.fading = this.cave.fades();
         cv.sentriesCollected = this.flow.sentriesCollectedCount;
         cv.sentryTarget = this.flow.sentryTargetCount;

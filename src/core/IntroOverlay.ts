@@ -24,9 +24,9 @@ export const ICON_SOUND_OFF =
 export interface IntroOptions {
     /** True when re-opened mid-cave from the HUD: Play then reads "Resume — Depth N". */
     resume?: boolean;
-    /** Overrides the Play label (e.g. "Resume — Practice 2 / 3"). */
+    /** Overrides the Play label (e.g. "Resume — Tutorial 2 / 3"). */
     playLabel?: string;
-    /** Optional secondary pill beside Play (Practice on boot, Skip practice mid-practice). */
+    /** Optional secondary pill beside Play (Tutorial on boot, Skip tutorial mid-tutorial). */
     secondary?: { label: string; onSelect: () => void };
     /** Saved progress exists (`SaveProgress`): Play reads "Continue — Depth N". */
     hasProgress?: boolean;

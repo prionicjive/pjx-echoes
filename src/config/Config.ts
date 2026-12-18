@@ -36,7 +36,7 @@ export const Config = {
     Intro: IntroConfig,
     Hud: HudConfig,
     MapReveal: MapRevealConfig,
-    Practice: TutorialConfig,
+    Tutorial: TutorialConfig,
     Onboarding: OnboardingConfig,
     GameFeel: GameFeelConfig,
     Contour: ContourConfig,
@@ -67,9 +67,9 @@ export const Config = {
         lightOutSnuffDuration: 0.5,
         /**
          * The light slowly fades while playing (meters per second; a fresh 7 m light lasts (7 - lightOutRadius) / 0.05 =
-         * 120 s without torches); practice rooms (the tutorial) don't fade.
+         * 120 s without torches); tutorial rooms (the tutorial) don't fade.
          */
-        lightFade: { perSecond: 0.05, practicePerSecond: 0 },
+        lightFade: { perSecond: 0.05, tutorialPerSecond: 0 },
         lightChangeDuration: 0.75,
         particleTrailMaxAgeIncrement: 0.42,
         particleTrailMaxAgeCap: 7.5,

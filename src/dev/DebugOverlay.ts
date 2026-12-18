@@ -84,7 +84,7 @@ export interface DebugOverlayHooks {
     stingPlayer: () => void;
     /** Stalker buttons (#184 play-tests): spawn one near the player, land a hit on the nearest, or kill it. */
     stalker: (action: 'spawn' | 'hit' | 'kill') => void;
-    /** Cave link button (#145): a link that opens the live cave on any device (`CaveLink`); null in practice rooms. */
+    /** Cave link button (#145): a link that opens the live cave on any device (`CaveLink`); null in tutorial rooms. */
     caveLink: () => string | null;
 }
 
@@ -340,7 +340,7 @@ export class DebugOverlay {
         // fits the readout side by side and a portrait one stacks it. Capped to the dynamic viewport (browser chrome
         // included) and kept inside the safe areas, so the buttons can never be pushed off-screen.
         // z-index 950: above the HUD (900), below TransitionOverlay (1000) and the intro / pause menu (1100), so a menu
-        // always owns input (the panel never covers Play / Practice / Modes) and the panel is live during play.
+        // always owns input (the panel never covers Play / Tutorial / Modes) and the panel is live during play.
         Object.assign(panel.style, {
             position: 'fixed', zIndex: '950', maxWidth: '98vw', boxSizing: 'border-box',
             left: 'max(4px, env(safe-area-inset-left))',
@@ -676,7 +676,7 @@ export class DebugOverlay {
 
     /**
      * Cave link button (#145): copies `?seed=&depth=` for the live cave, so a playtester can send the exact cave they
-     * hit a problem in. Practice rooms have no link ("No cave link").
+     * hit a problem in. Tutorial rooms have no link ("No cave link").
      */
     private copyCaveLink(): void {
         const link = this.hooks.caveLink();

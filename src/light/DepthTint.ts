@@ -11,7 +11,7 @@ export interface DepthTintBand {
     green: number;
 }
 
-/** The band for `depth` (null in practice rooms, which keep the plain color): the last band whose `fromDepth` <= depth. */
+/** The band for `depth` (null in tutorial rooms, which keep the plain color): the last band whose `fromDepth` <= depth. */
 export function bandForDepth(depth: number | null, bands: readonly DepthTintBand[]): DepthTintBand | null {
     if (depth === null) return null;
     let found: DepthTintBand | null = null;

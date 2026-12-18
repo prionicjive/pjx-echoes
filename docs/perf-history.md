@@ -124,7 +124,7 @@ Readings taken with the Copy button of the then `?perf` overlay (now `?debug`) o
 | iPad, Depth 1, many pulses, zoom 0.68 | 23 / 27 / 35 | 2 (1 / 1) | 0 | 5 (p95 8) | 14 | 39 | 8,203 |
 | iPad, fresh Depth 6, zoom 1.0 | 23 / 25 / 33 | 3 (2 / 2) | 0 | 2 (p95 4) | 14 | 48 | 0 |
 
-Before the fix, for comparison: phone, Depth 6, 20 pulses (10,139 segments) was 32.2 / 46.4 / 53.0 with `lidar rnd` 11.4 and `render*` 17.7; iPad, practice room 3, 20 pulses and a reveal (8,525 segments) was 44 / 64 / 70 with `lidar rnd` 10 and `render*` 17. The scenes are not identical (depth, zoom), but the glow cost is gone: `lidar rnd` is about 0 on both devices with about 8,000 to 8,800 glow segments.
+Before the fix, for comparison: phone, Depth 6, 20 pulses (10,139 segments) was 32.2 / 46.4 / 53.0 with `lidar rnd` 11.4 and `render*` 17.7; iPad, tutorial room 3, 20 pulses and a reveal (8,525 segments) was 44 / 64 / 70 with `lidar rnd` 10 and `render*` 17. The scenes are not identical (depth, zoom), but the glow cost is gone: `lidar rnd` is about 0 on both devices with about 8,000 to 8,800 glow segments.
 
 What the numbers say:
 
@@ -211,7 +211,7 @@ What this says:
 ### Known issues found while measuring
 
 - **Filter `enabled` (fixed).** PIXI applies every filter in a chain regardless of `enabled` and only skips the pass when all are off, so until the fix the Bloom-only / CRT-only toggles did nothing and skins with `crt.enabled: false` still rendered CRT. `PostFx.applySkin` (originally in World) now builds the chain from the enabled filters, and Ember and High-Bloom Solar explicitly enable the default CRT in `SkinsConfig` so their look is unchanged. The phone's Bloom / CRT deltas were re-measured after the fix (table above).
-- **Map-reveal artifacts on phones (fixed).** Lines fanned out from the world origin (top-left of a small room) during the Sentry map reveal on one Android phone, never on desktop or iPad. Root cause: stroking a PIXI arc path puts NaN vertices into the stroke geometry (measured 264 in practice room 3, about 14,400 at Depth 6). Desktop and iPad GPUs drop those triangles; that phone's GPU drew them. `traceContourLoops` now emits arcs as chords (8 per quarter), so the stroke geometry has zero non-finite values. Confirmed on the phone: gone.
+- **Map-reveal artifacts on phones (fixed).** Lines fanned out from the world origin (top-left of a small room) during the Sentry map reveal on one Android phone, never on desktop or iPad. Root cause: stroking a PIXI arc path puts NaN vertices into the stroke geometry (measured 264 in tutorial room 3, about 14,400 at Depth 6). Desktop and iPad GPUs drop those triangles; that phone's GPU drew them. `traceContourLoops` now emits arcs as chords (8 per quarter), so the stroke geometry has zero non-finite values. Confirmed on the phone: gone.
 - **Leak-check false positive during warm-up (fixed).** The drift warning fired at reset 5 (and 6) while the particle pools were still filling. `findDriftingMetrics` now takes a `drivenBy` map, and `LeakCheck` skips `spriteCache` while `pooled` rose over the same window.
 
 ## Phase 0 device session (2026-12-09)

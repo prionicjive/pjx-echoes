@@ -336,10 +336,10 @@ describe('light as health', () => {
         expect(P.lightOutSnuffDuration).toBeLessThanOrEqual(1);
     });
 
-    it('fades slowly: positive while playing, never negative in practice, a fresh light lasts a minute or more', () => {
+    it('fades slowly: positive while playing, never negative in tutorial, a fresh light lasts a minute or more', () => {
         expect(Number.isFinite(P.lightFade.perSecond)).toBe(true);
         expect(P.lightFade.perSecond).toBeGreaterThan(0);
-        expect(P.lightFade.practicePerSecond).toBeGreaterThanOrEqual(0);
+        expect(P.lightFade.tutorialPerSecond).toBeGreaterThanOrEqual(0);
         expect((start - P.lightOutRadius) / P.lightFade.perSecond).toBeGreaterThanOrEqual(60);
     });
 

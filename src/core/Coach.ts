@@ -16,8 +16,8 @@ export interface CoachView {
     caveSerial: number;
     level: Level | null;
     player: Player | null;
-    practiceIndex: number | null;
-    /** The light fades in this cave (a procedural one outside Wander Mode, or the last practice room). */
+    tutorialIndex: number | null;
+    /** The light fades in this cave (a procedural one outside Wander Mode, or the last tutorial room). */
     fading: boolean;
     sentriesCollected: number;
     sentryTarget: number;
@@ -85,7 +85,7 @@ export class Coach {
 
         if (this.noteDelay < 0) {
             this.noteDelay = 0;
-            for (const cue of this.rules.enterCave(view.practiceIndex, view.fading)) this.push(cue);
+            for (const cue of this.rules.enterCave(view.tutorialIndex, view.fading)) this.push(cue);
         }
 
         const f = this.frame;

@@ -34,7 +34,7 @@ describe('parseAsciiRoom', () => {
     });
 });
 
-describe('practice rooms', () => {
+describe('tutorial rooms', () => {
     it('there are 5 rooms', () => { expect(TutorialConfig.rooms).toHaveLength(5); });
 
     TutorialConfig.rooms.forEach((room, i) => {

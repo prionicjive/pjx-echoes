@@ -1,6 +1,6 @@
 # UI & game flow
 
-Intro screen, HUD, practice mode, the skin (one loadout) and level transitions.
+Intro screen, HUD, tutorial mode, the skin (one loadout) and level transitions.
 Linked from `CLAUDE.md`.
 
 Session state lives in `core/GameFlow` (pure, tested); `World` owns one instance as `flow`.
@@ -65,7 +65,7 @@ Choosing a UI face for the intro, pause menu and UI, in two styles: Quadrata (Ro
 ## HUD
 
 - `HudOverlay` (DOM + `hud.css`, z-index 900) sits above the canvas, below `TransitionOverlay` (1000) and the intro (1100).
-- It shows only the Mute and Title buttons, top-right (#136: no depth label and no Sentry pips in play; the depth or practice room reads on the pause screen's `Resume — Depth N` / `Resume — Practice n / 3` button), padded by `env(safe-area-inset-*)`. There is no health meter: the player's light is the readout (light as health, gameplay-systems.md).
+- It shows only the Mute and Title buttons, top-right (#136: no depth label and no Sentry pips in play; the depth or tutorial room reads on the pause screen's `Resume — Depth N` / `Resume — Tutorial n / 3` button), padded by `env(safe-area-inset-*)`. There is no health meter: the player's light is the readout (light as health, gameplay-systems.md).
   Copy lives in `Config.Hud`.
 - It owns no state:
   - `Game` shows/hides it from `World.onInputLockChanged` (an `Emitter` fed by `GameFlow`'s lock listener, which fires only when the lock flips).
@@ -81,7 +81,7 @@ Choosing a UI face for the intro, pause menu and UI, in two styles: Quadrata (Ro
   - is refused (returns `false`) in any other phase, so never during a transition or exit.
 - Then `AudioManager.suspendMusic()` fades the music out and sets `musicAllowed = false` so nothing restarts it.
 - Then a fresh `IntroOverlay(depth, onPlay, resume = true)` opens ("Resume — Depth N").
-- **Cave links (#145):** the `?debug` panel's `Cave link` button (Panel group, docs/performance.md) copies `<page>?seed=<seed>&depth=<N>` for the live procedural cave (pure `buildCaveLink`: the page address without its query, so `?debug` is not passed on; "No cave link" in practice rooms). Opening one needs no `?debug`: `parseCaveLink` (`World` → `GameFlow`'s one-shot seed and depth overrides) builds the first procedural cave at that seed and depth on any device. The depth counts outside `?debug` only beside a seed (a bare `?depth=` stays `?debug`-only, `DebugFlags`). Nothing is saved on opening; finishing the shared cave counts as a cave completed, like any exit. The pause screen has no link button (owner, 2026-12-12: debug panel only). The playtest page's Play link opens `?debug=hidden` (`DebugFlags.panel`): the panel starts as its Show pill, so testers see the plain game (v0.7.0 playtest: the open panel got in the way).
+- **Cave links (#145):** the `?debug` panel's `Cave link` button (Panel group, docs/performance.md) copies `<page>?seed=<seed>&depth=<N>` for the live procedural cave (pure `buildCaveLink`: the page address without its query, so `?debug` is not passed on; "No cave link" in tutorial rooms). Opening one needs no `?debug`: `parseCaveLink` (`World` → `GameFlow`'s one-shot seed and depth overrides) builds the first procedural cave at that seed and depth on any device. The depth counts outside `?debug` only beside a seed (a bare `?depth=` stays `?debug`-only, `DebugFlags`). Nothing is saved on opening; finishing the shared cave counts as a cave completed, like any exit. The pause screen has no link button (owner, 2026-12-12: debug panel only). The playtest page's Play link opens `?debug=hidden` (`DebugFlags.panel`): the panel starts as its Show pill, so testers see the plain game (v0.7.0 playtest: the open panel got in the way).
 - Resume (Play, Esc, B or Start) runs the normal `handlePlay` → `enableMusic` → `dismiss` → `World.startPlay()`.
   The cave is never regenerated.
 
@@ -101,35 +101,35 @@ Choosing a UI face for the intro, pause menu and UI, in two styles: Quadrata (Ro
   - Clear space: cool cyan, orange, hot pink (between Stalker crimson and Sentry purple; e.g. `0xff3399` is ΔE 47 from crimson) and low-chroma near-whites. Pure red is the Stalker's.
   - Never change entity colors to make room for a skin.
 
-## Practice mode (5-room tutorial)
+## Tutorial mode (5-room tutorial)
 
-- `PracticeConfig` (`Config.Practice`) defines five hand-crafted rooms as ASCII grids, one lesson each (#256, v0.7.0 playtest): 1 light and torches (no Sentries; the light starts dim, `startLight` 2.8 m, so the color drain shows and the torches visibly grow it back), 2 Sentries (all five map the room and show the hidden exit), 3 switch and gate, 4 a Stalker (pulse to fight), 5 everything together, with the real light fade (`fades`) and a Stalker by the switch.
+- `TutorialConfig` (`Config.Tutorial`) defines five hand-crafted rooms as ASCII grids, one lesson each (#256, v0.7.0 playtest): 1 light and torches (no Sentries; the light starts dim, `startLight` 2.8 m, so the color drain shows and the torches visibly grow it back), 2 Sentries (all five map the room and show the hidden exit), 3 switch and gate, 4 a Stalker (pulse to fight), 5 everything together, with the real light fade (`fades`) and a Stalker by the switch.
   - Legend: `#` wall, `.` floor, `P` spawn, `T` torch, `S` sentry, `K` stalker, `s` switch, `G` gate, `E` exit.
   - Rows are equal width and the room is fully walled.
-- `LevelBlueprint.buildPracticeBlueprint` (called by `World` and the tests) runs `LevelBlueprint.buildAsciiBlueprint`, which parses a room (via `AsciiRoom`) into the same `LevelSkeleton`.
+- `LevelBlueprint.buildTutorialBlueprint` (called by `World` and the tests) runs `LevelBlueprint.buildAsciiBlueprint`, which parses a room (via `AsciiRoom`) into the same `LevelSkeleton`.
   - It builds the same rounded cave contours as procgen; `World` then hands the blueprint to the shared `LevelFactory.create`.
-  - The blueprint's seed is the label `practice-N` (never recorded as the last seed); the gate/switch color is `Config.Practice.gateColorIndex` into ColorMath `distinctColors()`.
+  - The blueprint's seed is the label `tutorial-N` (never recorded as the last seed); the gate/switch color is `Config.Tutorial.gateColorIndex` into ColorMath `distinctColors()`.
   - So physics/lighting/LIDAR/zoom/skins/map reveal are identical.
 - `ExitGroup.switchPosition` is optional: Room 1's exit has no switch/gates; a room with gates needs `s`.
-- The practice index lives in `GameFlow` (`flow.practiceIndex`, `null` = normal play); `World` reads it when building the level.
-  - `flow.startPractice()` / `leavePractice()` are accepted only while the intro is open (`boot`/`menu`).
-  - `World.startPractice()` / `leavePractice()` then rebuild the (frozen) cave behind the intro scrim through the lifecycle.
+- The tutorial index lives in `GameFlow` (`flow.tutorialIndex`, `null` = normal play); `World` reads it when building the level.
+  - `flow.startTutorial()` / `leaveTutorial()` are accepted only while the intro is open (`boot`/`menu`).
+  - `World.startTutorial()` / `leaveTutorial()` then rebuild the (frozen) cave behind the intro scrim through the lifecycle.
   - Completing a room advances the index at the covered swap (`flow.takeSwap()`).
   - After the last room `takeSwap` clears it and hands off to procedural play at the unchanged `DEPTH N`.
-- **Practice never calls `recordLevelCompleted` or `setLastSeed`.**
+- **Tutorial never calls `recordLevelCompleted` or `setLastSeed`.**
   - Saved `levelsCompleted`/`lastSeed` are untouched.
-  - Practice progress is not persisted (a reload returns to the intro).
+  - Tutorial progress is not persisted (a reload returns to the intro).
 - Per-room `revealsMap`: Rooms 2 and 5 reveal the map once all their Sentries are caught (#136); the others have none.
-- Per-room `startLight` (`Player.startDim` → `PlayerHealth.dimTo`) and `fades` (`CaveSession.lightFadeRate`: the real `Config.Player.lightFade.perSecond`, none in Wander Mode; the other rooms use `practicePerSecond`, 0).
+- Per-room `startLight` (`Player.startDim` → `PlayerHealth.dimTo`) and `fades` (`CaveSession.lightFadeRate`: the real `Config.Player.lightFade.perSecond`, none in Wander Mode; the other rooms use `tutorialPerSecond`, 0).
 - Transition cards come from `FlowLabels.transitionCard(flow.nextLevel(), depth, quote)`.
   - Going deeper: `DEPTH N` over a positive aphorism (`public/text/positive-aphorisms.txt`, `Config.Transition.exit`; the same `AphorismDeck` no-repeat rule and fallback as the light-out card).
-  - Practice: `TUTORIAL n / 5` over the room's subtitle (a positive aphorism if it has none).
+  - Tutorial: `TUTORIAL n / 5` over the room's subtitle (a positive aphorism if it has none).
   - Hand-off: the normal `DEPTH N` card with `handoffSubtitle`.
   - `TransitionOverlay.show()` takes `{ title, subtitle?, quote? }`.
-- The pause screen's Play button reads `Resume — Practice n / 5` (`Config.Intro.resumePracticeLabel`).
+- The pause screen's Play button reads `Resume — Tutorial n / 5` (`Config.Intro.resumeTutorialLabel`).
 - **Intro:** `IntroOverlay` takes `IntroOptions` (`resume`, `playLabel`, `secondary`).
-  - The secondary pill beside Play is **Practice** on boot (`Game.handlePractice`).
-  - It is **Skip practice** when re-opened mid-practice (`handleSkipPractice`).
+  - The secondary pill beside Play is **Tutorial** on boot (`Game.handleTutorial`).
+  - It is **Skip tutorial** when re-opened mid-tutorial (`handleSkipTutorial`).
   - There is none on a normal-play resume.
   - All three go through `Game.finishIntro()` (music enabled inside the gesture).
   - Enter/Space still means Play unless the secondary button has focus.
@@ -139,13 +139,13 @@ Choosing a UI face for the intro, pause menu and UI, in two styles: Quadrata (Ro
 
 How the game explains itself, in three styles compared on the preview (`OnboardingConfig.defaultStyle` without `?debug`; `?debug&teach=quiet|brief|guided` or the `?debug` Teach button):
 
-- **quiet:** no words beyond the LIDAR hint and the practice room cards (each room's `subtitle`): the rooms alone teach.
+- **quiet:** no words beyond the LIDAR hint and the tutorial room cards (each room's `subtitle`): the rooms alone teach.
 - **brief:** a one-line name tag the first time each thing (Torch, Sentry, Switch, Gate, Stalker, Exit) is in the player's light and in sight, pinned under it; and one line under the player at a few moments: the light first low (below 3.2 m, where the color drains), the first sting, the first LIDAR hit on a Stalker, the Sentry map reveal, and the first cave whose light fades.
-- **guided:** brief, plus a second, longer line on each tag and moment, and a short note at the top as each practice room starts (`roomNotes`; a note's `covers` silences the moment lines it already says).
+- **guided:** brief, plus a second, longer line on each tag and moment, and a short note at the top as each tutorial room starts (`roomNotes`; a note's `covers` silences the moment lines it already says).
 
-Pieces: pure `CoachRules` (what to say and when; each tip once, keyed `tag:Torch`, `moment:sting`, `note:2`), the DOM `Coach` (`coach.css`; under the transition and intro overlays, hidden while the game is paused; one tag, one line and one note at a time, the others queue), fed a `CoachView` by `World.update` every frame (`Level.stalkerHitsLanded`, `Player.stingsTaken`, `GameFlow.sentriesCollectedCount`, `CaveSession.fades`). Tips already shown are saved per device in `OnboardingProgress` (`pjx-echoes:onboarding:v1`, with `practiceDone`); under `?debug` they are kept in memory only, so every reload teaches again.
+Pieces: pure `CoachRules` (what to say and when; each tip once, keyed `tag:Torch`, `moment:sting`, `note:2`), the DOM `Coach` (`coach.css`; under the transition and intro overlays, hidden while the game is paused; one tag, one line and one note at a time, the others queue), fed a `CoachView` by `World.update` every frame (`Level.stalkerHitsLanded`, `Player.stingsTaken`, `GameFlow.sentriesCollectedCount`, `CaveSession.fades`). Tips already shown are saved per device in `OnboardingProgress` (`pjx-echoes:onboarding:v1`, with `tutorialDone`); under `?debug` they are kept in memory only, so every reload teaches again.
 
-**Required practice on a first run:** with `OnboardingConfig.requirePracticeFirst` (off for now), a player with no cave completed who never finished the practice rooms sees **Begin** (`beginLabel`) instead of Play and Practice; it leads into Room 1, and the pause screen has no Skip practice until the last room's exit (`World.practiceRequired()`, pure `practiceRequired`). `?debug&firstrun` (the `?debug` First run button) plays as a brand-new player whatever is saved, until practice is finished in that session.
+**Required tutorial on a first run:** with `OnboardingConfig.requireTutorialFirst` (off for now), a player with no cave completed who never finished the tutorial rooms sees **Begin** (`beginLabel`) instead of Play and Tutorial; it leads into Room 1, and the pause screen has no Skip tutorial until the last room's exit (`World.tutorialRequired()`, pure `tutorialRequired`). `?debug&firstrun` (the `?debug` First run button) plays as a brand-new player whatever is saved, until tutorial is finished in that session.
 
 ## Level transitions
 
@@ -163,12 +163,12 @@ Pieces: pure `CoachRules` (what to say and when; each tip once, keyed `tag:Torch
   2. After `world.step()`, `TransitionDirector.afterPhysicsStep()` calls `beginTransition()`: `exitPending → covering`; music ducks and the overlay fades in with `FlowLabels.transitionCard`.
   3. The overlay is opaque: `coverComplete()`: `covering → covered`.
   4. Still inside `update()`, `takeSwap()`: `covered → revealing`.
-     It advances practice, returns the level to build, and the director has `World` rebuild the level via `reset()` (that frame ends early).
+     It advances tutorial, returns the level to build, and the director has `World` rebuild the level via `reset()` (that frame ends early).
   5. `TransitionDirector` holds, restores the music, fades out, runs `InputManager.clearState()`, then `revealComplete()`: `revealing → playing` unlocks input.
 - Light-out restart (the player's light went out; gameplay-systems.md):
   1. After the physics steps, `CaveSession.checkLightOut()` calls `requestDeath(cave)`: `playing → deathPending` (refused anywhere else, so an exit taken in the same frame wins). The `lightOut` SFX plays once.
   2. `beginTransition()`: `deathPending → covering`; the music falls silent (`AudioManager.silenceMusic()`, so the optional `lightOut` rings alone; `restoreMusic()` brings it back as the cave fades in) and the overlay fades in with `FlowLabels.restartCard` (no title: a line from the negative aphorisms, in smaller type, over a quiet `DEPTH N` or `TUTORIAL n / 3`) over `Config.Transition.death.fadeInDuration`, slower than an exit's, so the light visibly goes out first.
-  3. `coverComplete()`, then `takeSwap()` returns the current level: a practice room keeps its index; a procedural cave's seed and depth are re-armed as the one-shot overrides, so `CaveSession.build()` rebuilds it exactly. Nothing is recorded (`recordLevelCompleted` is for exits only).
+  3. `coverComplete()`, then `takeSwap()` returns the current level: a tutorial room keeps its index; a procedural cave's seed and depth are re-armed as the one-shot overrides, so `CaveSession.build()` rebuilds it exactly. Nothing is recorded (`recordLevelCompleted` is for exits only).
   4. The card holds `Config.Transition.death.holdDuration`, then reveals the fresh cave (light 7 m again, Sentry count, pickups, Stalkers and LIDAR map all reset).
 - Input is discarded (edge flags drained) for the whole sequence, because `isInputLocked()` is true outside `playing`.
 - Depth shown on an exit card is `levelsCompleted + 1`; the restart card shows the cave's own depth (`World.getDepth()`, so a `?debug&depth=` cave keeps its number).

@@ -3,7 +3,7 @@ import type { MomentKey, TagSubject, TeachStyle } from '../config/OnboardingConf
 /**
  * What the game says to teach itself, and when (#256): name tags the first time something is in sight, one line at
  * a few moments (light low, first sting, first Stalker hit, the map reveal, the fade), and in the guided style a note
- * at the start of each practice room. Everything is said once per device (`SeenStore`), and the quiet style says
+ * at the start of each tutorial room. Everything is said once per device (`SeenStore`), and the quiet style says
  * nothing. The DOM `Coach` shows the cues; World feeds it a `CoachFrame` while playing.
  *
  * Pure: no DOM, no PIXI. The copy is passed in (`OnboardingConfig`), so tests can use their own.
@@ -49,15 +49,15 @@ export class CoachRules {
     ) {}
 
     /**
-     * A cave or practice room is in play (the card has faded): the guided room note, and the fade line where the light
-     * fades. `practiceIndex` null = a procedural cave.
+     * A cave or tutorial room is in play (the card has faded): the guided room note, and the fade line where the light
+     * fades. `tutorialIndex` null = a procedural cave.
      */
-    enterCave(practiceIndex: number | null, fading: boolean): Cue[] {
+    enterCave(tutorialIndex: number | null, fading: boolean): Cue[] {
         const cues: Cue[] = [];
         if (this.style === 'quiet') return cues;
-        if (this.style === 'guided' && practiceIndex !== null) {
-            const note = this.copy.roomNotes[practiceIndex];
-            if (note && this.once(`note:${practiceIndex}`)) {
+        if (this.style === 'guided' && tutorialIndex !== null) {
+            const note = this.copy.roomNotes[tutorialIndex];
+            if (note && this.once(`note:${tutorialIndex}`)) {
                 cues.push({ kind: 'note', title: note.title, text: note.text });
                 for (const key of note.covers) this.seen.add(`moment:${key}`);
             }
@@ -110,17 +110,17 @@ export function memorySeenStore(initial: Iterable<string> = []): SeenStore {
 }
 
 /**
- * Whether Play must lead into the practice rooms: a forced first run (`?debug&firstrun`) until practice is finished
- * this session, or, when the policy requires it, a player with no cave completed who never finished practice.
+ * Whether Play must lead into the tutorial rooms: a forced first run (`?debug&firstrun`) until tutorial is finished
+ * this session, or, when the policy requires it, a player with no cave completed who never finished tutorial.
  */
-export function practiceRequired(o: {
+export function tutorialRequired(o: {
     policy: boolean;
     forced: boolean;
     levelsCompleted: number;
-    practiceDone: boolean;
+    tutorialDone: boolean;
     doneThisSession: boolean;
 }): boolean {
     if (o.doneThisSession) return false;
     if (o.forced) return true;
-    return o.policy && o.levelsCompleted === 0 && !o.practiceDone;
+    return o.policy && o.levelsCompleted === 0 && !o.tutorialDone;
 }

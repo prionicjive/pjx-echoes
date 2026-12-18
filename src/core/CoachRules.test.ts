@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Config } from '../config/Config';
 import { OnboardingConfig, TAG_SUBJECTS, TEACH_STYLES, isTeachStyle } from '../config/OnboardingConfig';
-import { CoachRules, memorySeenStore, practiceRequired, type CoachFrame } from './CoachRules';
+import { CoachRules, memorySeenStore, tutorialRequired, type CoachFrame } from './CoachRules';
 
 const calm: CoachFrame = { lightRadius: 7, stings: 0, stalkerHits: 0, sentriesCollected: 0, sentryTarget: 0 };
 const rules = (style: 'quiet' | 'brief' | 'guided', seen = memorySeenStore()) => new CoachRules(style, OnboardingConfig, seen);
@@ -61,18 +61,18 @@ describe('CoachRules', () => {
     });
 });
 
-describe('practiceRequired', () => {
-    const base = { policy: true, forced: false, levelsCompleted: 0, practiceDone: false, doneThisSession: false };
-    it('sends a brand-new player through practice when the policy asks', () => {
-        expect(practiceRequired(base)).toBe(true);
-        expect(practiceRequired({ ...base, policy: false })).toBe(false);
-        expect(practiceRequired({ ...base, levelsCompleted: 1 })).toBe(false);
-        expect(practiceRequired({ ...base, practiceDone: true })).toBe(false);
+describe('tutorialRequired', () => {
+    const base = { policy: true, forced: false, levelsCompleted: 0, tutorialDone: false, doneThisSession: false };
+    it('sends a brand-new player through tutorial when the policy asks', () => {
+        expect(tutorialRequired(base)).toBe(true);
+        expect(tutorialRequired({ ...base, policy: false })).toBe(false);
+        expect(tutorialRequired({ ...base, levelsCompleted: 1 })).toBe(false);
+        expect(tutorialRequired({ ...base, tutorialDone: true })).toBe(false);
     });
-    it('?debug&firstrun forces it whatever is saved, until practice is finished this session', () => {
-        const forced = { ...base, policy: false, forced: true, levelsCompleted: 9, practiceDone: true };
-        expect(practiceRequired(forced)).toBe(true);
-        expect(practiceRequired({ ...forced, doneThisSession: true })).toBe(false);
+    it('?debug&firstrun forces it whatever is saved, until tutorial is finished this session', () => {
+        const forced = { ...base, policy: false, forced: true, levelsCompleted: 9, tutorialDone: true };
+        expect(tutorialRequired(forced)).toBe(true);
+        expect(tutorialRequired({ ...forced, doneThisSession: true })).toBe(false);
     });
 });
 
@@ -82,8 +82,8 @@ describe('OnboardingConfig', () => {
         expect(isTeachStyle('loud')).toBe(false);
         expect(isTeachStyle(OnboardingConfig.defaultStyle)).toBe(true);
     });
-    it('has a guided note for every practice room', () => {
-        expect(OnboardingConfig.roomNotes).toHaveLength(Config.Practice.rooms.length);
+    it('has a guided note for every tutorial room', () => {
+        expect(OnboardingConfig.roomNotes).toHaveLength(Config.Tutorial.rooms.length);
     });
     it('the Stalker copy counts three pulses, as the Stalker has', () => {
         expect(Config.Stalker.hp).toBe(3);

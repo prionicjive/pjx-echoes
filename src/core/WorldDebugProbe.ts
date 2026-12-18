@@ -18,7 +18,7 @@ export interface WorldDebugSources {
     walls: { culled: number; total: number };
     camera: CameraManager;
     particles: ParticleEffectManager;
-    practice: { index: number; total: number } | null;
+    tutorial: { index: number; total: number } | null;
     depth: number;
     seed: string;
     /** Null between a level's detach and the next attach. */
@@ -67,7 +67,7 @@ export function sampleWorldDebug(s: WorldDebugSources): DebugSample {
         zoom: s.camera.getScale(),
         viewWidth: viewport.width,
         viewHeight: viewport.height,
-        levelLabel: `${s.practice ? `practice ${s.practice.index + 1}` : `depth ${s.depth}`} ${s.seed.slice(0, 12)}`,
+        levelLabel: `${s.tutorial ? `tutorial ${s.tutorial.index + 1}` : `depth ${s.depth}`} ${s.seed.slice(0, 12)}`,
         state: {
             seed: s.seed,
             caveLine: s.caveLine,

@@ -1,10 +1,10 @@
 // How the game explains itself (#256): the teaching style, its copy, and whether a first-time player must play
-// the practice rooms. Read by the pure `CoachRules` (what to say, when) and the DOM `Coach` (how it looks).
+// the tutorial rooms. Read by the pure `CoachRules` (what to say, when) and the DOM `Coach` (how it looks).
 //
 // Three styles, compared on the preview with `?debug&teach=quiet|brief|guided` (the `?debug` Teach button):
 //   quiet  : no words beyond the Room 1 pulse hint and the room cards; the rooms alone teach.
 //   brief  : a one-line name tag the first time you see each thing, and one line at a few key moments.
-//   guided : brief, plus a short note at the start of each practice room and a second line on each tag.
+//   guided : brief, plus a short note at the start of each tutorial room and a second line on each tag.
 
 export type TeachStyle = 'quiet' | 'brief' | 'guided';
 export const TEACH_STYLES: readonly TeachStyle[] = ['quiet', 'brief', 'guided'];
@@ -34,13 +34,13 @@ export const OnboardingConfig = {
     defaultStyle: 'brief' as TeachStyle,
 
     /**
-     * A first-time player (no cave completed, practice never finished) goes into the practice rooms when they press
-     * Play ("Begin"), with no Skip practice until they finish them. Off: Practice stays optional (the v0.7 flow).
+     * A first-time player (no cave completed, tutorial never finished) goes into the tutorial rooms when they press
+     * Play ("Begin"), with no Skip tutorial until they finish them. Off: Tutorial stays optional (the v0.7 flow).
      * `?debug&firstrun` (the `?debug` First run button) plays it as a brand-new player whatever this says.
      */
-    requirePracticeFirst: false,
+    requireTutorialFirst: false,
 
-    /** Boot Play label for a first-time player when practice is required. */
+    /** Boot Play label for a first-time player when tutorial is required. */
     beginLabel: 'Begin',
 
     tags: {
@@ -77,7 +77,7 @@ export const OnboardingConfig = {
     } satisfies Record<MomentKey, { brief: string; guided: string }>,
 
     /**
-     * guided: a note at the start of each practice room (index = room), with a heading. `covers`: the moment lines the
+     * guided: a note at the start of each tutorial room (index = room), with a heading. `covers`: the moment lines the
      * note already says, so they don't repeat it a moment later.
      */
     roomNotes: [

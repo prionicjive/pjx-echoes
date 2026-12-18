@@ -115,7 +115,7 @@ The CLAUDE.md "Add a special surface" recipe is not enough for real surfaces. To
 
 ### 4.3 Generation
 
-Surfaces are stamped after map generation as **new RNG draws at the end** of the `LevelBlueprint` order (after Stalkers), with per-depth counts in `DepthScaling`, as the recipe requires. Moss and crystal take wall tiles that face open floor, in small runs. Water takes open floor pools away from the spawn and the exit. Each surface gets a practice glyph in `AsciiRoom`, so a practice room can teach it.
+Surfaces are stamped after map generation as **new RNG draws at the end** of the `LevelBlueprint` order (after Stalkers), with per-depth counts in `DepthScaling`, as the recipe requires. Moss and crystal take wall tiles that face open floor, in small runs. Water takes open floor pools away from the spawn and the exit. Each surface gets a tutorial glyph in `AsciiRoom`, so a tutorial room can teach it.
 
 Proposed start depth: **Depth 2**. Depth 1 stays plain, so first caves stay simple and the OG screenshot (`OG_SEED`, Depth 1) does not change. Goldens change at Depth 2 and deeper, and those diffs get reviewed.
 

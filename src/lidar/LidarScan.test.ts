@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LidarConfig } from '../config/LidarConfig';
-import { buildPracticeRoom } from '../testing/caves';
+import { buildTutorialRoom } from '../testing/caves';
 import { goldenLidarCases, sweepLidarCases } from '../testing/lidarCases';
 import { legacyArcRuns, legacyLidarScan } from '../testing/lidarReference';
 import { buildCaveContours } from '../utils/CaveContourUtils';
@@ -36,11 +36,11 @@ function arcs(c: LidarCoverage, s: LidarSurface, k: number): [number, number][] 
     return iv;
 }
 
-/** Practice room `index` (0-based) as the LIDAR sees it, with the pulse fired at the spawn tile's centre. */
-function practiceCase(index: number) {
-    const { contours, skeleton } = buildPracticeRoom(index);
+/** Tutorial room `index` (0-based) as the LIDAR sees it, with the pulse fired at the spawn tile's centre. */
+function tutorialCase(index: number) {
+    const { contours, skeleton } = buildTutorialRoom(index);
     const p = skeleton.playerSpawnPosition;
-    return { label: `practice ${index + 1} spawn`, origin: { x: p.x + 0.5, y: p.y + 0.5 }, surface: buildLidarSurface(contours) };
+    return { label: `tutorial ${index + 1} spawn`, origin: { x: p.x + 0.5, y: p.y + 0.5 }, surface: buildLidarSurface(contours) };
 }
 
 /** Distances from (ox, oy) of every point the stretch draws (its ends and the loop vertices between). */
@@ -309,7 +309,7 @@ describe('scanLidar stretches on real caves (3 caves, every spawn and Sentry)', 
 
     it('reveals exactly the wall an unsplit scan reveals (splitting only changes when, not what)', () => {
         let extra = 0;
-        for (const { label, origin: o, surface: s } of [...cases, practiceCase(0), practiceCase(1), practiceCase(2)]) {
+        for (const { label, origin: o, surface: s } of [...cases, tutorialCase(0), tutorialCase(1), tutorialCase(2)]) {
             const whole = scanLidar(o.x, o.y, s, LidarConfig.numRays, LidarConfig.maxRadius, Infinity);
             const split = scanLidar(o.x, o.y, s);
             expect(split.hitT, label).toEqual(whole.hitT);
@@ -325,9 +325,9 @@ describe('scanLidar stretches on real caves (3 caves, every spawn and Sentry)', 
         expect(extra).toBeGreaterThan(0); // the split is exercised on these caves
     });
 
-    it('unrolls the Practice 1 hallway (right of spawn) in steps of at most maxRadialSpan', () => {
+    it('unrolls the Tutorial 1 hallway (right of spawn) in steps of at most maxRadialSpan', () => {
         // Hallway walls are the faces y = 2 and y = 5 for x in about 8.5..23.5 (rounded corners), 1.5 m from spawn
-        const { origin: o, surface: s } = practiceCase(0);
+        const { origin: o, surface: s } = tutorialCase(0);
         const onHallway = (y: number) => (st: ScanStretch) => {
             const ranges: number[] = [];
             stretchRanges(s, st, ranges);

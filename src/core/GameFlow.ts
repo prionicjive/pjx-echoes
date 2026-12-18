@@ -2,7 +2,7 @@
  * Pure session / flow state machine for the World (no PIXI, DOM, GSAP or Config imports).
  *
  * One `phase` replaces the old hand-synced flags (`transitioning`, `coverReady`, `pendingReset`,
- * `physicsHeld`), plus the practice-room index, the Sentry progress of the current cave and the
+ * `physicsHeld`), plus the tutorial-room index, the Sentry progress of the current cave and the
  * one-shot `?seed=` / `?debug&depth=` overrides. Every transition is a method that returns `false` (and changes
  * nothing) when called from the wrong phase, so overlapping requests (a second exit contact,
  * opening the menu mid-transition, ...) are refused in one place.
@@ -13,9 +13,9 @@
  *                         ▼  │
  *   exitPending | deathPending ─beginTransition─▶ covering ─coverComplete─▶ covered ─takeSwap─▶ revealing
  *
- * An exit leads on (next practice room or the next depth); a death (the player's light went out) restarts the same
- * cave: `takeSwap()` keeps the practice index and re-arms the seed / depth overrides with that cave's.
- * startPractice / leavePractice are only accepted while the intro is open (boot or menu).
+ * An exit leads on (next tutorial room or the next depth); a death (the player's light went out) restarts the same
+ * cave: `takeSwap()` keeps the tutorial index and re-arms the seed / depth overrides with that cave's.
+ * startTutorial / leaveTutorial are only accepted while the intro is open (boot or menu).
  */
 
 export type FlowPhase =
@@ -38,8 +38,8 @@ export type FlowPhase =
 
 /** The level about to be entered, as data (World turns it into the transition card / build call). */
 export type NextLevel =
-    | { kind: 'practice'; index: number }
-    /** `handoff`: true when leaving the last practice room for normal procedural play. */
+    | { kind: 'tutorial'; index: number }
+    /** `handoff`: true when leaving the last tutorial room for normal procedural play. */
     | { kind: 'depth'; handoff: boolean };
 
 /** What the running transition does: lead on to the next level, or rebuild the current one. */
@@ -60,8 +60,8 @@ export interface SentryProgress {
 }
 
 export interface GameFlowOptions {
-    /** Number of hand-crafted practice rooms (Config.Practice.rooms.length). */
-    practiceRoomCount: number;
+    /** Number of hand-crafted tutorial rooms (Config.Tutorial.rooms.length). */
+    tutorialRoomCount: number;
     /** Optional `?seed=` override, consumed by the first procedural level only. */
     seedOverride?: string | null;
     /**
@@ -73,12 +73,12 @@ export interface GameFlowOptions {
 
 export class GameFlow {
     private _phase: FlowPhase = 'boot';
-    private _practiceIndex: number | null = null;
-    private readonly practiceRoomCount: number;
+    private _tutorialIndex: number | null = null;
+    private readonly tutorialRoomCount: number;
     private seedOverride: string | null;
     private depthOverride: number | null;
     private _transitionKind: TransitionKind | null = null;
-    /** The procedural cave a light-out restart rebuilds (null in practice rooms). */
+    /** The procedural cave a light-out restart rebuilds (null in tutorial rooms). */
     private restartCave: CaveKey | null = null;
 
     private sentriesCollected = 0;
@@ -87,10 +87,10 @@ export class GameFlow {
     private lockListener: ((locked: boolean) => void) | null = null;
 
     constructor(options: GameFlowOptions) {
-        if (!Number.isInteger(options.practiceRoomCount) || options.practiceRoomCount < 0) {
-            throw new Error('practiceRoomCount must be a non-negative integer');
+        if (!Number.isInteger(options.tutorialRoomCount) || options.tutorialRoomCount < 0) {
+            throw new Error('tutorialRoomCount must be a non-negative integer');
         }
-        this.practiceRoomCount = options.practiceRoomCount;
+        this.tutorialRoomCount = options.tutorialRoomCount;
         this.seedOverride = options.seedOverride || null;
         this.depthOverride = GameFlow.validDepth(options.depthOverride);
     }
@@ -141,26 +141,26 @@ export class GameFlow {
         return this._transitionKind;
     }
 
-    /** Index (0-based) of the practice room being played, or null in normal procedural play. */
-    get practiceIndex(): number | null {
-        return this._practiceIndex;
+    /** Index (0-based) of the tutorial room being played, or null in normal procedural play. */
+    get tutorialIndex(): number | null {
+        return this._tutorialIndex;
     }
 
-    /** Current practice room as { index (0-based), total }, or null in normal play. */
-    practiceProgress(): { index: number; total: number } | null {
-        return this._practiceIndex === null ? null : { index: this._practiceIndex, total: this.practiceRoomCount };
+    /** Current tutorial room as { index (0-based), total }, or null in normal play. */
+    tutorialProgress(): { index: number; total: number } | null {
+        return this._tutorialIndex === null ? null : { index: this._tutorialIndex, total: this.tutorialRoomCount };
     }
 
     /** The level an exit from the current one would lead to (drives the transition card). */
     nextLevel(): NextLevel {
-        if (this._practiceIndex === null) return { kind: 'depth', handoff: false };
-        const next = this._practiceIndex + 1;
-        return next < this.practiceRoomCount ? { kind: 'practice', index: next } : { kind: 'depth', handoff: true };
+        if (this._tutorialIndex === null) return { kind: 'depth', handoff: false };
+        const next = this._tutorialIndex + 1;
+        return next < this.tutorialRoomCount ? { kind: 'tutorial', index: next } : { kind: 'depth', handoff: true };
     }
 
-    /** The level currently loaded (or to build on a rebuild): a practice room or a procedural depth. */
+    /** The level currently loaded (or to build on a rebuild): a tutorial room or a procedural depth. */
     currentLevel(): NextLevel {
-        return this._practiceIndex === null ? { kind: 'depth', handoff: false } : { kind: 'practice', index: this._practiceIndex };
+        return this._tutorialIndex === null ? { kind: 'depth', handoff: false } : { kind: 'tutorial', index: this._tutorialIndex };
     }
 
     /** Returns the `?seed=` override once (first procedural level), then null. */
@@ -189,7 +189,7 @@ export class GameFlow {
     // Intro / menu
     // ------------------------------------------------------------------
 
-    /** Intro dismissed (Play / Practice / Skip / Resume): boot | menu -> playing. */
+    /** Intro dismissed (Play / Tutorial / Skip / Resume): boot | menu -> playing. */
     startPlay(): boolean {
         if (this._phase !== 'boot' && this._phase !== 'menu') return false;
         return this.setPhase('playing');
@@ -201,17 +201,17 @@ export class GameFlow {
         return this.setPhase('menu');
     }
 
-    /** Practice pressed while the intro is open: Room 1. The caller rebuilds the (frozen) cave. */
-    startPractice(): boolean {
-        if (!this.isIntroOpen() || this.practiceRoomCount === 0) return false;
-        this._practiceIndex = 0;
+    /** Tutorial pressed while the intro is open: Room 1. The caller rebuilds the (frozen) cave. */
+    startTutorial(): boolean {
+        if (!this.isIntroOpen() || this.tutorialRoomCount === 0) return false;
+        this._tutorialIndex = 0;
         return true;
     }
 
-    /** "Skip practice" while the intro is open: back to procedural play. The caller rebuilds the cave. */
-    leavePractice(): boolean {
-        if (!this.isIntroOpen() || this._practiceIndex === null) return false;
-        this._practiceIndex = null;
+    /** "Skip tutorial" while the intro is open: back to procedural play. The caller rebuilds the cave. */
+    leaveTutorial(): boolean {
+        if (!this.isIntroOpen() || this._tutorialIndex === null) return false;
+        this._tutorialIndex = null;
         return true;
     }
 
@@ -231,13 +231,13 @@ export class GameFlow {
 
     /**
      * The player's light went out (judged after the physics steps): playing -> deathPending. Refused anywhere else, so
-     * an exit taken in the same frame wins. `cave` is the procedural cave to rebuild (kept only outside practice,
+     * an exit taken in the same frame wins. `cave` is the procedural cave to rebuild (kept only outside tutorial,
      * where the room index already says it); an empty seed or a bad depth drops it. True exactly once per death.
      */
     requestDeath(cave: CaveKey | null): boolean {
         if (this._phase !== 'playing') return false;
         const depth = GameFlow.validDepth(cave?.depth);
-        this.restartCave = this._practiceIndex === null && cave && cave.seed && depth !== null ? { seed: cave.seed, depth } : null;
+        this.restartCave = this._tutorialIndex === null && cave && cave.seed && depth !== null ? { seed: cave.seed, depth } : null;
         this._transitionKind = 'restart';
         return this.setPhase('deathPending');
     }
@@ -256,8 +256,8 @@ export class GameFlow {
 
     /**
      * Swap time: covered -> revealing. Returns the level to build, or null when not covered.
-     * - Exit: advances practice (next room, or null after the last one, handing off to procedural play).
-     * - Restart: the current level again. The practice index stays; a procedural cave's seed and depth are re-armed
+     * - Exit: advances tutorial (next room, or null after the last one, handing off to procedural play).
+     * - Restart: the current level again. The tutorial index stays; a procedural cave's seed and depth are re-armed
      *   as the one-shot overrides, so the next build reproduces it.
      */
     takeSwap(): NextLevel | null {
@@ -272,7 +272,7 @@ export class GameFlow {
             }
         } else {
             next = this.nextLevel();
-            this._practiceIndex = next.kind === 'practice' ? next.index : null;
+            this._tutorialIndex = next.kind === 'tutorial' ? next.index : null;
         }
         this.setPhase('revealing');
         return next;

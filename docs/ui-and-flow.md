@@ -138,15 +138,16 @@ Choosing a UI face for the intro, pause menu and UI, in two styles: Quadrata (Ro
 
 ## Onboarding (#256)
 
-How the game explains itself, in three styles compared on the preview (`OnboardingConfig.defaultStyle` without `?debug`; `?debug&teach=quiet|brief|guided` or the `?debug` Teach button):
+How the game explains itself, in three styles (brief is the default, owner pick 2026-12-18: `OnboardingConfig.defaultStyle` without `?debug`; `?debug&teach=quiet|brief|guided` or the `?debug` Teach button):
 
 - **quiet:** no words beyond the pulse prompt and the tutorial room cards (each room's `subtitle`): the rooms alone teach.
-- **brief:** a one-line name tag the first time each thing (Torch, Sentry, Switch, Gate, Stalker, Exit) is in the player's light and in sight, pinned under it; and one line under the player at a few moments: the light first low (below 3.2 m, where the color drains), the first sting, the first LIDAR hit on a Stalker, the Sentry map reveal, and the first cave whose light fades.
+- **brief:** a one-line name tag the first time each thing (Torch, Sentry, Switch, Gate, Stalker, Exit) is in the player's light and in sight, pinned under it; and one line under the player at a few moments: the light first low (below 3.2 m, where the color drains), the first sting, the first LIDAR hit on a Stalker, the Sentry map reveal, and the first room whose light fades (Room 5).
+- The tags, lines and notes speak only in the tutorial rooms (owner, 2026-12-18: the tutorial stuff belongs to the tutorial); procedural caves stay silent. The pulse prompt is separate and shows anywhere until the first pulse.
 - **guided:** brief, plus a second, longer line on each tag and moment, and a short note at the top as each tutorial room starts (`roomNotes`; a note's `covers` silences the moment lines it already says).
 
 Pieces: pure `CoachRules` (what to say and when; each tip once, keyed `tag:Torch`, `moment:sting`, `note:2`), the DOM `Coach` (`coach.css`; under the transition and intro overlays, hidden while the game is paused; one tag, one line and one note at a time, the others queue), fed a `CoachView` by `World.update` every frame (`Level.stalkerHitsLanded`, `Player.stingsTaken`, `GameFlow.sentriesCollectedCount`, `CaveSession.fades`). Tips already shown are saved per device in `OnboardingProgress` (`pjx-echoes:onboarding:v1`, with `tutorialDone`); under `?debug` they are kept in memory only, so every reload teaches again.
 
-**Required tutorial on a first run:** with `OnboardingConfig.requireTutorialFirst` (off for now), a player with no cave completed who never finished the tutorial rooms sees **Begin** (`beginLabel`) instead of Play and Tutorial; it leads into Room 1, and the pause screen has no Skip tutorial until the last room's exit (`World.tutorialRequired()`, pure `tutorialRequired`). `?debug&firstrun` (the `?debug` First run button) plays as a brand-new player whatever is saved, until tutorial is finished in that session.
+**Required tutorial on a first run:** with `OnboardingConfig.requireTutorialFirst` (on, owner pick 2026-12-18), a player with no cave completed who never finished the tutorial rooms sees **Begin** (`beginLabel`) instead of Play and Tutorial; it leads into Room 1, and the pause screen has no Skip tutorial until the last room's exit (`World.tutorialRequired()`, pure `tutorialRequired`). `?debug&firstrun` (the `?debug` First run button) plays as a brand-new player whatever is saved, until tutorial is finished in that session.
 
 ## Level transitions
 

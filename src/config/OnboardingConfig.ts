@@ -38,7 +38,7 @@ export const OnboardingConfig = {
      * Play ("Begin"), with no Skip tutorial until they finish them. Off: Tutorial stays optional (the v0.7 flow).
      * `?debug&firstrun` (the `?debug` First run button) plays it as a brand-new player whatever this says.
      */
-    requireTutorialFirst: false,
+    requireTutorialFirst: true,
 
     /** Boot Play label for a first-time player when tutorial is required. */
     beginLabel: 'Begin',

@@ -71,6 +71,15 @@ export class Coach {
 
     update(dt: number, view: Readonly<CoachView>): void {
         if (this.rules.style === 'quiet') return;
+        // The tips belong to the tutorial (owner, 2026-12-18): a procedural cave says nothing (the pulse prompt is separate)
+        if (view.tutorialIndex === null) {
+            if (this.caveSerial !== view.caveSerial) {
+                this.caveSerial = view.caveSerial;
+                this.clear();
+            }
+            this.setPaused(true);
+            return;
+        }
         if (view.caveSerial !== this.caveSerial) {
             // A new cave (or the same one rebuilt): what was on screen belonged to the old one
             this.caveSerial = view.caveSerial;

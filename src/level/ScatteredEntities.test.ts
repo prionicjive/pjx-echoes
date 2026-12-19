@@ -21,7 +21,7 @@ describe('SCATTERED_ENTITIES (AGENT-2: one row per scattered entity)', () => {
         expect(Object.keys(emptyScatteredPositions())).toEqual(['torchPositions', 'sentryPositions', 'stalkerPositions']);
     });
 
-    it('every row round-trips: its glyph in a practice room spawns its type', () => {
+    it('every row round-trips: its glyph in a tutorial room spawns its type', () => {
         const row = '#P' + SCATTERED_ENTITIES.map(r => r.glyph).join('') + '#';
         const { skeleton } = parseAsciiRoom([row], 0);
         const spawned = spawnListFromSkeleton(skeleton).map(s => s.type);

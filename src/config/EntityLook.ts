@@ -77,7 +77,7 @@ export class EntityLookError extends Error {}
 const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function parseHexColor(value: unknown, where: string): number {
-    if (typeof value !== 'string' || !HEX.test(value)) throw new EntityLookError(`${where}: expected a "#rrggbb" colour, got ${JSON.stringify(value)}`);
+    if (typeof value !== 'string' || !HEX.test(value)) throw new EntityLookError(`${where}: expected a "#rrggbb" color, got ${JSON.stringify(value)}`);
     return parseInt(value.slice(1), 16);
 }
 

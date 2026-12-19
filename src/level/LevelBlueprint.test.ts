@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Config } from '../config/Config';
-import { PracticeConfig } from '../config/PracticeConfig';
+import { TutorialConfig } from '../config/TutorialConfig.ts';
 import { buildCaveContours } from '../utils/CaveContourUtils';
 import { resolveProcGenForDepth } from '../utils/DepthScaling';
 import { parseAsciiRoom } from './AsciiRoom';
-import { buildAsciiBlueprint, buildPracticeBlueprint, buildProcGenBlueprint, withoutStalkers, type BlueprintPhase, type LevelBlueprint } from './LevelBlueprint';
+import { buildAsciiBlueprint, buildTutorialBlueprint, buildProcGenBlueprint, withoutStalkers, type BlueprintPhase, type LevelBlueprint } from './LevelBlueprint';
 import { distinctColors } from '../utils/ColorMath';
 import { isSolid } from '../utils/TileKind';
 
@@ -108,27 +108,27 @@ describe('buildProcGenBlueprint', () => {
     });
 });
 
-describe('buildPracticeBlueprint', () => {
-    it('uses the configured gate colour and the 1-based practice-N seed', () => {
-        PracticeConfig.rooms.forEach((room, i) => {
+describe('buildTutorialBlueprint', () => {
+    it('uses the configured gate color and the 1-based tutorial-N seed', () => {
+        TutorialConfig.rooms.forEach((room, i) => {
             const phases: BlueprintPhase[] = [];
-            expect(buildPracticeBlueprint(i, p => phases.push(p)))
-                .toEqual(buildAsciiBlueprint(room.rows, distinctColors()[PracticeConfig.gateColorIndex], `practice-${i + 1}`));
+            expect(buildTutorialBlueprint(i, p => phases.push(p)))
+                .toEqual(buildAsciiBlueprint(room.rows, distinctColors()[TutorialConfig.gateColorIndex], `tutorial-${i + 1}`));
             expect(phases).toEqual(['map', 'contours']);
         });
     });
     it('throws for a room that does not exist', () => {
-        expect(() => buildPracticeBlueprint(PracticeConfig.rooms.length)).toThrow(/No practice room/);
+        expect(() => buildTutorialBlueprint(TutorialConfig.rooms.length)).toThrow(/No tutorial room/);
     });
 });
 
 describe('buildAsciiBlueprint', () => {
-    PracticeConfig.rooms.forEach((room, i) => {
+    TutorialConfig.rooms.forEach((room, i) => {
         it(`room ${i + 1} matches parseAsciiRoom and carries the given seed`, () => {
             const phases: BlueprintPhase[] = [];
-            const bp = buildAsciiBlueprint(room.rows, 0x448aff, `practice-${i + 1}`, p => phases.push(p));
+            const bp = buildAsciiBlueprint(room.rows, 0x448aff, `tutorial-${i + 1}`, p => phases.push(p));
             const { map, skeleton } = parseAsciiRoom(room.rows, 0x448aff);
-            expect(bp.seed).toBe(`practice-${i + 1}`);
+            expect(bp.seed).toBe(`tutorial-${i + 1}`);
             expect(bp.map).toEqual(map);
             expect(bp.skeleton).toEqual(skeleton);
             expect(bp.openSpaces).toEqual(openTiles(bp));

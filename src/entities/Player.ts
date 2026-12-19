@@ -170,7 +170,7 @@ export class Player extends BaseEntity {
     }
 
     /**
-     * The cave's depth (null in practice rooms): the light takes its depth band's tint (#143, pure `DepthTint`),
+     * The cave's depth (null in tutorial rooms): the light takes its depth band's tint (#143, pure `DepthTint`),
      * through `Light.setColors` like any skin change. The Ascendant look keeps its own colours.
      */
     setDepth(depth: number | null): void {
@@ -429,6 +429,11 @@ export class Player extends BaseEntity {
             this.knockPending = true;
         }
         this.popTime = 0;
+    }
+
+    /** A tutorial room's dim start (#256, `TutorialRoom.startLight`): health and light drop to `radius` at once. */
+    startDim(radius: number): void {
+        if (this.health.dimTo(radius)) this.dynamicLight.fadeBaseRadiusTo(this.health.radius);
     }
 
     /** The player's health: `PlayerHealth.radius`, meters (the target the light's tweens head for). */

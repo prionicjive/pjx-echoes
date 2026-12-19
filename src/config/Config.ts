@@ -9,7 +9,8 @@ import { AudioConfig } from './AudioConfig';
 import { IntroConfig } from './IntroConfig';
 import { HudConfig } from './HudConfig';
 import { MapRevealConfig } from './MapRevealConfig';
-import { PracticeConfig } from './PracticeConfig';
+import { TutorialConfig } from './TutorialConfig.ts';
+import { OnboardingConfig } from './OnboardingConfig';
 import { GameFeelConfig } from './GameFeelConfig';
 import { ContourConfig } from './ContourConfig';
 import { WallRenderConfig } from './WallRenderConfig';
@@ -35,7 +36,8 @@ export const Config = {
     Intro: IntroConfig,
     Hud: HudConfig,
     MapReveal: MapRevealConfig,
-    Practice: PracticeConfig,
+    Tutorial: TutorialConfig,
+    Onboarding: OnboardingConfig,
     GameFeel: GameFeelConfig,
     Contour: ContourConfig,
     WallRender: WallRenderConfig,
@@ -65,9 +67,9 @@ export const Config = {
         lightOutSnuffDuration: 0.5,
         /**
          * The light slowly fades while playing (meters per second; a fresh 7 m light lasts (7 - lightOutRadius) / 0.05 =
-         * 120 s without torches); practice rooms (the tutorial) don't fade.
+         * 120 s without torches); tutorial rooms (the tutorial) don't fade.
          */
-        lightFade: { perSecond: 0.05, practicePerSecond: 0 },
+        lightFade: { perSecond: 0.05, tutorialPerSecond: 0 },
         lightChangeDuration: 0.75,
         particleTrailMaxAgeIncrement: 0.42,
         particleTrailMaxAgeCap: 7.5,

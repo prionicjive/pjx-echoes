@@ -5,6 +5,7 @@ import type { DebugSetup, DebugToggleKey, DebugToggles, DebugFlags } from '../co
 import { SENTRY_LOOK_NAMES } from '../config/SentryLookNames.ts';
 import { STALKER_LOOK_NAMES } from '../config/StalkerLookNames.ts';
 import { LIDAR_PALETTE_NAMES } from '../config/LidarPalettes.ts';
+import { TEACH_STYLES } from '../config/OnboardingConfig.ts';
 import { UI_FONT_CANDIDATES, UI_FONT_IDS, UI_FONT_STYLE_LABELS, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
 import { parseFamilyParam } from '../config/GoogleFontParam.ts';
 import { applyGoogleFontPreview, applyUiFontPreview } from './UiFontPreview.ts';
@@ -83,7 +84,7 @@ export interface DebugOverlayHooks {
     stingPlayer: () => void;
     /** Stalker buttons (#184 play-tests): spawn one near the player, land a hit on the nearest, or kill it. */
     stalker: (action: 'spawn' | 'hit' | 'kill') => void;
-    /** Cave link button (#145): a link that opens the live cave on any device (`CaveLink`); null in practice rooms. */
+    /** Cave link button (#145): a link that opens the live cave on any device (`CaveLink`); null in tutorial rooms. */
     caveLink: () => string | null;
 }
 
@@ -339,7 +340,7 @@ export class DebugOverlay {
         // fits the readout side by side and a portrait one stacks it. Capped to the dynamic viewport (browser chrome
         // included) and kept inside the safe areas, so the buttons can never be pushed off-screen.
         // z-index 950: above the HUD (900), below TransitionOverlay (1000) and the intro / pause menu (1100), so a menu
-        // always owns input (the panel never covers Play / Practice / Modes) and the panel is live during play.
+        // always owns input (the panel never covers Play / Tutorial / Modes) and the panel is live during play.
         Object.assign(panel.style, {
             position: 'fixed', zIndex: '950', maxWidth: '98vw', boxSizing: 'border-box',
             left: 'max(4px, env(safe-area-inset-left))',
@@ -384,7 +385,7 @@ export class DebugOverlay {
             this.toggleButton('Masked', () => this.hooks.modeSettings.masked, () => { this.hooks.modeSettings.toggleMasked(); }),
             // #207 play-test: the Ascendant look without hunting the cave's Stalkers (once per cave, like the real one)
             this.button(() => 'Ascend', () => this.hooks.ascend()),
-            // #255 play-test: the knockback, orb pop and colour drain without a Stalker (twice from a fresh light starts the drain)
+            // #255 play-test: the knockback, orb pop and color drain without a Stalker (twice from a fresh light starts the drain)
             this.button(() => 'Sting me', () => this.hooks.stingPlayer()),
             // #184 play-test: Stalker hit and death effects on demand (the nearest Stalker, hit as if from the player)
             this.button(() => 'Spawn Stalker', () => this.hooks.stalker('spawn')),
@@ -413,11 +414,25 @@ export class DebugOverlay {
                 params.set('stalker', STALKER_LOOK_NAMES[(i + 1) % STALKER_LOOK_NAMES.length]);
                 location.search = params.toString();
             }),
-            // Colour consultation: reloads with the next LIDAR palette, like the Sentry button
+            // Color consultation: reloads with the next LIDAR palette, like the Sentry button
             this.button(() => `LIDAR ${this.flags.lidarPalette}`, () => {
                 const i = LIDAR_PALETTE_NAMES.indexOf(this.flags.lidarPalette);
                 const params = new URLSearchParams(location.search);
                 params.set('lidar', LIDAR_PALETTE_NAMES[(i + 1) % LIDAR_PALETTE_NAMES.length]);
+                location.search = params.toString();
+            }),
+        ]);
+        // #256 onboarding takes: the teaching style and a brand-new player's first run, each a reload (they shape the intro)
+        const teach = this.group('Teach', [
+            this.button(() => `Teach ${this.flags.teachStyle}`, () => {
+                const params = new URLSearchParams(location.search);
+                params.set('teach', TEACH_STYLES[(TEACH_STYLES.indexOf(this.flags.teachStyle) + 1) % TEACH_STYLES.length]);
+                location.search = params.toString();
+            }),
+            this.button(() => `First run ${this.flags.firstRun ? 'on' : 'off'}`, () => {
+                const params = new URLSearchParams(location.search);
+                if (this.flags.firstRun) params.delete('firstrun');
+                else params.set('firstrun', '');
                 location.search = params.toString();
             }),
         ]);
@@ -446,7 +461,7 @@ export class DebugOverlay {
         left.append(this.state, this.text);
         const right = document.createElement('div');
         Object.assign(right.style, { display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start', maxWidth: '340px' });
-        right.append(this.counters, perf, debug, type, actions);
+        right.append(this.counters, perf, debug, teach, type, actions);
 
         // Scrolls when the panel is taller than the screen (more buttons than a short window fits): the scrolling body
         // takes pointer input, so a wheel or a drag over it scrolls instead of the buttons falling off the top
@@ -661,7 +676,7 @@ export class DebugOverlay {
 
     /**
      * Cave link button (#145): copies `?seed=&depth=` for the live cave, so a playtester can send the exact cave they
-     * hit a problem in. Practice rooms have no link ("No cave link").
+     * hit a problem in. Tutorial rooms have no link ("No cave link").
      */
     private copyCaveLink(): void {
         const link = this.hooks.caveLink();

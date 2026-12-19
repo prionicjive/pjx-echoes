@@ -27,11 +27,11 @@ export const IntroConfig = {
     /** Play label when the intro is re-opened mid-cave from the HUD (the cave is NOT reset). */
     resumeLabel: 'Resume — Depth',
     /** Secondary button: shown on boot. */
-    practiceLabel: 'Practice',
-    /** Secondary button when the intro is re-opened mid-practice (hands off to normal play). */
-    skipPracticeLabel: 'Skip practice',
-    /** Play label when re-opened mid-practice; the room number is appended ("Resume — Practice 2 / 3"). */
-    resumePracticeLabel: 'Resume — Practice',
+    tutorialLabel: 'Tutorial',
+    /** Secondary button when the intro is re-opened mid-tutorial (hands off to normal play). */
+    skipTutorialLabel: 'Skip tutorial',
+    /** Play label when re-opened mid-tutorial; the room number is appended ("Resume — Tutorial 2 / 3"). */
+    resumeTutorialLabel: 'Resume — Tutorial',
 
     /** Gamepad menu navigation (see input/MenuPad): stick thresholds are after the input deadzone, 0..1. */
     nav: {

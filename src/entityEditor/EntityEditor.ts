@@ -29,8 +29,8 @@ const TYPES = Object.values(EntityType) as EntityType[];
 /** Notes shown under an entity's name: where the game overrides its file. */
 const NOTES: Partial<Record<EntityType, string>> = {
     Player: 'In play the active skin sets the ball, light and trail colours. The player always needs a light: it is their health.',
-    Switch: 'In play the switch, its light and its effect take the exit pair\'s colour.',
-    Gate: 'In play a gate takes its exit pair\'s colour.',
+    Switch: 'In play the switch, its light and its effect take the exit pair\'s color.',
+    Gate: 'In play a gate takes its exit pair\'s color.',
     Stalker: 'A dark hunter: no light by design. Its red halo is drawn separately (StalkerGlow).',
 };
 
@@ -38,7 +38,7 @@ const LIGHT_FIELDS: Array<[key: string, label: string, step: number]> = [
     ['baseRadius', 'Radius (m)', 0.25], ['radiusVariance', 'Radius ±', 0.25],
     ['baseAlpha', 'Alpha', 0.05], ['alphaVariance', 'Alpha ±', 0.05], ['numRays', 'Rays', 30],
     ['flickerAlphaDuration', 'Flicker (s)', 0.1], ['flickerAlphaDurationVariance', 'Flicker ±', 0.1],
-    ['oscillateColorDuration', 'Colour cycle (s)', 0.1], ['oscillateColorDurationVariance', 'Cycle ±', 0.1],
+    ['oscillateColorDuration', 'Color cycle (s)', 0.1], ['oscillateColorDurationVariance', 'Cycle ±', 0.1],
     ['oscillateColorDelay', 'Cycle delay (s)', 0.1], ['oscillateColorDelayVariance', 'Delay ±', 0.1],
 ];
 
@@ -388,8 +388,8 @@ export class EntityEditor {
         const light = f.light as Record<string, number | string> | null;
         if (light) {
             body.push(
-                this.color('Colour from', () => String(light.startColor), v => { light.startColor = v; }),
-                this.color('Colour to', () => String(light.endColor), v => { light.endColor = v; }),
+                this.color('Color from', () => String(light.startColor), v => { light.startColor = v; }),
+                this.color('Color to', () => String(light.endColor), v => { light.endColor = v; }),
                 ...LIGHT_FIELDS.map(([key, label, step]) => this.num(label, () => Number(light[key]), v => { light[key] = v; }, step)),
             );
         }

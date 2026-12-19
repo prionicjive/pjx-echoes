@@ -20,7 +20,7 @@ import { isStrictlySolvable } from './GateSolve';
 import { isSolid, type TileMap } from '../utils/TileKind';
 
 export interface LevelBlueprint {
-    /** The seed the cave was generated from (`practice-N` for Practice rooms). */
+    /** The seed the cave was generated from (`tutorial-N` for Tutorial rooms). */
     readonly seed: string;
     readonly map: TileMap;
     /**
@@ -75,7 +75,7 @@ export function buildProcGenBlueprint(options: ProcGenLevelOptions, seed?: strin
 }
 
 /**
- * Hand-crafted room from ASCII rows (see PracticeConfig for the legend). Goes through the same contour builder
+ * Hand-crafted room from ASCII rows (see TutorialConfig for the legend). Goes through the same contour builder
  * as procgen, so physics, lighting, LIDAR and the rest behave identically. `exitColor` tints the exit group.
  */
 export function buildAsciiBlueprint(rows: readonly string[], exitColor: number, seed: string, onPhase?: PhaseHook): LevelBlueprint {
@@ -91,13 +91,13 @@ export function buildAsciiBlueprint(rows: readonly string[], exitColor: number, 
 }
 
 /**
- * Practice room `index` (0-based, `Config.Practice.rooms`) exactly as the game builds it: gate/switch colour
- * `distinctColors()[Config.Practice.gateColorIndex]`, seed label `practice-N` (1-based).
+ * Tutorial room `index` (0-based, `Config.Tutorial.rooms`) exactly as the game builds it: gate/switch color
+ * `distinctColors()[Config.Tutorial.gateColorIndex]`, seed label `tutorial-N` (1-based).
  */
-export function buildPracticeBlueprint(index: number, onPhase?: PhaseHook): LevelBlueprint {
-    const room = Config.Practice.rooms[index];
-    if (!room) throw new Error(`No practice room ${index}`);
-    return buildAsciiBlueprint(room.rows, distinctColors()[Config.Practice.gateColorIndex], `practice-${index + 1}`, onPhase);
+export function buildTutorialBlueprint(index: number, onPhase?: PhaseHook): LevelBlueprint {
+    const room = Config.Tutorial.rooms[index];
+    if (!room) throw new Error(`No tutorial room ${index}`);
+    return buildAsciiBlueprint(room.rows, distinctColors()[Config.Tutorial.gateColorIndex], `tutorial-${index + 1}`, onPhase);
 }
 
 // ---------------------------------------------------------------------------

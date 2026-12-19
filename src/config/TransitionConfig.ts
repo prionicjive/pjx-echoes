@@ -15,7 +15,7 @@ export const TransitionConfig = {
     skipAfterSeconds: 0.35,
 
     // Going deeper: the card's subtitle under DEPTH N is a line from the positive aphorisms file (never the same line
-    // twice in a row). The practice hand-off and practice rooms with a subtitle keep theirs.
+    // twice in a row). The tutorial hand-off and tutorial rooms with a subtitle keep theirs.
     exit: {
         /** One line per row, editable without code (`Aphorisms.parseAphorisms`; `#` lines are comments). */
         aphorismsUrl: 'text/positive-aphorisms.txt',

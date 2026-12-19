@@ -66,5 +66,5 @@ left; the right column has its fields and, below them, the file itself (edit eit
   Download. An orange dot marks entities with unsaved changes; Revert goes back to the file on disk.
 - **Particle effect:** pick a preset; its link opens it in the particle editor (`/particles.html?effect=<name>`).
 
-Overrides the editor can't show: in play the skin colours the player, and the exit pair's colour tints a switch and its
+Overrides the editor can't show: in play the skin colours the player, and the exit pair's color tints a switch and its
 gates.

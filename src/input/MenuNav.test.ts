@@ -14,7 +14,7 @@ const PLAY: Rect = { x: 500, y: 300, w: 240, h: 56 };
 const SECONDARY: Rect = { x: 756, y: 300, w: 176, h: 48 };
 const MUTE: Rect = { x: 1140, y: 12, w: 48, h: 48 };
 
-/** Wide screen: Play, Practice, 5 cards in one row, Mute fixed top-right (same order as the DOM). */
+/** Wide screen: Play, Tutorial, 5 cards in one row, Mute fixed top-right (same order as the DOM). */
 const WIDE = [PLAY, SECONDARY, ...cardRow(5, 400), MUTE];
 const [iPlay, iSecondary, iCard0, iCard1, iCard2, , iCard4, iMute] = [0, 1, 2, 3, 4, 5, 6, 7];
 
@@ -25,7 +25,7 @@ describe('moveFocus: one row of cards', () => {
         expect(moveFocus(WIDE, iCard4, 'right')).toBeNull();
         expect(moveFocus(WIDE, iCard0, 'left')).toBeNull();
     });
-    it('Play and Practice are a row of their own', () => {
+    it('Play and Tutorial are a row of their own', () => {
         expect(moveFocus(WIDE, iPlay, 'right')).toBe(iSecondary);
         expect(moveFocus(WIDE, iSecondary, 'left')).toBe(iPlay);
         expect(moveFocus(WIDE, iSecondary, 'right')).toBeNull();
@@ -177,7 +177,7 @@ describe('decideIntroAction: Modes drawer open', () => {
 
 describe('moveFocus: Modes pill top-left, Mute top-right', () => {
     const MODES: Rect = { x: 12, y: 12, w: 120, h: 48 };
-    /** Same DOM order as IntroOverlay: Play, Practice, cards, Modes, Mute. */
+    /** Same DOM order as IntroOverlay: Play, Tutorial, cards, Modes, Mute. */
     const CORNERS = [PLAY, SECONDARY, ...cardRow(5, 400), MODES, MUTE];
     const iModes = 7, iMuteC = 8;
 

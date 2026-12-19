@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PracticeConfig } from '../config/PracticeConfig';
+import { TutorialConfig } from '../config/TutorialConfig.ts';
 import { EntityType } from '../entities/types';
-import { buildCave, buildPracticeRoom } from '../testing/caves';
+import { buildCave, buildTutorialRoom } from '../testing/caves';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import type { LevelSkeleton } from './LevelSkeleton';
 
@@ -40,9 +40,9 @@ describe('spawnListFromSkeleton', () => {
         expect(list[0].position).not.toBe(skeleton.exitGroups[0].exitPosition);
     });
 
-    it('matches the skeleton counts for the Practice rooms and a Depth 1 cave', () => {
+    it('matches the skeleton counts for the Tutorial rooms and a Depth 1 cave', () => {
         const caves = [
-            ...PracticeConfig.rooms.map((_, i) => buildPracticeRoom(i).skeleton),
+            ...TutorialConfig.rooms.map((_, i) => buildTutorialRoom(i).skeleton),
             buildCave('spawn-list', 1).skeleton,
             buildCave('spawn-list', 6).skeleton,
         ];
@@ -60,7 +60,7 @@ describe('spawnListFromSkeleton', () => {
         }
     });
 
-    it('spawns no Switch for the ungated Practice Room 1', () => {
-        expect(typesOf(buildPracticeRoom(0).skeleton)).not.toContain(EntityType.Switch);
+    it('spawns no Switch for the ungated Tutorial Room 1', () => {
+        expect(typesOf(buildTutorialRoom(0).skeleton)).not.toContain(EntityType.Switch);
     });
 });

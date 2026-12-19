@@ -11,11 +11,11 @@ An exploration game rooted in navigating the unknown and unseen.
 - **Procedural caves:** seeded maze generation (Drunkard's Walk with cellular-automata smoothing) with smooth, rounded cave walls, so any level is reproducible
 - **Progressive depths:** caves start small and grow with each depth until they reach full size (Depth 6)
 - **Dynamic lighting:** raycasted occlusion against the rounded wall contours, so you only see what your light reaches
-- **LIDAR pulse:** ping from the player and the wave traces every wall it reaches, following curves continuously; revealed walls keep the colour of the first pulse that found them
+- **LIDAR pulse:** ping from the player and the wave traces every wall it reaches, following curves continuously; revealed walls keep the color of the first pulse that found them
 - **Physics movement:** force-based control via mouse, touch (swipe/flick), keyboard, or gamepad; physics steps at a fixed 60 Hz and drawing is interpolated between steps, so it feels the same at 30-144 Hz; gamepad and mouse each offer a second control scheme (Gamepad Thrust, Mouse Follow) in the Modes drawer
 - **Zoom:** pinch or scroll to zoom from 0.6x to 2.0x
 - **Progression:** find a switch to open gates and unlock the exit, then descend to the next depth
-- **Practice mode:** a short 3-room tutorial sequence that teaches movement, LIDAR, switches, and Sentries
+- **Tutorial mode:** a short 3-room tutorial sequence that teaches movement, LIDAR, switches, and Sentries
 - **Entities:** torches (grow light), sentries (harmless wandering lights you collect to reveal the map), stalkers (dark hunters), gates, switches, and exits
 - **Stalker:** a dark enemy with no light that hunts you by sight and by the sound of your LIDAR; its touch stings and its third sting puts your light out, three LIDAR hits kill it, and its death maps the walls around it (from Depth 2)
 - **Light as health:** your light is your health. Hits shrink it, torches restore it, and it fades slowly; when it goes out you restart the same cave
@@ -77,7 +77,7 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 
 **v0.7.1 (playtest fixes):** the music gap at the loop and touch flicks (#252, #253), stings and a failing light you can't miss (#255), exact shadow edges. Notes: [docs/release-notes/v0.7.1.md](docs/release-notes/v0.7.1.md).
 
-**What is left, in four buckets** (owner, 2026-12-17; GitHub labels `bucket: bugs`, `bucket: feel`, `bucket: app`, `bucket: onboarding`; detail in [docs/audits/2026-12-09-backlog.md](docs/audits/2026-12-09-backlog.md)): bugs and functional issues first, then feel and polish, Electron as a true app, and onboarding that explains the game through better practice rooms.
+**What is left, in four buckets** (owner, 2026-12-17; GitHub labels `bucket: bugs`, `bucket: feel`, `bucket: app`, `bucket: onboarding`; detail in [docs/audits/2026-12-09-backlog.md](docs/audits/2026-12-09-backlog.md)): bugs and functional issues first, then feel and polish, Electron as a true app, and onboarding that explains the game through better tutorial rooms.
 
 **v0.8.0 (the desktop app release):** Echoes as an Electron app for Windows, macOS and Linux / Steam Deck, and nothing else, so any regression is clearly from the app. The web build stays the first target, for testing, playing and prototyping (#217, spec: docs/specs/2026-12-13-native-app-v0.8.0.md).
 - [ ] Echoes as an Electron app, playing the same as the web build
@@ -90,12 +90,12 @@ To build for production: `npm run build`. Before opening a PR, run `npm run chec
 - [ ] The chosen UI font on every screen (#189, #233)
 - [ ] Post-processing and glow work for the final look (#234)
 - [ ] A settings panel: music and effects volume, fullscreen, shake and rumble (#264)
-- [ ] Onboarding: a Sentry-free first room, a Sentry room, a Stalker room, practice on first play, and a clearer way to explain the game, then a fresh-eyes playtest (#256, #265, #266, #267)
+- [ ] Onboarding: a Sentry-free first room, a Sentry room, a Stalker room, tutorial on first play, and a clearer way to explain the game, then a fresh-eyes playtest (#256, #265, #266, #267)
 - [ ] Moved from v0.7.0: one exit sanctuary with switch-opened gates (#148), clearing a cave's Stalkers switches on Full Sight and Wander for that cave (#208), a customizable sonar look (#118), post-processing prototypes (#144, #147, #153)
 
 **1.0.0:** the release, after the beta playtest, the desktop app and the deep polish. Tuning only, in the app.
 - [ ] Feel and difficulty from the playtests (#257, #263)
-- [ ] Final tuning: audio tones and volume balance (#226), font sizes and spacing (#227), visual effects (#228), colour balance (#230)
+- [ ] Final tuning: audio tones and volume balance (#226), font sizes and spacing (#227), visual effects (#228), color balance (#230)
 - [ ] Licensing audit of text, art, audio, music and dependencies
 - [x] Performance pass on older tablets (Hardcore GPU cost: none measurable on the iPad 7th gen since the one-pass lightmap)
 

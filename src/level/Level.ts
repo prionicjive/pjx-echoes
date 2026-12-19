@@ -56,7 +56,7 @@ export interface LevelOptions {
     debug: DebugFlags;
     /** `GameFlow.acceptsGameplayEvents()`: enemy AI and the light's fade only run while this is true. */
     isGameplayActive(): boolean;
-    /** How fast the player's light fades while playing (meters per second; World picks the practice rate in rooms). */
+    /** How fast the player's light fades while playing (meters per second; World picks the tutorial rate in rooms). */
     lightFadePerSecond: number;
     /**
      * The last Stalker of a cave that spawned any just died at (x, y) meters (once per level). World decides the
@@ -119,6 +119,7 @@ export class Level implements LevelContext {
     private readonly stalkerFx: StalkerFxLayer;
     /** Kept for the `?debug` Spawn Stalker button (#184 play-tests). */
     private readonly spawnEnv: SpawnEnv;
+    private _stalkerHits = 0;
 
     constructor(
         options: LevelOptions
@@ -327,6 +328,7 @@ export class Level implements LevelContext {
             const stalker = stalkers[i];
             if (!(stalker instanceof Stalker)) continue;
             const outcome = stalker.onPulseFront(front);
+            if (outcome !== 'none') this._stalkerHits++;
             if (outcome === 'hit') this.stalkerHit(stalker, front.originX, front.originY);
             else if (outcome === 'killed') killed.push(stalker);
         }
@@ -453,7 +455,7 @@ export class Level implements LevelContext {
         for (const burst of feel.bursts) this.services.particles.playBurst(this.containers.postEntitiesContainer, burst, at, tint);
     }
 
-    /** One ring in the pair's colour from the opening group's gate centre out past its farthest gate (#200). */
+    /** One ring in the pair's color from the opening group's gate centre out past its farthest gate (#200). */
     private sweepGateRing(group: readonly BaseEntity[]) {
         let sx = 0, sy = 0, n = 0, color = 0;
         for (const entity of group) {
@@ -568,6 +570,11 @@ export class Level implements LevelContext {
 
     getPlayerPosition(): Readonly<Point> {
         return this.player.body!.getPosition();
+    }
+
+    /** LIDAR hits landed on this cave's Stalkers, kills included (the onboarding `Coach`'s first-hit line, #256). */
+    get stalkerHitsLanded(): number {
+        return this._stalkerHits;
     }
 
     /** Meters from the player to the nearest live Stalker, through rock (Infinity with none): the CRT presence, #143. */

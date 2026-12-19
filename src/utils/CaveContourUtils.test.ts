@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { PracticeConfig } from '../config/PracticeConfig';
+import { TutorialConfig } from '../config/TutorialConfig.ts';
 import { ContourConfig } from '../config/ContourConfig';
 import { parseAsciiRoom } from '../level/AsciiRoom';
 import { buildCave } from '../testing/caves';
@@ -227,8 +227,8 @@ describe('hand-crafted grids', () => {
     });
 });
 
-describe('practice rooms', () => {
-    PracticeConfig.rooms.forEach((room, i) => {
+describe('tutorial rooms', () => {
+    TutorialConfig.rooms.forEach((room, i) => {
         it(`room ${i + 1}: valid contours, no self-intersections`, () => {
             const { map } = parseAsciiRoom(room.rows, 0x448aff);
             const geo = assertInvariants(map, OPTS, `room ${i + 1}`);

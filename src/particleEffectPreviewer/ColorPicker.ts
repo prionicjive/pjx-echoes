@@ -1,4 +1,4 @@
-// ColorPicker.ts: an inline colour picker (#192): a saturation / brightness square, a hue strip and a hex box. Lives in
+// ColorPicker.ts: an inline color picker (#192): a saturation / brightness square, a hue strip and a hex box. Lives in
 // the page, so dragging in it never closes anything (the browser's own picker popup closed on the first drag).
 
 const SVW = 168, SVH = 96, HUEH = 12;
@@ -48,7 +48,7 @@ export class ColorPicker {
         this.sv.className = 'pe-cp-sv';
         this.sv.style.width = `${SVW}px`;
         this.sv.style.height = `${SVH}px`;
-        this.sv.title = 'Drag: left to right = more colour, bottom to top = brighter';
+        this.sv.title = 'Drag: left to right = more color, bottom to top = brighter';
         this.svDot.className = 'pe-cp-dot';
         this.sv.append(this.svDot);
         this.hue.className = 'pe-cp-hue';
@@ -60,7 +60,7 @@ export class ColorPicker {
         this.swatch.className = 'pe-cp-swatch';
         this.hex.type = 'text';
         this.hex.className = 'pe-hex';
-        this.hex.title = 'The colour as #rrggbb (type one and press Enter)';
+        this.hex.title = 'The color as #rrggbb (type one and press Enter)';
         const side = document.createElement('div');
         side.className = 'pe-cp-side';
         side.append(this.swatch, this.hex);

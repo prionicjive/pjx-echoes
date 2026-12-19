@@ -12,7 +12,6 @@ import { World } from './World.ts';
 import { TransitionOverlay } from './TransitionOverlay.ts';
 import { IntroOverlay } from './IntroOverlay.ts';
 import { HudOverlay } from './HudOverlay.ts';
-import { PracticeHint } from './PracticeHint.ts';
 import { SoundPrompt } from './SoundPrompt.ts';
 import { AudioManager } from '../audio/AudioManager.ts';
 
@@ -22,7 +21,6 @@ export class Game {
     private overlay: TransitionOverlay | null = null;
     private intro: IntroOverlay | null = null;
     private hud: HudOverlay | null = null;
-    private hint: PracticeHint | null = null;
     private soundPrompt: SoundPrompt | null = null;
     /** Gameplay input is unlocked (mirrors `World.onInputLockChanged`). */
     private playing = false;
@@ -72,15 +70,23 @@ export class Game {
         this.app.ticker.add((ticker) => this.update(ticker.deltaMS));
 
         // Intro / skin picker over a dim scrim. The opaque black cover fades out beneath it.
+        // A first run (#256, when tutorial is required): Begin leads into the tutorial rooms, with no other way in
+        const firstRun = this.world.tutorialRequired();
         this.intro = new IntroOverlay(
             this.world.getDepth(),
-            () => this.handlePlay(),
-            {
-                secondary: { label: Config.Intro.practiceLabel, onSelect: () => this.handlePractice() },
-                hasProgress: this.world.saveProgress.getLevelsCompleted() > 0,
-                modeSettings: this.world.modeSettings,
-                controlSettings: this.world.controlSettings,
-            }
+            () => (firstRun ? this.handleTutorial() : this.handlePlay()),
+            firstRun
+                ? {
+                    playLabel: Config.Onboarding.beginLabel,
+                    modeSettings: this.world.modeSettings,
+                    controlSettings: this.world.controlSettings,
+                }
+                : {
+                    secondary: { label: Config.Intro.tutorialLabel, onSelect: () => this.handleTutorial() },
+                    hasProgress: this.world.saveProgress.getLevelsCompleted() > 0,
+                    modeSettings: this.world.modeSettings,
+                    controlSettings: this.world.controlSettings,
+                }
         );
         void this.overlay.hide(Config.Intro.underlayFadeDuration);
         void this.intro.reveal();
@@ -88,29 +94,15 @@ export class Game {
         // In-game HUD: starts hidden; shown only while input is unlocked (so never over the
         // intro or a level transition). The depth shows on the pause screen ("Resume — Depth N"), not in play (#136).
         this.hud = new HudOverlay(() => this.openTitle());
-        this.hint = new PracticeHint();
         this.soundPrompt = new SoundPrompt();
         this.world.onInputLockChanged(locked => {
             this.playing = !locked;
-            if (!locked) {
-                this.updateHint();
-            } else {
-                this.hint?.hide();
-            }
             this.hud?.setVisible(!locked);
         });
         // Esc / gamepad Start during play opens the pause menu (same path as the HUD Title button); a gamepad drives
         // the intro / pause menu through the world's menu intents (keyboard goes through the overlay's own listener)
         this.world.onPauseRequested(() => this.openTitle());
         this.world.onMenuIntent(intent => this.intro?.handleIntent(intent));
-        // The first real LIDAR pulse retires the Room 1 hint for good
-        this.world.onLidarFired(() => this.hint?.retire());
-    }
-
-    /** Room 1 shows the LIDAR hint; leaving Room 1 (or normal play) retires it without a pulse. */
-    private updateHint() {
-        if (this.world?.getPracticeProgress()?.index === 0) this.hint?.show();
-        else this.hint?.retire();
     }
 
     /**
@@ -120,15 +112,18 @@ export class Game {
     private openTitle() {
         if (this.intro || !this.world?.pauseForMenu()) return;
         AudioManager.instance.suspendMusic();
-        const practice = this.world.getPracticeProgress();
+        const tutorial = this.world.getTutorialProgress();
         this.intro = new IntroOverlay(
             this.world.getDepth(),
             () => this.handlePlay(),
-            practice
+            tutorial
                 ? {
                     resume: true,
-                    playLabel: `${Config.Intro.resumePracticeLabel} ${practice.index + 1} / ${practice.total}`,
-                    secondary: { label: Config.Intro.skipPracticeLabel, onSelect: () => this.handleSkipPractice() },
+                    playLabel: `${Config.Intro.resumeTutorialLabel} ${tutorial.index + 1} / ${tutorial.total}`,
+                    // A required first run has no Skip tutorial (#256)
+                    secondary: this.world.tutorialRequired()
+                        ? undefined
+                        : { label: Config.Intro.skipTutorialLabel, onSelect: () => this.handleSkipTutorial() },
                     modeSettings: this.world.modeSettings,
                 controlSettings: this.world.controlSettings,
                 }
@@ -146,19 +141,19 @@ export class Game {
         this.finishIntro();
     }
 
-    /** Practice pressed (boot): swaps the cave behind the scrim for Room 1, then starts like Play. */
-    private handlePractice() {
-        this.world?.startPractice();
+    /** Tutorial pressed (boot): swaps the cave behind the scrim for Room 1, then starts like Play. */
+    private handleTutorial() {
+        this.world?.startTutorial();
         this.finishIntro();
     }
 
-    /** "Skip practice" (re-opened mid-practice): swaps to a procedural cave at the current depth. */
-    private handleSkipPractice() {
-        this.world?.leavePractice();
+    /** "Skip tutorial" (re-opened mid-tutorial): swaps to a procedural cave at the current depth. */
+    private handleSkipTutorial() {
+        this.world?.leaveTutorial();
         this.finishIntro();
     }
 
-    /** Shared tail of Play / Practice / Skip: music on (inside the gesture), fade onto the cave, unlock. */
+    /** Shared tail of Play / Tutorial / Skip: music on (inside the gesture), fade onto the cave, unlock. */
     private finishIntro() {
         AudioManager.instance.enableMusic(Config.Audio.music.introFadeInSeconds);
         void this.intro?.dismiss().then(() => {

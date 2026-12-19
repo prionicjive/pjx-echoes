@@ -200,7 +200,7 @@ describe('skin colors stay distinct from entity colors', () => {
         expect(deltaE(0x000000, 0xffffff)).toBeCloseTo(100, 0);
     });
 
-    it('every skin light keeps a full 0xff channel through its colour tween (masked play normalises by it)', () => {
+    it('every skin light keeps a full 0xff channel through its color tween (masked play normalises by it)', () => {
         // HardcoreMask.lightmapPeak assumes the player light's brightest channel is 1: the tint tweens between
         // lightStart and lightEnd per channel, so both need 0xff in the same channel
         const channels = (c: number) => [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff];
@@ -217,7 +217,7 @@ describe('skin colors stay distinct from entity colors', () => {
         }
     });
 
-    it('depth band 1 is the plain skin colour (the OG image and the first caves look as they always did)', () => {
+    it('depth band 1 is the plain skin color (the OG image and the first caves look as they always did)', () => {
         const [first] = Config.GameFeel.DepthTint.bands;
         expect(first.fromDepth).toBe(1);
         expect([first.red, first.green]).toEqual([1, 1]);
@@ -336,10 +336,10 @@ describe('light as health', () => {
         expect(P.lightOutSnuffDuration).toBeLessThanOrEqual(1);
     });
 
-    it('fades slowly: positive while playing, never negative in practice, a fresh light lasts a minute or more', () => {
+    it('fades slowly: positive while playing, never negative in tutorial, a fresh light lasts a minute or more', () => {
         expect(Number.isFinite(P.lightFade.perSecond)).toBe(true);
         expect(P.lightFade.perSecond).toBeGreaterThan(0);
-        expect(P.lightFade.practicePerSecond).toBeGreaterThanOrEqual(0);
+        expect(P.lightFade.tutorialPerSecond).toBeGreaterThanOrEqual(0);
         expect((start - P.lightOutRadius) / P.lightFade.perSecond).toBeGreaterThanOrEqual(60);
     });
 

@@ -200,7 +200,7 @@ export class BrowsePage {
 
         const sample = el('div', 'tb-sample');
         sample.style.fontFamily = cssFamily(font.family);
-        sample.append(el('div', 'tb-sample-title', this.titleText), el('div', 'tb-sample-sub', 'Play · Practice · Navigate the unknown and unseen.'));
+        sample.append(el('div', 'tb-sample-title', this.titleText), el('div', 'tb-sample-sub', 'Play · Tutorial · Navigate the unknown and unseen.'));
 
         const meta = el('div', 'tb-meta');
         meta.append(el('strong', undefined, font.family), ` · ${CATEGORY_LABELS[font.category]} · ${this.licenseLabel(font)}`);

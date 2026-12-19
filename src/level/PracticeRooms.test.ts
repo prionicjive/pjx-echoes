@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PracticeConfig } from '../config/PracticeConfig';
+import { TutorialConfig } from '../config/TutorialConfig.ts';
 import { parseAsciiRoom } from './AsciiRoom';
 import { solveGates } from './GateSolve';
 import { createMergedEdgesFromTilemap } from '../testing/blockyEdges';
@@ -34,10 +34,10 @@ describe('parseAsciiRoom', () => {
     });
 });
 
-describe('practice rooms', () => {
-    it('there are 3 rooms', () => { expect(PracticeConfig.rooms).toHaveLength(3); });
+describe('tutorial rooms', () => {
+    it('there are 5 rooms', () => { expect(TutorialConfig.rooms).toHaveLength(5); });
 
-    PracticeConfig.rooms.forEach((room, i) => {
+    TutorialConfig.rooms.forEach((room, i) => {
         describe(`room ${i + 1}`, () => {
             const { map, skeleton } = parseAsciiRoom(room.rows, 0x448aff);
             const group = skeleton.exitGroups[0];

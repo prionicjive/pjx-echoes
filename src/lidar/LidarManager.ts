@@ -31,7 +31,7 @@ export class LidarManager {
     // Edge glows come in two modes, chosen by LidarConfig.glowDuration:
     //  - Retained (0 = glows never expire, the shipped setting): each revealed stretch of wall is claimed in
     //    `coverage` and only its not-yet-covered parts are drawn, ONCE, and kept. So the first pulse to reveal a
-    //    stretch keeps its colour, and the glow count is bounded by the cave's walls. Drawn as quads appended to one
+    //    stretch keeps its color, and the glow count is bounded by the cave's walls. Drawn as quads appended to one
     //    mesh (`GlowMesh`, #152), or, behind the `?debug` Glow A/B button (`lidarGlowStrokes`), stroked into chunked
     //    Graphics (`GlowChunkPacker`, the path before #152). The choice is made per level (`useSurface`).
     //  - Timed (> 0): glows fade, so every stretch becomes its own glow (no coverage) and `activeGlows` is

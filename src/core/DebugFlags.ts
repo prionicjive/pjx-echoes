@@ -4,6 +4,7 @@ import { DEFAULT_LIDAR_PALETTE, isLidarPaletteName, type LidarPaletteName } from
 import { DEFAULT_STALKER_LOOK, isStalkerLookName, type StalkerLookName } from '../config/StalkerLookNames.ts';
 import { parseFamilyParam } from '../config/GoogleFontParam.ts';
 import { parseDepthParam } from './CaveLink.ts';
+import { OnboardingConfig, isTeachStyle, type TeachStyle } from '../config/OnboardingConfig.ts';
 import { CURRENT_UI_FONT, isUiFontId, isUiFontScope, type UiFontId, type UiFontScope } from '../config/UiFontCandidates.ts';
 
 /**
@@ -59,17 +60,25 @@ export interface DebugFlags {
      */
     readonly googleFont: string | null;
     readonly googleTitleFont: string | null;
-    /** LIDAR palette (colour consultation): `?debug&lidar=<name>` (a `LidarPalettes` name), like `sentryLook`; the LIDAR button reloads. */
+    /** LIDAR palette (color consultation): `?debug&lidar=<name>` (a `LidarPalettes` name), like `sentryLook`; the LIDAR button reloads. */
     readonly lidarPalette: LidarPaletteName;
     /**
      * `?debug=hidden`: the panel opens collapsed to its Show pill (the playtest page's Play link, so a tester's first
      * look is the plain game; v0.7.0 playtest). Not a toggle: Show / Hide change it live.
      */
     readonly panel: 'shown' | 'hidden';
+    /**
+     * Onboarding (#256): `?debug&teach=quiet|brief|guided`, how the game explains itself (`OnboardingConfig`); the
+     * default style without it. Not a toggle: the `?debug` Teach button reloads with the next. Under `?debug` the tips
+     * are never saved as seen, so every reload teaches again.
+     */
+    readonly teachStyle: TeachStyle;
+    /** `?debug&firstrun`: play as a brand-new player (Play leads into the tutorial rooms, no Skip). The First run button reloads. */
+    readonly firstRun: boolean;
 }
 
-/** The on / off flags (`sentryLook`, `stalkerLook`, `uiFont`, `uiFontScope`, `googleFont`, `googleTitleFont` and `lidarPalette` are set from the URL only). */
-export type DebugToggleKey = Exclude<{ [K in keyof DebugFlags]: DebugFlags[K] extends boolean ? K : never }[keyof DebugFlags], 'enabled'>;
+/** The on / off flags (`firstRun`, `teachStyle`, `sentryLook`, `stalkerLook`, `uiFont`, `uiFontScope`, `googleFont`, `googleTitleFont` and `lidarPalette` are set from the URL only). */
+export type DebugToggleKey = Exclude<{ [K in keyof DebugFlags]: DebugFlags[K] extends boolean ? K : never }[keyof DebugFlags], 'enabled' | 'firstRun'>;
 
 /** The only writer. Handed to the `?debug` overlay alone, and only exists under `?debug`. */
 export interface DebugToggles {
@@ -93,7 +102,7 @@ export interface DebugSetup {
 const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({
     enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK,
     uiFont: CURRENT_UI_FONT, uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE,
-    panel: 'shown',
+    panel: 'shown', teachStyle: OnboardingConfig.defaultStyle, firstRun: false,
 });
 
 /** `?debug` present in a `location.search` string (same `.has` rule as `?leakcheck`). */
@@ -123,6 +132,8 @@ export function createDebugFlags(search: string): DebugSetup {
         googleTitleFont: parseFamilyParam(params.get('gtitle')),
         lidarPalette: isLidarPaletteName(lidar) ? lidar : DEFAULT_LIDAR_PALETTE,
         panel: params.get('debug') === 'hidden' ? 'hidden' : 'shown',
+        teachStyle: isTeachStyle(params.get('teach')) ? params.get('teach') as TeachStyle : OnboardingConfig.defaultStyle,
+        firstRun: params.has('firstrun'),
     };
     return {
         flags: state,

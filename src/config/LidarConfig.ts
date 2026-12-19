@@ -1,6 +1,6 @@
 import { DEFAULT_LIDAR_PALETTE, LIDAR_PALETTES, type LidarPaletteName } from './LidarPalettes';
 
-/** Colour stops of a pulse, by depth ratio 0 (origin) to 1 (max radius). */
+/** Color stops of a pulse, by depth ratio 0 (origin) to 1 (max radius). */
 export type LidarGradient = readonly { readonly t: number; readonly color: number }[];
 
 /**

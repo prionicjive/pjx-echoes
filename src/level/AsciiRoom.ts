@@ -4,7 +4,7 @@ import { TileKind, type TileMap } from '../utils/TileKind';
 import { emptyScatteredPositions, scatteredByGlyph } from './ScatteredEntities';
 
 /**
- * Parses hand-crafted ASCII rows (see PracticeConfig for the legend) into a tile map and a LevelSkeleton.
+ * Parses hand-crafted ASCII rows (see TutorialConfig for the legend) into a tile map and a LevelSkeleton.
  * Pure (no PIXI/physics), so rooms can be validated in tests. `exitColor` tints the single exit group.
  */
 export function parseAsciiRoom(rows: readonly string[], exitColor: number): { map: TileMap; skeleton: LevelSkeleton } {
@@ -23,7 +23,7 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
 
     for (let y = 0; y < rows.length; y++) {
         const row = rows[y];
-        if (row.length !== width) throw new Error(`Practice room row ${y} is ${row.length} wide, expected ${width}`);
+        if (row.length !== width) throw new Error(`Tutorial room row ${y} is ${row.length} wide, expected ${width}`);
         map.push([]);
         for (let x = 0; x < width; x++) {
             const point = { x, y };
@@ -41,16 +41,16 @@ export function parseAsciiRoom(rows: readonly string[], exitColor: number): { ma
                 case 's': switchPos = point; break;
                 case 'G': gates.push(point); break;
                 case '.': break;
-                default: throw new Error(`Unknown practice tile '${ch}' at ${x},${y}`);
+                default: throw new Error(`Unknown tutorial tile '${ch}' at ${x},${y}`);
             }
         }
     }
 
-    if (!spawn) throw new Error('Practice room has no player spawn (P)');
+    if (!spawn) throw new Error('Tutorial room has no player spawn (P)');
     skeleton.playerSpawnPosition = spawn;
     if (exit) {
         // A room with gates must have a switch to open them; an ungated exit needs neither
-        if (gates.length > 0 && !switchPos) throw new Error('Practice room gates (G) need a switch (s)');
+        if (gates.length > 0 && !switchPos) throw new Error('Tutorial room gates (G) need a switch (s)');
         skeleton.exitGroups.push({
             id: 0,
             exitPosition: exit,

@@ -30,7 +30,7 @@ const HEIGHT = 630;
 const SETTLE_MS = 1000; // After the intro finished fading in: let bloom/CRT/flicker settle
 const PAGE_TIMEOUT_MS = 90_000; // Generous: software WebGL on CI is slow
 // Keep the committed image unless at least this fraction of pixels visibly changed. CRT noise and
-// light flicker make captures differ by ~0.01% of pixels; real UI/colour changes are well above this.
+// light flicker make captures differ by ~0.01% of pixels; real UI/color changes are well above this.
 const MIN_CHANGED_FRACTION = 0.0025;
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');

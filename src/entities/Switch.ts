@@ -27,7 +27,7 @@ export class Switch extends BaseEntity {
         const sprite = Switch.buildSprite(preset, options.spawnPoint, baseColor);
         const body = Switch.buildBody(preset, center, options.levelContext.getPhysicsWorld());
 
-        // Light and effect are optional in switch.json; their colours follow the exit pair's colour
+        // Light and effect are optional in switch.json; their colours follow the exit pair's color
         const light = preset.light
             ? new StaticLight(center, options.levelContext.getLightCollision(), {
                 ...preset.light,

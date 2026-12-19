@@ -197,7 +197,7 @@ export class ParticleEffect {
     private burstCount: number;
 
     constructor(options: ParticleEffectOptions) {
-        // Position, size and colour change every frame; the texture and anchor never do. Rotation only when it is used.
+        // Position, size and color change every frame; the texture and anchor never do. Rotation only when it is used.
         const rotates = options.particleOptions.rotation !== undefined || options.particleOptions.spawnRotation !== undefined;
         this.container = new ParticleContainer({ dynamicProperties: { position: true, vertex: true, color: true, rotation: rotates } });
         const texture = Texture.from(options.texture);

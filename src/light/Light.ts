@@ -238,7 +238,7 @@ export abstract class Light {
     }
 
     /**
-     * Restyles a live light (the Ascendant look, #207): new colours, alpha and flicker / colour timings, restarting
+     * Restyles a live light (the Ascendant look, #207): new colours, alpha and flicker / color timings, restarting
      * both loops so they take effect now. The radius and rays are left alone (the player light's radius is its health).
      */
     public restyle(style: Omit<LightOptions, 'baseRadius' | 'radiusVariance' | 'numRays'>): void {

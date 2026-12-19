@@ -135,7 +135,7 @@ export class Stalker extends BaseEntity {
         const parent = options.containers.containerForEntity;
         parent.addChildAt(this.halo, parent.getChildIndex(this.sprite));
 
-        // The glitch's colour split: additive copies under the body, shown only on a glitch cut
+        // The glitch's color split: additive copies under the body, shown only on a glitch cut
         this.glitchSalt = Math.floor(glowPhaseFor(options.spawnPoint.y, options.spawnPoint.x) * 1000);
         this.splitRed = this.splitCopy(0xff1040);
         this.splitCyan = this.splitCopy(0x20e0ff);
@@ -180,7 +180,7 @@ export class Stalker extends BaseEntity {
         }
     }
 
-    /** One colour-split copy `dx` px beside the body (hidden when the glitch is clean). Allocation-free. */
+    /** One color-split copy `dx` px beside the body (hidden when the glitch is clean). Allocation-free. */
     private placeSplit(copy: PIXI.Sprite, dx: number, sx: number, sy: number): void {
         copy.visible = dx !== 0;
         if (dx === 0) return;
@@ -189,7 +189,7 @@ export class Stalker extends BaseEntity {
     }
 
     /**
-     * A colour-split ghost: a bright additive ring at the body's size (a tinted copy of the dark Void texture adds
+     * A color-split ghost: a bright additive ring at the body's size (a tinted copy of the dark Void texture adds
      * almost nothing, so the split reads as the body's edge torn red / cyan).
      */
     private splitCopy(tint: number): PIXI.Sprite {

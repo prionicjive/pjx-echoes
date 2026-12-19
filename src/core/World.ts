@@ -42,6 +42,10 @@ import { DEFAULT_SAVE_PROGRESS, LEGACY_SAVE_KEY, SAVE_PROGRESS_KEY, SaveProgress
 import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
 import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
 import { SentryReward } from './SentryReward.ts';
+import { Coach, type CoachView } from './Coach.ts';
+import { PulsePrompt } from './PulsePrompt.ts';
+import { memorySeenStore, tutorialRequired } from './CoachRules.ts';
+import { DEFAULT_ONBOARDING, ONBOARDING_KEY, OnboardingProgress, sanitizeOnboarding } from '../storage/OnboardingProgress.ts';
 import { MapRevealLayer } from '../lidar/MapRevealLayer.ts';
 import { sampleWorldDebug } from './WorldDebugProbe.ts';
 import { LeakCheck } from '../dev/LeakCheck.ts';
@@ -83,7 +87,7 @@ export class World {
     private readonly postFx: PostFx;
     /** Eased 0..1 nearness of the closest Stalker (#143, `StalkerPresence`): extra CRT grain. */
     private stalkerPresence = 0;
-    /** Critical-light colour drain (#255): eased state and this frame's output (reused, no allocation). */
+    /** Critical-light color drain (#255): eased state and this frame's output (reused, no allocation). */
     private readonly lightDrain = createLightDrain();
     private readonly lightDrainFrame: LightDrainFrame = { saturation: 0, darken: 0 };
 
@@ -107,6 +111,22 @@ export class World {
         new SafeStorage(CONTROL_SETTINGS_KEY, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings),
     );
 
+    /** Onboarding (#256): tutorial finished (saved), and the tips already shown on this device. */
+    readonly onboarding = new OnboardingProgress(
+        new SafeStorage(ONBOARDING_KEY, DEFAULT_ONBOARDING, sanitizeOnboarding),
+    );
+    /** Tutorial finished in this page's session (ends a `?debug&firstrun` first run). */
+    private tutorialDoneThisSession = false;
+    /** The onboarding cues (tags, moment lines, guided room notes); built after the `?debug` parse. */
+    private readonly coach: Coach;
+    /** How to pulse, in the words of the device in use, until the first pulse (#256). */
+    private readonly pulsePrompt = new PulsePrompt();
+    /** Bumped on every cave build, so the coach knows a new cave began; its per-frame view is reused. */
+    private caveSerial = 0;
+    private readonly coachView: CoachView = {
+        playing: false, caveSerial: 0, level: null, player: null, tutorialIndex: null, fading: false, sentriesCollected: 0, sentryTarget: 0,
+    };
+
     // LIDAR
     private lidarManager: LidarManager;
     // Sentry Echoes (Modes drawer): brief purple glows where Sentries hit walls, drawn in the LIDAR layer
@@ -117,9 +137,9 @@ export class World {
     /** The glowing-border map reveal of the Sentry reward, once per cave. */
     private readonly mapReveal: MapRevealLayer;
 
-    // Session / flow state (intro hold, play, exit transitions, menu, practice progression, Sentry count,
+    // Session / flow state (intro hold, play, exit transitions, menu, tutorial progression, Sentry count,
     // one-shot `?seed=` / `?debug&depth=` overrides): pure and unit-tested. The physics step only runs while the
-    // intro is closed, so sentries can't drift into the idle player behind the menu. Practice rooms never touch
+    // intro is closed, so sentries can't drift into the idle player behind the menu. Tutorial rooms never touch
     // saved progress (levelsCompleted / lastSeed). Built in the constructor, after the `?debug` parse.
     private readonly flow: GameFlow;
     // Level-exit transition: overlay + music sequencing on top of the flow
@@ -171,7 +191,7 @@ export class World {
         // A cave link (`?seed=&depth=`, #145) or `?debug&depth=`: one-shot, for the first procedural cave only
         const caveLink = parseCaveLink(window.location.search);
         this.flow = new GameFlow({
-            practiceRoomCount: Config.Practice.rooms.length,
+            tutorialRoomCount: Config.Tutorial.rooms.length,
             seedOverride: caveLink.seed,
             depthOverride: caveLink.depth ?? debugSetup.depthOverride,
         });
@@ -191,9 +211,9 @@ export class World {
                 echoPings: this.edgeReveals.liveCount,
                 walls: { culled: this.wallsCulled, total: this.cave.level?.wallChunkCount() ?? 0 },
                 camera: this.cameraManager, particles: this.levelServices.particles,
-                practice: this.flow.practiceProgress(), depth: this.getDepth(), seed: this.cave.level?.getSeed() ?? '',
+                tutorial: this.flow.tutorialProgress(), depth: this.getDepth(), seed: this.cave.level?.getSeed() ?? '',
                 player: this.cave.player,
-                caveLine: caveDebugLine(this.cave.summary, this.flow.practiceProgress(), this.cave.nextDepth()),
+                caveLine: caveDebugLine(this.cave.summary, this.flow.tutorialProgress(), this.cave.nextDepth()),
                 skinName: SkinManager.instance.getActiveSkin().name,
                 masked: this.modeSettings.masked,
                 audioLine: this.levelServices.audio.getDebugLine(),
@@ -220,6 +240,10 @@ export class World {
         // Every PIXI container, the lightmap texture/sprite and the window resize listener
         this.stage = new StageLayers(app, this.debugOverlay, this.debug);
         this.mapReveal = new MapRevealLayer(this.stage.mapRevealContainer);
+        // Onboarding cues (#256). Under `?debug` the tips are never saved as seen, so every reload teaches again (style: `?debug&teach=`)
+        this.coach = new Coach(
+            this.debug.teachStyle, this.debug.enabled ? memorySeenStore() : this.onboarding.seenStore(), this.stage.worldContainer,
+        );
         this.sentries = new SentryReward(this.flow, this.mapReveal, this.levelServices.audio);
 
         // Collision dispatcher: needs the entity containers, so it is built after StageLayers
@@ -231,7 +255,12 @@ export class World {
             // the transition itself starts after world.step()
             onExitReached: () => {
                 if (!this.flow.requestExit()) return false;
-                if (this.flow.practiceIndex === null) this.saveProgress.recordLevelCompleted();
+                if (this.flow.tutorialIndex === null) this.saveProgress.recordLevelCompleted();
+                else if (this.flow.nextLevel().kind === 'depth') {
+                    // The last tutorial room: a required first run is over (#256)
+                    this.onboarding.markTutorialDone();
+                    this.tutorialDoneThisSession = true;
+                }
                 this.levelServices.audio.playSfx('exit');
                 return true;
             },
@@ -250,6 +279,7 @@ export class World {
             this.levelServices.audio.playSfx('lidar');
             this.inputManager.rumble('pulse');
             this.lidarFired.emit();
+            this.pulsePrompt.retire();
         };
         // The pulse's front each frame: Stalkers hear it, take hits and die to it
         this.lidarManager.onPulseFront = (front) => this.cave.level?.onPulseFront(front);
@@ -311,7 +341,7 @@ export class World {
             swapLevel: () => {
                 this.debugOverlay?.skipFrame();
                 this.reset();
-                // A new cave (or the same one rebuilt after a light-out) starts with full colour
+                // A new cave (or the same one rebuilt after a light-out) starts with full color
                 this.lightDrain.level = 0;
                 this.lightDrain.kick = 0;
             },
@@ -337,7 +367,7 @@ export class World {
      */
     /**
      * A sting landed (a Stalker's touch, or `?debug` Sting me): the shake (its one call site, guarded by
-     * `architecture.test.ts`), the rumble and the colour drain's kick (#255). Never while a transition covers the cave.
+     * `architecture.test.ts`), the rumble and the color drain's kick (#255). Never while a transition covers the cave.
      */
     private readonly sting = {
         onPlayerStung: (): void => {
@@ -416,8 +446,8 @@ export class World {
             lightPipeline: bind(this.lightRenderPipeline),
             session: {
                 attach: () => {
-                    // The map reveal needs every Sentry that spawned (#136); practice rooms opt in per room
-                    const room = this.cave.practiceRoom();
+                    // The map reveal needs every Sentry that spawned (#136); tutorial rooms opt in per room
+                    const room = this.cave.tutorialRoom();
                     this.sentries.beginCave(room ? room.revealsMap : true, this.cave.level!.getInitialSentryCount());
                 },
                 detach: () => this.sentries.endCave(),
@@ -433,6 +463,7 @@ export class World {
     /** Builds the cave the flow points at (`CaveSession.build`), timed for the `?debug` level-build buckets. */
     private buildLevel() {
         this.debugOverlay?.beginBuild(); // the blueprint builders (via LevelFactory.markPhase) and Level add phase marks
+        this.caveSerial++;
         this.cave.build({
             physicsWorld: this.world!,
             physicsManager: this.physicsManager!,
@@ -479,24 +510,33 @@ export class World {
         return this.menuIntent.on(cb);
     }
 
-    /** Subscribe to LIDAR pulses actually starting (used to retire the Room 1 hint). */
-    onLidarFired(cb: () => void): Unsubscribe {
-        return this.lidarFired.on(cb);
+    /**
+     * True while Play must lead into the tutorial rooms (#256): a first-time player when `OnboardingConfig` requires
+     * it, or any player under `?debug&firstrun`, until they finish the last room.
+     */
+    tutorialRequired(): boolean {
+        return tutorialRequired({
+            policy: Config.Onboarding.requireTutorialFirst,
+            forced: this.debug.firstRun,
+            levelsCompleted: this.saveProgress.getLevelsCompleted(),
+            tutorialDone: this.onboarding.tutorialDone,
+            doneThisSession: this.tutorialDoneThisSession,
+        });
     }
 
-    /** Current practice room as { index (0-based), total }, or null in normal play. */
-    getPracticeProgress(): { index: number; total: number } | null {
-        return this.flow.practiceProgress();
+    /** Current tutorial room as { index (0-based), total }, or null in normal play. */
+    getTutorialProgress(): { index: number; total: number } | null {
+        return this.flow.tutorialProgress();
     }
 
-    /** Swaps the (frozen, behind-the-intro) cave for practice Room 1. Saved progress is untouched. */
-    startPractice() {
-        if (this.flow.startPractice()) this.reset();
+    /** Swaps the (frozen, behind-the-intro) cave for tutorial Room 1. Saved progress is untouched. */
+    startTutorial() {
+        if (this.flow.startTutorial()) this.reset();
     }
 
-    /** Leaves practice for a fresh procedural cave at the current depth. Saved progress is untouched. */
-    leavePractice() {
-        if (this.flow.leavePractice()) this.reset();
+    /** Leaves tutorial for a fresh procedural cave at the current depth. Saved progress is untouched. */
+    leaveTutorial() {
+        if (this.flow.leaveTutorial()) this.reset();
     }
 
     /** True while input is discarded (intro, level transition, or menu). */
@@ -509,10 +549,10 @@ export class World {
         return this.inputLockChanged.on(cb);
     }
 
-    /** The live procedural cave as a seed and depth (the `?debug` Cave link button, #145); null in practice rooms. */
+    /** The live procedural cave as a seed and depth (the `?debug` Cave link button, #145); null in tutorial rooms. */
     getCaveKey(): CaveKeyParams | null {
         const seed = this.cave.level?.getSeed();
-        return this.flow.practiceIndex === null && seed ? { seed, depth: this.getDepth() } : null;
+        return this.flow.tutorialIndex === null && seed ? { seed, depth: this.getDepth() } : null;
     }
 
     /** Depth shown for the current cave (HUD, intro labels, `?debug`): `CaveSession.depth`. */
@@ -637,7 +677,7 @@ export class World {
         this.stalkerPresence = easePresence(this.stalkerPresence, presenceTarget(distance, presence), deltaTime, presence);
         this.postFx.setNoiseBoost(this.stalkerPresence < 1e-3 ? 0 : this.stalkerPresence * presence.maxExtraNoise);
 
-        // Critical light (#255): the picture drains of colour as the player's light nears out (also under the light-out
+        // Critical light (#255): the picture drains of color as the player's light nears out (also under the light-out
         // card, which it reaches fully drained; the swap resets it)
         const player = this.cave.player;
         if (player) {
@@ -647,6 +687,21 @@ export class World {
             );
             this.postFx.setDrain(drain.saturation, drain.darken);
         }
+
+        // Onboarding cues (#256): tags on things first seen, a line at key moments, the guided room notes
+        const cv = this.coachView;
+        cv.playing = this.flow.acceptsGameplayEvents();
+        cv.caveSerial = this.caveSerial;
+        cv.level = this.cave.level;
+        cv.player = player;
+        cv.tutorialIndex = this.flow.tutorialIndex;
+        cv.fading = this.cave.fades();
+        cv.sentriesCollected = this.flow.sentriesCollectedCount;
+        cv.sentryTarget = this.flow.sentryTargetCount;
+        this.coach.update(deltaTime, cv);
+        this.pulsePrompt.update(
+            deltaTime, cv.playing, this.inputManager.inputDevice(), this.inputManager.padFamily(), this.controlSettings.isOn('padThrust'),
+        );
 
         // Re-seed the CRT noise every frame
         this.postFx.reseedNoise();

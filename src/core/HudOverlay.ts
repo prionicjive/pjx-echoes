@@ -11,7 +11,7 @@ const ICON_TITLE =
     '<rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>';
 
 /**
- * Minimal in-game HUD: Mute / Title buttons (top-right) and nothing else. The depth / practice label lives on the
+ * Minimal in-game HUD: Mute / Title buttons (top-right) and nothing else. The depth / tutorial label lives on the
  * pause screen and Sentry progress is heard, not drawn (#136).
  * Plain DOM/CSS (hud.css) + GSAP, sitting above the canvas but below the transition and intro overlays.
  *

@@ -1,5 +1,5 @@
 {
-  "note": "One-shot burst when a gate opens (#200: more sparks, thrown harder, glowing). In game each gate pair's colour replaces the tint.",
+  "note": "One-shot burst when a gate opens (#200: more sparks, thrown harder, glowing). In game each gate pair's color replaces the tint.",
   "texture": "circleSoftSmall",
   "blendMode": "add",
   "maxParticles": 12,

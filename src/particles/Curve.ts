@@ -157,11 +157,11 @@ export interface ColorKey {
 function rgbOf(color: number | string): number {
     if (typeof color === 'number') return color;
     const n = parseInt(color.replace(/^#|^0x/i, ''), 16);
-    if (!Number.isFinite(n)) throw new Error(`Bad colour "${color}"`);
+    if (!Number.isFinite(n)) throw new Error(`Bad color "${color}"`);
     return n;
 }
 
-/** A colour over life: one curve per channel, in [0, 1]. */
+/** A color over life: one curve per channel, in [0, 1]. */
 export class ColorCurve {
     readonly keys: readonly ColorKey[];
     readonly r: Curve;
@@ -184,7 +184,7 @@ export class ColorCurve {
     }
 }
 
-/** A colour curve through the keys. */
+/** A color curve through the keys. */
 export function colorCurve(...keys: ColorKey[]): ColorCurve {
     return new ColorCurve(keys);
 }

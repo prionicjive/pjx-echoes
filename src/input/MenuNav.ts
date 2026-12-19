@@ -127,7 +127,7 @@ export function tabStep(count: number, from: number, backwards: boolean): number
 export interface IntroContext {
     /** Re-opened mid-cave (Play reads "Resume"): back / Start resume the cave. */
     resume: boolean;
-    /** An action was already taken (Play / Practice / Skip pressed): the screen is fading out. */
+    /** An action was already taken (Play / Tutorial / Skip pressed): the screen is fading out. */
     started: boolean;
     /** The Modes drawer is open: navigation is trapped inside it and back / Start only close it. */
     drawerOpen?: boolean;

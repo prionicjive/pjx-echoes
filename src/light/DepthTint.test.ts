@@ -7,7 +7,7 @@ const BANDS = [
 ];
 
 describe('bandForDepth', () => {
-    it('picks the last band that has started; none in practice', () => {
+    it('picks the last band that has started; none in tutorial', () => {
         expect(bandForDepth(null, BANDS)).toBeNull();
         expect(bandForDepth(1, BANDS)).toBe(BANDS[0]);
         expect(bandForDepth(3, BANDS)).toBe(BANDS[0]);
@@ -18,7 +18,7 @@ describe('bandForDepth', () => {
 });
 
 describe('tintForBand', () => {
-    it('leaves the colour alone without a band or in an identity band', () => {
+    it('leaves the color alone without a band or in an identity band', () => {
         expect(tintForBand(0x55aaff, null)).toBe(0x55aaff);
         expect(tintForBand(0x55aaff, BANDS[0])).toBe(0x55aaff);
     });

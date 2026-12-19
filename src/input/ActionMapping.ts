@@ -64,7 +64,7 @@ export interface ControlSchemes {
 export const DEFAULT_SCHEMES: Readonly<ControlSchemes> = Object.freeze({ padThrust: false, mouseFollow: false, mouseNoSnap: false });
 
 /** Key / button bindings. Edit here to remap. Gamepad indices follow the W3C "standard" mapping. */
-const ActionBindings = {
+export const ActionBindings = {
     fireLidar: { keys: [' '], gamepadButtons: [0, 3, 5] }, // Space; A, Y, RB
     fireLidarThrust: { gamepadButtons: [3, 5] }, // Thrust scheme: Y, RB (A thrusts)
     thrust: { gamepadButtons: [0] }, // Thrust scheme: A applies force along the stick

@@ -28,7 +28,7 @@ The web build, as it has been, stays the first and foremost target: it is how Ec
 | Controller rumble that works, fullscreen without prompts, no audio-unlock tap, offline by default | No | Chromium has `vibrationActuator`; a wrapper can start fullscreen and allow autoplay. |
 | Phone haptics on iOS, App Store / Play Store presence | No | Capacitor or Tauri 2 mobile give native haptics plugins. Apple may reject a thin web wrapper (guideline 4.2); a game with native haptics and controller support is a better case but not a guarantee. |
 | Much better performance | Only if the game were heavy | Echoes runs at 60 Hz in a browser today; perf work in `docs/performance.md` is about phones and iPads, which a wrapper does not change much. |
-| Consoles (Switch, PlayStation, Xbox) | Yes, in practice | Web stacks have no console path. Godot (through porting houses) or Unity do. This is the one benefit only a rewrite buys. |
+| Consoles (Switch, PlayStation, Xbox) | Yes, in tutorial | Web stacks have no console path. Godot (through porting houses) or Unity do. This is the one benefit only a rewrite buys. |
 
 So almost every real native benefit comes from **native integrations** (Steamworks, haptics, file saves, store
 presence), not from the language the game is written in. Consoles are the exception.

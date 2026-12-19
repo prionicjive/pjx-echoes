@@ -52,7 +52,7 @@ export class TransitionDirector {
         const { flow } = this.deps;
         if (flow.beginTransition()) void this.cover();
 
-        // Overlay is fully opaque: swap the level out of sight. takeSwap() advances practice first on an exit
+        // Overlay is fully opaque: swap the level out of sight. takeSwap() advances tutorial first on an exit
         // (next room, or hand off to normal procedural play after the last one); a restart rebuilds the same level.
         if (flow.takeSwap()) {
             this.deps.swapLevel();

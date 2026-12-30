@@ -299,7 +299,7 @@ export class Level implements LevelContext {
         this.motes.visible = on;
         if (!on) return;
         const { x, y } = this.player.sprite;
-        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive());
+        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive(), this.debug.moteStir);
         this.motes.update(deltaTime, corner, zoom, lightmap);
     }
 

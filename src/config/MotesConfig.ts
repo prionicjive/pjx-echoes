@@ -23,4 +23,21 @@ export const MotesConfig = Object.freeze({
     sinkTime: 0.12,
     /** A caught mote is gone this close to the center, meters. */
     goneWithin: 0.05,
+    /** The air the moving orb stirs (`MoteWake`, the `?debug` Stir button). Lengths in meters, times in seconds. */
+    wake: Object.freeze({
+        /** Slower than this the orb stirs nothing, m/s. */
+        minSpeed: 0.5,
+        /** How long the air takes to pick up the orb's speed. */
+        smoothing: 0.1,
+        /** Air right at the orb moves at this share of its speed; the push fades and turns back over `pushSize`. */
+        pushShare: 0.45,
+        pushSize: 2,
+        /** One swirl per this much path, on alternate sides, this far off it. */
+        swirlSpacing: 2.2,
+        swirlOffset: 2,
+        /** Where a swirl turns fastest, from its center, and its top speed there as a share of the orb's. */
+        swirlSize: 1.4,
+        swirlShare: 0.4,
+        swirlLife: 2.2,
+    }),
 });

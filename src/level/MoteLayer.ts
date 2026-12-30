@@ -126,11 +126,12 @@ export class MoteLayer {
         this.mesh.visible = visible;
     }
 
-    /** Every frame, before `update`: the orb at (x, y) meters draws motes in while `pulling`. */
-    collect(deltaTime: number, x: number, y: number, pulling: boolean): void {
+    /** Every frame, before `update`: the orb at (x, y) meters draws motes in while `pulling`, and moves the air around them while `stirring`. */
+    collect(deltaTime: number, x: number, y: number, pulling: boolean, stirring: boolean): void {
         this.orb[0] = x;
         this.orb[1] = y;
-        if (this.field.update(deltaTime, x, y, pulling)) this.homes.update();
+        const stirred = stirring && this.field.stir(deltaTime, x, y);
+        if (this.field.update(deltaTime, x, y, pulling) || stirred) this.homes.update();
     }
 
     /** Every frame, after the lightmap is drawn. The lightmap texture is a new one after a resize. */

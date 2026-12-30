@@ -132,7 +132,7 @@ export class MoteLayer {
         if (reach > 0) this.radii[2] = reach;
         this.orb[0] = x;
         this.orb[1] = y;
-        const stirred = this.field.stir(deltaTime, x, y);
+        const stirred = this.field.stir(deltaTime, x, y, reach);
         if (this.field.update(deltaTime, x, y, reach) || stirred) this.homes.update();
     }
 

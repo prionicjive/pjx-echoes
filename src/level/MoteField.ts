@@ -6,11 +6,6 @@ import type { GridRayHit, SpatialGrid } from '../utils/SpatialGrid';
 /** Where collected motes go: far off every screen, so they never draw and are never in reach. */
 const GONE = -1e6;
 
-/** Air slower than this moves nothing, m/s. */
-const STILL = 0.04;
-/** Stirred motes keep this far from the rock ahead of them, meters. */
-const WALL_GAP = 0.2;
-
 /** A mote inside the orb: it moves with the orb while it sinks to the center. */
 interface Caught { index: number; dx: number; dy: number }
 
@@ -24,8 +19,7 @@ export class MoteField {
     private caught: Caught[] = [];
     private _collected = 0;
     private readonly hit: GridRayHit = { t: 0, index: 0 };
-    private readonly wake = new MoteWake();
-    private readonly air = { x: 0, y: 0 };
+    private readonly wake: MoteWake;
 
     /**
      * @param positions `[x, y, ...]` (`scatterMotes`), changed in place, so the renderer can upload the same array.
@@ -33,6 +27,7 @@ export class MoteField {
      */
     constructor(readonly positions: Float32Array, private readonly walls: SpatialGrid, private readonly orbRadius: number) {
         this.total = positions.length / 2;
+        this.wake = new MoteWake(positions, walls);
     }
 
     /** Motes caught so far, including those still sinking into the orb. */
@@ -56,6 +51,7 @@ export class MoteField {
             if (distanceSq >= reach * reach || this.isCaught(i)) continue;
             const distance = Math.sqrt(distanceSq);
             if (distance <= orbRadius) {
+                this.wake.stop(i);
                 this.caught.push({ index: i, dx, dy });
                 this._collected++;
                 moved = true;
@@ -72,28 +68,9 @@ export class MoteField {
         return moved;
     }
 
-    /** One frame of the air the orb at (x, y) stirs. Call before `update`. @returns whether any mote moved. */
-    stir(dt: number, x: number, y: number): boolean {
-        const { positions, wake, air } = this;
-        wake.update(dt, x, y);
-        if (!wake.active) return false;
-        const { minX, maxX, minY, maxY } = wake.bounds;
-        let moved = false;
-        for (let i = 0; i < positions.length; i += 2) {
-            const px = positions[i];
-            const py = positions[i + 1];
-            if (px < minX || px > maxX || py < minY || py > maxY) continue;
-            wake.velocityAt(px, py, air);
-            const speed = Math.hypot(air.x, air.y);
-            if (speed < STILL) continue;
-            const step = speed * dt;
-            // Stops short of the rock instead of sliding along it
-            if (this.walls.raycast(px, py, air.x / speed, air.y / speed, step + WALL_GAP, this.hit)) continue;
-            positions[i] = px + air.x * dt;
-            positions[i + 1] = py + air.y * dt;
-            moved = true;
-        }
-        return moved;
+    /** One frame of the motes the orb at (x, y) pushes aside, outside the `reach` it collects within. Call before `update`. @returns whether any mote moved. */
+    stir(dt: number, x: number, y: number, reach: number): boolean {
+        return this.wake.update(dt, x, y, reach);
     }
 
     private sinkCaught(dt: number, x: number, y: number): boolean {

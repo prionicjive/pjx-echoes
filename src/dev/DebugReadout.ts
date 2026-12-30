@@ -56,7 +56,6 @@ export interface OverlayToggleState {
     /** #152 A/B: retained glow drawn as strokes (else the mesh) */
     glowStrokes: boolean;
     motes: boolean;
-    moteStir: boolean;
     masked: boolean;
 }
 
@@ -92,7 +91,7 @@ export function togglesLine(t: OverlayToggleState): string {
         `  layer ${t.hiddenLayer === 'all' ? 'all' : '-' + t.hiddenLayer}` +
         ` | rim ${onOff(t.wallRim)}  collisions ${onOff(t.collisions)}  wireframe ${onOff(t.wireframe)}` +
         `  reveal ${onOff(t.mapReveal)}  stalker ${t.stalkerAlwaysKnows ? 'always' : 'senses'} ${t.stalkerOldSpeed ? 'old' : 'new'} speed  masked ${onOff(t.masked)}` +
-        `  hover ${onOff(t.mouseHoverSteer)}  snap ${onOff(!t.mouseNoSnap)}  glow ${t.glowStrokes ? 'strokes' : 'mesh'}  motes ${onOff(t.motes)}  stir ${onOff(t.moteStir)}`;
+        `  hover ${onOff(t.mouseHoverSteer)}  snap ${onOff(!t.mouseNoSnap)}  glow ${t.glowStrokes ? 'strokes' : 'mesh'}  motes ${onOff(t.motes)}`;
 }
 
 /** What the Copy header records about the bundle and the device. */

@@ -14,6 +14,11 @@ const WALL_GAP = 0.2;
 /** A mote inside the orb: it moves with the orb while it sinks to the center. */
 interface Caught { index: number; dx: number; dy: number }
 
+/** How far the orb draws in motes with `light` meters of light. */
+export function moteReach(light: number): number {
+    return Math.min(MotesConfig.pullReach, light * MotesConfig.pullLightShare);
+}
+
 export class MoteField {
     readonly total: number;
     private caught: Caught[] = [];
@@ -36,20 +41,19 @@ export class MoteField {
     }
 
     /**
-     * One frame with the orb at (x, y). `pulling` off only lets caught motes finish.
+     * One frame with the orb at (x, y), drawing in motes within `reach`. At reach 0, only caught motes go on, sinking in.
      * @returns whether any mote moved. The scan over every mote is a plain distance test, cheaper than keeping
      * moving motes sorted into cells.
      */
-    update(dt: number, x: number, y: number, pulling: boolean): boolean {
+    update(dt: number, x: number, y: number, reach: number): boolean {
         let moved = this.sinkCaught(dt, x, y);
-        if (!pulling) return moved;
+        if (reach <= 0) return moved;
         const { positions, orbRadius } = this;
-        const { pullReach, pullSpeed } = MotesConfig;
         for (let i = 0; i < positions.length; i += 2) {
             const dx = positions[i] - x;
             const dy = positions[i + 1] - y;
             const distanceSq = dx * dx + dy * dy;
-            if (distanceSq >= pullReach * pullReach || this.isCaught(i)) continue;
+            if (distanceSq >= reach * reach || this.isCaught(i)) continue;
             const distance = Math.sqrt(distanceSq);
             if (distance <= orbRadius) {
                 this.caught.push({ index: i, dx, dy });
@@ -59,8 +63,8 @@ export class MoteField {
             }
             // Never through rock: a mote around a corner stays until the orb sees it
             if (this.walls.raycast(x, y, dx / distance, dy / distance, distance, this.hit)) continue;
-            const strength = (1 - distanceSq / (pullReach * pullReach)) ** 2;
-            const keep = 1 - Math.min(pullSpeed * strength * dt, distance) / distance;
+            const strength = (1 - distanceSq / (reach * reach)) ** 2;
+            const keep = 1 - Math.min(MotesConfig.pullSpeed * strength * dt, distance) / distance;
             positions[i] = x + dx * keep;
             positions[i + 1] = y + dy * keep;
             moved = true;

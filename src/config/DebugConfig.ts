@@ -17,5 +17,4 @@ export const DebugConfig = Object.freeze({
     mouseNoSnap: false, // Snap off (FEEL-7): mouse steering keeps momentum instead of snapping onto the cursor direction
     weightyTurn: false, // Turn (A/B, v0.7.0 playtest): steering turns the velocity at `Movement.weightyTurnDegPerSecond`, an arc, instead of snapping onto the new direction (read live every step)
     motes: true, // Motes: specks that fill the whole cave and stay in it until the orb collects them (`MoteLayer`; read live every frame)
-    moteStir: false, // Stir (play-test): the moving orb stirs the motes, a push and a trail of swirls (`MoteWake`; read live every frame)
 });

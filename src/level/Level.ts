@@ -35,7 +35,7 @@ import { CaveWallRenderer } from './CaveWallRenderer';
 import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import { spawnEntity, type SpawnEnv } from './EntityFactories';
-import { MoteField } from './MoteField';
+import { MoteField, moteReach } from './MoteField';
 import { MoteLayer } from './MoteLayer';
 import { scatterMotes } from './MoteScatter';
 import { awayAngleDegrees } from './StalkerFx';
@@ -299,7 +299,7 @@ export class Level implements LevelContext {
         this.motes.visible = on;
         if (!on) return;
         const { x, y } = this.player.sprite;
-        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive(), this.debug.moteStir);
+        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive() ? moteReach(this.player.lightHealth()) : 0);
         this.motes.update(deltaTime, corner, zoom, lightmap);
     }
 

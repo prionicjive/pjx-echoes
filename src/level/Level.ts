@@ -35,8 +35,7 @@ import { CaveWallRenderer } from './CaveWallRenderer';
 import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import { spawnEntity, type SpawnEnv } from './EntityFactories';
-import { MicroLife } from './MicroLife';
-import { MoteField } from './MoteField';
+import { MoteField, moteReach } from './MoteField';
 import { MoteLayer } from './MoteLayer';
 import { scatterMotes } from './MoteScatter';
 import { awayAngleDegrees } from './StalkerFx';
@@ -71,7 +70,7 @@ export interface LevelOptions {
 export interface LevelContainers {
     levelGeometryContainer: PIXI.Container;
     wallsContainer: PIXI.Container;
-    /** `?debug` motes, over the lightmap and under the rock. */
+    /** The motes, over the lightmap and under the rock. */
     motesContainer: PIXI.Container;
     /** The player's trail: outside the entity group, so masked play never masks it. */
     playerTrailContainer: PIXI.Container;
@@ -118,9 +117,9 @@ export class Level implements LevelContext {
     private readonly onStalkersCleared?: (x: number, y: number) => void;
     private stalkersClearedFired = false;
     private readonly debug: DebugFlags;
-    /** Dust in the light (#154). */
-    private readonly microLife: MicroLife;
-    /** `?debug` Motes: built the first time they are switched on in this cave. */
+    /** This cave's motes: placed with the cave, or when the `?debug` Motes button first turns them on. */
+    private moteField: MoteField | null = null;
+    /** Draws `moteField`; made on the first frame, when there is a lightmap to read. */
     private motes: MoteLayer | null = null;
     private readonly map: TileMap;
     /** Stalker hit afterimages, death collapses, flashes and scorches (#184). */
@@ -202,10 +201,7 @@ export class Level implements LevelContext {
         this.player = player;
         this.initialSentryCount = this.registry.count(EntityType.Sentry);
         this.initialStalkerCount = this.registry.count(EntityType.Stalker);
-        this.microLife = new MicroLife({
-            services: this.services,
-            dustContainer: this.containers.preEntitiesContainer,
-        });
+        if (this.debug.motes) this.moteField = this.scatterMotes();
         this.stalkerFx = new StalkerFxLayer(this.containers.fxContainer, this.containers.preEntitiesContainer);
         DebugOverlay.current?.markBuild(BuildPhase.Visuals); // wall renderer, entities, player
     }
@@ -287,29 +283,29 @@ export class Level implements LevelContext {
         for (let i = 0; i < all.length; i++) {
             all[i].update(deltaTime, alpha);
         }
-        this.microLife.update(this.player.sprite.x, this.player.sprite.y);
         this.stalkerFx.update(deltaTime);
     }
 
-    /** Every frame, after the lightmap is drawn: the `?debug` motes. Costs one check while they are off. */
+    private scatterMotes(): MoteField {
+        return new MoteField(scatterMotes(this.map, this.wallGrid, this.seed), this.wallGrid, Config.Player.radius);
+    }
+
+    /** Every frame, after the lightmap is drawn: the motes, unless the `?debug` Motes button has them off. */
     updateMotes(deltaTime: number, corner: Readonly<Point>, zoom: number, lightmap: PIXI.Texture): void {
         const on = this.debug.motes;
         if (!on && !this.motes) return;
-        this.motes ??= new MoteLayer(
-            new MoteField(scatterMotes(this.map, this.wallGrid, this.seed), this.wallGrid, Config.Player.radius),
-            this.containers.motesContainer, lightmap,
-        );
+        this.moteField ??= this.scatterMotes();
+        this.motes ??= new MoteLayer(this.moteField, this.containers.motesContainer, lightmap);
         this.motes.visible = on;
-        this.microLife.visible = !on;
         if (!on) return;
         const { x, y } = this.player.sprite;
-        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive());
+        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive() ? moteReach(this.player.lightHealth()) : 0);
         this.motes.update(deltaTime, corner, zoom, lightmap);
     }
 
-    /** Motes collected in this cave, for the `?debug` panel; null until they are switched on. */
+    /** Motes collected in this cave, for the `?debug` panel; null while they were never on. */
     moteCounts(): { collected: number; total: number } | null {
-        return this.motes && { collected: this.motes.field.collected, total: this.motes.field.total };
+        return this.moteField && { collected: this.moteField.collected, total: this.moteField.total };
     }
 
     /**
@@ -518,7 +514,6 @@ export class Level implements LevelContext {
     }
 
     destroy() {
-        this.microLife.destroy();
         this.motes?.destroy();
         this.motes = null;
         this.stalkerFx.destroy();

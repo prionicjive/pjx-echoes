@@ -1,26 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { MotesConfig } from '../config/MotesConfig';
 import { SpatialGrid } from '../utils/SpatialGrid';
-import { MoteField } from './MoteField';
+import { MoteField, moteReach } from './MoteField';
 
+const REACH: number = MotesConfig.pullReach;
 const ORB = 0.48;
 const DT = 1 / 60;
 const field = (motes: number[], walls: ConstructorParameters<typeof SpatialGrid>[0] = []) =>
     new MoteField(new Float32Array(motes), new SpatialGrid(walls, 4), ORB);
-const run = (f: MoteField, seconds: number, x = 0, y = 0, pulling = true) => {
-    for (let t = 0; t < seconds; t += DT) f.update(DT, x, y, pulling);
+const run = (f: MoteField, seconds: number, x = 0, y = 0, reach = REACH) => {
+    for (let t = 0; t < seconds; t += DT) f.update(DT, x, y, reach);
 };
 
 describe('MoteField', () => {
     it('leaves motes out of reach alone and reports nothing to upload', () => {
         const f = field([MotesConfig.pullReach + 0.01, 0]);
-        expect(f.update(DT, 0, 0, true)).toBe(false);
+        expect(f.update(DT, 0, 0, REACH)).toBe(false);
         expect(f.positions[0]).toBeCloseTo(MotesConfig.pullReach + 0.01);
     });
 
     it('draws a near mote in more firmly than a far one', () => {
         const f = field([0.8, 0, 0, 2.3]);
-        expect(f.update(DT, 0, 0, true)).toBe(true);
+        expect(f.update(DT, 0, 0, REACH)).toBe(true);
         const near = 0.8 - f.positions[0];
         const far = 2.3 - f.positions[3];
         expect(far).toBeGreaterThan(0);
@@ -33,15 +34,15 @@ describe('MoteField', () => {
         expect(f.collected).toBe(1);
         expect(f.total).toBe(2);
         expect(f.positions[0]).toBeLessThan(-1000);
-        expect(f.update(DT, 0, 0, true)).toBe(false);
+        expect(f.update(DT, 0, 0, REACH)).toBe(false);
         run(f, 1);
         expect(f.collected).toBe(1);
     });
 
     it('keeps a caught mote with an orb that races on', () => {
         const f = field([0.3, 0]);
-        f.update(DT, 0, 0, true);
-        f.update(DT, 3, 0, true);
+        f.update(DT, 0, 0, REACH);
+        f.update(DT, 3, 0, REACH);
         expect(Math.abs(f.positions[0] - 3)).toBeLessThan(ORB);
         expect(f.collected).toBe(1);
     });
@@ -55,10 +56,18 @@ describe('MoteField', () => {
 
     it('stops pulling when told to, but finishes the motes it caught', () => {
         const f = field([0.3, 0, 0.9, 0]);
-        f.update(DT, 0, 0, true);
+        f.update(DT, 0, 0, REACH);
         const waiting = f.positions[2];
-        run(f, 1, 0, 0, false);
+        run(f, 1, 0, 0, 0);
         expect(f.positions[0]).toBeLessThan(-1000);
         expect(f.positions[2]).toBe(waiting);
+    });
+
+    it('reaches less far in a small light, so some motes stay in view', () => {
+        expect(moteReach(9)).toBe(MotesConfig.pullReach);
+        expect(moteReach(2)).toBeCloseTo(2 * MotesConfig.pullLightShare);
+        const f = field([1.5, 0]);
+        run(f, 5, 0, 0, moteReach(2));
+        expect(f.positions[0]).toBe(1.5);
     });
 });

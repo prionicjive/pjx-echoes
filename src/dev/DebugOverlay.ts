@@ -400,7 +400,7 @@ export class DebugOverlay {
             this.button(() => `Glow ${this.flags.lidarGlowStrokes ? 'strokes' : 'mesh'}`, () => this.flipFlag('lidarGlowStrokes', null)),
             // Shadow edges A/B: exact (corner rays) against the old fixed rays only, live
             this.button(() => `Shadows ${this.flags.lightFixedRays ? 'rays' : 'exact'}`, () => this.flipFlag('lightFixedRays', null)),
-            // Persistent motes: built for the cave on the first press, live after that
+            // The motes, on by default: off to measure their cost, live
             this.toggleButton('Motes', () => this.flags.motes, () => this.flipFlag('motes', null)),
             // #187 play-test: reloads with the next look (same seed / depth params), since a look is built with the cave
             this.button(() => `Sentry ${this.flags.sentryLook}`, () => {

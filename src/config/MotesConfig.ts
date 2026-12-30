@@ -1,5 +1,5 @@
 /**
- * Persistent motes (`?debug` Motes button only, off in normal play): specks that fill the whole cave and stay in it.
+ * Persistent motes, in every mode (the `?debug` Motes button turns them off): specks that fill the whole cave and stay in it.
  * Lengths in world px (`PixelsPerMeter` 16) unless noted.
  */
 export const MotesConfig = Object.freeze({
@@ -17,6 +17,8 @@ export const MotesConfig = Object.freeze({
     litFull: 0.3,
     /** The orb draws in motes this close to its center, meters: faintly at the edge, faster near it. */
     pullReach: 2.7,
+    /** ... but never farther than this share of the player's light radius, so some always stay in view. */
+    pullLightShare: 0.6,
     /** Pull speed at the orb's center, meters per second (the orb itself tops out at `Config.Movement.maxSpeed` 7). */
     pullSpeed: 10,
     /** How fast a caught mote sinks to the orb's center, shrinking (seconds to cover about two thirds of the way). */

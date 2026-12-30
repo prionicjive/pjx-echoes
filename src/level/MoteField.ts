@@ -1,5 +1,5 @@
 // Pure (no PIXI / Planck / DOM): a cave's motes as the orb draws them in and collects them. Meters and seconds.
-import { MotesConfig, type MotePull } from '../config/MotesConfig';
+import { MotesConfig } from '../config/MotesConfig';
 import type { GridRayHit, SpatialGrid } from '../utils/SpatialGrid';
 
 /** Where collected motes go: far off every screen, so they never draw and are never in reach. */
@@ -28,20 +28,20 @@ export class MoteField {
     }
 
     /**
-     * One frame with the orb at (x, y). Without a `pull`, only caught motes go on, sinking in.
+     * One frame with the orb at (x, y). `pulling` off only lets caught motes finish.
      * @returns whether any mote moved. The scan over every mote is a plain distance test, cheaper than keeping
      * moving motes sorted into cells.
      */
-    update(dt: number, x: number, y: number, pull: MotePull | null): boolean {
+    update(dt: number, x: number, y: number, pulling: boolean): boolean {
         let moved = this.sinkCaught(dt, x, y);
-        if (!pull) return moved;
+        if (!pulling) return moved;
         const { positions, orbRadius } = this;
-        const reachSq = pull.reach * pull.reach;
+        const { pullReach, pullSpeed } = MotesConfig;
         for (let i = 0; i < positions.length; i += 2) {
             const dx = positions[i] - x;
             const dy = positions[i + 1] - y;
             const distanceSq = dx * dx + dy * dy;
-            if (distanceSq >= reachSq || this.isCaught(i)) continue;
+            if (distanceSq >= pullReach * pullReach || this.isCaught(i)) continue;
             const distance = Math.sqrt(distanceSq);
             if (distance <= orbRadius) {
                 this.caught.push({ index: i, dx, dy });
@@ -51,8 +51,8 @@ export class MoteField {
             }
             // Never through rock: a mote around a corner stays until the orb sees it
             if (this.walls.raycast(x, y, dx / distance, dy / distance, distance, this.hit)) continue;
-            const strength = (1 - distanceSq / reachSq) ** 2;
-            const keep = 1 - Math.min(pull.speed * strength * dt, distance) / distance;
+            const strength = (1 - distanceSq / (pullReach * pullReach)) ** 2;
+            const keep = 1 - Math.min(pullSpeed * strength * dt, distance) / distance;
             positions[i] = x + dx * keep;
             positions[i + 1] = y + dy * keep;
             moved = true;

@@ -1,7 +1,7 @@
 import { Buffer, BufferUsage, Geometry, GlProgram, Mesh, Shader, UniformGroup } from 'pixi.js';
 import type { Container, Texture } from 'pixi.js';
 import { Config } from '../config/Config';
-import { DEFAULT_MOTE_PULL, MOTE_PULLS, MotesConfig, type MotePull } from '../config/MotesConfig';
+import { MotesConfig } from '../config/MotesConfig';
 import type { MoteField } from './MoteField';
 
 const VERTEX = /* glsl */ `#version 300 es
@@ -90,7 +90,6 @@ export class MoteLayer {
     private readonly view = new Float32Array(4);
     private readonly lightmapSize = new Float32Array(2);
     private readonly orb = new Float32Array(2);
-    private readonly radii = new Float32Array([MotesConfig.goneWithin, Config.Player.radius, MOTE_PULLS[DEFAULT_MOTE_PULL].reach]);
     private readonly moteUniforms: { uTime: number };
     private lightmap: Texture;
 
@@ -108,7 +107,7 @@ export class MoteLayer {
             uDrift: { value: MotesConfig.drift, type: 'f32' },
             uPixelsPerMeter: { value: Config.PixelsPerMeter, type: 'f32' },
             uOrb: { value: this.orb, type: 'vec2<f32>' },
-            uRadii: { value: this.radii, type: 'vec3<f32>' },
+            uRadii: { value: new Float32Array([MotesConfig.goneWithin, Config.Player.radius, MotesConfig.pullReach]), type: 'vec3<f32>' },
             uSizes: { value: new Float32Array([MotesConfig.minSize, MotesConfig.maxSize]), type: 'vec2<f32>' },
             uLit: { value: new Float32Array([MotesConfig.litFrom, MotesConfig.litFull]), type: 'vec2<f32>' },
             uAlpha: { value: MotesConfig.alpha, type: 'f32' },
@@ -127,12 +126,11 @@ export class MoteLayer {
         this.mesh.visible = visible;
     }
 
-    /** Every frame, before `update`: the orb at (x, y) meters draws motes in with `pull`; null while the game is not being played. */
-    collect(deltaTime: number, x: number, y: number, pull: MotePull | null): void {
-        if (pull) this.radii[2] = pull.reach;
+    /** Every frame, before `update`: the orb at (x, y) meters draws motes in while `pulling`. */
+    collect(deltaTime: number, x: number, y: number, pulling: boolean): void {
         this.orb[0] = x;
         this.orb[1] = y;
-        if (this.field.update(deltaTime, x, y, pull)) this.homes.update();
+        if (this.field.update(deltaTime, x, y, pulling)) this.homes.update();
     }
 
     /** Every frame, after the lightmap is drawn. The lightmap texture is a new one after a resize. */

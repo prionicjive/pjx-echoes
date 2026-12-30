@@ -36,6 +36,7 @@ import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import { spawnEntity, type SpawnEnv } from './EntityFactories';
 import { MicroLife } from './MicroLife';
+import { MoteField } from './MoteField';
 import { MoteLayer } from './MoteLayer';
 import { scatterMotes } from './MoteScatter';
 import { awayAngleDegrees } from './StalkerFx';
@@ -294,10 +295,21 @@ export class Level implements LevelContext {
     updateMotes(deltaTime: number, corner: Readonly<Point>, zoom: number, lightmap: PIXI.Texture): void {
         const on = this.debug.motes;
         if (!on && !this.motes) return;
-        this.motes ??= new MoteLayer(scatterMotes(this.map, this.wallGrid, this.seed), this.containers.motesContainer, lightmap);
+        this.motes ??= new MoteLayer(
+            new MoteField(scatterMotes(this.map, this.wallGrid, this.seed), this.wallGrid, Config.Player.radius),
+            this.containers.motesContainer, lightmap,
+        );
         this.motes.visible = on;
         this.microLife.visible = !on;
+        if (!on) return;
+        const { x, y } = this.player.sprite;
+        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive());
         this.motes.update(deltaTime, corner, zoom, lightmap);
+    }
+
+    /** Motes collected in this cave, for the `?debug` panel; null until they are switched on. */
+    moteCounts(): { collected: number; total: number } | null {
+        return this.motes && { collected: this.motes.field.collected, total: this.motes.field.total };
     }
 
     /**

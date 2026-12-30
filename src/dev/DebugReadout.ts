@@ -24,6 +24,8 @@ export interface DebugStateSample {
     stalkerStrategy: string;
     /** Each live Stalker's mode and LIDAR hits left, in spawn order. */
     stalkers: readonly { mode: string; hp: number }[];
+    /** Motes collected in this cave; null until the Motes button was on. */
+    motes: { collected: number; total: number } | null;
     /** Last light update: average / max wall segments per light and ray x segment tests. */
     segsPerLightAvg: number;
     segsPerLightMax: number;
@@ -79,6 +81,7 @@ export function debugStateLines(s: DebugStateSample): string[] {
         s.audioLine,
         `stalkers ${s.stalkers.length} (${s.stalkerStrategy})${s.stalkers.length ? ': ' + s.stalkers.map(k => `${k.mode} ${k.hp}hp`).join(', ') : ''}`,
         `segs/light avg ${s.segsPerLightAvg.toFixed(1)} max ${s.segsPerLightMax}  ray×seg ${groupThousands(s.raySegmentTests)}/frame  kept ${s.reusedPolygons}  rebuilds ${groupThousands(s.lightmapRebuilds)}`,
+        ...(s.motes ? [`motes ${groupThousands(s.motes.collected)} of ${groupThousands(s.motes.total)} collected (${(100 * s.motes.collected / s.motes.total).toFixed(1)}%)`] : []),
     ];
 }
 

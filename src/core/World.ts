@@ -219,6 +219,7 @@ export class World {
                 audioLine: this.levelServices.audio.getDebugLine(),
                 stalkerStrategy: this.debug.stalkerAlwaysKnows ? 'alwaysKnows' : 'senses',
                 stalkers: this.cave.level?.stalkerStates() ?? [],
+                motes: this.cave.level?.moteCounts() ?? null,
             }),
             onToggle: toggle => this.onOverlayToggle(toggle),
             ascend: () => this.cave.ascend(),

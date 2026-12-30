@@ -31,6 +31,7 @@ export interface WorldDebugSources {
     stalkerStrategy: string;
     /** Each live Stalker's mode and hits left (allocated at 4 Hz, `?debug` only). */
     stalkers: readonly { mode: string; hp: number }[];
+    motes: { collected: number; total: number } | null;
 }
 
 /** Player sprite position (its center: sprites are center-anchored, world px), body velocity (m/s) and light (meters), or null before the body exists. */
@@ -79,6 +80,7 @@ export function sampleWorldDebug(s: WorldDebugSources): DebugSample {
             audioLine: s.audioLine,
             stalkerStrategy: s.stalkerStrategy,
             stalkers: s.stalkers,
+            motes: s.motes,
             segsPerLightAvg: lights.avgSegmentsPerLight,
             segsPerLightMax: lights.maxSegmentsPerLight,
             raySegmentTests: lights.totalRaySegmentTests,

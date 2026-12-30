@@ -15,4 +15,12 @@ export const MotesConfig = Object.freeze({
     /** Lightmap brightness (0 to 1) where a mote starts to show, and where it shows fully. */
     litFrom: 0.02,
     litFull: 0.3,
+    /** The orb draws in motes this close to its center, meters: faintly at the edge, faster near it. */
+    pullReach: 2.7,
+    /** Pull speed at the orb's center, meters per second (the orb itself tops out at `Config.Movement.maxSpeed` 7). */
+    pullSpeed: 10,
+    /** How fast a caught mote sinks to the orb's center, shrinking (seconds to cover about two thirds of the way). */
+    sinkTime: 0.12,
+    /** A caught mote is gone this close to the center, meters. */
+    goneWithin: 0.05,
 });

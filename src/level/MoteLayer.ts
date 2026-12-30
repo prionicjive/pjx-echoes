@@ -2,9 +2,10 @@ import { Buffer, BufferUsage, Geometry, GlProgram, Mesh, Shader, UniformGroup } 
 import type { Container, Texture } from 'pixi.js';
 import { Config } from '../config/Config';
 import { MotesConfig } from '../config/MotesConfig';
+import type { MoteField } from './MoteField';
 
 const VERTEX = /* glsl */ `#version 300 es
-in vec2 aPosition; // home, world px
+in vec2 aPosition; // home, meters
 
 out vec4 vColor;
 
@@ -17,6 +18,9 @@ uniform vec4  uView; // xy = the view's top-left corner in world px, z = zoom
 uniform vec2  uLightmapSize;
 uniform float uTime;
 uniform float uDrift;
+uniform float uPixelsPerMeter;
+uniform vec2  uOrb;    // meters
+uniform vec3  uRadii;  // from the orb's center, meters: a caught mote is gone, the orb's edge, the pull's reach
 uniform vec2  uSizes;
 uniform vec2  uLit;
 uniform float uAlpha;
@@ -29,10 +33,16 @@ void main() {
     float id = float(gl_VertexID % 8192);
     vec4 pick = vec4(hash(id + 0.1), hash(id + 0.3), hash(id + 0.5), hash(id + 0.7));
 
+    // Motes drift less the closer the orb draws them, so they end up in it, and shrink once inside it.
+    float toOrb = distance(aPosition, uOrb);
+    float free = smoothstep(uRadii.y, uRadii.z, toOrb);
+    float whole = smoothstep(uRadii.x, uRadii.y, toOrb);
+    vec2 home = aPosition * uPixelsPerMeter;
+
     // Each half moves up to half the drift: the first with its neighbours, like slow air, the second on its own.
-    vec2 air = sin(aPosition.yx * vec2(0.021, 0.017) + uTime * vec2(0.23, 0.19));
+    vec2 air = sin(home.yx * vec2(0.021, 0.017) + uTime * vec2(0.23, 0.19));
     vec2 own = sin(uTime * (0.25 + 0.35 * pick.xy) + pick.zw * 6.2832);
-    vec2 pos = aPosition + (air + own) * 0.5 * uDrift;
+    vec2 pos = home + (air + own) * 0.5 * uDrift * free;
 
     // The lightmap covers the screen, so the light on a mote is one read, and a mote in the dark costs no pixels.
     vec2 lightAt = (pos - uView.xy) * uView.z / uLightmapSize;
@@ -51,7 +61,7 @@ void main() {
     gl_Position = vec4((mvp * vec3(pos, 1.0)).xy, 0.0, 1.0);
 
     // Never under two pixels, or drifting motes would flicker. Smaller ones get fainter instead.
-    float size = mix(uSizes.x, uSizes.y, pick.x * pick.x) * uView.z;
+    float size = mix(uSizes.x, uSizes.y, pick.x * pick.x) * uView.z * whole;
     gl_PointSize = max(size, 2.0);
     float glint = 0.65 + 0.35 * sin(uTime * (0.5 + pick.y) + pick.w * 6.2832);
     float alpha = uAlpha * lit * glint * min(size * size / 4.0, 1.0);
@@ -72,22 +82,20 @@ void main() {
 
 /**
  * A cave's persistent motes in one draw call. Each has a home in the cave and drifts around it; the vertex shader works
- * out both the drift and the light it stands in, so nothing is stepped or uploaded per frame, on screen or off.
+ * out both the drift and the light it stands in. The homes are uploaded again only on frames when the orb moved some.
  */
 export class MoteLayer {
-    readonly count: number;
     private readonly mesh: Mesh<Geometry, Shader>;
     private readonly homes: Buffer;
     private readonly view = new Float32Array(4);
     private readonly lightmapSize = new Float32Array(2);
+    private readonly orb = new Float32Array(2);
     private readonly moteUniforms: { uTime: number };
     private lightmap: Texture;
 
-    /** `homes`: `[x, y, ...]` in meters (`scatterMotes`). */
-    constructor(homes: Float32Array, container: Container, lightmap: Texture) {
-        this.count = homes.length / 2;
+    constructor(readonly field: MoteField, container: Container, lightmap: Texture) {
         this.lightmap = lightmap;
-        this.homes = new Buffer({ data: homes.map(v => v * Config.PixelsPerMeter), usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
+        this.homes = new Buffer({ data: field.positions, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
         const geometry = new Geometry({
             attributes: { aPosition: { buffer: this.homes, format: 'float32x2' } },
             topology: 'point-list',
@@ -97,6 +105,9 @@ export class MoteLayer {
             uLightmapSize: { value: this.lightmapSize, type: 'vec2<f32>' },
             uTime: { value: 0, type: 'f32' },
             uDrift: { value: MotesConfig.drift, type: 'f32' },
+            uPixelsPerMeter: { value: Config.PixelsPerMeter, type: 'f32' },
+            uOrb: { value: this.orb, type: 'vec2<f32>' },
+            uRadii: { value: new Float32Array([MotesConfig.goneWithin, Config.Player.radius, MotesConfig.pullReach]), type: 'vec3<f32>' },
             uSizes: { value: new Float32Array([MotesConfig.minSize, MotesConfig.maxSize]), type: 'vec2<f32>' },
             uLit: { value: new Float32Array([MotesConfig.litFrom, MotesConfig.litFull]), type: 'vec2<f32>' },
             uAlpha: { value: MotesConfig.alpha, type: 'f32' },
@@ -113,6 +124,13 @@ export class MoteLayer {
 
     set visible(visible: boolean) {
         this.mesh.visible = visible;
+    }
+
+    /** Every frame, before `update`: the orb at (x, y) meters draws motes in while `pulling`. */
+    collect(deltaTime: number, x: number, y: number, pulling: boolean): void {
+        this.orb[0] = x;
+        this.orb[1] = y;
+        if (this.field.update(deltaTime, x, y, pulling)) this.homes.update();
     }
 
     /** Every frame, after the lightmap is drawn. The lightmap texture is a new one after a resize. */

@@ -16,6 +16,7 @@ const STATE: DebugStateSample = {
     raySegmentTests: 1234567,
     reusedPolygons: 3,
     lightmapRebuilds: 4321,
+    motes: null,
 };
 
 const TOGGLES: OverlayToggleState = {
@@ -44,6 +45,10 @@ describe('debugStateLines', () => {
 
     it('shows no Stalker list when the cave has none', () => {
         expect(debugStateLines({ ...STATE, stalkers: [], stalkerStrategy: 'alwaysKnows' })[5]).toBe('stalkers 0 (alwaysKnows)');
+    });
+
+    it('counts the collected motes once they are switched on', () => {
+        expect(debugStateLines({ ...STATE, motes: { collected: 1234, total: 35960 } }).at(-1)).toBe('motes 1,234 of 35,960 collected (3.4%)');
     });
 
     it('survives a missing player and seed (between levels)', () => {

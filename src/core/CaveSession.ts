@@ -65,9 +65,9 @@ export class CaveSession {
         return index === null ? null : Config.Tutorial.rooms[index];
     }
 
-    /** Depth of the cave being entered (levels completed so far + 1). */
+    /** Depth of the cave being entered: on from a cave link's depth this visit, else levels completed so far + 1. */
     nextDepth(): number {
-        return this.options.saveProgress.nextDepth();
+        return this.options.flow.linkedNextDepth ?? this.options.saveProgress.nextDepth();
     }
 
     /**

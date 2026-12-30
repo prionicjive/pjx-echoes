@@ -149,3 +149,37 @@ describe('ModeSettings', () => {
         expect(calls).toBe(1);
     });
 });
+
+describe('ModeSettings: a shared link\'s modes (this visit only)', () => {
+    const visit = { wander: true, unmasked: true };
+
+    it('lie over the saved modes and are never written', () => {
+        const mem = memoryStore();
+        const settings = new ModeSettings(mem.store, visit);
+        expect([settings.wander, settings.masked, settings.isOn('sentryEchoes')]).toEqual([true, false, true]);
+        settings.set('wander', true); // already on for this visit
+        expect(mem.writes()).toBe(0);
+        expect(mem.data()).toEqual(DEFAULT_MODE_SETTINGS);
+    });
+
+    it('flipping another switch saves that switch alone, and notifies with the modes in play', () => {
+        const mem = memoryStore();
+        const settings = new ModeSettings(mem.store, visit);
+        const seen: ModeSettingsData[] = [];
+        settings.onChange(s => seen.push({ ...s }));
+        settings.set('sentryEchoes', false);
+        expect(mem.data()).toEqual({ unmasked: false, sentryEchoes: false, wander: false });
+        expect(seen).toEqual([{ unmasked: true, sentryEchoes: false, wander: true }]);
+    });
+
+    it('flipping a linked switch hands that one back to the player', () => {
+        const mem = memoryStore({ ...DEFAULT_MODE_SETTINGS, wander: true });
+        const settings = new ModeSettings(mem.store, visit);
+        settings.set('wander', false);
+        expect(settings.wander).toBe(false);
+        expect(settings.masked).toBe(false);
+        expect(mem.data()).toEqual({ unmasked: false, sentryEchoes: true, wander: false });
+        settings.set('wander', true);
+        expect(mem.data().wander).toBe(true);
+    });
+});

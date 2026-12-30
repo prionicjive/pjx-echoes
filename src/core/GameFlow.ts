@@ -69,6 +69,8 @@ export interface GameFlowOptions {
      * Never saved; anything but a positive integer is ignored.
      */
     depthOverride?: number | null;
+    /** Depth of the cave link the page was opened on (`CaveLink`): the visit goes on from it (`linkedNextDepth`). */
+    linkDepth?: number | null;
 }
 
 export class GameFlow {
@@ -77,6 +79,8 @@ export class GameFlow {
     private readonly tutorialRoomCount: number;
     private seedOverride: string | null;
     private depthOverride: number | null;
+    /** The next procedural cave's depth on a visit that began with a cave link; null otherwise. */
+    private _linkedNextDepth: number | null;
     private _transitionKind: TransitionKind | null = null;
     /** The procedural cave a light-out restart rebuilds (null in tutorial rooms). */
     private restartCave: CaveKey | null = null;
@@ -93,6 +97,7 @@ export class GameFlow {
         this.tutorialRoomCount = options.tutorialRoomCount;
         this.seedOverride = options.seedOverride || null;
         this.depthOverride = GameFlow.validDepth(options.depthOverride);
+        this._linkedNextDepth = GameFlow.validDepth(options.linkDepth);
     }
 
     /** A positive integer depth, else null. */
@@ -180,6 +185,14 @@ export class GameFlow {
         return depth;
     }
 
+    /**
+     * Depth of the next procedural cave on a visit that began with a cave link: the link's depth, then one deeper per
+     * cave exited. Never saved. Null without a link (the saved progress decides).
+     */
+    get linkedNextDepth(): number | null {
+        return this._linkedNextDepth;
+    }
+
     /** Subscribe to input lock/unlock. Fires only when the locked state actually changes. */
     onInputLockChanged(cb: ((locked: boolean) => void) | null): void {
         this.lockListener = cb;
@@ -226,6 +239,7 @@ export class GameFlow {
     requestExit(): boolean {
         if (this._phase !== 'playing') return false;
         this._transitionKind = 'exit';
+        if (this._linkedNextDepth !== null && this._tutorialIndex === null) this._linkedNextDepth++;
         return this.setPhase('exitPending');
     }
 

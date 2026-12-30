@@ -90,6 +90,7 @@ export class MoteLayer {
     private readonly view = new Float32Array(4);
     private readonly lightmapSize = new Float32Array(2);
     private readonly orb = new Float32Array(2);
+    private readonly radii = new Float32Array([MotesConfig.goneWithin, Config.Player.radius, MotesConfig.pullReach]);
     private readonly moteUniforms: { uTime: number };
     private lightmap: Texture;
 
@@ -107,7 +108,7 @@ export class MoteLayer {
             uDrift: { value: MotesConfig.drift, type: 'f32' },
             uPixelsPerMeter: { value: Config.PixelsPerMeter, type: 'f32' },
             uOrb: { value: this.orb, type: 'vec2<f32>' },
-            uRadii: { value: new Float32Array([MotesConfig.goneWithin, Config.Player.radius, MotesConfig.pullReach]), type: 'vec3<f32>' },
+            uRadii: { value: this.radii, type: 'vec3<f32>' },
             uSizes: { value: new Float32Array([MotesConfig.minSize, MotesConfig.maxSize]), type: 'vec2<f32>' },
             uLit: { value: new Float32Array([MotesConfig.litFrom, MotesConfig.litFull]), type: 'vec2<f32>' },
             uAlpha: { value: MotesConfig.alpha, type: 'f32' },
@@ -126,11 +127,12 @@ export class MoteLayer {
         this.mesh.visible = visible;
     }
 
-    /** Every frame, before `update`: the orb at (x, y) meters draws motes in while `pulling`. */
-    collect(deltaTime: number, x: number, y: number, pulling: boolean): void {
+    /** Every frame, before `update`: the orb at (x, y) meters draws in motes within `reach` (0: none). */
+    collect(deltaTime: number, x: number, y: number, reach: number): void {
+        if (reach > 0) this.radii[2] = reach;
         this.orb[0] = x;
         this.orb[1] = y;
-        if (this.field.update(deltaTime, x, y, pulling)) this.homes.update();
+        if (this.field.update(deltaTime, x, y, reach)) this.homes.update();
     }
 
     /** Every frame, after the lightmap is drawn. The lightmap texture is a new one after a resize. */

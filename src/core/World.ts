@@ -37,7 +37,7 @@ import { PostFx } from './PostFx.ts';
 import { easePresence, presenceTarget } from '../level/StalkerPresence.ts';
 import { createLightDrain, stepLightDrain, stingLightDrain, type LightDrainFrame } from '../light/LightDrain.ts';
 import { SafeStorage } from '../storage/SafeStorage.ts';
-import { buildCaveLink, parseCaveLink, type CaveKeyParams } from './CaveLink.ts';
+import { buildCaveLink, parseCaveLink, parseVisitParams, type CaveKeyParams } from './CaveLink.ts';
 import { DEFAULT_SAVE_PROGRESS, LEGACY_SAVE_KEY, SAVE_PROGRESS_KEY, SaveProgress, sanitizeProgress } from '../storage/SaveProgress.ts';
 import { DEFAULT_MODE_SETTINGS, MODE_SETTINGS_KEY, ModeSettings, sanitizeModeSettings } from '../storage/ModeSettings.ts';
 import { CONTROL_SETTINGS_KEY, ControlSettings, DEFAULT_CONTROL_SETTINGS, sanitizeControlSettings } from '../storage/ControlSettings.ts';
@@ -98,9 +98,13 @@ export class World {
     private lightRenderPipeline!: LightRenderPipeline;
     private readonly debug: DebugFlags;
 
+    /** A shared link's tutorial skip and modes (`&skip=tutorial&wander=1&sight=full`): this visit only, never saved. */
+    private readonly visit = parseVisitParams(window.location.search);
+
     /** Persisted modes (Full Sight, Sentry Echoes): the intro's Modes drawer (`ModesDrawer`) binds here; the `?debug` Masked button toggles masking too. */
     readonly modeSettings = new ModeSettings(
         new SafeStorage(MODE_SETTINGS_KEY, DEFAULT_MODE_SETTINGS, sanitizeModeSettings),
+        this.visit.modes,
     );
     /** Run progress (caves completed, last seed; ARCH-6): migrated once from the old combined skin save. */
     readonly saveProgress = new SaveProgress(
@@ -194,6 +198,7 @@ export class World {
             tutorialRoomCount: Config.Tutorial.rooms.length,
             seedOverride: caveLink.seed,
             depthOverride: caveLink.depth ?? debugSetup.depthOverride,
+            linkDepth: caveLink.depth,
         });
         this.cave = new CaveSession({
             flow: this.flow,
@@ -513,12 +518,12 @@ export class World {
 
     /**
      * True while Play must lead into the tutorial rooms (#256): a first-time player when `OnboardingConfig` requires
-     * it (never under `?debug`, so its links open their cave), or any player under `?debug&firstrun`, until they
-     * finish the last room.
+     * it (never under `?debug` or `?skip=tutorial`, so those links open their cave), or any player under
+     * `?debug&firstrun`, until they finish the last room.
      */
     tutorialRequired(): boolean {
         return tutorialRequired({
-            policy: Config.Onboarding.requireTutorialFirst && !this.debug.enabled,
+            policy: Config.Onboarding.requireTutorialFirst && !this.debug.enabled && !this.visit.skipTutorial,
             forced: this.debug.firstRun,
             levelsCompleted: this.saveProgress.getLevelsCompleted(),
             tutorialDone: this.onboarding.tutorialDone,

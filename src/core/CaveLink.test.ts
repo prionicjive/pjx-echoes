@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCaveLink, parseCaveLink, parseDepthParam } from './CaveLink';
+import { buildCaveLink, parseCaveLink, parseDepthParam, parseVisitParams } from './CaveLink';
 
 describe('buildCaveLink', () => {
     it('keeps the page address and replaces the query with the seed and depth', () => {
@@ -53,4 +53,23 @@ describe('parseDepthParam', () => {
         '%j is not a depth', search => {
             expect(parseDepthParam(search)).toBeNull();
         });
+});
+
+describe('parseVisitParams', () => {
+    it('reads the whole share link, beside its cave', () => {
+        const search = '?seed=abc&depth=6&skip=tutorial&wander=1&sight=full';
+        expect(parseCaveLink(search)).toEqual({ seed: 'abc', depth: 6 });
+        expect(parseVisitParams(search)).toEqual({ skipTutorial: true, modes: { wander: true, unmasked: true } });
+    });
+
+    it.each([
+        ['?skip=tutorial', { skipTutorial: true, modes: {} }],
+        ['?wander=1', { skipTutorial: false, modes: { wander: true } }],
+        ['?sight=full', { skipTutorial: false, modes: { unmasked: true } }],
+        ['', { skipTutorial: false, modes: {} }],
+        ['?skip=1&wander=0&sight=1', { skipTutorial: false, modes: {} }],
+        ['?skip&wander&sight', { skipTutorial: false, modes: {} }],
+    ])('%j → %j', (search, expected) => {
+        expect(parseVisitParams(search)).toEqual(expected);
+    });
 });

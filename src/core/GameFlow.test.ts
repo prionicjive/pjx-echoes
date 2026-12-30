@@ -400,6 +400,44 @@ describe('GameFlow: depth override (?debug&depth=)', () => {
     });
 });
 
+describe('GameFlow: a cave link\'s depth carries on (linkDepth)', () => {
+    const linked = () => new GameFlow({ tutorialRoomCount: ROOMS, seedOverride: 'abc', depthOverride: 6, linkDepth: 6 });
+
+    it('6, then 7, then 8', () => {
+        const flow = linked();
+        expect(flow.linkedNextDepth).toBe(6);
+        flow.startPlay();
+        runExit(flow);
+        expect(flow.linkedNextDepth).toBe(7);
+        runExit(flow);
+        expect(flow.linkedNextDepth).toBe(8);
+    });
+
+    it('a light-out restart and a refused exit do not go deeper', () => {
+        const flow = linked();
+        expect(flow.requestExit()).toBe(false);
+        flow.startPlay();
+        runDeath(flow, { seed: 'abc', depth: 6 });
+        expect(flow.linkedNextDepth).toBe(6);
+    });
+
+    it('tutorial rooms do not count: the cave after them is the linked depth', () => {
+        const flow = linked();
+        flow.startTutorial();
+        flow.startPlay();
+        for (let room = 0; room < ROOMS; room++) runExit(flow);
+        expect(flow.tutorialIndex).toBeNull();
+        expect(flow.linkedNextDepth).toBe(6);
+    });
+
+    it('stays null without a link, `?debug&depth=` included', () => {
+        const flow = new GameFlow({ tutorialRoomCount: ROOMS, depthOverride: 6 });
+        flow.startPlay();
+        runExit(flow);
+        expect(flow.linkedNextDepth).toBeNull();
+    });
+});
+
 describe('GameFlow: light out (restart)', () => {
     it('accepts one death per cave, only while playing', () => {
         const { flow } = flowIn('playing');

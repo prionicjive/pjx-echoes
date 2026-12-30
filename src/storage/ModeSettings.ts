@@ -55,8 +55,12 @@ export function sanitizeModeSettings(raw: unknown, defaults: Readonly<ModeSettin
 
 export class ModeSettings {
     private readonly changed = new Emitter<Readonly<ModeSettingsData>>();
+    /** A shared link's modes (`parseVisitParams`), over the saved ones for this visit; never written to the store. */
+    private readonly visit: Partial<ModeSettingsData>;
 
-    constructor(private readonly store: ModeSettingsStore) {}
+    constructor(private readonly store: ModeSettingsStore, visit: Readonly<Partial<ModeSettingsData>> = {}) {
+        this.visit = { ...visit };
+    }
 
     /** Masked play (the default): entities only inside the player's light (`MaskingSystem`). */
     get masked(): boolean {
@@ -74,14 +78,18 @@ export class ModeSettings {
     }
 
     isOn(flag: ModeFlag): boolean {
-        return this.store.get()[flag];
+        return this.visit[flag] ?? this.store.get()[flag];
     }
 
-    /** Persists and notifies subscribers; a no-op (no write, no event) when the value is unchanged. */
+    /**
+     * Persists and notifies subscribers; a no-op (no write, no event) when the value is unchanged. The player's choice
+     * replaces a shared link's value for that flag; the link's other flags stay unsaved.
+     */
     set(flag: ModeFlag, on: boolean): void {
         if (this.isOn(flag) === on) return;
+        delete this.visit[flag];
         this.store.update({ [flag]: on });
-        this.changed.emit(this.store.get());
+        this.changed.emit({ ...this.store.get(), ...this.visit });
     }
 
     /** The given flags that are on, in their order (the Modes button's active dot and label). */

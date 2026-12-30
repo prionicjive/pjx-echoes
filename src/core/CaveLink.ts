@@ -5,11 +5,16 @@
  *
  * The link is `?seed=<seed>&depth=<N>`. Outside `?debug` the depth counts only beside a seed (a bare `?depth=` stays
  * a `?debug` tool, parsed by `DebugFlags`). Both are one-shot overrides for the first procedural cave (`GameFlow`):
- * never saved, so opening a link leaves the device's own progress as it was.
+ * never saved, so opening a link leaves the device's own progress as it was. The caves after it go on from the linked
+ * depth for the rest of the visit (`GameFlow.linkedNextDepth`).
+ *
+ * A shared link can also set how the visit plays (`parseVisitParams`): `&skip=tutorial&wander=1&sight=full`.
  *
  * Pure module (no `window` / `document`): `World` passes `location.search` and the page address in.
  * The `?debug` panel's Cave link button copies one (`DebugOverlayHooks.caveLink`).
  */
+
+import type { ModeSettingsData } from '../storage/ModeSettings.ts';
 
 export interface CaveKeyParams {
     seed: string;
@@ -34,6 +39,23 @@ export function parseDepthParam(search: string): number | null {
 export function parseCaveLink(search: string): { seed: string | null; depth: number | null } {
     const seed = new URLSearchParams(search).get('seed') || null;
     return { seed, depth: seed === null ? null : parseDepthParam(search) };
+}
+
+/** How a shared link sets up this visit only; nothing here is saved. */
+export interface VisitParams {
+    /** `?skip=tutorial`: a first-time player is not sent through the tutorial rooms. */
+    skipTutorial: boolean;
+    /** `?wander=1` (Wander Mode) and `?sight=full` (Full Sight), laid over the saved modes (`ModeSettings`). */
+    modes: Partial<ModeSettingsData>;
+}
+
+/** The visit params of a shared link. Each works alone, with or without a cave; any other value is ignored. */
+export function parseVisitParams(search: string): VisitParams {
+    const params = new URLSearchParams(search);
+    const modes: Partial<ModeSettingsData> = {};
+    if (params.get('wander') === '1') modes.wander = true;
+    if (params.get('sight') === 'full') modes.unmasked = true;
+    return { skipTutorial: params.get('skip') === 'tutorial', modes };
 }
 
 /**

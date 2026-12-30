@@ -513,11 +513,12 @@ export class World {
 
     /**
      * True while Play must lead into the tutorial rooms (#256): a first-time player when `OnboardingConfig` requires
-     * it, or any player under `?debug&firstrun`, until they finish the last room.
+     * it (never under `?debug`, so its links open their cave), or any player under `?debug&firstrun`, until they
+     * finish the last room.
      */
     tutorialRequired(): boolean {
         return tutorialRequired({
-            policy: Config.Onboarding.requireTutorialFirst,
+            policy: Config.Onboarding.requireTutorialFirst && !this.debug.enabled,
             forced: this.debug.firstRun,
             levelsCompleted: this.saveProgress.getLevelsCompleted(),
             tutorialDone: this.onboarding.tutorialDone,

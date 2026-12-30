@@ -25,6 +25,7 @@ describe('?debug parsing', () => {
         expect(createDebugFlags('?debug&teach=loud').flags.teachStyle).toBe('brief');
         expect(createDebugFlags('?teach=quiet').flags.teachStyle).toBe('brief');
         expect(createDebugFlags('?debug&firstrun').flags.firstRun).toBe(true);
+        expect(createDebugFlags('?debug&firstrun=false').flags.firstRun).toBe(false);
         expect(createDebugFlags('?firstrun').flags.firstRun).toBe(false);
     });
 

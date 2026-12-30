@@ -127,12 +127,13 @@ export class MoteLayer {
         this.mesh.visible = visible;
     }
 
-    /** Every frame, before `update`: the orb at (x, y) meters draws in motes within `reach` (0: none). */
+    /** Every frame, before `update`: the orb at (x, y) meters stirs the motes, and draws in those within `reach` (0: none). */
     collect(deltaTime: number, x: number, y: number, reach: number): void {
         if (reach > 0) this.radii[2] = reach;
         this.orb[0] = x;
         this.orb[1] = y;
-        if (this.field.update(deltaTime, x, y, reach)) this.homes.update();
+        const stirred = this.field.stir(deltaTime, x, y);
+        if (this.field.update(deltaTime, x, y, reach) || stirred) this.homes.update();
     }
 
     /** Every frame, after the lightmap is drawn. The lightmap texture is a new one after a resize. */

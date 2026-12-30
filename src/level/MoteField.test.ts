@@ -63,6 +63,16 @@ describe('MoteField', () => {
         expect(f.positions[2]).toBe(waiting);
     });
 
+    it('stirs motes near a moving orb, but never through rock', () => {
+        const rock = 2.5;
+        const motes = Array.from({ length: 400 }, (_, i) => [(i % 40) * 0.25, 1 + Math.floor(i / 40) * 0.14]).flat();
+        const f = field(motes, [{ a: { x: -20, y: rock }, b: { x: 30, y: rock } }]);
+        let moved = false;
+        for (let i = 0; i < 180; i++) moved = f.stir(DT, i * 0.1, 0) || moved;
+        expect(moved).toBe(true);
+        for (let i = 1; i < f.positions.length; i += 2) expect(f.positions[i]).toBeLessThan(rock);
+    });
+
     it('reaches less far in a small light, so some motes stay in view', () => {
         expect(moteReach(9)).toBe(MotesConfig.pullReach);
         expect(moteReach(2)).toBeCloseTo(2 * MotesConfig.pullLightShare);

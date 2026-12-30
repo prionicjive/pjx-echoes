@@ -16,13 +16,30 @@ export const MotesConfig = Object.freeze({
     litFrom: 0.02,
     litFull: 0.3,
     /** The orb draws in motes this close to its center, meters: faintly at the edge, faster near it. */
-    pullReach: 2.7,
+    pullReach: 2.2,
     /** ... but never farther than this share of the player's light radius, so some always stay in view. */
     pullLightShare: 0.6,
     /** Pull speed at the orb's center, meters per second (the orb itself tops out at `Config.Movement.maxSpeed` 7). */
-    pullSpeed: 10,
+    pullSpeed: 8,
     /** How fast a caught mote sinks to the orb's center, shrinking (seconds to cover about two thirds of the way). */
     sinkTime: 0.12,
     /** A caught mote is gone this close to the center, meters. */
     goneWithin: 0.05,
+    /** The air the moving orb stirs (`MoteWake`). Lengths in meters, times in seconds. */
+    wake: Object.freeze({
+        /** Slower than this the orb stirs nothing, m/s. */
+        minSpeed: 0.5,
+        /** How long the air takes to pick up the orb's speed. */
+        smoothing: 0.1,
+        /** Air right at the orb moves at this share of its speed; the push fades and turns back over `pushSize`. */
+        pushShare: 0.45,
+        pushSize: 2,
+        /** One swirl per this much path, on alternate sides, this far off it. */
+        swirlSpacing: 2.2,
+        swirlOffset: 2,
+        /** Where a swirl turns fastest, from its center, and its top speed there as a share of the orb's. */
+        swirlSize: 1.4,
+        swirlShare: 0.5,
+        swirlLife: 3,
+    }),
 });

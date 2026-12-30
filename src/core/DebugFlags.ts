@@ -135,7 +135,7 @@ export function createDebugFlags(search: string): DebugSetup {
         lidarPalette: isLidarPaletteName(lidar) ? lidar : DEFAULT_LIDAR_PALETTE,
         panel: params.get('debug') === 'hidden' ? 'hidden' : 'shown',
         teachStyle: isTeachStyle(params.get('teach')) ? params.get('teach') as TeachStyle : OnboardingConfig.defaultStyle,
-        firstRun: params.has('firstrun'),
+        firstRun: params.has('firstrun') && !['false', '0', 'off'].includes(params.get('firstrun') ?? ''),
     };
     return {
         flags: state,

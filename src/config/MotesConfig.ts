@@ -25,21 +25,22 @@ export const MotesConfig = Object.freeze({
     sinkTime: 0.12,
     /** A caught mote is gone this close to the center, meters. */
     goneWithin: 0.05,
-    /** The air the moving orb stirs (`MoteWake`). Lengths in meters, times in seconds. */
+    /** The motes the moving orb pushes aside (`MoteWake`). Lengths in meters, times in seconds. */
     wake: Object.freeze({
-        /** Slower than this the orb stirs nothing, m/s. */
+        /** Slower than this the orb pushes nothing, m/s. */
         minSpeed: 0.5,
-        /** How long the air takes to pick up the orb's speed. */
+        /** How long the push takes to follow the orb's speed. */
         smoothing: 0.1,
-        /** Air right at the orb moves at this share of its speed; the push fades and turns back over `pushSize`. */
-        pushShare: 0.45,
-        pushSize: 2,
-        /** One swirl per this much path, on alternate sides, this far off it. */
-        swirlSpacing: 2.2,
-        swirlOffset: 2,
-        /** Where a swirl turns fastest, from its center, and its top speed there as a share of the orb's. */
-        swirlSize: 1.4,
-        swirlShare: 0.5,
-        swirlLife: 3,
+        /** The push starts at this share of the pull's reach, is full at the reach, and is gone `width` past it. */
+        from: 0.5,
+        width: 1.8,
+        /** Speed given to a mote as a share of the orb's: away from it (straight ahead of it; half that beside it), and along its way. */
+        awayShare: 0.18,
+        alongShare: 0.16,
+        /** How long a mote takes to pick up that speed, and to lose it again. */
+        pickUp: 0.15,
+        coast: 1.8,
+        /** Sharpest turn of a coasting mote, radians per second. */
+        curl: 2,
     }),
 });

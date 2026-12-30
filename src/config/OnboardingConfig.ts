@@ -36,7 +36,7 @@ export const OnboardingConfig = {
     /**
      * A first-time player (no cave completed, tutorial never finished) goes into the tutorial rooms when they press
      * Play ("Begin"), with no Skip tutorial until they finish them. Off: Tutorial stays optional (the v0.7 flow).
-     * `?debug&firstrun` (the `?debug` First run button) plays it as a brand-new player whatever this says.
+     * `?debug` skips it, so a debug link opens its cave; `?debug&firstrun` (the `?debug` First run button) plays it as a brand-new player whatever this says.
      */
     requireTutorialFirst: true,
 

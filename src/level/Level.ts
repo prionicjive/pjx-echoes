@@ -36,6 +36,7 @@ import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import { spawnEntity, type SpawnEnv } from './EntityFactories';
 import { MicroLife } from './MicroLife';
+import { MOTE_PULLS } from '../config/MotesConfig';
 import { MoteField } from './MoteField';
 import { MoteLayer } from './MoteLayer';
 import { scatterMotes } from './MoteScatter';
@@ -303,7 +304,7 @@ export class Level implements LevelContext {
         this.microLife.visible = !on;
         if (!on) return;
         const { x, y } = this.player.sprite;
-        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive());
+        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive() ? MOTE_PULLS[this.debug.motePull] : null);
         this.motes.update(deltaTime, corner, zoom, lightmap);
     }
 

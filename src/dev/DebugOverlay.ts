@@ -402,6 +402,8 @@ export class DebugOverlay {
             this.button(() => `Shadows ${this.flags.lightFixedRays ? 'rays' : 'exact'}`, () => this.flipFlag('lightFixedRays', null)),
             // Persistent motes: built for the cave on the first press, live after that
             this.toggleButton('Motes', () => this.flags.motes, () => this.flipFlag('motes', null)),
+            // Play-test: how strongly the orb draws in the motes, live
+            this.button(() => `Pull ${this.flags.motePull}`, () => this.toggles.nextMotePull()),
             // #187 play-test: reloads with the next look (same seed / depth params), since a look is built with the cave
             this.button(() => `Sentry ${this.flags.sentryLook}`, () => {
                 const i = SENTRY_LOOK_NAMES.indexOf(this.flags.sentryLook);
@@ -644,7 +646,7 @@ export class DebugOverlay {
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
             stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows, stalkerOldSpeed: this.flags.stalkerOldSpeed,
             mouseHoverSteer: this.flags.mouseHoverSteer, mouseNoSnap: this.flags.mouseNoSnap,
-            glowStrokes: this.flags.lidarGlowStrokes, motes: this.flags.motes,
+            glowStrokes: this.flags.lidarGlowStrokes, motes: this.flags.motes, motePull: this.flags.motePull,
             masked: this.hooks.modeSettings.masked,
         };
     }

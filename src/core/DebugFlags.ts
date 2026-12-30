@@ -1,6 +1,7 @@
 import { DebugConfig } from '../config/DebugConfig.ts';
 import { DEFAULT_SENTRY_LOOK, isSentryLookName, type SentryLookName } from '../config/SentryLookNames.ts';
 import { DEFAULT_LIDAR_PALETTE, isLidarPaletteName, type LidarPaletteName } from '../config/LidarPalettes.ts';
+import { DEFAULT_MOTE_PULL, MOTE_PULL_NAMES, type MotePullName } from '../config/MotesConfig.ts';
 import { DEFAULT_STALKER_LOOK, isStalkerLookName, type StalkerLookName } from '../config/StalkerLookNames.ts';
 import { parseFamilyParam } from '../config/GoogleFontParam.ts';
 import { parseDepthParam } from './CaveLink.ts';
@@ -42,6 +43,8 @@ export interface DebugFlags {
     readonly weightyTurn: boolean;
     /** Motes button: persistent motes all over the cave (`MoteLayer`). */
     readonly motes: boolean;
+    /** Pull button: how strongly the orb draws in the motes (`MOTE_PULLS`), live. */
+    readonly motePull: MotePullName;
     /**
      * Sentry look (#187 play-test): `?debug&sentry=<name>` (a `SentryLooks` name), read when a cave is built.
      * Not a toggle: the `?debug` Sentry button reloads the page with the next name. The default look without it.
@@ -86,6 +89,8 @@ export type DebugToggleKey = Exclude<{ [K in keyof DebugFlags]: DebugFlags[K] ex
 export interface DebugToggles {
     /** Flips one flag and returns its new value. */
     toggle(key: DebugToggleKey): boolean;
+    /** Moves on to the next mote pull strength. */
+    nextMotePull(): void;
 }
 
 export interface DebugSetup {
@@ -102,7 +107,7 @@ export interface DebugSetup {
 }
 
 const DEBUG_FLAGS_OFF: DebugFlags = Object.freeze({
-    enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK,
+    enabled: false, ...DebugConfig, motePull: DEFAULT_MOTE_PULL, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK,
     uiFont: CURRENT_UI_FONT, uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE,
     panel: 'shown', teachStyle: OnboardingConfig.defaultStyle, firstRun: false,
 });
@@ -143,6 +148,9 @@ export function createDebugFlags(search: string): DebugSetup {
             toggle(key) {
                 state[key] = !state[key];
                 return state[key];
+            },
+            nextMotePull() {
+                state.motePull = MOTE_PULL_NAMES[(MOTE_PULL_NAMES.indexOf(state.motePull) + 1) % MOTE_PULL_NAMES.length];
             },
         },
         depthOverride: parseDepthParam(search),

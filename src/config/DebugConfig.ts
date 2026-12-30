@@ -16,4 +16,5 @@ export const DebugConfig = Object.freeze({
     lightFixedRays: false, // Shadows (A/B): lights cast only their fixed rays (the old, stepped shadow edges) instead of adding corner rays (read live every frame)
     mouseNoSnap: false, // Snap off (FEEL-7): mouse steering keeps momentum instead of snapping onto the cursor direction
     weightyTurn: false, // Turn (A/B, v0.7.0 playtest): steering turns the velocity at `Movement.weightyTurnDegPerSecond`, an arc, instead of snapping onto the new direction (read live every step)
+    motes: false, // Motes: specks that fill the whole cave and stay in it (`MoteLayer`), with no other way to turn them on (read live every frame)
 });

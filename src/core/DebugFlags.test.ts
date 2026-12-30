@@ -40,8 +40,9 @@ describe('debug off (normal play)', () => {
         const { flags } = createDebugFlags('');
         expect(Object.isFrozen(flags)).toBe(true);
         expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE, panel: 'shown', teachStyle: 'brief', firstRun: false });
-        expect(flags.showMapReveal).toBe(true);
-        for (const key of KEYS.filter(k => k !== 'showMapReveal')) expect(flags[key], key).toBe(false);
+        const on: DebugToggleKey[] = ['showMapReveal', 'motes'];
+        for (const key of on) expect(flags[key], key).toBe(true);
+        for (const key of KEYS.filter(k => !on.includes(k))) expect(flags[key], key).toBe(false);
     });
 
     it('cannot be written, and DebugConfig itself is frozen', () => {

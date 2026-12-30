@@ -21,7 +21,7 @@ export class StageLayers {
     readonly lightsContainer = new PIXI.Container(); // Here and below are added to the world container
     readonly levelGeometryContainer = new PIXI.Container();
     readonly wallsContainer = new PIXI.Container(); // Rounded cave rock fill, above the lightmap so it clips light at the contour
-    readonly motesContainer = new PIXI.Container(); // `?debug` motes: over the lightmap, under the rock
+    readonly motesContainer = new PIXI.Container(); // the motes: over the lightmap, under the rock
     readonly preEntitiesContainer = new PIXI.Container();
     readonly entitiesContainer = new PIXI.Container();
     readonly postEntitiesContainer = new PIXI.Container();

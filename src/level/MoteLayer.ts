@@ -93,7 +93,7 @@ export class MoteLayer {
     private readonly moteUniforms: { uTime: number };
     private lightmap: Texture;
 
-    constructor(readonly field: MoteField, container: Container, lightmap: Texture) {
+    constructor(private readonly field: MoteField, container: Container, lightmap: Texture) {
         this.lightmap = lightmap;
         this.homes = new Buffer({ data: field.positions, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
         const geometry = new Geometry({

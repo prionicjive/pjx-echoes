@@ -1,5 +1,5 @@
 /**
- * Persistent motes (`?debug` Motes button only, off in normal play): specks that fill the whole cave and stay in it.
+ * Persistent motes, in every mode (the `?debug` Motes button turns them off): specks that fill the whole cave and stay in it.
  * Lengths in world px (`PixelsPerMeter` 16) unless noted.
  */
 export const MotesConfig = Object.freeze({

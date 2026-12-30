@@ -40,7 +40,7 @@ export interface DebugFlags {
     readonly mouseNoSnap: boolean;
     /** Turn button (A/B, v0.7.0 playtest): steering curves the velocity at a capped turn rate instead of snapping it (`Player.weightyTurn`). */
     readonly weightyTurn: boolean;
-    /** Motes button: persistent motes all over the cave (`MoteLayer`). */
+    /** Motes button: persistent motes all over the cave (`MoteLayer`), on by default. */
     readonly motes: boolean;
     /**
      * Sentry look (#187 play-test): `?debug&sentry=<name>` (a `SentryLooks` name), read when a cave is built.

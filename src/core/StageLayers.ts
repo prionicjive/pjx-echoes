@@ -21,6 +21,7 @@ export class StageLayers {
     readonly lightsContainer = new PIXI.Container(); // Here and below are added to the world container
     readonly levelGeometryContainer = new PIXI.Container();
     readonly wallsContainer = new PIXI.Container(); // Rounded cave rock fill, above the lightmap so it clips light at the contour
+    readonly motesContainer = new PIXI.Container(); // `?debug` motes: over the lightmap, under the rock
     readonly preEntitiesContainer = new PIXI.Container();
     readonly entitiesContainer = new PIXI.Container();
     readonly postEntitiesContainer = new PIXI.Container();
@@ -107,6 +108,7 @@ export class StageLayers {
         return {
             levelGeometryContainer: this.levelGeometryContainer,
             wallsContainer: this.wallsContainer,
+            motesContainer: this.motesContainer,
             playerTrailContainer: this.playerTrailContainer,
             fxContainer: this.fxContainer,
             preEntitiesContainer: this.preEntitiesContainer,
@@ -267,6 +269,7 @@ export class StageLayers {
         this.lidarContainer.removeChildren();
         this.levelGeometryContainer.removeChildren();
         this.wallsContainer.removeChildren();
+        this.motesContainer.removeChildren();
         this.lightsContainer.removeChildren();
         this.worldContainer.removeChildren();
 
@@ -282,6 +285,7 @@ export class StageLayers {
         // We may want lights off to start with
         this.syncLightsVisibility();
         this.worldContainer.addChild(this.lightsContainer);
+        this.worldContainer.addChild(this.motesContainer);
         this.worldContainer.addChild(this.wallsContainer); // Opaque rock over the lightmap; under map reveal, LIDAR and entities
 
         // Debug contour wireframe: must sit above the opaque rock fill or half of it is painted over

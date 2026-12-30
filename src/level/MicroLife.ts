@@ -32,6 +32,11 @@ export class MicroLife {
         if (!this.dust.isPlaying()) this.dust.play();
     }
 
+    /** Hidden while the `?debug` motes are on, so only one kind of dust is judged at a time. */
+    set visible(visible: boolean) {
+        this.dust.container.visible = visible;
+    }
+
     destroy(): void {
         this.services.particles.removeEffect(this.dust);
     }

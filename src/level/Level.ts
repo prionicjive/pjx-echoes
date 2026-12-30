@@ -36,6 +36,8 @@ import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import { spawnEntity, type SpawnEnv } from './EntityFactories';
 import { MicroLife } from './MicroLife';
+import { MoteLayer } from './MoteLayer';
+import { scatterMotes } from './MoteScatter';
 import { awayAngleDegrees } from './StalkerFx';
 import { StalkerFxLayer } from './StalkerFxLayer';
 import { StalkerLooks } from '../config/StalkerLooksConfig';
@@ -68,6 +70,8 @@ export interface LevelOptions {
 export interface LevelContainers {
     levelGeometryContainer: PIXI.Container;
     wallsContainer: PIXI.Container;
+    /** `?debug` motes, over the lightmap and under the rock. */
+    motesContainer: PIXI.Container;
     /** The player's trail: outside the entity group, so masked play never masks it. */
     playerTrailContainer: PIXI.Container;
     /** Unmasked effects over the entities (#184: Stalker hits and deaths read outside the player light). */
@@ -115,6 +119,9 @@ export class Level implements LevelContext {
     private readonly debug: DebugFlags;
     /** Dust in the light (#154). */
     private readonly microLife: MicroLife;
+    /** `?debug` Motes: built the first time they are switched on in this cave. */
+    private motes: MoteLayer | null = null;
+    private readonly map: TileMap;
     /** Stalker hit afterimages, death collapses, flashes and scorches (#184). */
     private readonly stalkerFx: StalkerFxLayer;
     /** Kept for the `?debug` Spawn Stalker button (#184 play-tests). */
@@ -126,6 +133,7 @@ export class Level implements LevelContext {
     ) {
         // Store LevelContext related things
         this.contours = options.contours;
+        this.map = options.map;
         this.lightCollision = createLightCollisionData(options.contours.edges);
         if (!this.lightCollision.grid) throw new Error('Level: light collision data has no spatial grid');
         this.wallGrid = this.lightCollision.grid;
@@ -280,6 +288,16 @@ export class Level implements LevelContext {
         }
         this.microLife.update(this.player.sprite.x, this.player.sprite.y);
         this.stalkerFx.update(deltaTime);
+    }
+
+    /** Every frame, after the lightmap is drawn: the `?debug` motes. Costs one check while they are off. */
+    updateMotes(deltaTime: number, corner: Readonly<Point>, zoom: number, lightmap: PIXI.Texture): void {
+        const on = this.debug.motes;
+        if (!on && !this.motes) return;
+        this.motes ??= new MoteLayer(scatterMotes(this.map, this.wallGrid, this.seed), this.containers.motesContainer, lightmap);
+        this.motes.visible = on;
+        this.microLife.visible = !on;
+        this.motes.update(deltaTime, corner, zoom, lightmap);
     }
 
     /**
@@ -489,6 +507,8 @@ export class Level implements LevelContext {
 
     destroy() {
         this.microLife.destroy();
+        this.motes?.destroy();
+        this.motes = null;
         this.stalkerFx.destroy();
 
         // Destroy the edges body

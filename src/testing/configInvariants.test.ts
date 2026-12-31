@@ -26,8 +26,8 @@ describe('debug defaults', () => {
     it('DebugConfig is frozen and is the normal-play look (also what generate:og captures)', () => {
         expect(Object.isFrozen(DebugConfig)).toBe(true);
         expect(Config.Debug).toBe(DebugConfig);
-        const { showMapReveal, motes, ...off } = DebugConfig;
-        expect([showMapReveal, motes]).toEqual([true, true]);
+        const { showMapReveal, motes, moteWaves, ...off } = DebugConfig;
+        expect([showMapReveal, motes, moteWaves]).toEqual([true, true, true]);
         expect(Object.values(off).every(v => v === false)).toBe(true);
     });
 });

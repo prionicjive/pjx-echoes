@@ -174,6 +174,9 @@ export class CaveSession {
 
     /** The Ascendant look on the current player (also the `?debug` Ascend button, to preview it without a hunt). */
     ascend(): void {
-        this._player?.ascend();
+        const player = this._player;
+        if (!player || player.isAscended()) return;
+        player.ascend();
+        this._level?.startMoteWave('ascension', player.sprite.x / Config.PixelsPerMeter, player.sprite.y / Config.PixelsPerMeter);
     }
 }

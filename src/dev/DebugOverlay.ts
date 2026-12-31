@@ -327,6 +327,11 @@ export class DebugOverlay {
         this.glAvailable = true;
     }
 
+    private moteWaves(): 'off' | 'soft' | 'strong' {
+        if (!this.flags.moteWaves) return 'off';
+        return this.flags.moteWavesStrong ? 'strong' : 'soft';
+    }
+
     /** Flips one `?debug` flag (the overlay is the only writer) and lets World re-apply what it affects. */
     private flipFlag(key: DebugToggleKey, apply: OverlayToggle | null): void {
         this.toggles.toggle(key);
@@ -402,6 +407,12 @@ export class DebugOverlay {
             this.button(() => `Shadows ${this.flags.lightFixedRays ? 'rays' : 'exact'}`, () => this.flipFlag('lightFixedRays', null)),
             // The motes, on by default: off to measure their cost, live
             this.toggleButton('Motes', () => this.flags.motes, () => this.flipFlag('motes', null)),
+            // Play-test: how hard sonar waves stir the motes, from the next wave
+            this.button(() => `Waves ${this.moteWaves()}`, () => {
+                const was = this.moteWaves();
+                if (was !== 'soft') this.flipFlag('moteWaves', null);
+                if (was !== 'off') this.flipFlag('moteWavesStrong', null);
+            }),
             // #187 play-test: reloads with the next look (same seed / depth params), since a look is built with the cave
             this.button(() => `Sentry ${this.flags.sentryLook}`, () => {
                 const i = SENTRY_LOOK_NAMES.indexOf(this.flags.sentryLook);
@@ -644,7 +655,7 @@ export class DebugOverlay {
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
             stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows, stalkerOldSpeed: this.flags.stalkerOldSpeed,
             mouseHoverSteer: this.flags.mouseHoverSteer, mouseNoSnap: this.flags.mouseNoSnap,
-            glowStrokes: this.flags.lidarGlowStrokes, motes: this.flags.motes,
+            glowStrokes: this.flags.lidarGlowStrokes, motes: this.flags.motes, moteWaves: this.moteWaves(),
             masked: this.hooks.modeSettings.masked,
         };
     }

@@ -1,3 +1,6 @@
+import { LidarConfig } from './LidarConfig';
+import { StalkerConfig } from './StalkerConfig';
+
 /**
  * Persistent motes, in every mode (the `?debug` Motes button turns them off): specks that fill the whole cave and stay in it.
  * Lengths in world px (`PixelsPerMeter` 16) unless noted.
@@ -42,5 +45,26 @@ export const MotesConfig = Object.freeze({
         coast: 1.8,
         /** Sharpest turn of a coasting mote, radians per second. */
         curl: 2,
+    }),
+    /**
+     * What a passing sonar wave does to the motes (`MoteWaves`): a kick as the front reaches them, then a tight swirl that
+     * settles about where it began. A plain outward push would empty the air around an orb that keeps pulsing.
+     */
+    waves: Object.freeze({
+        /** Per wave: `kick` m/s next to its origin, fading to nothing at `reach` meters; the front runs at `speed` m/s. */
+        lidar: Object.freeze({ kick: 1.6, reach: 12, speed: LidarConfig.expansionSpeed, glows: false }),
+        stalkerDeath: Object.freeze({ kick: 2.8, reach: StalkerConfig.deathReveal.radius, speed: StalkerConfig.deathReveal.speed, glows: true }),
+        ascension: Object.freeze({ kick: 3.2, reach: 10, speed: 12, glows: false }),
+        /** Kicks go this far to either side of straight away from the origin, radians. */
+        spread: 1,
+        /** Turn rate of a freshly kicked mote, radians per second, either way round. */
+        swirl: 7,
+        /** How long the swirl takes to calm, and how fast a swirling mote slows (seconds). */
+        calm: 0.9,
+        coast: 0.9,
+        /** Kick scale of the `?debug` Waves button's "strong". */
+        strongScale: 1.8,
+        /** Motes a glowing wave has passed shine by themselves, also in the dark: peak opacity, color, seconds to fade, and their least size in px (they are few and red reads dark). */
+        glow: Object.freeze({ alpha: 1, color: 0xff2050, seconds: 1.2, minSize: 3 }),
     }),
 });

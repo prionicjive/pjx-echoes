@@ -21,7 +21,7 @@ const STATE: DebugStateSample = {
 
 const TOGGLES: OverlayToggleState = {
     bloomOn: true, crtOn: true, bloomHalf: true, lightsOn: true, hiddenLayer: 'all',
-    wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, stalkerOldSpeed: false, mouseHoverSteer: false, mouseNoSnap: false, glowStrokes: false, motes: false, masked: false,
+    wallRim: false, collisions: false, wireframe: false, mapReveal: true, stalkerAlwaysKnows: false, stalkerOldSpeed: false, mouseHoverSteer: false, mouseNoSnap: false, glowStrokes: false, motes: false, moteWaves: 'soft', masked: false,
 };
 
 describe('groupThousands', () => {
@@ -62,17 +62,17 @@ describe('debugStateLines', () => {
 describe('togglesLine', () => {
     it('is the unmodified game by default', () => {
         expect(togglesLine(TOGGLES)).toBe(
-            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses new speed  masked off  hover off  snap on  glow mesh  motes off',
+            'toggles bloom on half  crt on  lights on  layer all | rim off  collisions off  wireframe off  reveal on  stalker senses new speed  masked off  hover off  snap on  glow mesh  motes off  waves soft',
         );
     });
 
     it('records every changed switch', () => {
         const line = togglesLine({
             bloomOn: false, crtOn: false, bloomHalf: false, lightsOn: false, hiddenLayer: 'walls',
-            wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, stalkerOldSpeed: true, mouseHoverSteer: true, mouseNoSnap: true, glowStrokes: true, motes: true, masked: true,
+            wallRim: true, collisions: true, wireframe: true, mapReveal: false, stalkerAlwaysKnows: true, stalkerOldSpeed: true, mouseHoverSteer: true, mouseNoSnap: true, glowStrokes: true, motes: true, moteWaves: 'strong', masked: true,
         });
         expect(line).toBe(
-            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always old speed  masked on  hover on  snap off  glow strokes  motes on',
+            'toggles bloom off full  crt off  lights off  layer -walls | rim on  collisions on  wireframe on  reveal off  stalker always old speed  masked on  hover on  snap off  glow strokes  motes on  waves strong',
         );
     });
 });

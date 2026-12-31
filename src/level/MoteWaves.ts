@@ -1,0 +1,60 @@
+// Pure (no PIXI / Planck / DOM): the sonar waves running through a cave's motes. Meters and seconds.
+import { MotesConfig } from '../config/MotesConfig';
+
+const { waves: WAVES } = MotesConfig;
+
+export type MoteWaveKind = 'lidar' | 'stalkerDeath' | 'ascension';
+
+/** Glowing waves the renderer can show at once (one pulse can kill several Stalkers); the newest win. */
+export const MAX_GLOWS = 3;
+
+export interface MoteWave {
+    readonly x: number;
+    readonly y: number;
+    /** Speed given to a mote right at the origin, m/s. */
+    readonly kick: number;
+    readonly reach: number;
+    readonly speed: number;
+    readonly glows: boolean;
+    age: number;
+    /** The front runs from `from` to `to` this frame (equal once it has reached its end). */
+    from: number;
+    to: number;
+}
+
+/** The live waves, each with its own clock. A glowing one outlives its front until its last mote has faded. */
+export class MoteWaves {
+    readonly live: MoteWave[] = [];
+
+    /** A wave from (x, y), whose front moves from the next `advance` on. `scale`: times its kick. */
+    start(kind: MoteWaveKind, x: number, y: number, scale = 1): void {
+        const { kick, reach, speed, glows } = WAVES[kind];
+        this.live.push({ x, y, kick: kick * scale, reach, speed, glows, age: 0, from: 0, to: 0 });
+    }
+
+    advance(dt: number): void {
+        const { live } = this;
+        for (let i = live.length - 1; i >= 0; i--) {
+            const wave = live[i];
+            wave.age += dt;
+            wave.from = wave.to;
+            wave.to = Math.min(wave.age * wave.speed, wave.reach);
+            const over = wave.from >= wave.reach && (!wave.glows || wave.age > wave.reach / wave.speed + WAVES.glow.seconds);
+            if (over) live.splice(i, 1);
+        }
+    }
+
+    /** Fills `out` with `[x, y, age]` of the glowing waves, `MAX_GLOWS` at most; an unused slot has age -1. */
+    writeGlows(out: Float32Array): void {
+        let slot = 0;
+        for (let i = this.live.length - 1; i >= 0 && slot < MAX_GLOWS; i--) {
+            const wave = this.live[i];
+            if (!wave.glows) continue;
+            out[slot * 3] = wave.x;
+            out[slot * 3 + 1] = wave.y;
+            out[slot * 3 + 2] = wave.age;
+            slot++;
+        }
+        for (; slot < MAX_GLOWS; slot++) out[slot * 3 + 2] = -1;
+    }
+}

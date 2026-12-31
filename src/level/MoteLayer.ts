@@ -1,8 +1,9 @@
-import { Buffer, BufferUsage, Geometry, GlProgram, Mesh, Shader, UniformGroup } from 'pixi.js';
+import { Buffer, BufferUsage, Color, Geometry, GlProgram, Mesh, Shader, UniformGroup } from 'pixi.js';
 import type { Container, Texture } from 'pixi.js';
 import { Config } from '../config/Config';
 import { MotesConfig } from '../config/MotesConfig';
 import type { MoteField } from './MoteField';
+import { MAX_GLOWS } from './MoteWaves';
 
 const VERTEX = /* glsl */ `#version 300 es
 in vec2 aPosition; // home, meters
@@ -24,6 +25,9 @@ uniform vec3  uRadii;  // from the orb's center, meters: a caught mote is gone, 
 uniform vec2  uSizes;
 uniform vec2  uLit;
 uniform float uAlpha;
+uniform vec3  uGlows[${MAX_GLOWS}]; // glowing waves: origin in meters, age in seconds (negative: none)
+uniform vec4  uGlowLook; // rgb = color times peak opacity, w = seconds to fade
+uniform vec3  uGlowWave; // reach in meters, speed in meters per second, least size in px
 
 float hash(float n) {
     return fract(sin(n) * 43758.5453);
@@ -50,7 +54,18 @@ void main() {
     float brightness = max(light.r, max(light.g, light.b));
     bool onScreen = all(greaterThanEqual(lightAt, vec2(0.0))) && all(lessThanEqual(lightAt, vec2(1.0)));
     float lit = onScreen ? smoothstep(uLit.x, uLit.y, brightness) : 0.0;
-    if (lit <= 0.0) {
+
+    // A mote a glowing wave has passed shines by itself for a moment, in the dark too.
+    float glow = 0.0;
+    for (int i = 0; i < ${MAX_GLOWS}; i++) {
+        float fromWave = distance(aPosition, uGlows[i].xy);
+        float since = uGlows[i].z - fromWave / uGlowWave.y;
+        if (uGlows[i].z < 0.0 || since < 0.0) continue;
+        float left = max(1.0 - since / uGlowLook.w, 0.0);
+        glow = max(glow, left * (1.0 - smoothstep(0.7, 1.0, fromWave / uGlowWave.x)));
+    }
+
+    if (lit <= 0.0 && glow <= 0.0) {
         gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
         gl_PointSize = 1.0;
         vColor = vec4(0.0);
@@ -62,11 +77,11 @@ void main() {
 
     // Never under two pixels, or drifting motes would flicker. Smaller ones get fainter instead.
     float size = mix(uSizes.x, uSizes.y, pick.x * pick.x) * uView.z * whole;
-    gl_PointSize = max(size, 2.0);
+    gl_PointSize = max(size, mix(2.0, uGlowWave.z, glow));
     float glint = 0.65 + 0.35 * sin(uTime * (0.5 + pick.y) + pick.w * 6.2832);
-    float alpha = uAlpha * lit * glint * min(size * size / 4.0, 1.0);
+    float shown = glint * min(size * size / 4.0, 1.0);
     // The color of the light it floats in, paler.
-    vColor = vec4(mix(light / max(brightness, 0.001), vec3(1.0), 0.35) * alpha, 0.0);
+    vColor = vec4(mix(light / max(brightness, 0.001), vec3(1.0), 0.35) * uAlpha * lit * shown + uGlowLook.rgb * glow * whole, 0.0);
 }
 `;
 
@@ -82,7 +97,7 @@ void main() {
 
 /**
  * A cave's persistent motes in one draw call. Each has a home in the cave and drifts around it; the vertex shader works
- * out both the drift and the light it stands in. The homes are uploaded again only on frames when the orb moved some.
+ * out both the drift and the light it stands in. The homes are uploaded again only on frames when the orb or a wave moved some.
  */
 export class MoteLayer {
     private readonly mesh: Mesh<Geometry, Shader>;
@@ -91,6 +106,7 @@ export class MoteLayer {
     private readonly lightmapSize = new Float32Array(2);
     private readonly orb = new Float32Array(2);
     private readonly radii = new Float32Array([MotesConfig.goneWithin, Config.Player.radius, MotesConfig.pullReach]);
+    private readonly glows = new Float32Array(MAX_GLOWS * 3);
     private readonly moteUniforms: { uTime: number };
     private lightmap: Texture;
 
@@ -101,6 +117,8 @@ export class MoteLayer {
             attributes: { aPosition: { buffer: this.homes, format: 'float32x2' } },
             topology: 'point-list',
         });
+        const { glow, stalkerDeath } = MotesConfig.waves;
+        const [r, g, b] = new Color(glow.color).toArray();
         const moteUniforms = new UniformGroup({
             uView: { value: this.view, type: 'vec4<f32>' },
             uLightmapSize: { value: this.lightmapSize, type: 'vec2<f32>' },
@@ -112,6 +130,9 @@ export class MoteLayer {
             uSizes: { value: new Float32Array([MotesConfig.minSize, MotesConfig.maxSize]), type: 'vec2<f32>' },
             uLit: { value: new Float32Array([MotesConfig.litFrom, MotesConfig.litFull]), type: 'vec2<f32>' },
             uAlpha: { value: MotesConfig.alpha, type: 'f32' },
+            uGlows: { value: this.glows, type: 'vec3<f32>', size: MAX_GLOWS },
+            uGlowLook: { value: new Float32Array([r * glow.alpha, g * glow.alpha, b * glow.alpha, glow.seconds]), type: 'vec4<f32>' },
+            uGlowWave: { value: new Float32Array([stalkerDeath.reach, stalkerDeath.speed, glow.minSize]), type: 'vec3<f32>' },
         });
         this.moteUniforms = moteUniforms.uniforms;
         const shader = new Shader({
@@ -134,6 +155,7 @@ export class MoteLayer {
         this.orb[1] = y;
         const stirred = this.field.stir(deltaTime, x, y, reach);
         if (this.field.update(deltaTime, x, y, reach) || stirred) this.homes.update();
+        this.field.writeGlows(this.glows);
     }
 
     /** Every frame, after the lightmap is drawn. The lightmap texture is a new one after a resize. */

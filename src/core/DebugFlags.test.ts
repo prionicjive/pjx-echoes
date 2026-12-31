@@ -6,7 +6,7 @@ import { DEFAULT_STALKER_LOOK } from '../config/StalkerLookNames';
 import { createDebugFlags, type DebugToggleKey } from './DebugFlags';
 
 const KEYS: DebugToggleKey[] = [
-    'showWallRim', 'showCollisionMarkers', 'showContourWireframe', 'showMapReveal', 'stalkerAlwaysKnows', 'stalkerOldSpeed', 'mouseHoverSteer', 'mouseNoSnap', 'lidarGlowStrokes', 'lightFixedRays', 'weightyTurn', 'motes',
+    'showWallRim', 'showCollisionMarkers', 'showContourWireframe', 'showMapReveal', 'stalkerAlwaysKnows', 'stalkerOldSpeed', 'mouseHoverSteer', 'mouseNoSnap', 'lidarGlowStrokes', 'lightFixedRays', 'weightyTurn', 'motes', 'moteWaves', 'moteWavesStrong',
 ];
 
 describe('?debug parsing', () => {
@@ -41,7 +41,7 @@ describe('debug off (normal play)', () => {
         const { flags } = createDebugFlags('');
         expect(Object.isFrozen(flags)).toBe(true);
         expect(flags).toEqual({ enabled: false, ...DebugConfig, sentryLook: DEFAULT_SENTRY_LOOK, stalkerLook: DEFAULT_STALKER_LOOK, uiFont: 'current', uiFontScope: 'all', googleFont: null, googleTitleFont: null, lidarPalette: DEFAULT_LIDAR_PALETTE, panel: 'shown', teachStyle: 'brief', firstRun: false });
-        const on: DebugToggleKey[] = ['showMapReveal', 'motes'];
+        const on: DebugToggleKey[] = ['showMapReveal', 'motes', 'moteWaves'];
         for (const key of on) expect(flags[key], key).toBe(true);
         for (const key of KEYS.filter(k => !on.includes(k))) expect(flags[key], key).toBe(false);
     });

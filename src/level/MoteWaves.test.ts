@@ -77,6 +77,21 @@ describe('a sonar wave through the motes', () => {
         expect(mean(positions)).toBeGreaterThan(early + 0.3);
     });
 
+    it('carries motes right behind the front, at its pace, and strews them at its end', () => {
+        const { positions, run, pulse } = setup(ring([3, 4, 5], 100));
+        const radii = () => Array.from({ length: positions.length / 2 }, (_, m) => Math.hypot(positions[m * 2], positions[m * 2 + 1])).sort((a, b) => a - b);
+        const { speed, reach } = WAVES.lidar;
+        pulse('lidar');
+        for (const front of [10, 14, 18]) {
+            run((front === 10 ? 10 : 4) / speed - DT / 2);
+            expect(radii()[150]).toBeGreaterThan(front - 2.5);
+            expect(radii()[299]).toBeLessThan(front + 1);
+        }
+        run(6);
+        expect(radii()[299]).toBeLessThan(reach + 3);
+        expect(radii()[280] - radii()[60]).toBeGreaterThan(3); // no ring of motes
+    });
+
     it('reaches as far as the pulse itself', () => {
         const { positions, run, pulse } = setup(ring([18]));
         pulse('lidar');

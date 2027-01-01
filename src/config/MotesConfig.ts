@@ -64,9 +64,9 @@ export const MotesConfig = Object.freeze({
         spread: 0.3,
         /** How fast a thrown mote slows to the speed of the air, seconds. */
         coast: 0.25,
-        /** The air behind the front sweeps motes along at this share of the front's speed (slow ones and fast ones), and strews them from `carryTo` of its reach to all of it. */
-        carry: Object.freeze({ min: 0.5, max: 0.85 }),
-        carryTo: 0.6,
+        /** The air behind the front sweeps motes along with it, each this far behind it (meters), and strews them from `carryTo` of its reach to all of it. */
+        lag: Object.freeze({ min: 0.3, max: 3 }),
+        carryTo: 0.75,
         /** Share of the motes that turbulence kicks back instead, so cleared air is never quite empty, and how far they get from where they were placed, meters. */
         scattered: 0.1,
         leash: 3,

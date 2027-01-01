@@ -16,6 +16,10 @@ const RIDING = 1;
 const SPENT = 2;
 /** Different eddies at any moment. */
 const EDDIES = 64;
+/** Motes no faster than this glide to rest slowly once the air is calm, m/s. */
+const GLIDE = 2;
+/** Riding motes make up for falling behind a wave's front in about this long, seconds. */
+const CATCH_UP = 0.3;
 /** Pushed motes stop this far from the rock ahead of them, meters. */
 const WALL_GAP = 0.2;
 
@@ -46,7 +50,17 @@ function isScattered(i: number): boolean {
 
 /** How far from its origin (meters) a wave carries this mote, rock permitting: strewn over its last part, or they would all stop in one ring. */
 function carriedTo(i: number, wave: MoteWave): number {
-    return wave.reach * (WAVES.carryTo + (1 - WAVES.carryTo) * ownWay(i * 1.618));
+    return wave.reach * (WAVES.carryTo + (1 - WAVES.carryTo) * ownWay(i * 2.118));
+}
+
+/** Speed (m/s) that keeps a mote `distance` from the origin riding along just behind the wave's front, until it has been carried far enough. */
+function rideSpeed(i: number, wave: MoteWave, distance: number): number {
+    const own = ownWay(i * 2.443);
+    const lag = WAVES.lag.min + (WAVES.lag.max - WAVES.lag.min) * own * own; // most ride close behind it
+    const frontSpeed = wave.to < wave.reach ? wave.speed : 0;
+    const speed = Math.min(frontSpeed + (wave.to - lag - distance) / CATCH_UP, 1.5 * wave.speed);
+    const to = carriedTo(i, wave);
+    return Math.max(speed, 0) * (1 - smoothstep(0.85 * to, to, distance));
 }
 
 /** Whether the wave's front passes this point this frame. */
@@ -270,7 +284,9 @@ export class MoteWake {
             if (left === 0) this.litAt[i / 2] = 0;
         }
         const blown = this.blow(i, x, y);
-        const slow = blown ? airSlow : calmSlow;
+        // Still fast when the wave ends: soon braked, or it would fly on past the pulse
+        const fast = velocities[i] ** 2 + velocities[i + 1] ** 2 > GLIDE * GLIDE;
+        const slow = blown || fast ? airSlow : calmSlow;
         // `blow` leaves no air where it is calm
         let vx = velocities[i] * slow + this.air.x * (1 - slow);
         let vy = velocities[i + 1] * slow + this.air.y * (1 - slow);
@@ -336,9 +352,7 @@ export class MoteWake {
             if (distance === 0 || distance > wave.reach) continue;
             blown = true;
             const { force } = wave;
-            const to = carriedTo(i, wave);
-            const wind = spent ? 0 : wave.speed * (WAVES.carry.min + (WAVES.carry.max - WAVES.carry.min) * ownWay(i))
-                * (1 - smoothstep(0.7 * to, to, distance)) * force / distance;
+            const wind = spent ? 0 : rideSpeed(i, wave, distance) / distance;
             const eddy = i / 2 % EDDIES * 2;
             air.x += dx * wind + this.eddies[eddy] * force;
             air.y += dy * wind + this.eddies[eddy + 1] * force;

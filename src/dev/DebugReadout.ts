@@ -56,8 +56,7 @@ export interface OverlayToggleState {
     /** #152 A/B: retained glow drawn as strokes (else the mesh) */
     glowStrokes: boolean;
     motes: boolean;
-    /** Strength and style, such as `soft push`. */
-    moteWaves: string;
+    moteWaves: 'off' | 'on' | 'wild';
     masked: boolean;
 }
 

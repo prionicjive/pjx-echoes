@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MotesConfig } from '../config/MotesConfig';
 import { SpatialGrid } from '../utils/SpatialGrid';
 import { MoteWake } from './MoteWake';
-import { MAX_GLOWS, MoteWaves, type MoteWaveKind, type MoteWaveStyle } from './MoteWaves';
+import { MAX_GLOWS, MoteWaves, type MoteWaveKind } from './MoteWaves';
 
 const DT = 1 / 60;
 const { waves: WAVES } = MotesConfig;
@@ -15,7 +15,7 @@ function ring(radii: number[], perRing = 40): number[] {
     }).flat());
 }
 
-function setup(motes: number[], { walls = [] as ConstructorParameters<typeof SpatialGrid>[0], reach = 0, style = 'push' as MoteWaveStyle } = {}) {
+function setup(motes: number[], { walls = [] as ConstructorParameters<typeof SpatialGrid>[0], reach = 0 } = {}) {
     const positions = new Float32Array(motes);
     const home = positions.slice();
     const wake = new MoteWake(positions, new SpatialGrid(walls, 4));
@@ -25,7 +25,7 @@ function setup(motes: number[], { walls = [] as ConstructorParameters<typeof Spa
         return moving;
     };
     const shift = (i: number) => Math.hypot(positions[i] - home[i], positions[i + 1] - home[i + 1]);
-    const pulse = (kind: MoteWaveKind, scale = 1) => wake.waves.start(kind, 0, 0, style, scale);
+    const pulse = (kind: MoteWaveKind, wildness = 1) => wake.waves.start(kind, 0, 0, wildness);
     return { positions, home, run, shift, pulse };
 }
 
@@ -61,13 +61,37 @@ describe('a sonar wave through the motes', () => {
         expect(mean(positions)).toBeLessThan(3.4);
     });
 
-    it('swirls motes on the spot in the swirl style', () => {
-        const { positions, run, shift, pulse } = setup(ring([3]), { style: 'swirl' });
+    it('keeps pushing until the pulse is over', () => {
+        const { positions, run, pulse } = setup(ring([3]));
         pulse('lidar');
-        run(0.9);
-        expect(shift(0)).toBeGreaterThan(0.02);
-        expect(Math.abs(mean(positions) - 3)).toBeLessThan(0.3);
-        expect(run(10)).toBe(false);
+        run(1);
+        const early = mean(positions);
+        run(1);
+        expect(mean(positions)).toBeGreaterThan(early + 0.5);
+    });
+
+    it('reaches as far as the pulse itself', () => {
+        const { positions, run, pulse } = setup(ring([18]));
+        pulse('lidar');
+        run(2.4);
+        expect(mean(positions)).toBeGreaterThan(18.5);
+    });
+
+    it('batters motes off a straight line, more so when wild', () => {
+        // Turned back and forth: the path is longer than the way made
+        const detour = (wildness: number) => {
+            const { positions, run, pulse } = setup(ring([3]));
+            pulse('lidar', wildness);
+            let path = 0;
+            for (let n = 0; n < 140; n++) {
+                const before = positions.slice();
+                run(DT / 2);
+                for (let i = 0; i < positions.length; i += 2) path += Math.hypot(positions[i] - before[i], positions[i + 1] - before[i + 1]);
+            }
+            return path / (positions.length / 2) / (mean(positions) - 3);
+        };
+        expect(detour(1)).toBeGreaterThan(1.2);
+        expect(detour(2)).toBeGreaterThan(detour(1));
     });
 
     it('bounces them off rock, never through it', () => {
@@ -88,24 +112,14 @@ describe('a sonar wave through the motes', () => {
         expect(back).toBeGreaterThan(3);
     });
 
-    it.each(['push', 'swirl'] as const)('%s: does not empty the air around an orb that keeps pulsing', style => {
-        const { positions, run, pulse } = setup(ring([3, 3.5, 4, 4.5, 5]), { style });
+    it('gives the air around an orb its motes back after many pulses', () => {
+        const { positions, run, pulse } = setup(ring([3, 3.5, 4, 4.5, 5]));
         for (let n = 0; n < 10; n++) {
             pulse('lidar');
             run(2.5);
         }
-        run(6);
+        run(8);
         expect(Math.abs(mean(positions) - 4)).toBeLessThan(0.5);
-    });
-
-    it('kicks harder with a bigger scale', () => {
-        const moved = (scale: number) => {
-            const { run, shift, pulse } = setup([4, 0]);
-            pulse('lidar', scale);
-            run(0.6);
-            return shift(0);
-        };
-        expect(moved(2)).toBeGreaterThan(moved(1));
     });
 
     it('leaves the motes the orb is drawing in to the orb', () => {
@@ -132,8 +146,8 @@ describe('MoteWaves', () => {
 
     it('keeps a glowing wave until its last motes have faded, and drops the others at their end', () => {
         const waves = new MoteWaves();
-        waves.start('lidar', 0, 0, 'push');
-        waves.start('stalkerDeath', 1, 2, 'push');
+        waves.start('lidar', 0, 0);
+        waves.start('stalkerDeath', 1, 2);
         const { reach, speed } = WAVES.stalkerDeath;
         const tail = reach / speed + WAVES.glow.seconds;
         for (let t = 0; t < tail - 0.1; t += DT) waves.advance(DT);
@@ -145,8 +159,8 @@ describe('MoteWaves', () => {
     it('hands over only glowing waves, newest first, and marks empty slots', () => {
         const waves = new MoteWaves();
         expect([...glows(waves)].filter((_, i) => i % 3 === 2)).toEqual([-1, -1, -1]);
-        waves.start('lidar', 9, 9, 'push');
-        for (let x = 1; x <= MAX_GLOWS + 1; x++) waves.start('stalkerDeath', x, 0, 'push');
+        waves.start('lidar', 9, 9);
+        for (let x = 1; x <= MAX_GLOWS + 1; x++) waves.start('stalkerDeath', x, 0);
         expect([...glows(waves)].filter((_, i) => i % 3 === 0)).toEqual([4, 3, 2]);
     });
 });

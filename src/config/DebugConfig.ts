@@ -18,6 +18,5 @@ export const DebugConfig = Object.freeze({
     weightyTurn: false, // Turn (A/B, v0.7.0 playtest): steering turns the velocity at `Movement.weightyTurnDegPerSecond`, an arc, instead of snapping onto the new direction (read live every step)
     motes: true, // Motes: specks that fill the whole cave and stay in it until the orb collects them (`MoteLayer`; read live every frame)
     moteWaves: true, // Waves (play-test): sonar waves stir the motes (`MoteWaves`; read as each wave starts)
-    moteWavesStrong: false, // Waves (play-test): ... with `MotesConfig.waves.strongScale` times the kick
-    moteWavesSwirl: false, // Push off (play-test): ... and curl them on the spot instead of throwing them outward
+    moteWavesWild: false, // Waves (play-test): ... with `MotesConfig.waves.wildScale` times the eddies
 });

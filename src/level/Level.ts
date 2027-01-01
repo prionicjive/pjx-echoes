@@ -307,10 +307,10 @@ export class Level implements LevelContext {
         this.motes.update(deltaTime, corner, zoom, lightmap);
     }
 
-    /** A sonar wave from (x, y) meters through the motes (looks only). The `?debug` Waves button sets its strength, or none. */
+    /** A sonar wave from (x, y) meters through the motes (looks only). The `?debug` Waves button makes it wilder, or none. */
     startMoteWave(kind: MoteWaveKind, x: number, y: number): void {
         if (!this.debug.motes || !this.debug.moteWaves) return;
-        this.moteField?.startWave(kind, x, y, this.debug.moteWavesSwirl ? 'swirl' : 'push', this.debug.moteWavesStrong ? MotesConfig.waves.strongScale : 1);
+        this.moteField?.startWave(kind, x, y, this.debug.moteWavesWild ? MotesConfig.waves.wildScale : 1);
     }
 
     /** Motes collected in this cave, for the `?debug` panel; null while they were never on. */

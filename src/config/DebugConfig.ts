@@ -19,4 +19,5 @@ export const DebugConfig = Object.freeze({
     motes: true, // Motes: specks that fill the whole cave and stay in it until the orb collects them (`MoteLayer`; read live every frame)
     moteWaves: true, // Waves (play-test): sonar waves stir the motes (`MoteWaves`; read as each wave starts)
     moteWavesStrong: false, // Waves (play-test): ... with `MotesConfig.waves.strongScale` times the kick
+    moteWavesSwirl: false, // Push off (play-test): ... and curl them on the spot instead of throwing them outward
 });

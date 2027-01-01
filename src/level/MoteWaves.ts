@@ -3,6 +3,8 @@ import { MotesConfig } from '../config/MotesConfig';
 
 const { waves: WAVES } = MotesConfig;
 
+/** How a wave moves motes: thrown outward, off the walls and back, or curled on the spot. */
+export type MoteWaveStyle = 'push' | 'swirl';
 export type MoteWaveKind = 'lidar' | 'stalkerDeath' | 'ascension';
 
 /** Glowing waves the renderer can show at once (one pulse can kill several Stalkers); the newest win. */
@@ -16,6 +18,7 @@ export interface MoteWave {
     readonly reach: number;
     readonly speed: number;
     readonly glows: boolean;
+    readonly style: MoteWaveStyle;
     age: number;
     /** The front runs from `from` to `to` this frame (equal once it has reached its end). */
     from: number;
@@ -27,9 +30,9 @@ export class MoteWaves {
     readonly live: MoteWave[] = [];
 
     /** A wave from (x, y), whose front moves from the next `advance` on. `scale`: times its kick. */
-    start(kind: MoteWaveKind, x: number, y: number, scale = 1): void {
-        const { kick, reach, speed, glows } = WAVES[kind];
-        this.live.push({ x, y, kick: kick * scale, reach, speed, glows, age: 0, from: 0, to: 0 });
+    start(kind: MoteWaveKind, x: number, y: number, style: MoteWaveStyle, scale = 1): void {
+        const { [style]: kick, reach, speed, glows } = WAVES[kind];
+        this.live.push({ x, y, kick: kick * scale, reach, speed, glows, style, age: 0, from: 0, to: 0 });
     }
 
     advance(dt: number): void {

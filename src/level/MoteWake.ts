@@ -6,6 +6,8 @@ import type { GridRayHit, SpatialGrid } from '../utils/SpatialGrid';
 const { wake: WAKE, waves: WAVES } = MotesConfig;
 /** Slower than this a mote is at rest, m/s. */
 const STILL = 0.02;
+/** A mote less stirred than this has settled. */
+const SETTLED = 0.03;
 /** Pushed motes stop this far from the rock ahead of them, meters. */
 const WALL_GAP = 0.2;
 
@@ -28,13 +30,17 @@ function ownWay(i: number): number {
 /**
  * Every mote has its own velocity. The passing orb nudges those just outside its pull, away from itself and a little
  * along its way. They then coast on, curl and slow down. Nothing farther out moves,
- * unless a sonar wave (`waves`) reaches it: that kicks a mote into a tight swirl that soon calms.
+ * unless a sonar wave (`waves`) reaches it: that throws a mote, which bounces off rock and settles again.
  */
 export class MoteWake {
     /** `[vx, vy, ...]`, one pair per mote. */
     private readonly velocities: Float32Array;
-    /** 1 as a wave kicks a mote, down to 0 as its swirl calms. */
-    private readonly swirls: Float32Array;
+    /** 1 as a wave throws a mote, down to 0 as it settles. */
+    private readonly stirs: Float32Array;
+    /** 1: stirred by a pushing wave, 0: by a swirling one. */
+    private readonly pushed: Uint8Array;
+    /** Where each pushed mote was before the waves reached it. */
+    private readonly homes: Float32Array;
     readonly waves = new MoteWaves();
     private readonly hit: GridRayHit = { t: 0, index: 0 };
     private x = NaN;
@@ -46,7 +52,9 @@ export class MoteWake {
     /** @param positions `[x, y, ...]`, changed in place. */
     constructor(private readonly positions: Float32Array, private readonly walls: SpatialGrid) {
         this.velocities = new Float32Array(positions.length);
-        this.swirls = new Float32Array(positions.length / 2);
+        this.stirs = new Float32Array(positions.length / 2);
+        this.pushed = new Uint8Array(positions.length / 2);
+        this.homes = new Float32Array(positions.length);
     }
 
     /** One frame with the orb at (x, y), which collects within `reach` (0: it pushes nothing). @returns whether any mote moved. */
@@ -60,8 +68,6 @@ export class MoteWake {
         const pushing = reach > 0 && Math.hypot(this.vx, this.vy) > WAKE.minSpeed;
         const outer = reach + WAKE.width;
         const slow = Math.exp(-dt / WAKE.coast);
-        const swirlSlow = Math.exp(-dt / WAVES.coast);
-        const calm = Math.exp(-dt / WAVES.calm);
         let moved = false;
         for (let i = 0; i < positions.length; i += 2) {
             const dx = positions[i] - x;
@@ -69,15 +75,20 @@ export class MoteWake {
             const distanceSq = dx * dx + dy * dy;
             if (pushing && distanceSq < outer * outer) this.push(i, dt, dx, dy, Math.sqrt(distanceSq), reach);
             for (let w = 0; w < live.length; w++) this.ride(i, live[w], distanceSq, reach);
+            if (this.stirs[i / 2] > 0) {
+                this.settle(i, dt);
+                moved = true;
+                continue;
+            }
             if (velocities[i] === 0 && velocities[i + 1] === 0) continue;
-            moved = this.coast(i, dt, slow, swirlSlow, calm) || moved;
+            moved = this.coast(i, dt, slow) || moved;
         }
         return moved;
     }
 
     /** Stops a mote, once the orb has caught it. */
     stop(i: number): void {
-        this.velocities[i] = this.velocities[i + 1] = this.swirls[i / 2] = 0;
+        this.velocities[i] = this.velocities[i + 1] = this.stirs[i / 2] = 0;
     }
 
     private followOrb(dt: number, x: number, y: number): void {
@@ -107,10 +118,11 @@ export class MoteWake {
         velocities[i + 1] += ((uy * away + this.vy * WAKE.alongShare) * outside - velocities[i + 1]) * ease;
     }
 
-    /** Kicks a mote if the wave's front passes it this frame. `orbDistanceSq`, `reach`: motes the orb is drawing in are its own. */
+    /** Throws a mote if the wave's front passes it this frame. `orbDistanceSq`, `reach`: motes the orb is drawing in are its own. */
     private ride(i: number, wave: MoteWave, orbDistanceSq: number, reach: number): void {
-        const dx = this.positions[i] - wave.x;
-        const dy = this.positions[i + 1] - wave.y;
+        const { positions, velocities, homes } = this;
+        const dx = positions[i] - wave.x;
+        const dy = positions[i + 1] - wave.y;
         const distanceSq = dx * dx + dy * dy;
         if (distanceSq >= wave.to * wave.to || distanceSq < wave.from * wave.from || distanceSq === 0) return;
         const free = reach > 0 ? smoothstep(reach * WAKE.from, reach, Math.sqrt(orbDistanceSq)) : 1;
@@ -119,20 +131,69 @@ export class MoteWake {
         // Rock shelters the motes behind it
         if (this.walls.raycast(wave.x, wave.y, dx / distance, dy / distance, distance, this.hit)) return;
         const speed = wave.kick * (1 - distance / wave.reach) * free * (0.4 + 0.6 * ownWay(i));
-        const angle = Math.atan2(dy, dx) + (2 * ownWay(i * 2.443) - 1) * WAVES.spread;
-        this.velocities[i] += Math.cos(angle) * speed;
-        this.velocities[i + 1] += Math.sin(angle) * speed;
-        this.swirls[i / 2] = 1;
+        const angle = Math.atan2(dy, dx) + (2 * ownWay(i * 2.443) - 1) * WAVES[wave.style].spread;
+        const vx = velocities[i] + Math.cos(angle) * speed;
+        const vy = velocities[i + 1] + Math.sin(angle) * speed;
+        const cap = Math.min(1, wave.speed * WAVES.maxFrontShare / Math.hypot(vx, vy));
+        velocities[i] = vx * cap;
+        velocities[i + 1] = vy * cap;
+        // Where it goes back to: kept through a run of waves, or each would leave it farther out
+        if (this.stirs[i / 2] === 0) {
+            homes[i] = positions[i];
+            homes[i + 1] = positions[i + 1];
+        }
+        this.stirs[i / 2] = 1;
+        this.pushed[i / 2] = wave.style === 'push' ? 1 : 0;
     }
 
-    private coast(i: number, dt: number, calmSlow: number, swirlSlow: number, calm: number): boolean {
-        const { positions, velocities, swirls } = this;
-        const swirl = swirls[i / 2] *= calm;
-        const slow = calmSlow + (swirlSlow - calmSlow) * swirl;
+    /** One frame of a mote a wave has stirred: it slows, curls and bounces off rock; a pushed one then drifts back home. */
+    private settle(i: number, dt: number): void {
+        const { positions, velocities, stirs, homes } = this;
+        const m = i / 2;
+        const pushed = this.pushed[m] === 1;
+        const style = WAVES[pushed ? 'push' : 'swirl'];
+        const stir = stirs[m] *= Math.exp(-dt / style.calm);
         const x = positions[i];
         const y = positions[i + 1];
-        const turn = (bend(x, y, this.time) + 1.6 * (ownWay(i) - 0.5)) * WAKE.curl;
-        const angle = (turn + (ownWay(i) < 0.5 ? -1 : 1) * WAVES.swirl * swirl) * dt;
+        const slow = Math.exp(-dt / style.coast);
+        const turn = (bend(x, y, this.time) + 1.6 * (ownWay(i) - 0.5)) * WAKE.curl * (1 - stir);
+        const angle = (turn + (ownWay(i) < 0.5 ? -1 : 1) * style.curl * stir) * dt;
+        const cos = Math.cos(angle) * slow;
+        const sin = Math.sin(angle) * slow;
+        let vx = velocities[i] * cos - velocities[i + 1] * sin;
+        let vy = velocities[i] * sin + velocities[i + 1] * cos;
+        if (pushed) {
+            // The way home takes over as the throw dies down
+            const pull = (1 - slow) * (1 - stir) / WAVES.homeTime;
+            vx += (homes[i] - x) * pull;
+            vy += (homes[i + 1] - y) * pull;
+        }
+        const speed = Math.hypot(vx, vy);
+        if (stir < SETTLED || (!pushed && speed < STILL)) {
+            this.stop(i);
+            return;
+        }
+        if (speed > 0 && this.walls.raycast(x, y, vx / speed, vy / speed, speed * dt + WALL_GAP, this.hit)) {
+            // Ricochet: turned around this frame, on its way the next
+            const { a, b } = this.walls.segments[this.hit.index];
+            const wx = b.x - a.x;
+            const wy = b.y - a.y;
+            const along = 2 * (vx * wx + vy * wy) / (wx * wx + wy * wy);
+            velocities[i] = (along * wx - vx) * WAVES.bounce;
+            velocities[i + 1] = (along * wy - vy) * WAVES.bounce;
+            return;
+        }
+        velocities[i] = vx;
+        velocities[i + 1] = vy;
+        positions[i] = x + vx * dt;
+        positions[i + 1] = y + vy * dt;
+    }
+
+    private coast(i: number, dt: number, slow: number): boolean {
+        const { positions, velocities } = this;
+        const x = positions[i];
+        const y = positions[i + 1];
+        const angle = (bend(x, y, this.time) + 1.6 * (ownWay(i) - 0.5)) * WAKE.curl * dt;
         const cos = Math.cos(angle) * slow;
         const sin = Math.sin(angle) * slow;
         const vx = velocities[i] * cos - velocities[i + 1] * sin;

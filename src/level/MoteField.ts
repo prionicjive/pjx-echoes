@@ -1,7 +1,7 @@
 // Pure (no PIXI / Planck / DOM): a cave's motes as the orb draws them in and collects them. Meters and seconds.
 import { MotesConfig } from '../config/MotesConfig';
 import { MoteWake } from './MoteWake';
-import type { MoteWaveKind } from './MoteWaves';
+import type { MoteWaveKind, MoteWaveStyle } from './MoteWaves';
 import type { GridRayHit, SpatialGrid } from '../utils/SpatialGrid';
 
 /** Where collected motes go: far off every screen, so they never draw and are never in reach. */
@@ -75,8 +75,8 @@ export class MoteField {
     }
 
     /** A sonar wave from (x, y), which `stir` runs through the motes. `scale`: times its usual kick. */
-    startWave(kind: MoteWaveKind, x: number, y: number, scale = 1): void {
-        this.wake.waves.start(kind, x, y, scale);
+    startWave(kind: MoteWaveKind, x: number, y: number, style: MoteWaveStyle, scale = 1): void {
+        this.wake.waves.start(kind, x, y, style, scale);
     }
 
     /** See `MoteWaves.writeGlows`. */

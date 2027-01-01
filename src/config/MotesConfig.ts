@@ -47,21 +47,26 @@ export const MotesConfig = Object.freeze({
         curl: 2,
     }),
     /**
-     * What a passing sonar wave does to the motes (`MoteWaves`): a kick as the front reaches them, then a tight swirl that
-     * settles about where it began. A plain outward push would empty the air around an orb that keeps pulsing.
+     * What a passing sonar wave does to the motes (`MoteWaves`), in one of two styles (`?debug` Push button). `push`: it
+     * throws them outward, they ricochet off the rock, slow down and drift back home. `swirl`: a small kick into a tight curl.
      */
     waves: Object.freeze({
-        /** Per wave: `kick` m/s next to its origin, fading to nothing at `reach` meters; the front runs at `speed` m/s. */
-        lidar: Object.freeze({ kick: 1.6, reach: 12, speed: LidarConfig.expansionSpeed, glows: false }),
-        stalkerDeath: Object.freeze({ kick: 2.8, reach: StalkerConfig.deathReveal.radius, speed: StalkerConfig.deathReveal.speed, glows: true }),
-        ascension: Object.freeze({ kick: 3.2, reach: 10, speed: 12, glows: false }),
-        /** Kicks go this far to either side of straight away from the origin, radians. */
-        spread: 1,
-        /** Turn rate of a freshly kicked mote, radians per second, either way round. */
-        swirl: 7,
-        /** How long the swirl takes to calm, and how fast a swirling mote slows (seconds). */
-        calm: 0.9,
-        coast: 0.9,
+        /** Per wave: `push` / `swirl` = m/s given to a mote next to its origin, fading to nothing at `reach` meters; the front runs at `speed` m/s. */
+        lidar: Object.freeze({ push: 7, swirl: 1.6, reach: 12, speed: LidarConfig.expansionSpeed, glows: false }),
+        stalkerDeath: Object.freeze({ push: 9, swirl: 2.8, reach: StalkerConfig.deathReveal.radius, speed: StalkerConfig.deathReveal.speed, glows: true }),
+        ascension: Object.freeze({ push: 9, swirl: 3.2, reach: 10, speed: 12, glows: false }),
+        /** No mote goes faster than this share of the front, or it would outrun it and be thrown twice. */
+        maxFrontShare: 0.85,
+        /**
+         * `spread`: throws go this far to either side of straight away from the origin, radians. `curl`: turn rate of a freshly
+         * thrown mote, radians per second, either way round. `coast`: how fast it slows, `calm`: how long it stays stirred (seconds).
+         */
+        push: Object.freeze({ spread: 0.3, curl: 0.8, coast: 0.6, calm: 1.5 }),
+        swirl: Object.freeze({ spread: 1, curl: 7, coast: 0.9, calm: 0.9 }),
+        /** Speed a mote keeps when it ricochets off rock. */
+        bounce: 0.75,
+        /** A pushed mote heads home again once it has slowed: seconds to cover about two thirds of the way. */
+        homeTime: 1,
         /** Kick scale of the `?debug` Waves button's "strong". */
         strongScale: 1.8,
         /** Motes a glowing wave has passed shine by themselves, also in the dark: peak opacity, color, seconds to fade, and their least size in px (they are few and red reads dark). */

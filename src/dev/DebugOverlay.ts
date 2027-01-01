@@ -327,6 +327,10 @@ export class DebugOverlay {
         this.glAvailable = true;
     }
 
+    private waveStyle(): 'push' | 'swirl' {
+        return this.flags.moteWavesSwirl ? 'swirl' : 'push';
+    }
+
     private moteWaves(): 'off' | 'soft' | 'strong' {
         if (!this.flags.moteWaves) return 'off';
         return this.flags.moteWavesStrong ? 'strong' : 'soft';
@@ -413,6 +417,7 @@ export class DebugOverlay {
                 if (was !== 'soft') this.flipFlag('moteWaves', null);
                 if (was !== 'off') this.flipFlag('moteWavesStrong', null);
             }),
+            this.button(() => `Wave style ${this.waveStyle()}`, () => this.flipFlag('moteWavesSwirl', null)),
             // #187 play-test: reloads with the next look (same seed / depth params), since a look is built with the cave
             this.button(() => `Sentry ${this.flags.sentryLook}`, () => {
                 const i = SENTRY_LOOK_NAMES.indexOf(this.flags.sentryLook);
@@ -655,7 +660,7 @@ export class DebugOverlay {
             wireframe: this.flags.showContourWireframe, mapReveal: this.flags.showMapReveal,
             stalkerAlwaysKnows: this.flags.stalkerAlwaysKnows, stalkerOldSpeed: this.flags.stalkerOldSpeed,
             mouseHoverSteer: this.flags.mouseHoverSteer, mouseNoSnap: this.flags.mouseNoSnap,
-            glowStrokes: this.flags.lidarGlowStrokes, motes: this.flags.motes, moteWaves: this.moteWaves(),
+            glowStrokes: this.flags.lidarGlowStrokes, motes: this.flags.motes, moteWaves: `${this.moteWaves()} ${this.waveStyle()}`,
             masked: this.hooks.modeSettings.masked,
         };
     }

@@ -45,6 +45,8 @@ export interface DebugFlags {
     /** Waves button (play-test): off, soft (`moteWaves`, the default) or strong (`moteWavesStrong` too). */
     readonly moteWaves: boolean;
     readonly moteWavesStrong: boolean;
+    /** Wave style button (play-test): waves curl the motes on the spot instead of pushing them outward. */
+    readonly moteWavesSwirl: boolean;
     /**
      * Sentry look (#187 play-test): `?debug&sentry=<name>` (a `SentryLooks` name), read when a cave is built.
      * Not a toggle: the `?debug` Sentry button reloads the page with the next name. The default look without it.

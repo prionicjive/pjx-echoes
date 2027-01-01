@@ -35,7 +35,8 @@ import { CaveWallRenderer } from './CaveWallRenderer';
 import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import { spawnEntity, type SpawnEnv } from './EntityFactories';
-import { MotesConfig } from '../config/MotesConfig';
+import { AscendantConfig } from '../config/AscendantConfig';
+import { LidarConfig } from '../config/LidarConfig';
 import { MoteField, moteReach } from './MoteField';
 import { MoteLayer } from './MoteLayer';
 import type { MoteWaveKind } from './MoteWaves';
@@ -294,8 +295,8 @@ export class Level implements LevelContext {
         return new MoteField(scatterMotes(this.map, this.wallGrid, this.seed), this.wallGrid, Config.Player.radius);
     }
 
-    /** Every frame, after the lightmap is drawn: the motes, unless the `?debug` Motes button has them off. */
-    updateMotes(deltaTime: number, corner: Readonly<Point>, zoom: number, lightmap: PIXI.Texture): void {
+    /** Every frame, after the lightmap is drawn: the motes, unless the `?debug` Motes button has them off. In masked play, those a pulse hit glow. */
+    updateMotes(deltaTime: number, corner: Readonly<Point>, zoom: number, lightmap: PIXI.Texture, masked: boolean): void {
         const on = this.debug.motes;
         if (!on && !this.motes) return;
         this.moteField ??= this.scatterMotes();
@@ -304,13 +305,14 @@ export class Level implements LevelContext {
         if (!on) return;
         const { x, y } = this.player.sprite;
         this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive() ? moteReach(this.player.lightHealth()) : 0);
+        this.motes.showGlow(masked ? (this.player.isAscended() ? AscendantConfig.sonar.gradient : LidarConfig.colorGradient) : null);
         this.motes.update(deltaTime, corner, zoom, lightmap);
     }
 
-    /** A sonar wave from (x, y) meters through the motes (looks only). The `?debug` Waves button makes it wilder, or none. */
+    /** A sonar wave from (x, y) meters through the motes (looks only). The `?debug` Waves button turns them off. */
     startMoteWave(kind: MoteWaveKind, x: number, y: number): void {
         if (!this.debug.motes || !this.debug.moteWaves) return;
-        this.moteField?.startWave(kind, x, y, this.debug.moteWavesWild ? MotesConfig.waves.wildScale : 1);
+        this.moteField?.startWave(kind, x, y);
     }
 
     /** Motes collected in this cave, for the `?debug` panel; null while they were never on. */

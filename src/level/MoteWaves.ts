@@ -13,13 +13,13 @@ export interface MoteWave {
     readonly y: number;
     /** Speed given to a mote right at the origin, m/s. */
     readonly push: number;
-    /** Speed of the eddies behind the front, m/s. */
-    readonly eddy: number;
     /** Seconds the air behind the front blows. */
     readonly blow: number;
     readonly reach: number;
     readonly speed: number;
     readonly glows: boolean;
+    /** The motes it throws light up (`MoteWake.glow`). */
+    readonly lights: boolean;
     age: number;
     /** How hard its air blows now, 1 to 0. */
     force: number;
@@ -32,10 +32,10 @@ export interface MoteWave {
 export class MoteWaves {
     readonly live: MoteWave[] = [];
 
-    /** A wave from (x, y), whose front moves from the next `advance` on. `wildness`: times its eddies. */
-    start(kind: MoteWaveKind, x: number, y: number, wildness = 1): void {
-        const { push, reach, speed, blow, glows } = WAVES[kind];
-        this.live.push({ x, y, push, eddy: WAVES.eddy * wildness, blow, reach, speed, glows, age: 0, force: 1, from: 0, to: 0 });
+    /** A wave from (x, y), whose front moves from the next `advance` on. */
+    start(kind: MoteWaveKind, x: number, y: number): void {
+        const { push, reach, speed, blow, glows, lights } = WAVES[kind];
+        this.live.push({ x, y, push, blow, reach, speed, glows, lights, age: 0, force: 1, from: 0, to: 0 });
     }
 
     advance(dt: number): void {

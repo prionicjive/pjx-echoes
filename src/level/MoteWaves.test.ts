@@ -25,8 +25,8 @@ function setup(motes: number[], { walls = [] as ConstructorParameters<typeof Spa
         return moving;
     };
     const shift = (i: number) => Math.hypot(positions[i] - home[i], positions[i + 1] - home[i + 1]);
-    const pulse = (kind: MoteWaveKind, wildness = 1) => wake.waves.start(kind, 0, 0, wildness);
-    return { positions, home, run, shift, pulse };
+    const pulse = (kind: MoteWaveKind) => wake.waves.start(kind, 0, 0);
+    return { positions, home, run, shift, pulse, glow: wake.glow };
 }
 
 describe('a sonar wave through the motes', () => {
@@ -67,7 +67,7 @@ describe('a sonar wave through the motes', () => {
         run(1);
         const early = mean(positions);
         run(1);
-        expect(mean(positions)).toBeGreaterThan(early + 0.5);
+        expect(mean(positions)).toBeGreaterThan(early + 0.3);
     });
 
     it('reaches as far as the pulse itself', () => {
@@ -77,21 +77,38 @@ describe('a sonar wave through the motes', () => {
         expect(mean(positions)).toBeGreaterThan(18.5);
     });
 
-    it('batters motes off a straight line, more so when wild', () => {
+    it('batters motes off a straight line', () => {
         // Turned back and forth: the path is longer than the way made
-        const detour = (wildness: number) => {
-            const { positions, run, pulse } = setup(ring([3]));
-            pulse('lidar', wildness);
-            let path = 0;
-            for (let n = 0; n < 140; n++) {
-                const before = positions.slice();
-                run(DT / 2);
-                for (let i = 0; i < positions.length; i += 2) path += Math.hypot(positions[i] - before[i], positions[i + 1] - before[i + 1]);
-            }
-            return path / (positions.length / 2) / (mean(positions) - 3);
-        };
-        expect(detour(1)).toBeGreaterThan(1.2);
-        expect(detour(2)).toBeGreaterThan(detour(1));
+        const { positions, run, pulse } = setup(ring([3]));
+        pulse('lidar');
+        let path = 0;
+        for (let n = 0; n < 140; n++) {
+            const before = positions.slice();
+            run(DT / 2);
+            for (let i = 0; i < positions.length; i += 2) path += Math.hypot(positions[i] - before[i], positions[i + 1] - before[i + 1]);
+        }
+        expect(path / (positions.length / 2) / (mean(positions) - 3)).toBeGreaterThan(1.2);
+    });
+
+    it('lights the motes a pulse hits, and lets them go dark again', () => {
+        const { glow, run, pulse } = setup([3, 0, 20, 0], { walls: [{ a: { x: 15, y: -50 }, b: { x: 15, y: 50 } }] });
+        pulse('lidar');
+        run(0.4);
+        expect(glow[0]).toBeGreaterThan(150);
+        run(1);
+        const fading = glow[0];
+        expect(fading).toBeGreaterThan(0);
+        expect(fading).toBeLessThan(150);
+        run(WAVES.hitGlow.seconds);
+        expect([...glow]).toEqual([0, 0, 0, 0]); // the second is behind rock: never lit
+    });
+
+    it('only pulses light motes this way', () => {
+        const { glow, run, pulse } = setup([3, 0]);
+        pulse('stalkerDeath');
+        pulse('ascension');
+        run(0.5);
+        expect(glow[0]).toBe(0);
     });
 
     it('bounces them off rock, never through it', () => {

@@ -55,9 +55,9 @@ export const MotesConfig = Object.freeze({
          * Per wave: the front throws motes at `push` m/s next to its origin and half that far out, fading over the last
          * quarter of `reach` (meters), and runs at `speed` m/s. The air behind it blows for `blow` seconds.
          */
-        lidar: Object.freeze({ push: 12.6, reach: LidarConfig.maxRadius, speed: LidarConfig.expansionSpeed, blow: LidarConfig.maxRadius / LidarConfig.expansionSpeed, glows: false }),
-        stalkerDeath: Object.freeze({ push: 16, reach: StalkerConfig.deathReveal.radius, speed: StalkerConfig.deathReveal.speed, blow: 1.2, glows: true }),
-        ascension: Object.freeze({ push: 16, reach: 12, speed: 12, blow: 1.8, glows: false }),
+        lidar: Object.freeze({ push: 12.6, reach: LidarConfig.maxRadius, speed: LidarConfig.expansionSpeed, blow: LidarConfig.maxRadius / LidarConfig.expansionSpeed, glows: false, lights: true }),
+        stalkerDeath: Object.freeze({ push: 16, reach: StalkerConfig.deathReveal.radius, speed: StalkerConfig.deathReveal.speed, blow: 1.2, glows: true, lights: false }),
+        ascension: Object.freeze({ push: 16, reach: 12, speed: 12, blow: 1.8, glows: false, lights: false }),
         /** No mote goes faster than this share of the front, or it would outrun it and be thrown twice. */
         maxFrontShare: 0.85,
         /** Throws go this far to either side of straight away from the origin, radians. */
@@ -68,8 +68,6 @@ export const MotesConfig = Object.freeze({
         wind: 1.4,
         eddy: 6,
         eddyTurn: Object.freeze({ min: 4, max: 9 }),
-        /** Eddy scale of the `?debug` Waves button's "wild". */
-        wildScale: 1.8,
         /** Speed a mote keeps when it ricochets off rock. */
         bounce: 0.75,
         /** However long it blows, a mote is held back from straying farther than this from home, meters, or a run of pulses would empty the air. */
@@ -78,6 +76,8 @@ export const MotesConfig = Object.freeze({
         calm: 1.8,
         homeTime: 0.6,
         homeSpeed: 2.5,
+        /** In masked play the motes a pulse throws light up in its color, gently: peak opacity, seconds until dark again, least size in px. */
+        hitGlow: Object.freeze({ alpha: 0.45, seconds: 2.5, minSize: 2.5 }),
         /** Motes a glowing wave has passed shine by themselves, also in the dark: peak opacity, color, seconds to fade, and their least size in px (they are few and red reads dark). */
         glow: Object.freeze({ alpha: 1, color: 0xff2050, seconds: 1.2, minSize: 3 }),
     }),

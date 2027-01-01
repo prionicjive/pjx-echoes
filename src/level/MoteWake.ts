@@ -9,6 +9,10 @@ const { wake: WAKE, waves: WAVES } = MotesConfig;
 const STILL = 0.02;
 /** A mote less stirred than this has settled. */
 const SETTLED = 0.03;
+/** Closer to home than this (meters), and slower (m/s), a mote has arrived. */
+const HOME = 0.08;
+/** Different eddies at any moment. */
+const EDDIES = 64;
 /** Pushed motes stop this far from the rock ahead of them, meters. */
 const WALL_GAP = 0.2;
 
@@ -38,6 +42,12 @@ export class MoteWake {
     private readonly velocities: Float32Array;
     /** 1 as a wave throws a mote, down to 0 as it settles. */
     private readonly stirs: Float32Array;
+    /** When a pulse last lit each mote (`time`; 0: it is dark). */
+    private readonly litAt: Float32Array;
+    /** How brightly each mote still glows from the pulse that hit it, 0 to 255, in every other byte (the GPU wants pairs). */
+    readonly glow: Uint8Array;
+    /** This frame's eddies, `[x, y, ...]` directions times gust: motes share `EDDIES` of them, which spares a few trig calls per mote. */
+    private readonly eddies = new Float32Array(EDDIES * 2);
     /** Scratch of `blow`. */
     private readonly air = { x: 0, y: 0 };
     /** Where each mote goes back to after a wave: where it was placed, or where the orb last pushed it. */
@@ -55,6 +65,8 @@ export class MoteWake {
     constructor(private readonly positions: Float32Array, private readonly walls: SpatialGrid) {
         this.velocities = new Float32Array(positions.length);
         this.stirs = new Float32Array(positions.length / 2);
+        this.litAt = new Float32Array(positions.length / 2);
+        this.glow = new Uint8Array(positions.length);
         this.homes = positions.slice();
         this.clearance = new RockClearance(walls);
     }
@@ -66,6 +78,7 @@ export class MoteWake {
         this.followOrb(dt, x, y);
         this.waves.advance(dt);
         const { live } = this.waves;
+        if (live.length > 0) this.turnEddies();
         const { positions, velocities } = this;
         const pushing = reach > 0 && Math.hypot(this.vx, this.vy) > WAKE.minSpeed;
         const outer = reach + WAKE.width;
@@ -92,7 +105,7 @@ export class MoteWake {
 
     /** Stops a mote, once the orb has caught it. */
     stop(i: number): void {
-        this.velocities[i] = this.velocities[i + 1] = this.stirs[i / 2] = 0;
+        this.velocities[i] = this.velocities[i + 1] = this.stirs[i / 2] = this.litAt[i / 2] = this.glow[i] = 0;
     }
 
     private followOrb(dt: number, x: number, y: number): void {
@@ -143,6 +156,7 @@ export class MoteWake {
         velocities[i] = vx * cap;
         velocities[i + 1] = vy * cap;
         this.stirs[i / 2] = 1;
+        if (wave.lights) this.litAt[i / 2] = this.time;
     }
 
     /** One frame of a mote a wave has stirred: the air batters it, then it drifts back home. It bounces off rock all the way. */
@@ -152,6 +166,11 @@ export class MoteWake {
         const y = positions[i + 1];
         let vx = velocities[i] * slow;
         let vy = velocities[i + 1] * slow;
+        if (this.litAt[i / 2] > 0) {
+            const left = Math.max(0, 1 - (this.time - this.litAt[i / 2]) / WAVES.hitGlow.seconds);
+            this.glow[i] = 255 * left;
+            if (left === 0) this.litAt[i / 2] = 0;
+        }
         const blown = this.blow(i, x, y);
         let stir = stirs[i / 2];
         const dx = homes[i] - x;
@@ -172,7 +191,8 @@ export class MoteWake {
             vy += dy / far * homeward * (1 - slow);
         }
         const speed = Math.sqrt(vx * vx + vy * vy);
-        if (stir < SETTLED) {
+        // Settled, or home already and dark again
+        if (stir < SETTLED || (!blown && far < HOME && speed < HOME && this.litAt[i / 2] === 0)) {
             this.stop(i);
             return;
         }
@@ -193,6 +213,17 @@ export class MoteWake {
         positions[i + 1] = y + vy * dt;
     }
 
+    private turnEddies(): void {
+        const { min, max } = WAVES.eddyTurn;
+        for (let e = 0; e < EDDIES; e++) {
+            const own = ownWay(e);
+            const angle = 2 * Math.PI * ownWay(e * 2.443) + (e % 2 === 0 ? -1 : 1) * (min + (max - min) * own) * this.time;
+            const gust = WAVES.eddy * (0.65 + 0.35 * Math.sin(3 * this.time + 2 * Math.PI * own));
+            this.eddies[e * 2] = Math.cos(angle) * gust;
+            this.eddies[e * 2 + 1] = Math.sin(angle) * gust;
+        }
+    }
+
     /** The air at a stirred mote, into `air`: outward from each wave, with eddies. @returns whether any wave still blows here. */
     private blow(i: number, x: number, y: number): boolean {
         const { air } = this;
@@ -208,14 +239,10 @@ export class MoteWake {
             if (distance === 0 || distance > wave.reach) continue;
             blown = true;
             const { force } = wave;
-            const wind = WAVES.wind * force;
-            // Each mote is swung round its own way, in gusts its neighbors share
-            const eddy = wave.eddy * force * (0.65 + 0.35 * Math.sin(1.7 * x + 1.3 * y + 3 * this.time));
-            const { min, max } = WAVES.eddyTurn;
-            const own = ownWay(i);
-            const angle = 2 * Math.PI * ownWay(i * 2.443) + (own < 0.5 ? -1 : 1) * (min + (max - min) * own) * this.time;
-            air.x += dx / distance * wind + Math.cos(angle) * eddy;
-            air.y += dy / distance * wind + Math.sin(angle) * eddy;
+            const wind = WAVES.wind * force / distance;
+            const eddy = i / 2 % EDDIES * 2;
+            air.x += dx * wind + this.eddies[eddy] * force;
+            air.y += dy * wind + this.eddies[eddy + 1] * force;
         }
         return blown;
     }

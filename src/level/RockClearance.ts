@@ -12,19 +12,41 @@ const nearby: Segment[] = [];
 
 /** A lower bound on the distance to rock, per half-meter cell, worked out the first time a cell is asked for. */
 export class RockClearance {
-    private readonly cells = new Map<number, number>();
+    private readonly cells: Float32Array;
+    private readonly minColumn: number = 0;
+    private readonly minRow: number = 0;
+    private readonly columns: number = 0;
 
-    constructor(private readonly walls: SpatialGrid) {}
+    constructor(private readonly walls: SpatialGrid) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const { a, b } of walls.segments) {
+            minX = Math.min(minX, a.x, b.x);
+            maxX = Math.max(maxX, a.x, b.x);
+            minY = Math.min(minY, a.y, b.y);
+            maxY = Math.max(maxY, a.y, b.y);
+        }
+        if (walls.segments.length > 0) {
+            this.minColumn = Math.floor(minX / CELL);
+            this.minRow = Math.floor(minY / CELL);
+            this.columns = Math.floor(maxX / CELL) - this.minColumn + 1;
+            this.cells = new Float32Array(this.columns * (Math.floor(maxY / CELL) - this.minRow + 1)).fill(NaN);
+        } else {
+            this.cells = new Float32Array(0);
+        }
+    }
 
     /** True when no rock lies within `distance` meters of (x, y). False can also mean "too close to tell". */
     isClear(x: number, y: number, distance: number): boolean {
         const column = Math.floor(x / CELL);
         const row = Math.floor(y / CELL);
-        const key = row * 65536 + column;
-        let clearance = this.cells.get(key);
-        if (clearance === undefined) {
+        const inRow = column - this.minColumn;
+        const key = (row - this.minRow) * this.columns + inRow;
+        // Outside the cave's box: not worth a cell, motes are never there
+        if (inRow < 0 || inRow >= this.columns || key < 0 || key >= this.cells.length) return false;
+        let clearance = this.cells[key];
+        if (Number.isNaN(clearance)) {
             clearance = this.measure((column + 0.5) * CELL, (row + 0.5) * CELL) - HALF_DIAGONAL;
-            this.cells.set(key, clearance);
+            this.cells[key] = clearance;
         }
         return distance < clearance;
     }

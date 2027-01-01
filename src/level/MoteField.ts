@@ -74,9 +74,14 @@ export class MoteField {
         return this.wake.update(dt, x, y, reach);
     }
 
-    /** A sonar wave from (x, y), which `stir` runs through the motes. `wildness`: times its usual eddies. */
-    startWave(kind: MoteWaveKind, x: number, y: number, wildness = 1): void {
-        this.wake.waves.start(kind, x, y, wildness);
+    /** A sonar wave from (x, y), which `stir` runs through the motes. */
+    startWave(kind: MoteWaveKind, x: number, y: number): void {
+        this.wake.waves.start(kind, x, y);
+    }
+
+    /** See `MoteWake.glow`. */
+    get glow(): Uint8Array {
+        return this.wake.glow;
     }
 
     /** See `MoteWaves.writeGlows`. */

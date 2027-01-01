@@ -295,8 +295,8 @@ export class Level implements LevelContext {
         return new MoteField(scatterMotes(this.map, this.wallGrid, this.seed), this.wallGrid, Config.Player.radius);
     }
 
-    /** Every frame, after the lightmap is drawn: the motes, unless the `?debug` Motes button has them off. In masked play, those a pulse hit glow. */
-    updateMotes(deltaTime: number, corner: Readonly<Point>, zoom: number, lightmap: PIXI.Texture, masked: boolean): void {
+    /** Every frame, after the lightmap is drawn: the motes, unless the `?debug` Motes button has them off. Those a pulse hit glow. */
+    updateMotes(deltaTime: number, corner: Readonly<Point>, zoom: number, lightmap: PIXI.Texture): void {
         const on = this.debug.motes;
         if (!on && !this.motes) return;
         this.moteField ??= this.scatterMotes();
@@ -305,7 +305,7 @@ export class Level implements LevelContext {
         if (!on) return;
         const { x, y } = this.player.sprite;
         this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive() ? moteReach(this.player.lightHealth()) : 0, corner, zoom);
-        this.motes.showGlow(masked ? (this.player.isAscended() ? AscendantConfig.sonar.gradient : LidarConfig.colorGradient) : null);
+        this.motes.showGlow(this.player.isAscended() ? AscendantConfig.sonar.gradient : LidarConfig.colorGradient);
         this.motes.update(deltaTime, corner, zoom, lightmap);
     }
 

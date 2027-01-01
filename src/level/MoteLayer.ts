@@ -69,7 +69,7 @@ void main() {
         glow = max(glow, left * (1.0 - smoothstep(0.7, 1.0, fromWave / uGlowWave.x)));
     }
 
-    float hit = uHitGlow.r + uHitGlow.g + uHitGlow.b > 0.0 ? aGlow.x : 0.0;
+    float hit = aGlow.x;
 
     if (lit <= 0.0 && glow <= 0.0 && hit <= 0.0) {
         gl_Position = vec4(2.0, 2.0, 0.0, 1.0);
@@ -188,12 +188,12 @@ export class MoteLayer {
         return bounds;
     }
 
-    /** The pulse's gradient, whose mid color lights the motes it hits; null: they stay unlit. */
-    showGlow(gradient: LidarGradient | null): void {
+    /** The pulse's gradient, whose mid color lights the motes it hits. */
+    showGlow(gradient: LidarGradient): void {
         if (gradient === this.hitGradient) return;
         this.hitGradient = gradient;
         const { alpha } = MotesConfig.waves.hitGlow;
-        const [r, g, b] = gradient ? new Color(gradient[1].color).toArray() : [0, 0, 0];
+        const [r, g, b] = new Color(gradient[1].color).toArray();
         this.hitGlow.set([r * alpha, g * alpha, b * alpha]);
         this.hits.update();
     }

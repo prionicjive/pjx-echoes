@@ -663,7 +663,7 @@ export class World {
             // `?debug` Lights off: the masked entity filter must not read the last lit frame (it would stay put on screen)
             this.lightRenderPipeline.clearLightmap();
         }
-        this.cave.level!.updateMotes(deltaTime, cameraOffset, scale, this.stage.lightmapTexture, this.modeSettings.masked);
+        this.cave.level!.updateMotes(deltaTime, cameraOffset, scale, this.stage.lightmapTexture);
         // Masked play: the entity filter only covers the player light's box (no-op in Full Sight)
         this.maskingSystem.clipToLight(this.cave.player?.light, cameraOffset, viewport.width, viewport.height, scale);
         perf?.lap(PerfStage.Lights);

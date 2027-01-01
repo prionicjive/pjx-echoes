@@ -48,7 +48,7 @@ export const MotesConfig = Object.freeze({
     }),
     /**
      * What a passing sonar wave does to the motes (`MoteWaves`): the front throws them outward, then the air behind it keeps
-     * blowing and batters them about until the wave is over. They ricochet off rock, and drift back home afterwards.
+     * blowing and batters them about until the wave is over. They ricochet off rock, and come to rest wherever they end up.
      */
     waves: Object.freeze({
         /**
@@ -70,12 +70,10 @@ export const MotesConfig = Object.freeze({
         eddyTurn: Object.freeze({ min: 4, max: 9 }),
         /** Speed a mote keeps when it ricochets off rock. */
         bounce: 0.75,
-        /** However long it blows, a mote is held back from straying farther than this from home, meters, or a run of pulses would empty the air. */
-        leash: 2.5,
-        /** Once the air is still: seconds to settle, and the way home (two thirds of it in `homeTime`, at `homeSpeed` m/s at most). */
-        calm: 1.8,
-        homeTime: 0.6,
-        homeSpeed: 2.5,
+        /** Waves carry a mote ever less far past half this distance from where it was placed, and never past it (meters), or a run of pulses would empty the air. */
+        leash: 3,
+        /** How fast a mote glides to rest once the air is still, seconds. */
+        calm: 0.8,
         /** Waves only move motes on the screen and this close to it, meters. */
         viewMargin: 3,
         /** In masked play the motes a pulse throws light up in its color, gently: peak opacity, seconds until dark again, least size in px. */

@@ -54,13 +54,18 @@ describe('a sonar wave through the motes', () => {
         return sum / (positions.length / 2);
     };
 
-    it('pushes motes outward, and they drift back home', () => {
+    it('pushes motes outward, and they stay where they come to rest', () => {
         const { positions, run, pulse } = setup(ring([3]));
         pulse('lidar');
         run(0.9);
         expect(mean(positions)).toBeGreaterThan(4);
-        expect(run(10)).toBe(false);
-        expect(mean(positions)).toBeLessThan(3.4);
+        run(1.6);
+        const atTheEnd = mean(positions);
+        expect(run(6)).toBe(false);
+        expect(mean(positions)).toBeGreaterThan(atTheEnd - 0.1);
+        const rest = positions.slice();
+        run(5);
+        expect(positions).toEqual(rest);
     });
 
     it('keeps pushing until the pulse is over', () => {
@@ -105,7 +110,7 @@ describe('a sonar wave through the motes', () => {
         expect([...glow]).toEqual([0, 0, 0, 0]); // the second is behind rock: never lit
     });
 
-    it('leaves motes out of sight alone, and sends one that drops out of sight home', () => {
+    it('leaves motes out of sight alone, and stops one that drops out of sight', () => {
         const { glow, run, shift, pulse, look } = setup([3, 0, 9, 0]);
         look(-5, 6);
         pulse('lidar');
@@ -114,8 +119,9 @@ describe('a sonar wave through the motes', () => {
         run(0.7);
         expect(shift(2)).toBe(0);
         look(20, 30);
-        run(DT / 2);
-        expect(shift(0)).toBe(0);
+        const there = shift(0);
+        run(1);
+        expect(shift(0)).toBe(there);
         expect(glow[0]).toBe(0);
     });
 
@@ -145,14 +151,15 @@ describe('a sonar wave through the motes', () => {
         expect(back).toBeGreaterThan(3);
     });
 
-    it('gives the air around an orb its motes back after many pulses', () => {
-        const { positions, run, pulse } = setup(ring([3, 3.5, 4, 4.5, 5]));
+    it('never empties the air, however many pulses', () => {
+        const { positions, run, shift, pulse } = setup(ring([3, 3.5, 4, 4.5, 5]));
         for (let n = 0; n < 10; n++) {
             pulse('lidar');
             run(2.5);
         }
-        run(8);
-        expect(Math.abs(mean(positions) - 4)).toBeLessThan(0.5);
+        run(6);
+        const shifts = Array.from({ length: positions.length / 2 }, (_, m) => shift(m * 2));
+        expect(Math.max(...shifts)).toBeLessThan(WAVES.leash + 0.2);
     });
 
     it('leaves the motes the orb is drawing in to the orb', () => {

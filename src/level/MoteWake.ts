@@ -7,10 +7,6 @@ import type { GridRayHit, QueryBounds, SpatialGrid } from '../utils/SpatialGrid'
 const { wake: WAKE, waves: WAVES } = MotesConfig;
 /** Slower than this a mote is at rest, m/s. */
 const STILL = 0.02;
-/** A mote less stirred than this has settled. */
-const SETTLED = 0.03;
-/** Closer to home than this (meters), and slower (m/s), a mote has arrived. */
-const HOME = 0.08;
 /** The motes in play are listed again after this long (seconds), with this much room around what is seen and around the orb's reach (meters). */
 const LIST_SECONDS = 0.15;
 const LIST_SLACK = 2;
@@ -43,13 +39,13 @@ function ownWay(i: number): number {
 /**
  * Every mote has its own velocity. The passing orb nudges those just outside its pull, away from itself and a little
  * along its way. They then coast on, curl and slow down. Nothing farther out moves,
- * unless a sonar wave (`waves`) reaches it: that throws a mote, which bounces off rock and settles again.
+ * unless a sonar wave (`waves`) reaches it: that throws a mote, which bounces off rock and settles wherever it ends up.
  */
 export class MoteWake {
     /** `[vx, vy, ...]`, one pair per mote. */
     private readonly velocities: Float32Array;
-    /** 1 as a wave throws a mote, down to 0 as it settles. */
-    private readonly stirs: Float32Array;
+    /** 1 from when a wave throws a mote until it has settled. */
+    private readonly stirs: Uint8Array;
     /** When a pulse last lit each mote (`time`; 0: it is dark). */
     private readonly litAt: Float32Array;
     /** How brightly each mote still glows from the pulse that hit it, 0 to 255, in every other byte (the GPU wants pairs). */
@@ -58,7 +54,7 @@ export class MoteWake {
     private readonly eddies = new Float32Array(EDDIES * 2);
     /** Scratch of `blow`. */
     private readonly air = { x: 0, y: 0 };
-    /** Where each mote goes back to after a wave: where it was placed, or where the orb last pushed it. */
+    /** Where each mote was placed. It never goes back there, but waves carry it only so far away (`WAVES.leash`). */
     private readonly homes: Float32Array;
     private readonly clearance: RockClearance;
     readonly waves = new MoteWaves();
@@ -77,7 +73,7 @@ export class MoteWake {
     /** @param positions `[x, y, ...]`, changed in place. */
     constructor(private readonly positions: Float32Array, private readonly walls: SpatialGrid) {
         this.velocities = new Float32Array(positions.length);
-        this.stirs = new Float32Array(positions.length / 2);
+        this.stirs = new Uint8Array(positions.length / 2);
         this.litAt = new Float32Array(positions.length / 2);
         this.glow = new Uint8Array(positions.length);
         this.near = Int32Array.from({ length: positions.length / 2 }, (_, m) => m * 2); // all, until first listed
@@ -100,7 +96,7 @@ export class MoteWake {
         const outer = reach + WAKE.width;
         const slow = Math.exp(-dt / WAKE.coast);
         const airSlow = Math.exp(-dt / WAVES.coast);
-        const calm = Math.exp(-dt / WAVES.calm);
+        const calmSlow = Math.exp(-dt / WAVES.calm);
         let moved = false;
         for (let n = 0; n < this.nearCount; n++) {
             const i = near[n];
@@ -110,15 +106,12 @@ export class MoteWake {
             if (pushing && distanceSq < outer * outer) this.push(i, dt, dx, dy, Math.sqrt(distanceSq), reach);
             const stirred = this.stirs[i / 2] > 0;
             if ((stirred || live.length > 0) && !inside(view, positions[i], positions[i + 1])) {
-                if (stirred) {
-                    this.sendHome(i);
-                    moved = true;
-                }
+                if (stirred) this.stop(i);
             } else {
                 for (let w = 0; w < live.length; w++) this.ride(i, live[w], distanceSq, reach);
             }
             if (this.stirs[i / 2] > 0) {
-                this.settle(i, dt, airSlow, calm);
+                this.settle(i, dt, airSlow, calmSlow);
                 moved = true;
                 continue;
             }
@@ -147,17 +140,9 @@ export class MoteWake {
         let count = 0;
         for (let i = 0; i < positions.length; i += 2) {
             if (positions[i] > minX && positions[i] < maxX && positions[i + 1] > minY && positions[i + 1] < maxY) near[count++] = i;
-            else if (this.stirs[i / 2] > 0) this.sendHome(i);
-            else if (this.velocities[i] !== 0 || this.velocities[i + 1] !== 0) this.stop(i);
+            else if (this.stirs[i / 2] > 0 || this.velocities[i] !== 0 || this.velocities[i + 1] !== 0) this.stop(i);
         }
         this.nearCount = count;
-    }
-
-    /** A stirred mote out of sight goes straight home. */
-    private sendHome(i: number): void {
-        this.stop(i);
-        this.positions[i] = this.homes[i];
-        this.positions[i + 1] = this.homes[i + 1];
     }
 
     /** Stops a mote, once the orb has caught it. */
@@ -216,56 +201,51 @@ export class MoteWake {
         if (wave.lights) this.litAt[i / 2] = this.time;
     }
 
-    /** One frame of a mote a wave has stirred: the air batters it, then it drifts back home. It bounces off rock all the way. */
-    private settle(i: number, dt: number, slow: number, calm: number): void {
-        const { positions, velocities, stirs, homes } = this;
+    /** One frame of a mote a wave has stirred: the air batters it, then it glides to rest where it is. It bounces off rock all the way. */
+    private settle(i: number, dt: number, airSlow: number, calmSlow: number): void {
+        const { positions, velocities, homes } = this;
         const x = positions[i];
         const y = positions[i + 1];
-        let vx = velocities[i] * slow;
-        let vy = velocities[i + 1] * slow;
         if (this.litAt[i / 2] > 0) {
             const left = Math.max(0, 1 - (this.time - this.litAt[i / 2]) / WAVES.hitGlow.seconds);
             this.glow[i] = 255 * left;
             if (left === 0) this.litAt[i / 2] = 0;
         }
         const blown = this.blow(i, x, y);
-        let stir = stirs[i / 2];
-        const dx = homes[i] - x;
-        const dy = homes[i + 1] - y;
-        const far = Math.sqrt(dx * dx + dy * dy);
-        let homeward: number;
-        if (blown) {
-            vx += this.air.x * (1 - slow);
-            vy += this.air.y * (1 - slow);
-            homeward = Math.max(far - WAVES.leash, 0) / WAVES.homeTime;
-        } else {
-            stir = stirs[i / 2] *= calm;
-            // Sets off gently, and comes to rest gently where rock is in the way
-            homeward = Math.min(far / WAVES.homeTime, WAVES.homeSpeed) * (1 - stir) * Math.min(1, stir / (4 * SETTLED));
-        }
-        if (far > 0) {
-            vx += dx / far * homeward * (1 - slow);
-            vy += dy / far * homeward * (1 - slow);
-        }
-        const speed = Math.sqrt(vx * vx + vy * vy);
-        // Settled, or home already and dark again
-        if (stir < SETTLED || (!blown && far < HOME && speed < HOME && this.litAt[i / 2] === 0)) {
-            this.stop(i);
-            return;
-        }
-        const ahead = speed * dt + WALL_GAP;
-        if (speed > 0 && !this.clearance.isClear(x, y, ahead) && this.walls.raycast(x, y, vx / speed, vy / speed, ahead, this.hit)) {
-            // Turned this frame, on its way the next: a ricochet, or along the rock on its way home
-            const { a, b } = this.walls.segments[this.hit.index];
-            const wx = b.x - a.x;
-            const wy = b.y - a.y;
-            const along = (vx * wx + vy * wy) / (wx * wx + wy * wy);
-            velocities[i] = blown ? (2 * along * wx - vx) * WAVES.bounce : along * wx;
-            velocities[i + 1] = blown ? (2 * along * wy - vy) * WAVES.bounce : along * wy;
+        const slow = blown ? airSlow : calmSlow;
+        // `blow` leaves no air where it is calm
+        let vx = velocities[i] * slow + this.air.x * (1 - slow);
+        let vy = velocities[i + 1] * slow + this.air.y * (1 - slow);
+        if (!blown && vx * vx + vy * vy < STILL * STILL) {
+            // At rest, but its glow may still have to fade
+            velocities[i] = velocities[i + 1] = 0;
+            if (this.litAt[i / 2] === 0) this.stop(i);
             return;
         }
         velocities[i] = vx;
         velocities[i + 1] = vy;
+        // The farther out, the less it gets any farther. It is never pulled back.
+        const dx = x - homes[i];
+        const dy = y - homes[i + 1];
+        const farSq = dx * dx + dy * dy;
+        const outward = vx * dx + vy * dy;
+        if (outward > 0 && farSq > WAVES.leash * WAVES.leash / 4) {
+            const held = smoothstep(WAVES.leash / 2, WAVES.leash, Math.sqrt(farSq)) * outward / farSq;
+            vx -= dx * held;
+            vy -= dy * held;
+        }
+        const speed = Math.sqrt(vx * vx + vy * vy);
+        const ahead = speed * dt + WALL_GAP;
+        if (speed > 0 && !this.clearance.isClear(x, y, ahead) && this.walls.raycast(x, y, vx / speed, vy / speed, ahead, this.hit)) {
+            // Turned this frame, on its way the next
+            const { a, b } = this.walls.segments[this.hit.index];
+            const wx = b.x - a.x;
+            const wy = b.y - a.y;
+            const along = (vx * wx + vy * wy) / (wx * wx + wy * wy);
+            velocities[i] = (2 * along * wx - vx) * WAVES.bounce;
+            velocities[i + 1] = (2 * along * wy - vy) * WAVES.bounce;
+            return;
+        }
         positions[i] = x + vx * dt;
         positions[i + 1] = y + vy * dt;
     }
@@ -320,8 +300,8 @@ export class MoteWake {
         }
         velocities[i] = vx;
         velocities[i + 1] = vy;
-        this.homes[i] = positions[i] = x + vx * dt;
-        this.homes[i + 1] = positions[i + 1] = y + vy * dt;
+        positions[i] = x + vx * dt;
+        positions[i + 1] = y + vy * dt;
         return true;
     }
 }

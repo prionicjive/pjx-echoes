@@ -63,17 +63,17 @@ export const MotesConfig = Object.freeze({
         /** Throws go this far to either side of straight away from the origin, radians. */
         spread: 0.3,
         /** How fast a thrown mote slows to the speed of the air, seconds. */
-        coast: 0.35,
+        coast: 0.25,
         /** The air behind the front: outward at `wind` m/s, with eddies that swing each mote round at `eddy` m/s, `eddyTurn` radians per second. */
-        wind: 1.2,
-        eddy: 8,
+        wind: 1.4,
+        eddy: 6,
         eddyTurn: Object.freeze({ min: 4, max: 9 }),
         /** Eddy scale of the `?debug` Waves button's "wild". */
         wildScale: 1.8,
         /** Speed a mote keeps when it ricochets off rock. */
         bounce: 0.75,
         /** However long it blows, a mote is held back from straying farther than this from home, meters, or a run of pulses would empty the air. */
-        leash: 1.5,
+        leash: 2.5,
         /** Once the air is still: seconds to settle, and the way home (two thirds of it in `homeTime`, at `homeSpeed` m/s at most). */
         calm: 1.8,
         homeTime: 0.6,

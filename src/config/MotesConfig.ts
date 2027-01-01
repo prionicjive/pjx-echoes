@@ -76,6 +76,8 @@ export const MotesConfig = Object.freeze({
         calm: 1.8,
         homeTime: 0.6,
         homeSpeed: 2.5,
+        /** Waves only move motes on the screen and this close to it, meters. */
+        viewMargin: 3,
         /** In masked play the motes a pulse throws light up in its color, gently: peak opacity, seconds until dark again, least size in px. */
         hitGlow: Object.freeze({ alpha: 0.45, seconds: 2.5, minSize: 2.5 }),
         /** Motes a glowing wave has passed shine by themselves, also in the dark: peak opacity, color, seconds to fade, and their least size in px (they are few and red reads dark). */

@@ -2,7 +2,7 @@
 import { MotesConfig } from '../config/MotesConfig';
 import { MoteWaves, type MoteWave } from './MoteWaves';
 import { RockClearance } from './RockClearance';
-import type { GridRayHit, SpatialGrid } from '../utils/SpatialGrid';
+import type { GridRayHit, QueryBounds, SpatialGrid } from '../utils/SpatialGrid';
 
 const { wake: WAKE, waves: WAVES } = MotesConfig;
 /** Slower than this a mote is at rest, m/s. */
@@ -20,6 +20,10 @@ const WALL_GAP = 0.2;
 function smoothstep(from: number, to: number, value: number): number {
     const t = Math.min(Math.max((value - from) / (to - from), 0), 1);
     return t * t * (3 - 2 * t);
+}
+
+function inside(view: Readonly<QueryBounds>, x: number, y: number): boolean {
+    return x > view.minX && x < view.maxX && y > view.minY && y < view.maxY;
 }
 
 /** How fast a mote's path bends here, -1 to 1: neighbors bend alike, so a push breaks up into curls instead of straight lines. */
@@ -71,8 +75,8 @@ export class MoteWake {
         this.clearance = new RockClearance(walls);
     }
 
-    /** One frame with the orb at (x, y), which collects within `reach` (0: it pushes nothing). @returns whether any mote moved. */
-    update(dt: number, x: number, y: number, reach: number): boolean {
+    /** One frame with the orb at (x, y), which collects within `reach` (0: it pushes nothing). Waves only stir motes within `view` (meters), which is all anyone sees. @returns whether any mote moved. */
+    update(dt: number, x: number, y: number, reach: number, view: Readonly<QueryBounds>): boolean {
         if (dt <= 0) return false;
         this.time += dt;
         this.followOrb(dt, x, y);
@@ -91,7 +95,18 @@ export class MoteWake {
             const dy = positions[i + 1] - y;
             const distanceSq = dx * dx + dy * dy;
             if (pushing && distanceSq < outer * outer) this.push(i, dt, dx, dy, Math.sqrt(distanceSq), reach);
-            for (let w = 0; w < live.length; w++) this.ride(i, live[w], distanceSq, reach);
+            const stirred = this.stirs[i / 2] > 0;
+            if ((stirred || live.length > 0) && !inside(view, positions[i], positions[i + 1])) {
+                // Out of sight: home at once
+                if (stirred) {
+                    this.stop(i);
+                    positions[i] = this.homes[i];
+                    positions[i + 1] = this.homes[i + 1];
+                    moved = true;
+                }
+            } else {
+                for (let w = 0; w < live.length; w++) this.ride(i, live[w], distanceSq, reach);
+            }
             if (this.stirs[i / 2] > 0) {
                 this.settle(i, dt, airSlow, calm);
                 moved = true;

@@ -2,10 +2,11 @@
 import { MotesConfig } from '../config/MotesConfig';
 import { MoteWake } from './MoteWake';
 import type { MoteWaveKind } from './MoteWaves';
-import type { GridRayHit, SpatialGrid } from '../utils/SpatialGrid';
+import type { GridRayHit, QueryBounds, SpatialGrid } from '../utils/SpatialGrid';
 
 /** Where collected motes go: far off every screen, so they never draw and are never in reach. */
 const GONE = -1e6;
+const EVERYWHERE: Readonly<QueryBounds> = { minX: -Infinity, maxX: Infinity, minY: -Infinity, maxY: Infinity };
 
 /** A mote inside the orb: it moves with the orb while it sinks to the center. */
 interface Caught { index: number; dx: number; dy: number }
@@ -70,8 +71,8 @@ export class MoteField {
     }
 
     /** One frame of the motes that sonar waves and the orb at (x, y) stir, outside the `reach` it collects within. Call before `update`. @returns whether any mote moved. */
-    stir(dt: number, x: number, y: number, reach: number): boolean {
-        return this.wake.update(dt, x, y, reach);
+    stir(dt: number, x: number, y: number, reach: number, view: Readonly<QueryBounds> = EVERYWHERE): boolean {
+        return this.wake.update(dt, x, y, reach, view);
     }
 
     /** A sonar wave from (x, y), which `stir` runs through the motes. */

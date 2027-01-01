@@ -4,6 +4,7 @@ import { Config } from '../config/Config';
 import type { LidarGradient } from '../config/LidarConfig';
 import { MotesConfig } from '../config/MotesConfig';
 import type { MoteField } from './MoteField';
+import type { QueryBounds } from '../utils/SpatialGrid';
 import { MAX_GLOWS } from './MoteWaves';
 
 const VERTEX = /* glsl */ `#version 300 es
@@ -109,6 +110,7 @@ export class MoteLayer {
     private readonly homes: Buffer;
     private readonly hits: Buffer;
     private readonly hitGlow = new Float32Array([0, 0, 0, MotesConfig.waves.hitGlow.minSize]);
+    private readonly bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
     private hitGradient: LidarGradient | null = null;
     private readonly view = new Float32Array(4);
     private readonly lightmapSize = new Float32Array(2);
@@ -162,16 +164,28 @@ export class MoteLayer {
     }
 
     /** Every frame, before `update`: the orb at (x, y) meters stirs the motes, and draws in those within `reach` (0: none). */
-    collect(deltaTime: number, x: number, y: number, reach: number): void {
+    collect(deltaTime: number, x: number, y: number, reach: number, corner: { x: number; y: number }, zoom: number): void {
         if (reach > 0) this.radii[2] = reach;
         this.orb[0] = x;
         this.orb[1] = y;
-        const stirred = this.field.stir(deltaTime, x, y, reach);
+        const stirred = this.field.stir(deltaTime, x, y, reach, this.seen(corner, zoom));
         if (this.field.update(deltaTime, x, y, reach) || stirred) {
             this.homes.update();
             if (this.hitGradient) this.hits.update();
         }
         this.field.writeGlows(this.glows);
+    }
+
+    /** What the screen shows, in meters, with room for motes about to come into view. */
+    private seen(corner: { x: number; y: number }, zoom: number): Readonly<QueryBounds> {
+        const { bounds, lightmap } = this;
+        const ppm = Config.PixelsPerMeter;
+        const margin = MotesConfig.waves.viewMargin;
+        bounds.minX = corner.x / ppm - margin;
+        bounds.minY = corner.y / ppm - margin;
+        bounds.maxX = (corner.x + lightmap.width / zoom) / ppm + margin;
+        bounds.maxY = (corner.y + lightmap.height / zoom) / ppm + margin;
+        return bounds;
     }
 
     /** The pulse's gradient, whose mid color lights the motes it hits; null: they stay unlit. */

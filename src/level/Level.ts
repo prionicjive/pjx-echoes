@@ -304,15 +304,14 @@ export class Level implements LevelContext {
         this.motes.visible = on;
         if (!on) return;
         const { x, y } = this.player.sprite;
-        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive() ? moteReach(this.player.lightHealth()) : 0);
+        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive() ? moteReach(this.player.lightHealth()) : 0, corner, zoom);
         this.motes.showGlow(masked ? (this.player.isAscended() ? AscendantConfig.sonar.gradient : LidarConfig.colorGradient) : null);
         this.motes.update(deltaTime, corner, zoom, lightmap);
     }
 
-    /** A sonar wave from (x, y) meters through the motes (looks only). The `?debug` Waves button turns them off. */
+    /** A sonar wave from (x, y) meters through the motes (looks only). */
     startMoteWave(kind: MoteWaveKind, x: number, y: number): void {
-        if (!this.debug.motes || !this.debug.moteWaves) return;
-        this.moteField?.startWave(kind, x, y);
+        if (this.debug.motes) this.moteField?.startWave(kind, x, y);
     }
 
     /** Motes collected in this cave, for the `?debug` panel; null while they were never on. */

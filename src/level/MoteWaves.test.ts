@@ -19,14 +19,16 @@ function setup(motes: number[], { walls = [] as ConstructorParameters<typeof Spa
     const positions = new Float32Array(motes);
     const home = positions.slice();
     const wake = new MoteWake(positions, new SpatialGrid(walls, 4));
+    let view = { minX: -99, maxX: 99, minY: -99, maxY: 99 };
     const run = (seconds: number) => {
         let moving = false;
-        for (let t = 0; t < seconds; t += DT) moving = wake.update(DT, 0, 0, reach);
+        for (let t = 0; t < seconds; t += DT) moving = wake.update(DT, 0, 0, reach, view);
         return moving;
     };
+    const look = (minX: number, maxX: number) => { view = { ...view, minX, maxX }; };
     const shift = (i: number) => Math.hypot(positions[i] - home[i], positions[i + 1] - home[i + 1]);
     const pulse = (kind: MoteWaveKind) => wake.waves.start(kind, 0, 0);
-    return { positions, home, run, shift, pulse, glow: wake.glow };
+    return { positions, home, run, shift, pulse, look, glow: wake.glow };
 }
 
 describe('a sonar wave through the motes', () => {
@@ -101,6 +103,20 @@ describe('a sonar wave through the motes', () => {
         expect(fading).toBeLessThan(150);
         run(WAVES.hitGlow.seconds);
         expect([...glow]).toEqual([0, 0, 0, 0]); // the second is behind rock: never lit
+    });
+
+    it('leaves motes out of sight alone, and sends one that drops out of sight home', () => {
+        const { glow, run, shift, pulse, look } = setup([3, 0, 9, 0]);
+        look(-5, 6);
+        pulse('lidar');
+        run(0.5);
+        expect(shift(0)).toBeGreaterThan(0.2);
+        run(0.7);
+        expect(shift(2)).toBe(0);
+        look(20, 30);
+        run(DT / 2);
+        expect(shift(0)).toBe(0);
+        expect(glow[0]).toBe(0);
     });
 
     it('only pulses light motes this way', () => {

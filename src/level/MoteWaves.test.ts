@@ -85,16 +85,18 @@ describe('a sonar wave through the motes', () => {
     });
 
     it('batters motes off a straight line', () => {
-        // Turned back and forth: the path is longer than the way made
+        // Swung to and fro across their way out
         const { positions, run, pulse } = setup(ring([3]));
         pulse('lidar');
-        let path = 0;
+        let sideways = 0;
         for (let n = 0; n < 140; n++) {
             const before = positions.slice();
             run(DT / 2);
-            for (let i = 0; i < positions.length; i += 2) path += Math.hypot(positions[i] - before[i], positions[i + 1] - before[i + 1]);
+            for (let i = 0; i < positions.length; i += 2) {
+                sideways += Math.abs(before[i] * positions[i + 1] - before[i + 1] * positions[i]) / Math.hypot(before[i], before[i + 1]);
+            }
         }
-        expect(path / (positions.length / 2) / (mean(positions) - 3)).toBeGreaterThan(1.2);
+        expect(sideways / (positions.length / 2)).toBeGreaterThan(1.5);
     });
 
     it('lights the motes a pulse hits, and lets them go dark again', () => {
@@ -110,19 +112,21 @@ describe('a sonar wave through the motes', () => {
         expect([...glow]).toEqual([0, 0, 0, 0]); // the second is behind rock: never lit
     });
 
-    it('leaves motes out of sight alone, and stops one that drops out of sight', () => {
-        const { glow, run, shift, pulse, look } = setup([3, 0, 9, 0]);
+    it('puts motes out of sight straight where the pulse would leave them, never through rock', () => {
+        const row = Array.from({ length: 40 }, (_, m) => [9, (m - 20) * 0.1]).flat();
+        const walls = [{ a: { x: 14, y: -50 }, b: { x: 14, y: 50 } }];
+        const { positions, glow, run, pulse, look } = setup(row, { walls });
         look(-5, 6);
         pulse('lidar');
-        run(0.5);
-        expect(shift(0)).toBeGreaterThan(0.2);
-        run(0.7);
-        expect(shift(2)).toBe(0);
-        look(20, 30);
-        const there = shift(0);
-        run(1);
-        expect(shift(0)).toBe(there);
-        expect(glow[0]).toBe(0);
+        run(0.8);
+        expect(mean(positions)).toBeLessThan(9.2); // not before the front is there
+        run(0.2);
+        expect(mean(positions)).toBeGreaterThan(11);
+        for (let i = 0; i < positions.length; i += 2) expect(positions[i]).toBeLessThan(14);
+        const there = positions.slice();
+        run(3);
+        expect(positions).toEqual(there);
+        expect(Math.max(...glow)).toBe(0);
     });
 
     it('only pulses light motes this way', () => {
@@ -151,15 +155,19 @@ describe('a sonar wave through the motes', () => {
         expect(back).toBeGreaterThan(3);
     });
 
-    it('never empties the air, however many pulses', () => {
-        const { positions, run, shift, pulse } = setup(ring([3, 3.5, 4, 4.5, 5]));
-        for (let n = 0; n < 10; n++) {
+    it('clears the air as far as the pulse goes, but for a few scattered motes, however many pulses', () => {
+        const { positions, run, pulse } = setup(ring([3, 4, 5, 6, 7, 8], 100));
+        const left = () => {
+            let n = 0;
+            for (let i = 0; i < positions.length; i += 2) if (Math.hypot(positions[i], positions[i + 1]) < 12) n++;
+            return n / (positions.length / 2);
+        };
+        for (let n = 0; n < 5; n++) {
             pulse('lidar');
-            run(2.5);
+            run(5);
+            expect(left()).toBeGreaterThan(0.07);
+            expect(left()).toBeLessThan(0.13);
         }
-        run(6);
-        const shifts = Array.from({ length: positions.length / 2 }, (_, m) => shift(m * 2));
-        expect(Math.max(...shifts)).toBeLessThan(WAVES.leash + 0.2);
     });
 
     it('leaves the motes the orb is drawing in to the orb', () => {

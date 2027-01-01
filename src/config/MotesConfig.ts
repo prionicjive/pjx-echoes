@@ -47,8 +47,8 @@ export const MotesConfig = Object.freeze({
         curl: 2,
     }),
     /**
-     * What a passing sonar wave does to the motes (`MoteWaves`): the front throws them outward, then the air behind it keeps
-     * blowing and batters them about until the wave is over. They ricochet off rock, and come to rest wherever they end up.
+     * What a passing sonar wave does to the motes (`MoteWaves`): the front throws them outward, then the air behind it sweeps
+     * them along and batters them about until the wave is over. They ricochet off rock, and come to rest wherever they end up.
      */
     waves: Object.freeze({
         /**
@@ -64,17 +64,20 @@ export const MotesConfig = Object.freeze({
         spread: 0.3,
         /** How fast a thrown mote slows to the speed of the air, seconds. */
         coast: 0.25,
-        /** The air behind the front: outward at `wind` m/s, with eddies that swing each mote round at `eddy` m/s, `eddyTurn` radians per second. */
-        wind: 1.4,
+        /** The air behind the front sweeps motes along at this share of the front's speed (slow ones and fast ones), and strews them from `carryTo` of its reach to all of it. */
+        carry: Object.freeze({ min: 0.5, max: 0.85 }),
+        carryTo: 0.6,
+        /** Share of the motes that turbulence kicks back instead, so cleared air is never quite empty, and how far they get from where they were placed, meters. */
+        scattered: 0.1,
+        leash: 3,
+        /** ... with eddies that swing each mote round at `eddy` m/s, `eddyTurn` radians per second. */
         eddy: 6,
         eddyTurn: Object.freeze({ min: 4, max: 9 }),
         /** Speed a mote keeps when it ricochets off rock. */
         bounce: 0.75,
-        /** Waves carry a mote ever less far past half this distance from where it was placed, and never past it (meters), or a run of pulses would empty the air. */
-        leash: 3,
         /** How fast a mote glides to rest once the air is still, seconds. */
         calm: 0.8,
-        /** Waves only move motes on the screen and this close to it, meters. */
+        /** Motes are seen to fly on the screen and this close to it (meters); beyond, a wave puts them straight where they would end up. */
         viewMargin: 3,
         /** In masked play the motes a pulse throws light up in its color, gently: peak opacity, seconds until dark again, least size in px. */
         hitGlow: Object.freeze({ alpha: 0.45, seconds: 2.5, minSize: 2.5 }),

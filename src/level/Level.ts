@@ -24,7 +24,7 @@ import { DebugOverlay, BuildPhase } from '../dev/DebugOverlay';
 import { PhysicsManager } from '../physics/PhysicsManager';
 import { LidarManager } from '../lidar/LidarManager';
 import { buildLidarSurface, type LidarSurface } from '../lidar/LidarSurface';
-import type { PulseFront } from '../lidar/PulseFront';
+import { PulseFrontTracker, type PulseFront } from '../lidar/PulseFront';
 import type { ContourGeometry } from '../utils/CaveContourUtils';
 import { GridRayHit, LightCollisionData, SpatialGrid, createLightCollisionData } from '../utils/SpatialGrid';
 import { ColorUtils } from '../utils/ColorUtils';
@@ -35,8 +35,11 @@ import { CaveWallRenderer } from './CaveWallRenderer';
 import { EntityRegistry } from './EntityRegistry';
 import { spawnListFromSkeleton } from './EntitySpawn';
 import { spawnEntity, type SpawnEnv } from './EntityFactories';
+import { AscendantConfig } from '../config/AscendantConfig';
+import { LidarConfig } from '../config/LidarConfig';
 import { MoteField, moteReach } from './MoteField';
 import { MoteLayer } from './MoteLayer';
+import type { MoteWaveKind } from './MoteWaves';
 import { scatterMotes } from './MoteScatter';
 import { awayAngleDegrees } from './StalkerFx';
 import { StalkerFxLayer } from './StalkerFxLayer';
@@ -121,6 +124,8 @@ export class Level implements LevelContext {
     private moteField: MoteField | null = null;
     /** Draws `moteField`; made on the first frame, when there is a lightmap to read. */
     private motes: MoteLayer | null = null;
+    /** Tells a new LIDAR pulse, which starts a wave through the motes, from the one already running. */
+    private readonly moteTracker = new PulseFrontTracker();
     private readonly map: TileMap;
     /** Stalker hit afterimages, death collapses, flashes and scorches (#184). */
     private readonly stalkerFx: StalkerFxLayer;
@@ -290,8 +295,8 @@ export class Level implements LevelContext {
         return new MoteField(scatterMotes(this.map, this.wallGrid, this.seed), this.wallGrid, Config.Player.radius);
     }
 
-    /** Every frame, after the lightmap is drawn: the motes, unless the `?debug` Motes button has them off. */
-    updateMotes(deltaTime: number, corner: Readonly<Point>, zoom: number, lightmap: PIXI.Texture): void {
+    /** Every frame, after the lightmap is drawn: the motes, unless the `?debug` Motes button has them off. In masked play, those a pulse hit glow. */
+    updateMotes(deltaTime: number, corner: Readonly<Point>, zoom: number, lightmap: PIXI.Texture, masked: boolean): void {
         const on = this.debug.motes;
         if (!on && !this.motes) return;
         this.moteField ??= this.scatterMotes();
@@ -299,8 +304,14 @@ export class Level implements LevelContext {
         this.motes.visible = on;
         if (!on) return;
         const { x, y } = this.player.sprite;
-        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive() ? moteReach(this.player.lightHealth()) : 0);
+        this.motes.collect(deltaTime, x / Config.PixelsPerMeter, y / Config.PixelsPerMeter, this.gameplayActive() ? moteReach(this.player.lightHealth()) : 0, corner, zoom);
+        this.motes.showGlow(masked ? (this.player.isAscended() ? AscendantConfig.sonar.gradient : LidarConfig.colorGradient) : null);
         this.motes.update(deltaTime, corner, zoom, lightmap);
+    }
+
+    /** A sonar wave from (x, y) meters through the motes (looks only). */
+    startMoteWave(kind: MoteWaveKind, x: number, y: number): void {
+        if (this.debug.motes) this.moteField?.startWave(kind, x, y);
     }
 
     /** Motes collected in this cave, for the `?debug` panel; null while they were never on. */
@@ -342,10 +353,11 @@ export class Level implements LevelContext {
 
     /**
      * The current LIDAR pulse's front this frame (`LidarManager.onPulseFront`, once per frame after the physics
-     * steps): every Stalker hears it or is hit by it. A hit sprays sparks away from the pulse and leaves an
+     * steps): the motes ride a new one, and every Stalker hears it or is hit by it. A hit sprays sparks away from the pulse and leaves an
      * afterimage; a kill collapses, then bursts, maps every wall around it (`LidarManager.revealArea`) and is gone.
      */
     onPulseFront(front: Readonly<PulseFront>): void {
+        if (this.moteTracker.isNew(front)) this.startMoteWave('lidar', front.originX, front.originY);
         const stalkers = this.registry.ofType(EntityType.Stalker);
         if (stalkers.length === 0) return;
         const killed = this.killScratch;
@@ -450,6 +462,7 @@ export class Level implements LevelContext {
         this.services.particles.playBurst(fx, 'StalkerEmbers', at);
         this.lidarManager.ring(x, y, C.lidarHit.ring, C.color);
         this.lidarManager.ring(x, y, C.deathReveal.ring, C.color);
+        this.startMoteWave('stalkerDeath', x, y);
         this.lidarManager.revealArea(this.lidarSurface, x, y, C.deathReveal.radius, C.deathReveal.speed, C.revealGradient);
     }
 

@@ -80,4 +80,18 @@ describe('MoteField', () => {
         run(f, 5, 0, 0, moteReach(2));
         expect(f.positions[0]).toBe(1.5);
     });
+
+    it('collects the same motes on a long flight when it only looks around the screen', () => {
+        const row = Array.from({ length: 300 }, (_, i) => [i * 0.3, ((i * 7) % 11) * 0.4 - 2]).flat();
+        const fly = (half: number) => {
+            const f = field(row);
+            for (let x = 0; x < 80; x += 7 * DT) {
+                f.stir(DT, x, 0, REACH, { minX: x - half, maxX: x + half, minY: -half, maxY: half });
+                f.update(DT, x, 0, REACH);
+            }
+            return f.collected;
+        };
+        expect(fly(1000)).toBeGreaterThan(50);
+        expect(fly(8)).toBe(fly(1000));
+    });
 });

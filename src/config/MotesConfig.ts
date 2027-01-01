@@ -1,3 +1,6 @@
+import { LidarConfig } from './LidarConfig';
+import { StalkerConfig } from './StalkerConfig';
+
 /**
  * Persistent motes, in every mode (the `?debug` Motes button turns them off): specks that fill the whole cave and stay in it.
  * Lengths in world px (`PixelsPerMeter` 16) unless noted.
@@ -42,5 +45,42 @@ export const MotesConfig = Object.freeze({
         coast: 1.8,
         /** Sharpest turn of a coasting mote, radians per second. */
         curl: 2,
+    }),
+    /**
+     * What a passing sonar wave does to the motes (`MoteWaves`): the front throws them outward, then the air behind it keeps
+     * blowing and batters them about until the wave is over. They ricochet off rock, and drift back home afterwards.
+     */
+    waves: Object.freeze({
+        /**
+         * Per wave: the front throws motes at `push` m/s next to its origin and half that far out, fading over the last
+         * quarter of `reach` (meters), and runs at `speed` m/s. The air behind it blows for `blow` seconds.
+         */
+        lidar: Object.freeze({ push: 12.6, reach: LidarConfig.maxRadius, speed: LidarConfig.expansionSpeed, blow: LidarConfig.maxRadius / LidarConfig.expansionSpeed, glows: false, lights: true }),
+        stalkerDeath: Object.freeze({ push: 16, reach: StalkerConfig.deathReveal.radius, speed: StalkerConfig.deathReveal.speed, blow: 1.2, glows: true, lights: false }),
+        ascension: Object.freeze({ push: 16, reach: 12, speed: 12, blow: 1.8, glows: false, lights: false }),
+        /** No mote goes faster than this share of the front, or it would outrun it and be thrown twice. */
+        maxFrontShare: 0.85,
+        /** Throws go this far to either side of straight away from the origin, radians. */
+        spread: 0.3,
+        /** How fast a thrown mote slows to the speed of the air, seconds. */
+        coast: 0.25,
+        /** The air behind the front: outward at `wind` m/s, with eddies that swing each mote round at `eddy` m/s, `eddyTurn` radians per second. */
+        wind: 1.4,
+        eddy: 6,
+        eddyTurn: Object.freeze({ min: 4, max: 9 }),
+        /** Speed a mote keeps when it ricochets off rock. */
+        bounce: 0.75,
+        /** However long it blows, a mote is held back from straying farther than this from home, meters, or a run of pulses would empty the air. */
+        leash: 2.5,
+        /** Once the air is still: seconds to settle, and the way home (two thirds of it in `homeTime`, at `homeSpeed` m/s at most). */
+        calm: 1.8,
+        homeTime: 0.6,
+        homeSpeed: 2.5,
+        /** Waves only move motes on the screen and this close to it, meters. */
+        viewMargin: 3,
+        /** In masked play the motes a pulse throws light up in its color, gently: peak opacity, seconds until dark again, least size in px. */
+        hitGlow: Object.freeze({ alpha: 0.45, seconds: 2.5, minSize: 2.5 }),
+        /** Motes a glowing wave has passed shine by themselves, also in the dark: peak opacity, color, seconds to fade, and their least size in px (they are few and red reads dark). */
+        glow: Object.freeze({ alpha: 1, color: 0xff2050, seconds: 1.2, minSize: 3 }),
     }),
 });

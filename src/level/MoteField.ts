@@ -1,10 +1,12 @@
 // Pure (no PIXI / Planck / DOM): a cave's motes as the orb draws them in and collects them. Meters and seconds.
 import { MotesConfig } from '../config/MotesConfig';
 import { MoteWake } from './MoteWake';
-import type { GridRayHit, SpatialGrid } from '../utils/SpatialGrid';
+import type { MoteWaveKind } from './MoteWaves';
+import type { GridRayHit, QueryBounds, SpatialGrid } from '../utils/SpatialGrid';
 
 /** Where collected motes go: far off every screen, so they never draw and are never in reach. */
 const GONE = -1e6;
+const EVERYWHERE: Readonly<QueryBounds> = { minX: -Infinity, maxX: Infinity, minY: -Infinity, maxY: Infinity };
 
 /** A mote inside the orb: it moves with the orb while it sinks to the center. */
 interface Caught { index: number; dx: number; dy: number }
@@ -44,7 +46,9 @@ export class MoteField {
         let moved = this.sinkCaught(dt, x, y);
         if (reach <= 0) return moved;
         const { positions, orbRadius } = this;
-        for (let i = 0; i < positions.length; i += 2) {
+        const { near, nearCount } = this.wake;
+        for (let n = 0; n < nearCount; n++) {
+            const i = near[n];
             const dx = positions[i] - x;
             const dy = positions[i + 1] - y;
             const distanceSq = dx * dx + dy * dy;
@@ -68,9 +72,24 @@ export class MoteField {
         return moved;
     }
 
-    /** One frame of the motes the orb at (x, y) pushes aside, outside the `reach` it collects within. Call before `update`. @returns whether any mote moved. */
-    stir(dt: number, x: number, y: number, reach: number): boolean {
-        return this.wake.update(dt, x, y, reach);
+    /** One frame of the motes that sonar waves and the orb at (x, y) stir, outside the `reach` it collects within. Call before `update`. @returns whether any mote moved. */
+    stir(dt: number, x: number, y: number, reach: number, view: Readonly<QueryBounds> = EVERYWHERE): boolean {
+        return this.wake.update(dt, x, y, reach, view);
+    }
+
+    /** A sonar wave from (x, y), which `stir` runs through the motes. */
+    startWave(kind: MoteWaveKind, x: number, y: number): void {
+        this.wake.waves.start(kind, x, y);
+    }
+
+    /** See `MoteWake.glow`. */
+    get glow(): Uint8Array {
+        return this.wake.glow;
+    }
+
+    /** See `MoteWaves.writeGlows`. */
+    writeGlows(out: Float32Array): void {
+        this.wake.waves.writeGlows(out);
     }
 
     private sinkCaught(dt: number, x: number, y: number): boolean {

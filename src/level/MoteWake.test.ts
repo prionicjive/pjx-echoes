@@ -4,6 +4,7 @@ import { SpatialGrid } from '../utils/SpatialGrid';
 import { MoteWake } from './MoteWake';
 
 const DT = 1 / 60;
+const EVERYWHERE = { minX: -99, maxX: 99, minY: -99, maxY: 99 };
 const REACH = 2;
 const { wake: WAKE } = MotesConfig;
 
@@ -13,8 +14,8 @@ const fly = (motes: number[], { seconds = 1, speed = 7, rest = 0, reach = REACH,
     const wake = new MoteWake(positions, new SpatialGrid(walls, 4));
     let x = 0;
     let moving = false;
-    for (let t = 0; t < seconds; t += DT) moving = wake.update(DT, x += speed * DT, 0, reach);
-    for (let t = 0; t < rest; t += DT) moving = wake.update(DT, x, 0, reach);
+    for (let t = 0; t < seconds; t += DT) moving = wake.update(DT, x += speed * DT, 0, reach, EVERYWHERE);
+    for (let t = 0; t < rest; t += DT) moving = wake.update(DT, x, 0, reach, EVERYWHERE);
     return { positions, moving };
 };
 

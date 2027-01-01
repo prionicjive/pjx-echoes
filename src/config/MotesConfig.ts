@@ -64,7 +64,7 @@ export const MotesConfig = Object.freeze({
         spread: 0.3,
         /** How fast a thrown mote slows to the speed of the air, seconds. */
         coast: 0.25,
-        /** The air behind the front sweeps motes along with it, each this far behind it (meters), and strews them from `carryTo` of its reach to all of it. */
+        /** The air behind the front sweeps motes along with it, each this far behind it (meters), and lets go of them between `carryTo` of its reach and all of it. */
         lag: Object.freeze({ min: 0.3, max: 3 }),
         carryTo: 0.75,
         /** Share of the motes that turbulence kicks back instead, so cleared air is never quite empty, and how far they get from where they were placed, meters. */
@@ -75,8 +75,9 @@ export const MotesConfig = Object.freeze({
         eddyTurn: Object.freeze({ min: 4, max: 9 }),
         /** Speed a mote keeps when it ricochets off rock. */
         bounce: 0.75,
-        /** How fast a mote glides to rest once the air is still, seconds. */
-        calm: 0.8,
+        /** Let go by the wave, a mote flies on: its speed drops fast down to about `glide` m/s, then slowly, by two thirds every `calm` seconds. */
+        calm: 1.2,
+        glide: 2.5,
         /** Motes are seen to fly on the screen and this close to it (meters); beyond, a wave puts them straight where they would end up. */
         viewMargin: 3,
         /** In masked play the motes a pulse throws light up in its color, gently: peak opacity, seconds until dark again, least size in px. */

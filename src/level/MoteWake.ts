@@ -12,12 +12,10 @@ const LIST_SECONDS = 0.15;
 const LIST_SLACK = 2;
 const ORB_ROOM = 5;
 const RIDING = 1;
-/** Off the front, which would otherwise hold the mote against the rock: it ricochets freely, battered by the eddies alone. */
+/** Let go by the front, at the rock or at the end of its way: the mote flies on by its own momentum and ricochets. */
 const SPENT = 2;
 /** Different eddies at any moment. */
 const EDDIES = 64;
-/** Motes no faster than this glide to rest slowly once the air is calm, m/s. */
-const GLIDE = 2;
 /** Riding motes make up for falling behind a wave's front in about this long, seconds. */
 const CATCH_UP = 0.3;
 /** Pushed motes stop this far from the rock ahead of them, meters. */
@@ -48,19 +46,22 @@ function isScattered(i: number): boolean {
     return (i * 0.377439) % 1 < WAVES.scattered;
 }
 
-/** How far from its origin (meters) a wave carries this mote, rock permitting: strewn over its last part, or they would all stop in one ring. */
+/** How far from its origin (meters) a wave drives this mote, rock permitting. They are let go over its last part, or they would all stop in one ring. */
 function carriedTo(i: number, wave: MoteWave): number {
     return wave.reach * (WAVES.carryTo + (1 - WAVES.carryTo) * ownWay(i * 2.118));
 }
 
-/** Speed (m/s) that keeps a mote `distance` from the origin riding along just behind the wave's front, until it has been carried far enough. */
+/** Speed (m/s) that keeps a mote `distance` from the origin riding along just behind the wave's front. */
 function rideSpeed(i: number, wave: MoteWave, distance: number): number {
     const own = ownWay(i * 2.443);
     const lag = WAVES.lag.min + (WAVES.lag.max - WAVES.lag.min) * own * own; // most ride close behind it
     const frontSpeed = wave.to < wave.reach ? wave.speed : 0;
-    const speed = Math.min(frontSpeed + (wave.to - lag - distance) / CATCH_UP, 1.5 * wave.speed);
-    const to = carriedTo(i, wave);
-    return Math.max(speed, 0) * (1 - smoothstep(0.85 * to, to, distance));
+    return Math.max(0, Math.min(frontSpeed + (wave.to - lag - distance) / CATCH_UP, 1.5 * wave.speed));
+}
+
+/** How far a mote let go at this speed flies on before it rests, meters: `settle`'s drag, added up. */
+function flyOn(speed: number): number {
+    return WAVES.calm * WAVES.glide * Math.log(1 + speed / WAVES.glide);
 }
 
 /** Whether the wave's front passes this point this frame. */
@@ -133,7 +134,6 @@ export class MoteWake {
         const outer = reach + WAKE.width;
         const slow = Math.exp(-dt / WAKE.coast);
         const airSlow = Math.exp(-dt / WAVES.coast);
-        const calmSlow = Math.exp(-dt / WAVES.calm);
         let moved = false;
         for (let n = 0; n < this.nearCount; n++) {
             const i = near[n];
@@ -148,7 +148,7 @@ export class MoteWake {
                 for (let w = 0; w < live.length; w++) this.ride(i, live[w], distanceSq, reach);
             }
             if (this.stirs[i / 2] > 0) {
-                this.settle(i, dt, airSlow, calmSlow);
+                this.settle(i, dt, airSlow);
                 moved = true;
                 continue;
             }
@@ -252,20 +252,26 @@ export class MoteWake {
         const x = positions[i];
         const y = positions[i + 1];
         const { live } = this.waves;
-        const spent = this.stirs[i / 2] === SPENT || isScattered(i);
         let w = 0;
         while (w < live.length && !(stirred ? live[w].age < live[w].blow : isPassing(live[w], x, y))) w++;
+        let ux = this.velocities[i];
+        let uy = this.velocities[i + 1];
+        let way = flyOn(Math.sqrt(ux * ux + uy * uy));
+        const driven = w < live.length && this.stirs[i / 2] !== SPENT;
         if (stirred) this.stop(i);
-        if (w === live.length || spent) return false;
-        const wave = live[w];
-        const dx = x - wave.x;
-        const dy = y - wave.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        const way = carriedTo(i, wave) - distance;
-        if (distance === 0 || way <= 0) return false;
-        const ux = dx / distance;
-        const uy = dy / distance;
-        if (!stirred && this.walls.raycast(wave.x, wave.y, ux, uy, distance, this.hit)) return false;
+        if (isScattered(i) || !(stirred || driven)) return false;
+        if (driven) {
+            const wave = live[w];
+            ux = x - wave.x;
+            uy = y - wave.y;
+            const out = Math.sqrt(ux * ux + uy * uy);
+            if (!stirred && this.walls.raycast(wave.x, wave.y, ux / out, uy / out, out, this.hit)) return false;
+            way = Math.max(0, carriedTo(i, wave) - out) + flyOn(wave.speed);
+        }
+        const length = Math.sqrt(ux * ux + uy * uy);
+        if (length === 0) return false;
+        ux /= length;
+        uy /= length;
         // Strewn over the last stretch before the rock
         const free = this.walls.raycast(x, y, ux, uy, way + WALL_GAP, this.hit) ? Math.max(0, this.hit.t - WALL_GAP - 2 * ownWay(i * 2.443)) : way;
         positions[i] = x + ux * free;
@@ -273,8 +279,8 @@ export class MoteWake {
         return free > 0;
     }
 
-    /** One frame of a mote a wave has stirred: the air batters it, then it glides to rest where it is. It bounces off rock all the way. */
-    private settle(i: number, dt: number, airSlow: number, calmSlow: number): void {
+    /** One frame of a mote a wave has stirred: the air drives and batters it, then it flies on, slows down and meanders to rest where it is. It bounces off rock all the way. */
+    private settle(i: number, dt: number, airSlow: number): void {
         const { positions, velocities, homes } = this;
         const x = positions[i];
         const y = positions[i + 1];
@@ -284,9 +290,10 @@ export class MoteWake {
             if (left === 0) this.litAt[i / 2] = 0;
         }
         const blown = this.blow(i, x, y);
-        // Still fast when the wave ends: soon braked, or it would fly on past the pulse
-        const fast = velocities[i] ** 2 + velocities[i + 1] ** 2 > GLIDE * GLIDE;
-        const slow = blown || fast ? airSlow : calmSlow;
+        const before = Math.sqrt(velocities[i] * velocities[i] + velocities[i + 1] * velocities[i + 1]);
+        const free = !blown || this.stirs[i / 2] === SPENT;
+        // On its own, fast motes lose speed sooner than slow ones: a flight, then a long drift
+        const slow = free ? Math.exp(-dt / WAVES.calm * (1 + before / WAVES.glide)) : airSlow;
         // `blow` leaves no air where it is calm
         let vx = velocities[i] * slow + this.air.x * (1 - slow);
         let vy = velocities[i + 1] * slow + this.air.y * (1 - slow);
@@ -295,6 +302,13 @@ export class MoteWake {
             velocities[i] = velocities[i + 1] = 0;
             if (this.litAt[i / 2] === 0) this.stop(i);
             return;
+        }
+        if (free) {
+            // So small a turn needs no sine or cosine
+            const angle = bend(x, y, this.time) * WAKE.curl * dt;
+            const straight = vx;
+            vx -= vy * angle;
+            vy += straight * angle;
         }
         velocities[i] = vx;
         velocities[i + 1] = vy;
@@ -342,7 +356,7 @@ export class MoteWake {
         const { live } = this.waves;
         air.x = air.y = 0;
         let blown = false;
-        const spent = this.stirs[i / 2] === SPENT || isScattered(i);
+        let spent = this.stirs[i / 2] === SPENT || isScattered(i);
         for (let w = 0; w < live.length; w++) {
             const wave = live[w];
             if (wave.age >= wave.blow) continue;
@@ -352,6 +366,10 @@ export class MoteWake {
             if (distance === 0 || distance > wave.reach) continue;
             blown = true;
             const { force } = wave;
+            if (!spent && distance > carriedTo(i, wave)) {
+                this.stirs[i / 2] = SPENT;
+                spent = true;
+            }
             const wind = spent ? 0 : rideSpeed(i, wave, distance) / distance;
             const eddy = i / 2 % EDDIES * 2;
             air.x += dx * wind + this.eddies[eddy] * force;

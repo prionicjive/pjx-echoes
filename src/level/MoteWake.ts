@@ -11,6 +11,10 @@ const STILL = 0.02;
 const SETTLED = 0.03;
 /** Closer to home than this (meters), and slower (m/s), a mote has arrived. */
 const HOME = 0.08;
+/** The motes in play are listed again after this long (seconds), with this much room around what is seen and around the orb's reach (meters). */
+const LIST_SECONDS = 0.15;
+const LIST_SLACK = 2;
+const ORB_ROOM = 5;
 /** Different eddies at any moment. */
 const EDDIES = 64;
 /** Pushed motes stop this far from the rock ahead of them, meters. */
@@ -58,6 +62,11 @@ export class MoteWake {
     private readonly homes: Float32Array;
     private readonly clearance: RockClearance;
     readonly waves = new MoteWaves();
+    /** Indices into `positions` of the motes in play, `nearCount` of them (`listNear`). */
+    readonly near: Int32Array;
+    nearCount = 0;
+    private listAge = Infinity;
+    private readonly listed = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
     private readonly hit: GridRayHit = { t: 0, index: 0 };
     private x = NaN;
     private y = NaN;
@@ -71,6 +80,8 @@ export class MoteWake {
         this.stirs = new Float32Array(positions.length / 2);
         this.litAt = new Float32Array(positions.length / 2);
         this.glow = new Uint8Array(positions.length);
+        this.near = Int32Array.from({ length: positions.length / 2 }, (_, m) => m * 2); // all, until first listed
+        this.nearCount = this.near.length;
         this.homes = positions.slice();
         this.clearance = new RockClearance(walls);
     }
@@ -83,25 +94,24 @@ export class MoteWake {
         this.waves.advance(dt);
         const { live } = this.waves;
         if (live.length > 0) this.turnEddies();
-        const { positions, velocities } = this;
+        this.listNear(dt, x, y, view);
+        const { positions, velocities, near } = this;
         const pushing = reach > 0 && Math.hypot(this.vx, this.vy) > WAKE.minSpeed;
         const outer = reach + WAKE.width;
         const slow = Math.exp(-dt / WAKE.coast);
         const airSlow = Math.exp(-dt / WAVES.coast);
         const calm = Math.exp(-dt / WAVES.calm);
         let moved = false;
-        for (let i = 0; i < positions.length; i += 2) {
+        for (let n = 0; n < this.nearCount; n++) {
+            const i = near[n];
             const dx = positions[i] - x;
             const dy = positions[i + 1] - y;
             const distanceSq = dx * dx + dy * dy;
             if (pushing && distanceSq < outer * outer) this.push(i, dt, dx, dy, Math.sqrt(distanceSq), reach);
             const stirred = this.stirs[i / 2] > 0;
             if ((stirred || live.length > 0) && !inside(view, positions[i], positions[i + 1])) {
-                // Out of sight: home at once
                 if (stirred) {
-                    this.stop(i);
-                    positions[i] = this.homes[i];
-                    positions[i + 1] = this.homes[i + 1];
+                    this.sendHome(i);
                     moved = true;
                 }
             } else {
@@ -116,6 +126,38 @@ export class MoteWake {
             moved = this.coast(i, dt, slow) || moved;
         }
         return moved;
+    }
+
+    /**
+     * Keeps `near` up to date: the motes in and around `view` and the orb, the only ones looked at every frame (a deep cave
+     * has 36,000). Listed again often enough that none drifts or scrolls into play unlisted.
+     */
+    private listNear(dt: number, x: number, y: number, view: Readonly<QueryBounds>): void {
+        const { listed, positions, near } = this;
+        this.listAge += dt;
+        const jumped = Math.abs(view.minX - listed.minX) > LIST_SLACK / 2 || Math.abs(view.maxX - listed.maxX) > LIST_SLACK / 2
+            || Math.abs(view.minY - listed.minY) > LIST_SLACK / 2 || Math.abs(view.maxY - listed.maxY) > LIST_SLACK / 2;
+        if (this.listAge < LIST_SECONDS && !jumped) return;
+        this.listAge = 0;
+        Object.assign(listed, view);
+        const minX = Math.min(view.minX, x - ORB_ROOM) - LIST_SLACK;
+        const maxX = Math.max(view.maxX, x + ORB_ROOM) + LIST_SLACK;
+        const minY = Math.min(view.minY, y - ORB_ROOM) - LIST_SLACK;
+        const maxY = Math.max(view.maxY, y + ORB_ROOM) + LIST_SLACK;
+        let count = 0;
+        for (let i = 0; i < positions.length; i += 2) {
+            if (positions[i] > minX && positions[i] < maxX && positions[i + 1] > minY && positions[i + 1] < maxY) near[count++] = i;
+            else if (this.stirs[i / 2] > 0) this.sendHome(i);
+            else if (this.velocities[i] !== 0 || this.velocities[i + 1] !== 0) this.stop(i);
+        }
+        this.nearCount = count;
+    }
+
+    /** A stirred mote out of sight goes straight home. */
+    private sendHome(i: number): void {
+        this.stop(i);
+        this.positions[i] = this.homes[i];
+        this.positions[i + 1] = this.homes[i + 1];
     }
 
     /** Stops a mote, once the orb has caught it. */

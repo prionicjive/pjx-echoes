@@ -3,14 +3,14 @@ import type { SpatialGrid } from '../utils/SpatialGrid';
 import type { Segment } from '../utils/types';
 
 /** Cell size, and the farthest distance worth knowing, meters. */
-const CELL = 0.5;
+const CELL = 0.25;
 const FAR = 1.5;
 const HALF_DIAGONAL = CELL * Math.SQRT1_2;
 
 /** Reused by every query, which returns how many of its entries count. */
 const nearby: Segment[] = [];
 
-/** A lower bound on the distance to rock, per half-meter cell, worked out the first time a cell is asked for. */
+/** A lower bound on the distance to rock, per quarter-meter cell, worked out the first time a cell is asked for. */
 export class RockClearance {
     private readonly cells: Float32Array;
     private readonly minColumn: number = 0;

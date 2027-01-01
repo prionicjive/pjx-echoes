@@ -46,7 +46,9 @@ export class MoteField {
         let moved = this.sinkCaught(dt, x, y);
         if (reach <= 0) return moved;
         const { positions, orbRadius } = this;
-        for (let i = 0; i < positions.length; i += 2) {
+        const { near, nearCount } = this.wake;
+        for (let n = 0; n < nearCount; n++) {
+            const i = near[n];
             const dx = positions[i] - x;
             const dy = positions[i + 1] - y;
             const distanceSq = dx * dx + dy * dy;
